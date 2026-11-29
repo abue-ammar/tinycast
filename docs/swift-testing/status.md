@@ -23,7 +23,7 @@ the old harness.
 | B3    | Clipboard, emoji                       | build | 6    | done 6a15630e |
 | B4    | Palette and design system              | build | 9    | done 20ad496a |
 | B5    | Palette input                          | build | 9    | done ad72883a |
-| B6    | Dictation, hotkeys, platform           | build | 9    | done BBBB |
+| B6    | Dictation, hotkeys, platform           | build | 9    | done 3addf9bd |
 | B7    | Window management                      | build | 8    | next   |
 | B8    | Commands, links, quick actions         | build | 6    | todo   |
 | B9    | Notes                                  | build | 2    | todo   |
@@ -259,7 +259,7 @@ naming a deadlock needs a blocking wait on main.
 
 ## B6 · Dictation, hotkeys, platform
 
-Done. Eight suites moved in `d8af697c`; the three seams the user approved followed in BBBB with
+Done. Eight suites moved in `d8af697c`; the three seams the user approved followed in 3addf9bd with
 `DictationCueTests` and the last cases. The focused and full decision-6 runs and lint passed.
 `SharedStateMirrorTests` lives under `App/`, beside `SharedStateMirror.swift`; `PipeFramingTests`,
 `IconCacheTests` and `EntryIconTests` under `Platform/`. Docs: `hotkeys.md` names the suite, and
