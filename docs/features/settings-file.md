@@ -84,6 +84,8 @@ its questions in Settings' own process and hands the answer to the main app, whi
   `settings.json: unknown setting “clipboard.enabeld” (+1 more)`.
 - **Turning it off** stops both directions and leaves the file on disk.
 
+`SettingsFileTests` exercises both directions with the real file monitor in a scratch directory.
+
 The bindings are built once, as `AppCore.settingsBindings`, and shared with [iCloud
 Sync](icloud-sync.md), which syncs one key at a time through the same `read` and `write`. An app or
 pane record waiting for its app to be installed is kept in `launcherWaitingRecords`, so a relaunch

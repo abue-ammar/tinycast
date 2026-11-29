@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: B10 · Settings, backup, sync, updates** (build mode)
+**Next: B11 · AI providers** (build mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -27,8 +27,8 @@ the old harness.
 | B7    | Window management                      | build | 8    | done 3f51f98d |
 | B8    | Commands, links, quick actions         | build | 6    | done 18817983 |
 | B9    | Notes                                  | build | 2    | done 2eb500f7 |
-| B10   | Settings, backup, sync, updates        | build | 8    | next   |
-| B11   | AI providers                           | build | 4    | todo   |
+| B10   | Settings, backup, sync, updates        | build | 8    | done   |
+| B11   | AI providers                           | build | 4    | next   |
 | B12   | AI chat and MCP                        | build | 3    | todo   |
 | B13   | Raycast import                         | build | 1    | todo   |
 | H     | Helper-only sources                    | plan  | 2    | todo   |
@@ -332,17 +332,18 @@ and store persistence tests read the saved file directly where the original harn
 
 ## B10 · Settings, backup, sync, updates
 
-Six suites moved. The focused decision-6 run passed 264 cases across 91 tests. The full run
-passed 16,703 cases with one test skipped, and lint passed. B10 stays next while the two
-harnesses in Open problems await a decision.
+All eight suites are migrated. The first six passed 264 focused cases across 91 tests.
+`SettingsFileTests` and `UpdateCheckTests` passed 187 focused cases across 39 tests. The final
+decision-6 run passed 16,891 cases with one opt-in test skipped and no runtime warnings.
+Lint passed with no warnings in the touched files. The unsigned Debug build passed without warnings.
 
 - [x] CloudSyncTests · 257
 - [x] SettingsBackupTests · 118
-- [ ] SettingsFileTests · 423
+- [x] SettingsFileTests · 423
 - [x] BackupArchiveTests · 410
 - [x] SettingsHistoryTests · 227
 - [x] UpdatesTests · 382
-- [ ] UpdateCheckTests · 201
+- [x] UpdateCheckTests · 201
 - [x] SupportTests · 99
 
 Review fixes verify that Cloud Sync keeps excluded and unrelated records. The archive test
@@ -554,18 +555,13 @@ Decisions made during the migration, beyond the brief's. Newest last.
   presenter scoped to the scratch note lets a refresh, flush or edit start during a coordinated write.
 - B9: `NotesEditorTests` drives mouse tracking synchronously in an offscreen host window with a
   synthetic down/up pair. Clipboard editing uses a private pasteboard.
+- B10: the user approved a controllable save debounce and a callback after the settings repository
+  handles a real monitor event. The content-folder tests pass a scratch Application Support root.
+- B10: the user approved a controllable wait for the update pump. The suite awaits the existing
+  task after cancellation and observes the next scheduled wait after restart with a fresh cache.
 
 ## Open problems
 
 What a session could not settle. The user answers these; a session never guesses past one.
 
-- B10 · In `SettingsFileTests`, the harness sleeps before flushing a pending save and after saving
-  to see whether the monitor reapplies the file. File writes and changed values can be observed,
-  but the shipped repository exposes neither save scheduling nor completion of an ignored monitor
-  event. Approve a way to await those two milestones while exercising the real monitor. The path
-  cases also need a scratch Application Support root: even with a unique bundle ID,
-  `AppPaths.contentFolder(nil, ...)` creates a directory in the user's Application Support.
-- B10 · In `UpdateCheckTests`, the harness sleeps after stopping during startup and after restarting
-  with a fresh cache. The store gives the caller no way to await the cancelled startup or know that
-  the restarted pump considered the cache without fetching or announcing. Approve a controllable
-  wait for the pump so the test can advance startup and observe the next scheduled interval.
+None.

@@ -27,10 +27,10 @@ enum AppPaths {
     /// Snippets or Notes: the folder the user chose, else its home in Application Support.
     static func contentFolder(
         _ chosen: String?, named name: String,
-        bundleID: String = Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast"
+        applicationSupport: @autoclosure () -> URL = AppPaths.applicationSupport()
     ) -> URL {
         guard let chosen, isFolderPath(chosen) else {
-            return applicationSupport(bundleID: bundleID).appending(path: name, directoryHint: .isDirectory)
+            return applicationSupport().appending(path: name, directoryHint: .isDirectory)
         }
         // Resolved once here, so a folder that is itself a symlink lists like any other.
         return URL(filePath: (chosen as NSString).expandingTildeInPath, directoryHint: .isDirectory)
@@ -40,10 +40,11 @@ enum AppPaths {
     /// How a chosen folder is stored: nil for the default, else `~`-relative where it can be.
     static func contentFolderSetting(
         for url: URL, named name: String,
-        bundleID: String = Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast"
+        applicationSupport: @autoclosure () -> URL = AppPaths.applicationSupport()
     ) -> String? {
         let chosen = url.standardizedFileURL.resolvingSymlinksInPath()
-        let standard = contentFolder(nil, named: name, bundleID: bundleID).resolvingSymlinksInPath()
+        let standard = contentFolder(nil, named: name, applicationSupport: applicationSupport())
+            .resolvingSymlinksInPath()
         guard chosen.path != standard.path else { return nil }
         return (chosen.path as NSString).abbreviatingWithTildeInPath
     }
