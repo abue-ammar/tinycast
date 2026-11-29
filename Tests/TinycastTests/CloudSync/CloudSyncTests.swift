@@ -77,11 +77,20 @@ struct CloudSyncTests {
         #expect(ledger.record([:], of: .settings, now: minute, includes: includesAll).isEmpty)
     }
 
-    @Test func anExcludedSettingIsNotDeletedWhenItDisappearsFromASnapshot() {
+    @Test(arguments: [false, true])
+    func anExcludedSettingIsNotDeletedWhenItDisappearsFromASnapshot(_ uploaded: Bool) throws {
         var ledger = SyncLedger()
         ledger.join([.otherSettings])
-        _ = ledger.record(["emoji.skinTone": "v1"], of: .settings, now: start, includes: includesAll)
-        #expect(ledger.record([:], of: .settings, now: minute, includes: { $0 != "emoji.skinTone" }).isEmpty)
+        let key = "emoji.skinTone"
+        let record = SyncSourceID.settings.recordName(for: key)
+        _ = ledger.record([key: "v1"], of: .settings, now: start, includes: includesAll)
+        if uploaded {
+            _ = ledger.willSend(record)
+            ledger.didSave(record, systemFields: fields, changeTag: tag)
+        }
+        let before = try #require(ledger.entry(named: record))
+        #expect(ledger.record([:], of: .settings, now: minute, includes: { $0 != key }).isEmpty)
+        #expect(ledger.entry(named: record) == before)
     }
 
     @Test func aDeferredRemoteDeletionKeepsTheClipFromUploadingAgain() {
@@ -179,9 +188,14 @@ struct CloudSyncTests {
         }
     }
 
-    @Test func anUnknownDeletionIsIgnored() {
+    @Test func anUnknownDeletionLeavesOtherRecordsAlone() throws {
         var ledger = joinedNotes()
+        let key = "e.md"
+        let record = SyncSourceID.notes.recordName(for: key)
+        _ = ledger.record([key: "reread"], of: .notes, now: start, includes: includesAll)
+        let before = try #require(ledger.entry(named: record))
         #expect(ledger.receiveDeletion("notes.nothing") == .ignore)
+        #expect(ledger.entry(named: record) == before)
     }
 
     @Test func forgettingACategoryDropsItsItemsAndRequiresAnotherJoin() {

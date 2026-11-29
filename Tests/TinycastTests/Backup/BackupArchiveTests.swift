@@ -127,13 +127,14 @@ struct BackupArchiveTests {
 
     @Test func anArchiveEntryCannotWriteOutsideTheDestination() throws {
         let payload = Data("escaped".utf8)
+        let path = "../escape.txt"
         let archive = try archiveWithOneEntry(named: "evil.tinycast") { encoder in
             let header = ArchiveHeader()
             header.append(
                 .uint(
                     key: ArchiveHeader.FieldKey("TYP"),
                     value: UInt64(ArchiveHeader.EntryType.regularFile.rawValue)))
-            header.append(.string(key: ArchiveHeader.FieldKey("PAT"), value: "../escape.txt"))
+            header.append(.string(key: ArchiveHeader.FieldKey("PAT"), value: path))
             header.append(.uint(key: ArchiveHeader.FieldKey("MOD"), value: 0o644))
             header.append(.blob(key: ArchiveHeader.FieldKey("DAT"), size: UInt64(payload.count)))
             try encoder.writeHeader(header)
@@ -142,8 +143,14 @@ struct BackupArchiveTests {
             }
         }
 
-        try? BackupArchive.open(
-            file: archive, into: root.appending(path: "evil-out", directoryHint: .isDirectory))
+        #expect(BackupArchive.containedEntry(.extractBegin, FilePath(path), nil) == .skip)
+
+        do {
+            try BackupArchive.open(
+                file: archive, into: root.appending(path: "evil-out", directoryHint: .isDirectory))
+        } catch {
+            #expect(error as? BackupArchive.ArchiveError == .cannotRead)
+        }
         #expect(!FileManager.default.fileExists(atPath: root.appending(path: "escape.txt").path))
     }
 

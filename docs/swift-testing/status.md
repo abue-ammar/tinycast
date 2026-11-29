@@ -345,6 +345,9 @@ harnesses in Open problems await a decision.
 - [ ] UpdateCheckTests · 201
 - [x] SupportTests · 99
 
+Review fixes verify that Cloud Sync keeps excluded and unrelated records. The archive test
+checks the path filter directly as well as checking for writes outside the destination.
+
 ## B11 · AI providers
 
 - [ ] PlanUsageTests · 393
