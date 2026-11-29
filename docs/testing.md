@@ -178,12 +178,10 @@ channel's real state. A test must never mutate state the machine shares with the
 - **Pasteboard:** `NSPasteboard.withUniqueName()`. Never `NSPasteboard.general`.
 - **Keychain:** a scope unique to the run, removed on completion.
 
-`NSPasteboard.general` is the trap: a running Tinycast records every write to it as a genuine copy, so
-a fixture left there lands in clipboard history looking like something the user copied. `NotesEditorTests`
-seeded one on every run from #232 onward by calling the native `copy:`/`cut:`/`paste:` actions; it now
-drives the `writeSelection(to:types:)` and `readSelection(from:)` primitives those actions delegate to,
-against `NSPasteboard.withUniqueName()`. Same AppKit path, no shared side effect. `PasteboardTests` is
-the second case, and it is why `ClipboardManager.fileURLs(on:volatileRoots:)` and
+`NotesEditorTests` exercises native editing with `writeSelection(to:types:)` and
+`readSelection(from:)` on `NSPasteboard.withUniqueName()`. Native Copy and Cut write to the general
+pasteboard, where a running Tinycast would record test data as a genuine copy. `PasteboardTests`
+also uses a private pasteboard. `ClipboardManager.fileURLs(on:volatileRoots:)` and
 `Paster.write(_:store:to:)` each take the thing they act on as a parameter: a seam that exists so the
 test never has to reach for the shared board. Its scratch tree lives under `temporaryDirectory`, which
 is itself a volatile root, so the cases about _reading_ files inject an empty root list and the one case

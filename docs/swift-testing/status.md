@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: B9 · Notes** (build mode)
+**Next: B10 · Settings, backup, sync, updates** (build mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -26,8 +26,8 @@ the old harness.
 | B6    | Dictation, hotkeys, platform           | build | 9    | done 3addf9bd |
 | B7    | Window management                      | build | 8    | done 3f51f98d |
 | B8    | Commands, links, quick actions         | build | 6    | done 18817983 |
-| B9    | Notes                                  | build | 2    | next   |
-| B10   | Settings, backup, sync, updates        | build | 8    | todo   |
+| B9    | Notes                                  | build | 2    | done   |
+| B10   | Settings, backup, sync, updates        | build | 8    | next   |
 | B11   | AI providers                           | build | 4    | todo   |
 | B12   | AI chat and MCP                        | build | 3    | todo   |
 | B13   | Raycast import                         | build | 1    | todo   |
@@ -321,8 +321,11 @@ and `testing.md` gains a `QuickActionTests` row, which it never had.
 
 ## B9 · Notes
 
-- [ ] NotesTests · 1,393
-- [ ] NotesEditorTests · 1,240
+The focused and full decision-6 runs and lint passed. Both suites live under `Notes/`.
+`notes.md` names the suites and `testing.md` documents the private pasteboard path.
+
+- [x] NotesTests · 1,393 · 297 cases in 91 tests
+- [x] NotesEditorTests · 1,240 · 94 cases in 54 tests
 
 ## B10 · Settings, backup, sync, updates
 
@@ -537,6 +540,10 @@ Decisions made during the migration, beyond the brief's. Newest last.
   on `Character`s, where `\r\n` is one grapheme, so it leaves every line ending in place.
 - B8: injected-syntax checks touch a marker inside the test's `ScratchDirectory`, never a fixed
   `/tmp` path that a failed run could leave behind for every later one.
+- B9: `NotesTests` awaits observable store changes for autosave, search and relocation. A file
+  presenter scoped to the scratch note lets a refresh, flush or edit start during a coordinated write.
+- B9: `NotesEditorTests` drives mouse tracking synchronously in an offscreen host window with a
+  synthetic down/up pair. Clipboard editing uses a private pasteboard.
 
 ## Open problems
 
