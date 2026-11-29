@@ -24,7 +24,7 @@ the old harness.
 | B4    | Palette and design system              | build | 9    | done 20ad496a |
 | B5    | Palette input                          | build | 9    | done ad72883a |
 | B6    | Dictation, hotkeys, platform           | build | 9    | done 3addf9bd |
-| B7    | Window management                      | build | 8    | done (this commit) |
+| B7    | Window management                      | build | 8    | done 3f51f98d |
 | B8    | Commands, links, quick actions         | build | 6    | next   |
 | B9    | Notes                                  | build | 2    | todo   |
 | B10   | Settings, backup, sync, updates        | build | 8    | todo   |
