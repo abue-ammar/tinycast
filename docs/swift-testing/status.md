@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: B5 · Palette input** (build mode): 8 of 9 done; `CommandEscapeTapTests` waits on an open problem
+**Next: B6 · Dictation, hotkeys, platform** (build mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -22,8 +22,8 @@ the old harness.
 | B2    | Calculator, calendar, dictionary       | build | 3    | done c1a0118e |
 | B3    | Clipboard, emoji                       | build | 6    | done 6a15630e |
 | B4    | Palette and design system              | build | 9    | done 20ad496a |
-| B5    | Palette input                          | build | 9    | next   |
-| B6    | Dictation, hotkeys, platform           | build | 9    | todo   |
+| B5    | Palette input                          | build | 9    | done   |
+| B6    | Dictation, hotkeys, platform           | build | 9    | next   |
 | B7    | Window management                      | build | 8    | todo   |
 | B8    | Commands, links, quick actions         | build | 6    | todo   |
 | B9    | Notes                                  | build | 2    | todo   |
@@ -234,13 +234,14 @@ read the case count and lists the four suites that had no row.
 
 ## B5 · Palette input
 
-Eight suites moved; the focused and full decision-6 runs and lint passed. `CommandEscapeTapTests`
-stays at the root of `Tests/`: it needs a seam, see Open problems. `CompactBarTests` lives under
+Done. Eight suites moved in `fb36fa60`; `CommandEscapeTapTests` followed once the user approved its
+seam. The focused and full decision-6 runs and lint passed. `CompactBarTests` lives under
 `Launcher/`, beside the `CommandID` and `CompactBarSelection` it guards, and `ASCIILayoutTests` under
 `Platform/`. Docs: `ui.md` names the suite, and `testing.md` gains rows for the five suites that had
-none (escape, filter, shortcut, Tab, ASCII layout).
+none (escape, filter, shortcut, Tab, ASCII layout) and restates the tap's row.
 
-- [ ] CommandEscapeTapTests · 244 · open problem: its `CGEvent` overloads cannot reach the app module
+- [x] CommandEscapeTapTests · 244 · `CommandEscapeTap.Installer` seam (user-approved); 50 repeated
+      runs passed
 - [x] PaletteEscapeTests · 176
 - [x] PaletteNavigationTests · 341
 - [x] PaletteFilterTests · 87
@@ -473,20 +474,16 @@ Decisions made during the migration, beyond the brief's. Newest last.
   source catalog, so it needs no working directory and checks what ships.
 - B4: a count tripwire counts argument cases in the result bundle
   (`xcrun xcresulttool get test-results tests`); Swift Testing does not count `#expect` calls.
+- B5: the user approved `CommandEscapeTap.Installer`, the tap's two CoreGraphics calls injected at
+  `init` with `.hid` as the default. The suite hands out private ports and never posts an event.
+- B5: a callback that must not wait for main is called on main itself, where a wait would deadlock;
+  an action queued on the main actor has run once a later `Task {}` on it returns (FIFO).
+- B5: a test waits for a worker thread to finish with a `pthread` key destructor set on that thread,
+  never `NSThreadWillExit` (deprecated in macOS 26) or polling. A held fake system call blocks on a
+  `Pipe` read the test releases, as B3's paused helper does across processes.
 
 ## Open problems
 
 What a session could not settle. The user answers these; a session never guesses past one.
 
-- **B5: `CommandEscapeTapTests` needs a seam, which build mode cannot add.** The harness declares
-  module-local `CGEvent.tapCreate` and `tapEnable` overloads; they won only because the harness
-  compiled `CommandEscapeTap.swift` into its own module. Under `@testable import Tinycast` the app's
-  calls are already bound to CoreGraphics, so a suite would install a real HID tap that sees real
-  keystrokes and needs Input Monitoring. That is a stand-in for a system call, so decision 9 makes it a
-  seam: app code, which a plan batch approves. Proposal: `CommandEscapeTap.init` takes a `Sendable`
-  tap installer (create and enable), defaulting to the two `CGEvent` calls, and
-  `PaletteWindowController` keeps the default; the event callback is unchanged. The suite then
-  delivers events on the worker's run loop as the harness did, and its check that the worker answers
-  while main is blocked needs a design without a semaphore on main. Options: (a) move the harness to
-  S1 and design it there; (b) approve this seam and finish B5 with it. Removing it is not proposed: it
-  is the only guard of the worker's teardown, stale actions and install cancellation.
+None.
