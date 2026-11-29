@@ -334,6 +334,8 @@ on grepping stderr, since 127 is equally a plain typo. The command string itself
     command as the script preview and actions; Run collects arguments and respects confirmation.
 20. From the browser, ⌘E opens the existing editor and Escape restores the query and row. ⌘N works
     with no matches; ⌃X opens the deletion confirmation, and Cancel leaves the command intact.
+21. With **Load shell environment** on, an alias defined only in `~/.zshrc` runs, and `read -r x`
+    fails at once instead of hanging.
 
 ## Importing Raycast scripts
 

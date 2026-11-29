@@ -245,6 +245,11 @@ extension CustomCommandTests {
         #expect(result.standardError?.contains("/nope/bash") == true)
     }
 
+    /// The reported symptom: without the shell environment, an alias only in `.zshrc` is unknown.
+    @Test func anUnknownCommandExits127WithoutTheShellEnvironment() async {
+        #expect(await ShellCommandRunner.run("tinycast_probe").termination == .exited(status: 127))
+    }
+
     // MARK: - Helpers
 
     nonisolated static let home = FileManager.default.homeDirectoryForCurrentUser.path

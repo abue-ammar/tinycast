@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: B8 · Commands, links, quick actions** (build mode)
+**Next: B9 · Notes** (build mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -25,8 +25,8 @@ the old harness.
 | B5    | Palette input                          | build | 9    | done ad72883a |
 | B6    | Dictation, hotkeys, platform           | build | 9    | done 3addf9bd |
 | B7    | Window management                      | build | 8    | done 3f51f98d |
-| B8    | Commands, links, quick actions         | build | 6    | next   |
-| B9    | Notes                                  | build | 2    | todo   |
+| B8    | Commands, links, quick actions         | build | 6    | done 18817983 |
+| B9    | Notes                                  | build | 2    | next   |
 | B10   | Settings, backup, sync, updates        | build | 8    | todo   |
 | B11   | AI providers                           | build | 4    | todo   |
 | B12   | AI chat and MCP                        | build | 3    | todo   |
@@ -305,14 +305,14 @@ findings stand by design: Recent reloads before the next query (B1), the Debug-o
 ## B8 · Commands, links, quick actions
 
 Six suites moved in the batch commit; the focused, the 10-times-repeated `CustomCommandTests` and the
-full decision-6 runs and lint passed. `CustomCommandTests` waits on one open problem: its three
-shell-environment cases. `TextDiffTests` lives under `QuickActions/`, beside `QuickActionTests`.
+full decision-6 runs and lint passed. Two shell-environment cases were removed in the follow-up (see
+Removal candidates); the third, an unknown command's 127 without the environment, is in the suite. `TextDiffTests` lives under `QuickActions/`, beside `QuickActionTests`.
 Docs: `uninstall.md`, `quicklinks.md`, `custom-commands.md` and `quick-actions.md` name the suites,
 and `testing.md` gains a `QuickActionTests` row, which it never had.
 
 - [x] DeepLinkTests · 383 · 339 cases in 48 tests
-- [ ] CustomCommandTests · 717 · 76 cases in 65 tests over three files: the core, `+ScriptImport`
-      and `+Runner`; the shell-environment cases wait on the open problem
+- [x] CustomCommandTests · 717 · 77 cases in 66 tests over three files: the core, `+ScriptImport`
+      and `+Runner`
 - [x] UninstallTests · 701 · 168 cases in 47 tests; the cross-identity sweep runs once per app
 - [x] QuicklinkTests · 660 · 80 cases in 50 tests; the external database is written through
       SQLite3's C API, not a `sqlite3` process
@@ -462,6 +462,7 @@ One row per candidate. The user writes `approved` or `keep` in the last column.
 | FormInputTests: undo restores the text typed before a programmatic insertion; that undo reaches the binding; a placeholder insertion stays undoable after a menu takes focus | They depend on AppKit's event-loop undo grouping, which the test host doesn't reproduce: under its running `NSApp` the group stays open across run-loop passes and events. Removed in P1; now in the manual sweep's Snippets section | P1 | approved |
 | RelaunchTests (whole harness) | Drives real apps: it ad-hoc signs a copy of its own executable as a fixture app, launches it and reopens it through LaunchServices (`/usr/bin/open`), and waits up to 6 s of wall clock for each process event. The fixture's role is the harness's own `main()`; hosted by the app, it would need a test branch in app code, which decision 9 forbids. If approved, quit-and-relaunch belongs in the manual sweep | T | approved |
 | AppInstallationTests: the 26 launch checks in `testLaunch` (opt-in `TINYCAST_TEST_APP_LAUNCH`), from "the first selected installation launches" to "fixture processes are cleaned up" | Drives real apps: it compiles a fixture app with `swiftc` at test time, launches, reopens, quits and force-quits it through LaunchServices, depends on workspace notifications a session may not deliver (it already skips two checks without them), and asserts a 5 s wall-clock grace period. The index, file-favourite, language-override and localized-index checks stay in S6. `keep` means an `.enabled(if:)` gate (decision 7) | T | approved |
+| CustomCommandTests: with **Load shell environment** on, an rc-file-only alias resolves; a command reading stdin fails instead of hanging | Depends on this Mac's state: `zsh -i` sources the user's own `~/.zshrc`, and isolating it needs `setenv("ZDOTDIR")`, which a suite may not call. The user declined an environment seam on `ShellCommandRunner`; both cases are now manual check 21 in `custom-commands.md` | B8 | approved, never converted |
 
 ## Decisions log
 
@@ -541,18 +542,4 @@ Decisions made during the migration, beyond the brief's. Newest last.
 
 What a session could not settle. The user answers these; a session never guesses past one.
 
-- **B8 · `CustomCommandTests`' shell-environment cases need a seam.** The harness pointed zsh at a
-  fixture `ZDOTDIR` (a `.zshrc` holding `alias tinycast_probe=true`) with `setenv`, unset
-  `TERM_PROGRAM` so `/etc/zshrc` would not write to the real home, and called `setsid()`. A suite may
-  do none of that: `ShellCommandRunner` hands every run `ProcessInfo.processInfo.environment`, and
-  without the fixture `-ilc` sources your own `~/.zshrc`. Not yet in the suite:
-  1. `run("tinycast_probe", loadingShellEnvironment: true)` succeeds (the rc-file alias resolves);
-  2. `run("tinycast_probe")` without it ends `.exited(status: 127)`;
-  3. `run("read -r answer", loadingShellEnvironment: true)` does not succeed (a prompt reads EOF).
-
-  Proposed seam, like `MCPServerConnection`'s `searchEnvironment`: `run` and `stream` take
-  `environment: [String: String] = ProcessInfo.processInfo.environment`, which they already copy
-  before adding `TINYCAST` (and `TERM`). The suite then passes the process environment with
-  `ZDOTDIR` set to a `ScratchDirectory` and `TERM_PROGRAM` removed. `setsid()` acts on the whole host,
-  so it stays out; if `zsh -i` then stops on `SIGTTOU`, the session reports that rather than guessing.
-  Approve it, or say how else to cover the three cases.
+None.
