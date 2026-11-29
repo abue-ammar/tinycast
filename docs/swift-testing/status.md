@@ -26,7 +26,7 @@ the old harness.
 | B6    | Dictation, hotkeys, platform           | build | 9    | done 3addf9bd |
 | B7    | Window management                      | build | 8    | done 3f51f98d |
 | B8    | Commands, links, quick actions         | build | 6    | done 18817983 |
-| B9    | Notes                                  | build | 2    | done   |
+| B9    | Notes                                  | build | 2    | done 2eb500f7 |
 | B10   | Settings, backup, sync, updates        | build | 8    | next   |
 | B11   | AI providers                           | build | 4    | todo   |
 | B12   | AI chat and MCP                        | build | 3    | todo   |
