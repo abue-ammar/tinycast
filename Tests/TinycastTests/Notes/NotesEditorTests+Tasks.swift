@@ -89,6 +89,16 @@ extension NotesEditorTests {
         #expect(!editor.text.toggleTask(atContainerPoint: CGPoint(x: center.x + 60, y: center.y)))
     }
 
+    @Test func spaceAfterPreloadedBracketsPublishesTaskMarkdown() throws {
+        let editor = try EditorFixture(source: "[]", rendering: true, id: "Tasks.md")
+        editor.caret(at: 2)
+
+        editor.type(" ")
+
+        #expect(editor.text.string == "- [ ] ")
+        #expect(editor.changes.sources.last == "- [ ] ")
+    }
+
     @Test func spaceAfterBracketsPublishesTaskMarkdownAndKeepsFollowingTextVisible() throws {
         let editor = try EditorFixture(rendering: true, id: "Tasks.md")
         editor.type("[]")

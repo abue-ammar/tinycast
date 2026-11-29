@@ -325,7 +325,10 @@ The focused and full decision-6 runs and lint passed. Both suites live under `No
 `notes.md` names the suites and `testing.md` documents the private pasteboard path.
 
 - [x] NotesTests · 1,393 · 297 cases in 91 tests
-- [x] NotesEditorTests · 1,240 · 94 cases in 54 tests
+- [x] NotesEditorTests · 1,240 · 95 cases in 55 tests
+
+Review fixes: last-note deletion starts with a nonempty note, the editor checks preloaded brackets,
+and store persistence tests read the saved file directly where the original harness did.
 
 ## B10 · Settings, backup, sync, updates
 

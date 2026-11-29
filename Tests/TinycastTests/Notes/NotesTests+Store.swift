@@ -28,7 +28,7 @@ extension NotesTests {
         for await dirty in Observations({ store.isDirty }) where !dirty { break }
         try Task.checkCancellation()
 
-        #expect(try session.repository.load(id).source == "latest searchable body")
+        #expect(try session.savedSource(for: id) == "latest searchable body")
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -63,7 +63,7 @@ extension NotesTests {
 
         #expect(await session.store.select(project))
 
-        #expect(try session.repository.load(first).source == "draft that outlives a switch")
+        #expect(try session.savedSource(for: first) == "draft that outlives a switch")
     }
 
     @Test func trashingAnotherNoteKeepsTheActiveNote() async throws {
@@ -80,7 +80,9 @@ extension NotesTests {
     @Test func trashingTheLastNoteLeavesAUsableEmptyCollection() async throws {
         let session = try NoteSession()
         let store = session.store
-        let id = try await session.create()
+        let id = try await session.create(source: "draft that outlives a switch")
+
+        try #require(store.source == "draft that outlives a switch")
 
         #expect(await store.trash(id))
         #expect(store.summaries.isEmpty)
@@ -290,7 +292,7 @@ extension NotesTests {
         session.store.updateSource("draft before rename")
 
         #expect(await session.store.rename(target, to: "Renamed")?.rawValue == "Renamed.md")
-        #expect(try session.repository.load(active).source == "draft before rename")
+        #expect(try session.savedSource(for: active) == "draft before rename")
     }
 
     @Test func trashingAnotherNoteFlushesTheActiveDraft() async throws {
@@ -301,7 +303,7 @@ extension NotesTests {
         session.store.updateSource("draft before trash")
 
         #expect(await session.store.trash(target))
-        #expect(try session.repository.load(active).source == "draft before trash")
+        #expect(try session.savedSource(for: active) == "draft before trash")
         #expect(session.store.activeID == active)
     }
 
@@ -314,7 +316,7 @@ extension NotesTests {
         let renamed = try #require(await session.store.rename(id, to: "Self"))
 
         #expect(session.store.activeID == renamed)
-        #expect(try session.repository.load(renamed).source == "draft before self-rename")
+        #expect(try session.savedSource(for: renamed) == "draft before self-rename")
     }
 
     @Test func firstLoadOfAnUnreadableNoteCanBeRetried() async throws {
@@ -353,7 +355,7 @@ extension NotesTests {
         }
 
         #expect(!store.isDirty)
-        #expect(try session.repository.load(id).source == "concurrent draft")
+        #expect(try session.savedSource(for: id) == "concurrent draft")
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -374,7 +376,7 @@ extension NotesTests {
             #expect(await store.flush())
         }
 
-        #expect(try session.repository.load(id).source == "edit during the write")
+        #expect(try session.savedSource(for: id) == "edit during the write")
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -405,7 +407,7 @@ extension NotesTests {
         for await count in Observations({ issues.count }) where count > 0 { break }
         try Task.checkCancellation()
 
-        #expect(try first.load(firstID).source == "unsaved plan")
+        #expect(try session.savedSource(for: firstID) == "unsaved plan")
         #expect(store.notesDirectory == second.notesDirectory)
         #expect(store.activeID == nil)
     }
@@ -440,6 +442,10 @@ private final class NoteSession {
     func create(source: String = "") async throws -> NoteID {
         try #require(await store.create(source: source))
         return try #require(store.activeID)
+    }
+
+    func savedSource(for id: NoteID) throws -> String {
+        try String(contentsOf: repository.fileURL(for: id), encoding: .utf8)
     }
 }
 
