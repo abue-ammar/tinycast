@@ -4,7 +4,7 @@ import Testing
 /// A preferences domain of the test's own, removed with its plist when the test lets go of it.
 final class ScratchDefaults {
     let defaults: UserDefaults
-    private let name: String
+    let name: String
 
     init(_ label: String = "defaults") throws {
         name = "tinycast-tests-\(label)-\(UUID().uuidString)"

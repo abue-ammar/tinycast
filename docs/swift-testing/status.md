@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: B6 · Dictation, hotkeys, platform** (build mode)
+**Next: B6 · Dictation, hotkeys, platform** (build mode): its last cases wait on Open problems 1–3
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -259,15 +259,23 @@ naming a deadlock needs a blocking wait on main.
 
 ## B6 · Dictation, hotkeys, platform
 
-- [ ] DictationTests · 102
-- [ ] DictationCueTests · 42
-- [ ] DictationVolumeTests · 196
-- [ ] PipeFramingTests · 112
-- [ ] SharedStateMirrorTests · 97
-- [ ] HotKeyTests · 748
-- [ ] HyperKeyEngineTests · 378
-- [ ] IconCacheTests · 276 · changes `UserDefaults.standard`'s argument domain: `.serialized`
-- [ ] EntryIconTests · 211
+Eight suites moved; the focused and full decision-6 runs and lint passed. Three cases need an app seam
+first (Open problems 1–3), so the batch stays **next**. `SharedStateMirrorTests` lives under `App/`,
+beside `SharedStateMirror.swift`; `PipeFramingTests`, `IconCacheTests` and `EntryIconTests` under
+`Platform/`. Docs: `hotkeys.md` names the suite, `testing.md`'s `PipeFramingTests` row describes the
+peer and drops the replaced-executable case until it is back.
+
+- [x] DictationTests · 102
+- [ ] DictationCueTests · 42 · redeclares `NSSound`, so it needs a seam: Open problem 1; not moved
+- [x] DictationVolumeTests · 196 · every write checks a recoverable snapshot was on disk first
+- [ ] PipeFramingTests · 112 · moved, peer `Fixtures/Platform/process-link-peer.js`; the
+      replaced-executable case waits on Open problem 2
+- [x] SharedStateMirrorTests · 97 · the scalar cases start from fresh mirrors
+- [x] HotKeyTests · 748 · 475 cases in 83 tests
+- [x] HyperKeyEngineTests · 378 · 122 cases in 35 tests
+- [ ] IconCacheTests · 276 · moved, 346 cases in 18 tests; the three system-tint checks wait on Open
+      problem 3
+- [x] EntryIconTests · 211
 
 ## B7 · Window management
 
@@ -487,9 +495,38 @@ Decisions made during the migration, beyond the brief's. Newest last.
 - B5: a test waits for a worker thread to finish with a `pthread` key destructor set on that thread,
   never `NSThreadWillExit` (deprecated in macOS 26) or polling. A held fake system call blocks on a
   `Pipe` read the test releases, as B3's paused helper does across processes.
+- B6: a suite over a process-wide cache (`IconCache`) is `@MainActor` with synchronous tests, so no
+  other suite's check straddles its restyle; it is `.serialized` for its own `async` loads.
+  `EntryIconTests` runs on the main actor for the same reason.
+- B6: `HotKeyTests` sets `KeyShortcut.displayedHyperChord`, a main-actor global, and restores it
+  within one synchronous test, so no other test sees the value.
+- B6: a `ProcessLink` peer is a Node stub run by `node`'s absolute path, never the host's own
+  Settings role. `ScratchDefaults` exposes its domain name for code that reads a domain by name.
 
 ## Open problems
 
 What a session could not settle. The user answers these; a session never guesses past one.
 
-None.
+1. **`DictationCueTests` needs a seam (B6).** The harness redeclares `NSSound`, which decision 9
+   forbids, and `DictationCueRunner` builds its two sounds itself, so a suite cannot see what plays.
+   Proposed seam: `DictationCueRunner(load:)` taking `(URL) -> (any DictationCueRunner.Sound)?`, a
+   protocol of `play()` and `stop()` that `NSSound` adopts; the default is
+   `{ NSSound(contentsOf: $0, byReference: true) }`. Pending coverage, for each missing set `{}`,
+   `{dt-begin}`, `{dt-confirm}` and both: the runner loads
+   `AssistantServices.framework/Resources/dt-begin.caf` then `dt-confirm.caf`; each cue stops every
+   loaded sound, then plays its own if it loaded. Lost: "loaded by reference" becomes the default
+   closure's literal, which no test sees. Approve, change, or mark the harness for removal.
+2. **`PipeFramingTests`' replaced-executable case (B6).** `LaunchedExecutable` reads
+   `Bundle.main.executablePath`, and the test host never pins it. The old check would pin the host and
+   touch `Tinycast Dev.app`'s own binary, the build product a running dev copy uses: its next Settings
+   launch would refuse. Proposed seam: `LaunchedExecutable.Identity(path:)` made internal, so a test
+   pins a scratch file and checks that rewriting it in place, or swapping it, changes the identity;
+   `ProcessLink.spawn(_ role:)` keeps its one `checkUnchanged()` call unchanged. Alternatively,
+   remove the case (decision 13: it changes the host's own bundle).
+3. **`IconCacheTests`' system-tint checks (B6).** `SystemIconTheme.current` reads
+   `UserDefaults.standard`, which the suites' lint forbids (the row's old `.serialized` note predates
+   that rule). Pending: `TintedDark` with `Blue` gives `.preset(.blue)`; switching to `Red` keeps
+   material and shade; that tint-only change invalidates an observation of `tileTheme`. Proposed seam:
+   `IconStyleSignal(defaults:)` and `SystemIconTheme(defaults:)`, both defaulting to `.standard`, with
+   `bump()` internal, so a test owns a signal reading a `ScratchDefaults`; `IconCache.style` stays
+   the app's one global.
