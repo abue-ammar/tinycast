@@ -43,8 +43,8 @@ Same split as `WindowManagement`: a pure half that decides, an impure half that 
 | `UI/UninstallScreen.swift`, `UI/UninstallView.swift` | The palette screen, list, row and actions menu                                                                               |
 | `UI/UninstallCoordinator.swift`                      | The action surface; confirmation lives here, not in the runner                                                               |
 
-The first five compile standalone into `Tests/UninstallTests.swift`, so they stay Foundation-only
-and take every environment fact as a parameter. The scanner hands the rules **child names**, never
+`UninstallTests` covers the first five, so they stay Foundation-only and take every environment
+fact as a parameter. The scanner hands the rules **child names**, never
 URLs, which is what makes "no filesystem access in the pure layer" structural rather than a promise.
 
 ## Attribution
@@ -140,7 +140,7 @@ bundle (which is emitted separately).
 it can be wrong in both directions. It exists to gray a row with an honest reason and to skip
 obviously doomed attempts; `UninstallRunner` still reports per-item failure.
 
-Precedence, asserted by the harness:
+Precedence, asserted by `UninstallTests`:
 
 1. `!exists` → `.missing` (dropped from the plan)
 2. `SF_RESTRICTED`/`SF_IMMUTABLE`, or a read-only volume → `.systemProtected`; this is what locks
@@ -259,9 +259,9 @@ xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platf
     -derivedDataPath build/DerivedData -quiet -only-testing:TinycastTests/UninstallTests
 ```
 
-No filesystem, no temp directories: every input is a `String` or a `PathFacts`. `testStreamedSizes`
-covers the half a walk cannot: a landed size never reorders the plan, never disturbs a neighbour's
+No filesystem, no temp directories: every input is a `String` or a `PathFacts`. The streamed-size tests
+cover the half a walk cannot: a landed size never reorders the plan, never disturbs a neighbour's
 pending state and never re-derives the checked set. Beyond the per-rule
-assertions it ends with a cross-identity sweep: for a set of realistic apps × every root × every
+checks, a cross-identity sweep runs once per app: for a set of realistic apps × every root × every
 artifact shape, no app's artifacts may ever be attributed to another. That is the one test that
 catches a regression in the matcher as a whole rather than in a single rule.

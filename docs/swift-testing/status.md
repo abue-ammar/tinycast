@@ -304,12 +304,20 @@ findings stand by design: Recent reloads before the next query (B1), the Debug-o
 
 ## B8 · Commands, links, quick actions
 
-- [ ] DeepLinkTests · 383
-- [ ] CustomCommandTests · 717
-- [ ] UninstallTests · 701
-- [ ] QuicklinkTests · 660
-- [ ] QuickActionTests · 476
-- [ ] TextDiffTests · 73 · ran at `-O`
+Six suites moved in the batch commit; the focused, the 10-times-repeated `CustomCommandTests` and the
+full decision-6 runs and lint passed. `CustomCommandTests` waits on one open problem: its three
+shell-environment cases. `TextDiffTests` lives under `QuickActions/`, beside `QuickActionTests`.
+Docs: `uninstall.md`, `quicklinks.md`, `custom-commands.md` and `quick-actions.md` name the suites,
+and `testing.md` gains a `QuickActionTests` row, which it never had.
+
+- [x] DeepLinkTests · 383 · 339 cases in 48 tests
+- [ ] CustomCommandTests · 717 · 76 cases in 65 tests over three files: the core, `+ScriptImport`
+      and `+Runner`; the shell-environment cases wait on the open problem
+- [x] UninstallTests · 701 · 168 cases in 47 tests; the cross-identity sweep runs once per app
+- [x] QuicklinkTests · 660 · 80 cases in 50 tests; the external database is written through
+      SQLite3's C API, not a `sqlite3` process
+- [x] QuickActionTests · 476 · 60 cases in 52 tests
+- [x] TextDiffTests · 73 · 125 cases in 10 tests; the 4,000-token cases run fast enough at `-Onone`
 
 ## B9 · Notes
 
@@ -520,9 +528,31 @@ Decisions made during the migration, beyond the brief's. Newest last.
   `DictationCueRunner(load:)` over a main-actor `Sound` protocol `NSSound` adopts;
   `LaunchedExecutable.Identity(path:)`; and `IconStyleSignal(defaults:)` with
   `SystemIconTheme(defaults:)`, which replaces `SystemIconTheme.current`, and `bump()` internal.
+- B8: a streamed command that must still be running when the test checks it blocks on a `Gate`, a
+  FIFO the test holds open read-write and writes a line to, as B3's paused helper does. It replaces
+  the harness's "first output within 0.5 s of a 1 s sleep" checks. A stop's grace period is still
+  checked against `ContinuousClock`, since the 2 s `SIGKILL` backstop is the subject's own deadline.
+- B8: a pty transcript drops `\r` with `replacingOccurrences(of:with:)`. `String.replacing` works
+  on `Character`s, where `\r\n` is one grapheme, so it leaves every line ending in place.
+- B8: injected-syntax checks touch a marker inside the test's `ScratchDirectory`, never a fixed
+  `/tmp` path that a failed run could leave behind for every later one.
 
 ## Open problems
 
 What a session could not settle. The user answers these; a session never guesses past one.
 
-None.
+- **B8 · `CustomCommandTests`' shell-environment cases need a seam.** The harness pointed zsh at a
+  fixture `ZDOTDIR` (a `.zshrc` holding `alias tinycast_probe=true`) with `setenv`, unset
+  `TERM_PROGRAM` so `/etc/zshrc` would not write to the real home, and called `setsid()`. A suite may
+  do none of that: `ShellCommandRunner` hands every run `ProcessInfo.processInfo.environment`, and
+  without the fixture `-ilc` sources your own `~/.zshrc`. Not yet in the suite:
+  1. `run("tinycast_probe", loadingShellEnvironment: true)` succeeds (the rc-file alias resolves);
+  2. `run("tinycast_probe")` without it ends `.exited(status: 127)`;
+  3. `run("read -r answer", loadingShellEnvironment: true)` does not succeed (a prompt reads EOF).
+
+  Proposed seam, like `MCPServerConnection`'s `searchEnvironment`: `run` and `stream` take
+  `environment: [String: String] = ProcessInfo.processInfo.environment`, which they already copy
+  before adding `TINYCAST` (and `TERM`). The suite then passes the process environment with
+  `ZDOTDIR` set to a `ScratchDirectory` and `TERM_PROGRAM` removed. `setsid()` acts on the whole host,
+  so it stays out; if `zsh -i` then stops on `SIGTTOU`, the session reports that rather than guessing.
+  Approve it, or say how else to cover the three cases.
