@@ -27,7 +27,7 @@ the old harness.
 | B7    | Window management                      | build | 8    | done 3f51f98d |
 | B8    | Commands, links, quick actions         | build | 6    | done 18817983 |
 | B9    | Notes                                  | build | 2    | done 2eb500f7 |
-| B10   | Settings, backup, sync, updates        | build | 8    | done   |
+| B10   | Settings, backup, sync, updates        | build | 8    | done c61798d2 |
 | B11   | AI providers                           | build | 4    | next   |
 | B12   | AI chat and MCP                        | build | 3    | todo   |
 | B13   | Raycast import                         | build | 1    | todo   |
