@@ -51,6 +51,45 @@ struct PipeFramingTests {
         #expect(try PipeFraming.read(Message.self, from: pipe.fileHandleForReading, maximum: 64) == nil)
     }
 
+    // MARK: Launched executable
+
+    private func executable() throws -> URL {
+        let url = scratch.url.appending(path: "Tinycast")
+        try Data("first build".utf8).write(to: url)
+        return url
+    }
+
+    @Test func anUntouchedExecutableKeepsItsIdentity() throws {
+        let url = try executable()
+        #expect(LaunchedExecutable.Identity(path: url.path) == LaunchedExecutable.Identity(path: url.path))
+    }
+
+    @Test func anExecutableRewrittenInPlaceIsReplaced() throws {
+        let url = try executable()
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 0)], ofItemAtPath: url.path)
+        let launched = try #require(LaunchedExecutable.Identity(path: url.path))
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.write(contentsOf: Data("next build".utf8))
+        try handle.close()
+        let current = try #require(LaunchedExecutable.Identity(path: url.path))
+        #expect(current.inode == launched.inode, "the file itself stayed")
+        #expect(current != launched)
+    }
+
+    @Test func aSwappedExecutableIsReplaced() throws {
+        let url = try executable()
+        let launched = try #require(LaunchedExecutable.Identity(path: url.path))
+        try Data("next build".utf8).write(to: url, options: .atomic)
+        let current = try #require(LaunchedExecutable.Identity(path: url.path))
+        #expect(current.inode != launched.inode)
+        #expect(current != launched)
+    }
+
+    @Test func aMissingExecutableHasNoIdentity() {
+        #expect(LaunchedExecutable.Identity(path: scratch.url.appending(path: "missing").path) == nil)
+    }
+
     // MARK: Process links
 
     /// A link to a peer that echoes every frame and ends at `quit`, as Settings' process ends.

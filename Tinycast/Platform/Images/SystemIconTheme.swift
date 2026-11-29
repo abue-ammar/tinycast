@@ -57,21 +57,20 @@ struct SystemIconTheme: Equatable, Sendable {
 
     static let standard = SystemIconTheme(material: .regular, shade: .light, tint: .accent)
 
-    /// No API exposes the style, so read the global defaults System Settings writes.
-    static var current: SystemIconTheme {
-        let defaults = UserDefaults.standard
-        return SystemIconTheme(
-            stored: defaults.string(forKey: "AppleIconAppearanceTheme"),
-            storedTint: defaults.string(forKey: "AppleIconAppearanceTintColor"),
-            customTint: defaults.string(forKey: "AppleIconAppearanceCustomTintColor"))
-    }
-
     func isDark(onDarkSurface: Bool) -> Bool {
         shade == .automatic ? onDarkSurface : shade == .dark
     }
 }
 
 extension SystemIconTheme {
+    /// No API exposes the style, so read the global defaults System Settings writes.
+    init(defaults: UserDefaults = .standard) {
+        self.init(
+            stored: defaults.string(forKey: "AppleIconAppearanceTheme"),
+            storedTint: defaults.string(forKey: "AppleIconAppearanceTintColor"),
+            customTint: defaults.string(forKey: "AppleIconAppearanceCustomTintColor"))
+    }
+
     init(stored: String?, storedTint: String? = nil, customTint: String? = nil) {
         guard let stored,
             let material = Material.allCases.first(where: { stored.hasPrefix($0.rawValue) }),

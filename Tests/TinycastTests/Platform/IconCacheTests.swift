@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import Testing
 
 @testable import Tinycast
@@ -251,11 +252,44 @@ struct IconCacheTests {
         #expect(IconCache.style.generation == settled + 1)
     }
 
-    @Test func colorfulTilesSkipTheSystemTint() {
-        let followedSystem = IconCache.style.tilesFollowSystem
-        defer { IconCache.style.tilesFollowSystem = followedSystem }
-        IconCache.style.tilesFollowSystem = false
-        #expect(IconCache.style.tileTheme == .standard)
+    /// System Settings' Tinted Dark style with `tint` picked, in a domain of the test's own.
+    private static func tintedDark(_ tint: String, in scratch: ScratchDefaults) {
+        scratch.defaults.set("TintedDark", forKey: "AppleIconAppearanceTheme")
+        scratch.defaults.set(tint, forKey: "AppleIconAppearanceTintColor")
+    }
+
+    @Test func tilesReadTheSelectedSystemTint() throws {
+        let scratch = try ScratchDefaults("icon-style")
+        Self.tintedDark("Blue", in: scratch)
+        #expect(IconStyleSignal(defaults: scratch.defaults).tileTheme.tint == .preset(.blue))
+    }
+
+    @Test func aTintOnlyChangeKeepsMaterialAndShadeAndInvalidatesTheTile() async throws {
+        let scratch = try ScratchDefaults("icon-style")
+        Self.tintedDark("Blue", in: scratch)
+        let style = IconStyleSignal(defaults: scratch.defaults)
+        let blue = style.tileTheme
+        await confirmation("the tile's observation is invalidated") { invalidated in
+            withObservationTracking {
+                _ = style.tileTheme
+            } onChange: {
+                invalidated()
+            }
+            Self.tintedDark("Red", in: scratch)
+            style.bump()
+        }
+        let red = style.tileTheme
+        #expect(red.tint == .preset(.red))
+        #expect(red.material == blue.material)
+        #expect(red.shade == blue.shade)
+    }
+
+    @Test func colorfulTilesSkipTheSystemTint() throws {
+        let scratch = try ScratchDefaults("icon-style")
+        Self.tintedDark("Red", in: scratch)
+        let style = IconStyleSignal(defaults: scratch.defaults)
+        style.tilesFollowSystem = false
+        #expect(style.tileTheme == .standard)
     }
 
     /// A probe that rendered nothing would strand every restyle until the settle deadline expired.
