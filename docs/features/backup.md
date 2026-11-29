@@ -58,7 +58,7 @@ forgotten.
 | `Model/BackupArchive.swift`                               | Directory ⇄ `.tinycast`; the only file importing `AppleArchive`                        |
 | `Model/BackupClipboardItem.swift`                         | The portable clip, with no path in it                                                  |
 | `Model/SettingsBackup.swift`                              | The settings, hotkey payloads, one slice per JSON category, and their `Codable` shape  |
-| `Model/SettingsBackupCoverage.swift`                      | The coverage declaration the harness checks                                            |
+| `Model/SettingsBackupCoverage.swift`                      | The coverage declaration checked by `SettingsBackupTests`                                            |
 | `Model/RaycastImport.swift`                               | The importable categories, the `Result` and its per-category trim                      |
 | `Model/RaycastImportError.swift`                          | The three failures an import reports                                                   |
 | `Service/BackupStaging.swift`                             | One scratch tree, created on init and removed on discard                               |

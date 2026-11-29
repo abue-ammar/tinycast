@@ -332,14 +332,18 @@ and store persistence tests read the saved file directly where the original harn
 
 ## B10 · Settings, backup, sync, updates
 
-- [ ] CloudSyncTests · 257
-- [ ] SettingsBackupTests · 118
+Six suites moved. The focused decision-6 run passed 264 cases across 91 tests. The full run
+passed 16,703 cases with one test skipped, and lint passed. B10 stays next while the two
+harnesses in Open problems await a decision.
+
+- [x] CloudSyncTests · 257
+- [x] SettingsBackupTests · 118
 - [ ] SettingsFileTests · 423
-- [ ] BackupArchiveTests · 410
-- [ ] SettingsHistoryTests · 227
-- [ ] UpdatesTests · 382
+- [x] BackupArchiveTests · 410
+- [x] SettingsHistoryTests · 227
+- [x] UpdatesTests · 382
 - [ ] UpdateCheckTests · 201
-- [ ] SupportTests · 99
+- [x] SupportTests · 99
 
 ## B11 · AI providers
 
@@ -552,4 +556,13 @@ Decisions made during the migration, beyond the brief's. Newest last.
 
 What a session could not settle. The user answers these; a session never guesses past one.
 
-None.
+- B10 · In `SettingsFileTests`, the harness sleeps before flushing a pending save and after saving
+  to see whether the monitor reapplies the file. File writes and changed values can be observed,
+  but the shipped repository exposes neither save scheduling nor completion of an ignored monitor
+  event. Approve a way to await those two milestones while exercising the real monitor. The path
+  cases also need a scratch Application Support root: even with a unique bundle ID,
+  `AppPaths.contentFolder(nil, ...)` creates a directory in the user's Application Support.
+- B10 · In `UpdateCheckTests`, the harness sleeps after stopping during startup and after restarting
+  with a fresh cache. The store gives the caller no way to await the cancelled startup or know that
+  the restarted pump considered the cache without fetching or announcing. Approve a controllable
+  wait for the pump so the test can advance startup and observe the next scheduled interval.

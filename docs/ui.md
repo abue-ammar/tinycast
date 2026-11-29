@@ -861,7 +861,7 @@ system-drawn and a pane reads exactly as macOS System Settings does.
   title and the keywords the title doesn't contain ("caps lock" for Hyper Key).
   Matching reuses `FuzzyMatch` (`Launcher/Model/SearchRelevance.swift`), multi-term like `NoteSearch`:
   every term must hit the title, the breadcrumb or a keyword, a title hit outranks the rest, and a
-  pane outranks its own rows so a bare "clipboard" lands on the pane. `Tests/SettingsHistoryTests.swift`
+  pane outranks its own rows so a bare "clipboard" lands on the pane. `SettingsHistoryTests`
   pins that every pane is covered and that identities are unique; row-level drift is caught in review.
   **Match ranges are deliberately not highlighted**; `FuzzyMatch` returns tier and score only.
 - **`SettingsAnchor` names a section once, so the catalog and the pane cannot disagree.** An entry
