@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: B7 · Window management** (build mode)
+**Next: B8 · Commands, links, quick actions** (build mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -24,8 +24,8 @@ the old harness.
 | B4    | Palette and design system              | build | 9    | done 20ad496a |
 | B5    | Palette input                          | build | 9    | done ad72883a |
 | B6    | Dictation, hotkeys, platform           | build | 9    | done 3addf9bd |
-| B7    | Window management                      | build | 8    | next   |
-| B8    | Commands, links, quick actions         | build | 6    | todo   |
+| B7    | Window management                      | build | 8    | done (this commit) |
+| B8    | Commands, links, quick actions         | build | 6    | next   |
 | B9    | Notes                                  | build | 2    | todo   |
 | B10   | Settings, backup, sync, updates        | build | 8    | todo   |
 | B11   | AI providers                           | build | 4    | todo   |
@@ -279,14 +279,23 @@ Done. Eight suites moved in `d8af697c`; the three seams the user approved follow
 
 ## B7 · Window management
 
-- [ ] SystemActionTests · 79
-- [ ] VolumeTests · 136
-- [ ] WindowCommandTests · 1,443
-- [ ] WindowPresetTests · 118
-- [ ] SpaceGestureTests · 229
-- [ ] WindowLayoutTests · 1,020
-- [ ] WindowRoomTests · 921
-- [ ] WindowFileTests · 181
+Done. The focused and full decision-6 runs and lint passed: 350 tests, 1,196 cases. The two
+`SystemActions/` suites live under `SystemActions/`, the rest under `WindowManagement/`. The fuzz
+sweeps take each display set (or display and gap) with each command (or gap) as arguments, and a
+separate test pins that the sweep still exercises over 1,000 placements. Docs: `launcher.md`,
+`window-management.md`, `window-layouts.md` and `window-rooms.md` name the suites, and `testing.md`
+fixes `WindowCommandTests`' paths and gains rows for `WindowPresetTests` and `SpaceGestureTests`.
+
+- [x] SystemActionTests · 79
+- [x] VolumeTests · 136
+- [x] WindowCommandTests · 1,443 · 116 tests, 570 cases over five files: the core, `+Sizing`,
+      `+Displays`, `+Memory` and `+Fuzz`
+- [x] WindowPresetTests · 118
+- [x] SpaceGestureTests · 229
+- [x] WindowLayoutTests · 1,020 · 71 tests, 231 cases over four files: the core, `+Plan`,
+      `+CustomSizes` and `+Stores`
+- [x] WindowRoomTests · 921 · 90 tests, 178 cases over three files: the core, `+Plan` and `+Stores`
+- [x] WindowFileTests · 181
 
 ## B8 · Commands, links, quick actions
 

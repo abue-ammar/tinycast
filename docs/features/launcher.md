@@ -502,7 +502,7 @@ off (`launcherShowsSuggestions`, carried by a settings backup). `HotKeyManager.r
 
 `SystemActionCatalog` is a Foundation-only inventory of the macOS actions Tinycast exposes. Its
 stable entry IDs, labels, symbols and confirmation policy are covered by
-`Tests/SystemActionTests.swift`; platform side effects live separately in `SystemActionRunner`.
+`SystemActionTests`; platform side effects live separately in `SystemActionRunner`.
 `SystemActionCoordinator.runSystemAction(id:)` remains the one execution funnel (shared by palette activation and a
 global hotkey), hiding the floating palette before any confirmation or value dialog and surfacing
 permission-aware failures. With the palette closed it targets the frontmost app, so Hide Others and
@@ -538,7 +538,7 @@ Volume slider all render through `DialogController` rather than an `NSAlert`
 `arrow.clockwise`, Empty Trash `trash.slash`), so the dialog is recognizably about the row that
 opened it. Output volume and mute actions also show Tinycast's transient volume HUD, since macOS only draws
 its own for real media keys. Volume Up/Down walk a 5% grid (`VolumeLevel.stepped`, covered by
-`Tests/VolumeTests.swift`): each press moves one line from the level's nearest line, so from 37% up
+`VolumeTests`): each press moves one line from the level's nearest line, so from 37% up
 lands on 40% and down on 30%, and repeated presses stay on round numbers. Stepping from the nearest
 line matters for devices that store a level slightly off the one set (45.1% for 45%): stepping from
 the read-back level alone would aim at the same line again and never move.

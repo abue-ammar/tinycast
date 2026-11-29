@@ -57,22 +57,22 @@ applied in one pass) and **[Rooms](window-rooms.md)**, named sets of windows tha
 display you are on while everything else steps back. Both share this feature's switch, its
 Accessibility grant and its gap setting.
 
-The first four compile into `Tests/WindowCommandTests.swift` and `SpaceGesture.swift` compiles into
-`Tests/SpaceGestureTests.swift`, so none of them may gain an AppKit, SwiftUI or `NSScreen`
-dependency, and all must stay pure: `WindowActionMemory` takes `now` as a parameter rather than
+The first four are what `WindowCommandTests` drives and `SpaceGesture.swift` is what
+`SpaceGestureTests` drives, so none of them may gain an AppKit, SwiftUI or `NSScreen` dependency
+(`./Scripts/lint.sh` fails on such an import under `Model/`), and all must stay pure: `WindowActionMemory` takes `now` as a parameter rather than
 reading a clock. CoreGraphics is needed only because `CGRect`'s `Equatable` conformance lives in that
 overlay rather than in Foundation.
 
 Adding a command is four edits in `WindowCommand.swift` (a case in `ID`, plus `name`, `symbol` and
 `group` arms), an arm in `WindowPlacementEngine.placement` or `tileFractions`, and bumping
-`commands.count == 39` and its group count in the harness. A command opening a new family also needs
+`commands.count == 39` and its group count in `WindowCommandTests`. A command opening a new family also needs
 a `Group` case and its `title` arm; `ID.allCases` stays in group order.
 
 ## Coordinate space
 
 **`WindowPlacementEngine` works exclusively in AX space**: global coordinates, top-left origin, +Y pointing
 _down_. `WindowMover.AXGeometry` is the only place that converts to and from Cocoa's bottom-left space.
-The visible consequence is that Top Half has `minY == visibleFrame.minY`, which the harness asserts
+The visible consequence is that Top Half has `minY == visibleFrame.minY`, which `WindowCommandTests` asserts
 specifically to stop a bottom-left convention creeping back in.
 
 The flip is anchored on the **primary** display's height (the display whose Cocoa frame origin is
@@ -174,7 +174,7 @@ A custom size shares the window commands' `AppEntry.Kind`, their launcher sectio
 
 Both reduce to one question (_has the user moved this window themselves since our last action?_), so
 `WindowActionMemory` answers it once. It is generic over the key so it stays Foundation-only: the app
-keys by `AXUIElement` (via `CFEqual`/`CFHash` plus the pid), the harness keys by `Int`.
+keys by `AXUIElement` (via `CFEqual`/`CFHash` plus the pid), the suite keys by `Int`.
 
 `decide` is a pure query returning the cycle step, which is then fed into `WindowPlacementEngine.Input.step`;
 cycle state is never hidden inside the geometry. Its rules, in order:
@@ -432,7 +432,7 @@ and every shortcut stays editable afterwards.
 
 ## Testing
 
-`Tests/WindowCommandTests.swift` (545 assertions) covers the catalog, the AX-space convention lock,
+`WindowCommandTests` covers the catalog, the AX-space convention lock,
 tiling on divisible and non-divisible screens, off-origin and negative-coordinate displays, gap
 arithmetic including degenerate values, sizing, the Make Larger/Smaller round trip, nudges, edge
 moves, display moves and wrapping, both cycling modes including the strip walk, its wrap and a run of
@@ -440,23 +440,22 @@ real presses across displays, restore recovery, every `WindowActionMemory` rule,
 command × gap × screen × cycle × step × degenerate window frame checking for non-finite output,
 negative dimensions, off-screen results, non-determinism and, at step 0, drift on repeat.
 
-`Tests/WindowPresetTests.swift` covers the preset tables (no key used twice, a commanding modifier
+`WindowPresetTests` covers the preset tables (no key used twice, a commanding modifier
 on each) and `WindowShortcutPresetPlan`: a fresh apply, a repeat apply, a replaced user key, a
 displaced command and an unrelated one left alone, plus when `matching` names a preset.
 
-`Tests/SpaceGestureTests.swift` (121 assertions) covers the other pure half: the fixed-point encoding
+`SpaceGestureTests` covers the other pure half: the fixed-point encoding
 and its ±1 floor, both field tables and the sign convention shared between them, the ended-only fling
 on the augmented path, the payload's size, record offsets and every scalar in it, and the big-endian
 framing of the field-4205 record.
 
-Custom sizes are covered in `Tests/WindowLayoutTests.swift`, beside the anchor grid they share: the
+Custom sizes are covered in `WindowLayoutTests`, beside the anchor grid they share: the
 entry id, unit clamping and conversion, exact frames on every fixture display, gap and offset
 arithmetic, the host-display placement, and store CRUD, validation, import sanitising and
 persistence.
 
-Everything runs headless because the layer is pure. `WindowMover` and `SpaceSwitcher` are not compiled
-into either harness and have no automated coverage; the AX and `CGEvent` paths need manual
-verification, particularly:
+Everything runs headless because the layer is pure. `WindowMover` and `SpaceSwitcher` have no
+automated coverage; the AX and `CGEvent` paths need manual verification, particularly:
 
 1. A non-resizable window (System Information) must fail silently, left untouched rather than
    half-moved.
