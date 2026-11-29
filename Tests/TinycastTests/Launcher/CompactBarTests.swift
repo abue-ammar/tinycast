@@ -99,7 +99,7 @@ struct CompactBarTests {
 
     // MARK: settings.json
 
-    /// Holds the value the way `AppSettings` does, bound with the schema's own acceptance rule.
+    /// Holds the value the way `AppSettings` does; `accept` restates the schema's rule for the key.
     @MainActor
     final class Holder {
         var commands = CommandID.defaultCompactBarCommands

@@ -249,7 +249,8 @@ none (escape, filter, shortcut, Tab, ASCII layout) and restates the tap's row.
 - [x] PaletteShortcutTests · 142
 - [x] ASCIILayoutTests · 80
 - [x] PaletteTabTests · 110
-- [x] CompactBarTests · 109 · the settings.json cases bind a holder with the schema's own rule
+- [x] CompactBarTests · 109 · the settings.json cases restate the schema's accept rule on a holder:
+      `AppSettings` reads `UserDefaults.standard`, so the real binding cannot be built in a test
 
 ## B6 · Dictation, hotkeys, platform
 

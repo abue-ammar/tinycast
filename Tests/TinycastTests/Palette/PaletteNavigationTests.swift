@@ -308,6 +308,7 @@ struct PaletteNavigationTests {
         state.clipboardFilter = .link
         state.selection = 1
         state.preserveSelection()
+        #expect(state.restoredSelection == 1)
         state.query = "another"
         #expect(state.restoredSelection == nil)
     }

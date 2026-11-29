@@ -38,8 +38,7 @@ struct PaletteFilterTests {
         #expect(press.action == press.expected)
     }
 
-    /// The regression this guards: a command's dropdown must not open over another screen's filter,
-    /// and must not swallow ⌘P on a command that declared none.
+    /// A command's dropdown never opens over another screen's filter, nor swallows ⌘P without one.
     @Test(arguments: [
         Press(
             testDescription: "a stale accessory cannot replace Quick AI's model selector",

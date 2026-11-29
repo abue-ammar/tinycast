@@ -183,14 +183,23 @@ struct CommandEscapeTapTests {
         #expect(installation.isClosed, "the owner's deinit stops the worker")
     }
 
-    @Test func rapidShowAndHideLeavesNoValidPorts() async {
+    /// The first session is held mid-install, so at least one worker creates a port it must close.
+    @Test func rapidShowAndHideLeavesNoValidPorts() async throws {
+        let gate = Gate()
+        fixture.holdNextInstallation(at: gate)
         let tap = makeTap()
-        for _ in 0..<100 {
+        tap.enable()
+        await gate.waitUntilHeld()
+        tap.disable()
+        for _ in 1..<100 {
             tap.enable()
             tap.disable()
         }
-        await fixture.waitForEveryWorker()
-        #expect(fixture.installations.allSatisfy { $0.isClosed })
+        try gate.release()
+
+        let installations = await fixture.finishedInstallations()
+        #expect(!installations.isEmpty)
+        #expect(installations.allSatisfy { $0.isClosed })
         #expect(fixture.requests.allSatisfy { $0 == .hidKeyDown })
         #expect(!fixture.touchedMainThread, "installation and teardown stay off main")
         await Self.mainActorTurn()
@@ -289,8 +298,12 @@ private final class TapFixture: Sendable {
         await wait { $0.exited.contains(id) }
     }
 
-    func waitForEveryWorker() async {
+    /// Waits for every worker that reached `create`; a worker still on its way is left out.
+    func finishedInstallations() async -> [TapInstallation] {
         await wait { state in state.attempts.allSatisfy { state.exited.contains(ObjectIdentifier($0)) } }
+        return state.withLock { state in
+            state.installations.filter { state.exited.contains(ObjectIdentifier($0.thread)) }
+        }
     }
 
     private func create(

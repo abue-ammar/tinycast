@@ -112,7 +112,8 @@ struct CalcTests {
 - **Waiting.** An `async` test awaits its subject. A callback is awaited with `confirmation`, and a
   state change on an `@Observable` subject with `for await … in Observations { … }` under a
   `.timeLimit`. A bounded wait is for a subject that itself has a deadline; never `sleep` until
-  something is probably done.
+  something is probably done. A fake standing in for a blocking system call may hold its caller's
+  thread on a `Pipe` read the test writes to, as `CommandEscapeTapTests`' `Gate` does; the test awaits.
 - **Traits, not code paths.** An environment gate is `.enabled(if:)` and a hang guard `.timeLimit`.
   A test body never reads `ProcessInfo` to decide whether to run. A failing test is fixed or deleted,
   never hidden behind `.disabled` or `withKnownIssue`.
