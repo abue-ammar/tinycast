@@ -150,7 +150,10 @@ struct SettingsFileTests {
     }
 
     @Test(arguments: [
-        ([SettingsFileIssue.unknownSetting("a.b"), .unwritable], "settings.json: unknown setting “a.b” (+1 more)"),
+        (
+            [SettingsFileIssue.unknownSetting("a.b"), .unwritable],
+            "settings.json: unknown setting “a.b” (+1 more)"
+        ),
         ([], nil)
     ])
     func summaryShowsTheFirstIssueAndCountsTheRest(_ issues: [SettingsFileIssue], _ expected: String?) {
@@ -338,7 +341,8 @@ struct SettingsFileTests {
         let scratch = try ScratchDirectory()
         let folder = AppPaths.contentFolder(nil, named: "Snippets", applicationSupport: scratch.url)
         #expect(
-            AppPaths.contentFolderSetting(for: folder, named: "Snippets", applicationSupport: scratch.url) == nil)
+            AppPaths.contentFolderSetting(for: folder, named: "Snippets", applicationSupport: scratch.url)
+                == nil)
     }
 
     @Test func choosingAFolderUnderHomeStoresATildeRelativePath() throws {
@@ -411,7 +415,9 @@ struct SettingsFileTests {
             self.settings = settings
             let bindings = [
                 SettingsFileBinding(.showInMenuBar, settings, \.shows),
-                SettingsFileBinding(.popToRootTimeout, settings, \.seconds) { (0...90).contains($0) ? $0 : nil },
+                SettingsFileBinding(.popToRootTimeout, settings, \.seconds) {
+                    (0...90).contains($0) ? $0 : nil
+                },
                 SettingsFileBinding(.autoSwitchInputSource, settings, \.inputSource),
                 SettingsFileBinding(.searchScopes, settings, \.scopes)
             ]

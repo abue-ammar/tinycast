@@ -202,7 +202,8 @@ struct UpdateCheckTests {
                 wait: { [waits] delay, tolerance in
                     try Task.checkCancellation()
                     let gate = AsyncStream<Void>.makeStream()
-                    waits.continuation.yield(Wait(delay: delay, tolerance: tolerance, wake: gate.continuation))
+                    waits.continuation.yield(
+                        Wait(delay: delay, tolerance: tolerance, wake: gate.continuation))
                     var events = gate.stream.makeAsyncIterator()
                     _ = await events.next()
                     try Task.checkCancellation()
@@ -211,7 +212,8 @@ struct UpdateCheckTests {
 
         func seedStaleRelease() throws {
             let release = try #require(
-                ReleaseFeed.newest(from: UpdateCheckTests.feed("1.1.0"), channel: .stable, architecture: .current))
+                ReleaseFeed.newest(
+                    from: UpdateCheckTests.feed("1.1.0"), channel: .stable, architecture: .current))
             let cache: [String: Any] = [
                 "lastCheckedAt": Date.distantPast.timeIntervalSinceReferenceDate,
                 "latest": try JSONSerialization.jsonObject(with: JSONEncoder().encode(release))
