@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: B11 · AI providers** (build mode)
+**Next: B12 · AI chat and MCP** (build mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -28,8 +28,8 @@ the old harness.
 | B8    | Commands, links, quick actions         | build | 6    | done 18817983 |
 | B9    | Notes                                  | build | 2    | done 2eb500f7 |
 | B10   | Settings, backup, sync, updates        | build | 8    | done c61798d2 |
-| B11   | AI providers                           | build | 4    | next   |
-| B12   | AI chat and MCP                        | build | 3    | todo   |
+| B11   | AI providers                           | build | 4    | done   |
+| B12   | AI chat and MCP                        | build | 3    | next   |
 | B13   | Raycast import                         | build | 1    | todo   |
 | H     | Helper-only sources                    | plan  | 2    | todo   |
 | S1    | Stand-ins: small                       | plan  | 5    | todo   |
@@ -351,10 +351,18 @@ checks the path filter directly as well as checking for writes outside the desti
 
 ## B11 · AI providers
 
-- [ ] PlanUsageTests · 393
-- [ ] AIResponsesTests · 378
-- [ ] ChatMarkdownTests · 295
-- [ ] SyntaxHighlightTests · 369
+The four suites live under `AI/`. The focused decision-6 run passed 646 cases in 72 tests.
+The full run passed 17,537 cases with one opt-in skip and no runtime warnings. Lint passed
+with no warnings in the migrated suites, and the unsigned Debug build passed without warnings.
+
+Plan usage reads are released by the test and settlement is observed through the monitor's entries.
+The Responses suite covers consumer cancellation reaching the running tool and the cancelled tool
+loop ending before the next invocation. The syntax suite checks every prefix of all nine samples.
+
+- [x] PlanUsageTests · 393 · 58 cases in 31 tests
+- [x] AIResponsesTests · 378 · 30 cases in 17 tests
+- [x] ChatMarkdownTests · 295 · 32 cases in 15 tests
+- [x] SyntaxHighlightTests · 369 · 526 cases in 9 tests
 
 ## B12 · AI chat and MCP
 

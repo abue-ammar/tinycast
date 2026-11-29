@@ -787,7 +787,10 @@ window, and every chat action either surface sends) is the nineteenth feature co
   think tags across content and SSE splits, persistence repair,
   Codex framing, on-device routing, the two MCP launch encodings and the two consent channels, the
   shown-model and switched-off-route rules, and a tool's override from settings to launch),
+  `AIResponsesTests` (endpoint routing, native request parts, stream completion and failures,
+  tool continuation, turn budgets and cancellation),
   `OpenCodeMCPTests` (bridge authentication, scoped catalog, exact permissions, calls and limits),
+  `ChatMarkdownTests` (selectable replies, find highlights, safe links and native equation layout),
   `SyntaxHighlightTests` (every grammar's tokens, language aliases, the size limit, and that every
   prefix of a streaming block scans in order and inside its own bounds),
   `AIChatTests` (`ChatSession`, `MarkdownBlock` with its math delimiters, LaTeX subset and
@@ -937,6 +940,9 @@ is cached on disk. The first read takes about a second.
 and when one that was at least 80% falls below half of where it was, which only a reset does.
 `PlanUsageAlertPolicy` compares one read with the one before it, so a limit already high at launch
 stays quiet, and each refresh earns one notice at most, the most severe.
+
+`PlanUsageTests` covers both providers' replies, reset credits, window thresholds and pace,
+pinning, alerts, display text and the order of overlapping reads.
 
 ### Usage sweep
 
