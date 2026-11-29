@@ -286,6 +286,11 @@ separate test pins that the sweep still exercises over 1,000 placements. Docs: `
 `window-management.md`, `window-layouts.md` and `window-rooms.md` name the suites, and `testing.md`
 fixes `WindowCommandTests`' paths and gains rows for `WindowPresetTests` and `SpaceGestureTests`.
 
+Review fixes: `.swiftlint.yml`'s custom rules open with one comment line, not two, and
+`IconStyleSignal.bump()` says only `IconCache.invalidateStyled()` calls it. The branch review's other
+findings stand by design: Recent reloads before the next query (B1), the Debug-only test host
+(decision 2), `textSearchTask`'s read access (B3), and the test-host check, which F verifies.
+
 - [x] SystemActionTests · 79
 - [x] VolumeTests · 136
 - [x] WindowCommandTests · 1,443 · 116 tests, 570 cases over five files: the core, `+Sizing`,
