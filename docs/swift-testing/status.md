@@ -22,7 +22,7 @@ the old harness.
 | B2    | Calculator, calendar, dictionary       | build | 3    | done c1a0118e |
 | B3    | Clipboard, emoji                       | build | 6    | done 6a15630e |
 | B4    | Palette and design system              | build | 9    | done 20ad496a |
-| B5    | Palette input                          | build | 9    | done   |
+| B5    | Palette input                          | build | 9    | done ad72883a |
 | B6    | Dictation, hotkeys, platform           | build | 9    | next   |
 | B7    | Window management                      | build | 8    | todo   |
 | B8    | Commands, links, quick actions         | build | 6    | todo   |
@@ -234,7 +234,7 @@ read the case count and lists the four suites that had no row.
 
 ## B5 · Palette input
 
-Done. Eight suites moved in `fb36fa60`; `CommandEscapeTapTests` followed once the user approved its
+Done. Eight suites moved in `fb36fa60`; `CommandEscapeTapTests` followed in `ad72883a` once the user approved its
 seam. The focused and full decision-6 runs and lint passed. `CompactBarTests` lives under
 `Launcher/`, beside the `CommandID` and `CompactBarSelection` it guards, and `ASCIILayoutTests` under
 `Platform/`. Docs: `ui.md` names the suite, and `testing.md` gains rows for the five suites that had
