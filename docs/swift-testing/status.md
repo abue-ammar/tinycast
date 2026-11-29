@@ -240,6 +240,11 @@ seam. The focused and full decision-6 runs and lint passed. `CompactBarTests` li
 `Platform/`. Docs: `ui.md` names the suite, and `testing.md` gains rows for the five suites that had
 none (escape, filter, shortcut, Tab, ASCII layout) and restates the tap's row.
 
+Review fixes in `5cf48e49`: the rapid show-and-hide test holds its first install and judges only finished
+workers, the preserved-selection test checks the row was kept before the query clears it, and docs
+say the compact bar's settings.json cases restate the schema's rule. The callback-on-main check stays:
+naming a deadlock needs a blocking wait on main.
+
 - [x] CommandEscapeTapTests · 244 · `CommandEscapeTap.Installer` seam (user-approved); 50 repeated
       runs passed
 - [x] PaletteEscapeTests · 176
