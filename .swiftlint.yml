@@ -53,7 +53,6 @@ line_length:
   ignores_comments: false
 
 # The layering rule and the Swift Testing shape, which no built-in rule covers. Errors, so they block.
-# Regexes run per file with `^` matching at each line start.
 custom_rules:
   model_purity:
     name: Model purity

@@ -32,7 +32,7 @@ final class IconStyleSignal {
 
     var tileTheme: SystemIconTheme { tilesFollowSystem ? systemTheme : .standard }
 
-    /// Re-read with the bitmaps, so a tile changes style on the frame its neighbouring app icons do.
+    /// Only `IconCache.invalidateStyled()` calls this, so a tile restyles on the frame app icons do.
     func bump() {
         generation &+= 1
         let theme = SystemIconTheme(defaults: defaults)
