@@ -462,14 +462,17 @@ the HID client. The app defaults are `HotKeyCenter` and `HIDEventSystem`. The us
 the modifier tap installer so the double-Shift case can keep its binding while using a private Mach
 port. The suites share neither preferences nor keyboard fixtures across tests.
 
-The focused run passed all 102 cases. The final full decision-6 run passed 2,724 tests with one
+The focused run passed all 92 cases. The full decision-6 run passed 2,724 tests with one
 opt-in skip. Lint passed with no warnings in the S2 files, and the unsigned Debug build passed.
 In the regular Tinycast Dev build, a Carbon shortcut opened the palette. The app changed Caps Lock
 from the existing Right Control mapping to F18 on both keyboards, then restored both mappings and
 cleared the recovery journal on quit. Docs updated in `testing.md` and `features/hotkeys.md`.
 
 - [x] HyperKeyTests · 472 · 59 cases in 41 tests, including `HyperKeyTests+Remapper`
-- [x] HotKeyDispatchTests · 268 · 43 cases in 24 tests
+- [x] HotKeyDispatchTests · 268 · 33 cases in 24 tests
+
+The review fix restored consecutive presses through the same Secure Input registration for both
+Shift settings. The lock failure case again uses a path beneath an existing regular file.
 
 ## S3 · Stand-ins: snippets, dictation field
 

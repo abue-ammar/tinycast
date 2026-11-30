@@ -186,9 +186,11 @@ struct HyperKeyTests {
         #expect(!first.acquire())
     }
 
-    @Test func anUnavailableLockFileRefusesOwnership() throws {
+    @Test func aPathThroughARegularFileRefusesLockOwnership() throws {
         let scratch = try ScratchDirectory("hyper-key-lock")
-        let lock = RemapInstanceLock(url: scratch.url.appending(path: "missing/lock"))
+        let existingLockFile = scratch.url.appending(path: "hyper.lock")
+        try Data().write(to: existingLockFile)
+        let lock = RemapInstanceLock(url: existingLockFile.appending(path: "missing/lock"))
         #expect(!lock.acquire())
         #expect(!lock.isHeld)
     }

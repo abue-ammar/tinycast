@@ -20,14 +20,27 @@ struct HotKeyDispatchTests {
         #expect(dictation.releases == 1)
     }
 
-    @Test(arguments: includesShift, ControlSide.allCases)
-    func theEquivalentAnswersOnlyToRightControl(_ includesShift: Bool, _ side: ControlSide) throws {
+    @Test(arguments: includesShift)
+    func theEquivalentAnswersOnlyToRightControl(_ includesShift: Bool) throws {
         let dictation = try HyperDictation(includesShift: includesShift)
         dictation.enterSecureInput()
-        try #require(dictation.center.entries[HyperDictation.equivalentID]).tap(side.flags)
-        let dispatched = side.selectsHyper ? 1 : 0
-        #expect(dictation.presses == dispatched)
-        #expect(dictation.releases == dispatched)
+        let equivalent = try #require(dictation.center.entries[HyperDictation.equivalentID])
+
+        equivalent.tap(ControlSide.left.flags)
+        #expect(dictation.presses == 0)
+        #expect(dictation.releases == 0)
+
+        equivalent.tap(ControlSide.unknown.flags)
+        #expect(dictation.presses == 0)
+        #expect(dictation.releases == 0)
+
+        equivalent.tap(ControlSide.right.flags)
+        #expect(dictation.presses == 1)
+        #expect(dictation.releases == 1)
+
+        equivalent.tap(ControlSide.both.flags)
+        #expect(dictation.presses == 2)
+        #expect(dictation.releases == 2)
     }
 
     @Test(arguments: includesShift)
@@ -38,15 +51,22 @@ struct HotKeyDispatchTests {
         #expect(dictation.center.entries.values.count { $0.shortcut == dictation.control } == 1)
     }
 
-    @Test(arguments: includesShift, [ControlSide.left, .right])
-    func aSharedRegistrationRoutesByControlSide(_ includesShift: Bool, _ side: ControlSide) throws {
+    @Test(arguments: includesShift)
+    func sharedControlCanRouteHyperToDictation(_ includesShift: Bool) throws {
         let dictation = try HyperDictation(includesShift: includesShift)
         dictation.enterSecureInput()
         dictation.manager.setBinding(.combo(dictation.control), for: .togglePalette)
-        try #require(dictation.center.entries[HyperDictation.equivalentID]).tap(side.flags)
-        #expect(dictation.paletteToggles == (side.selectsHyper ? 0 : 1))
-        #expect(dictation.presses == (side.selectsHyper ? 1 : 0))
-        #expect(dictation.releases == (side.selectsHyper ? 1 : 0))
+        let shared = try #require(dictation.center.entries[HyperDictation.equivalentID])
+
+        shared.tap(ControlSide.left.flags)
+        #expect(dictation.paletteToggles == 1)
+        #expect(dictation.presses == 0)
+        #expect(dictation.releases == 0)
+
+        shared.tap(ControlSide.right.flags)
+        #expect(dictation.paletteToggles == 1)
+        #expect(dictation.presses == 1)
+        #expect(dictation.releases == 1)
     }
 
     @Test(arguments: includesShift)
@@ -58,8 +78,13 @@ struct HotKeyDispatchTests {
         #expect(dictation.presses == 1)
         dictation.manager.recordingAction = .togglePalette
         dictation.manager.recordingAction = nil
-        try #require(dictation.center.entries[HyperDictation.equivalentID]).tap(ControlSide.left.flags)
+        let resumed = try #require(dictation.center.entries[HyperDictation.equivalentID])
+        resumed.tap(ControlSide.left.flags)
         #expect(dictation.presses == 1)
+        #expect(dictation.paletteToggles == 1)
+
+        resumed.press(ControlSide.right.flags)
+        #expect(dictation.presses == 2)
         #expect(dictation.paletteToggles == 1)
     }
 
@@ -99,20 +124,24 @@ struct HotKeyDispatchTests {
         #expect(dictation.center.entries[HotKeyAction.togglePalette.defaultsKey] == nil)
     }
 
-    /// Dictation on plain ⌃G and the palette on Hyper+G: the side picks the palette, not dictation.
-    @Test(arguments: includesShift, [ControlSide.left, .right])
-    func swappedBindingsShareTheRegistrationTheOtherWayRound(
-        _ includesShift: Bool, _ side: ControlSide
-    ) throws {
+    @Test(arguments: includesShift)
+    func sharedControlCanRouteHyperToThePalette(_ includesShift: Bool) throws {
         let dictation = try HyperDictation(includesShift: includesShift)
         dictation.manager.setBinding(.combo(dictation.control), for: .dictation)
         dictation.manager.setBinding(.combo(dictation.hyper), for: .togglePalette)
         dictation.enterSecureInput()
         let id = "secureInputEquivalent." + HotKeyAction.togglePalette.defaultsKey
-        try #require(dictation.center.entries[id]).tap(side.flags)
-        #expect(dictation.presses == (side.selectsHyper ? 0 : 1))
-        #expect(dictation.releases == (side.selectsHyper ? 0 : 1))
-        #expect(dictation.paletteToggles == (side.selectsHyper ? 1 : 0))
+        let shared = try #require(dictation.center.entries[id])
+
+        shared.tap(ControlSide.left.flags)
+        #expect(dictation.presses == 1)
+        #expect(dictation.releases == 1)
+        #expect(dictation.paletteToggles == 0)
+
+        shared.tap(ControlSide.right.flags)
+        #expect(dictation.presses == 1)
+        #expect(dictation.releases == 1)
+        #expect(dictation.paletteToggles == 1)
     }
 
     // MARK: Allowance
@@ -358,14 +387,13 @@ struct HotKeyDispatchTests {
 }
 
 /// The side bits Quartz sets beside `maskControl`: `NX_DEVICELCTLKEYMASK` and `NX_DEVICERCTLKEYMASK`.
-enum ControlSide: UInt64, CaseIterable, Sendable {
+private enum ControlSide: UInt64 {
     case unknown = 0
     case left = 0x1
     case right = 0x2000
     case both = 0x2001
 
     var flags: UInt64 { CGEventFlags.maskControl.rawValue | rawValue }
-    var selectsHyper: Bool { self == .right || self == .both }
 }
 
 /// An active manager with hold-to-talk dictation on Hyper+G, counting what it dispatches.
