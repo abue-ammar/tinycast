@@ -273,7 +273,6 @@ struct MCPTests {
                 == .url("https://notes.example/mcp", headerName: "X-Api-Key", headerValue: "k1"))
     }
 
-    /// The transcript row is written from the handle and title, so both kinds keep them.
     @Test func aLocalServerTakesOnlyTheVariablesItDeclared() throws {
         let local = MCPServer(
             name: "Files", slug: "files",
@@ -284,7 +283,19 @@ struct MCPTests {
         #expect(
             server.transport
                 == .command(path: "/bin/node", arguments: ["s.js"], environment: ["API_KEY": "s3cret"]))
-        #expect(server.title == "Files")
+    }
+
+    /// A transcript row is written from the handle and title, so both kinds keep them.
+    @Test(arguments: [
+        MCPTransportKind.http(url: "https://notes.example/mcp", headerName: "X-Api-Key"),
+        .stdio(command: "/bin/node", arguments: [], environmentKeys: [])
+    ])
+    func bothKindsKeepTheHandleAndTitleATranscriptRowShows(_ transport: MCPTransportKind) throws {
+        let server = try #require(
+            MCPServer(name: "Notes", slug: "notes", transport: transport)
+                .toolServer(headerValue: "", environment: [:], bearerToken: nil))
+        #expect(server.handle == "notes")
+        #expect(server.title == "Notes")
     }
 
     @Test func aServerWithNoCommandIsNothingACLICouldStart() {

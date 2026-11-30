@@ -162,7 +162,8 @@ extension AIChatTests {
             return session.id
         }
 
-        func count(_ sql: String) throws -> Int {
+        /// The first column of the query's first row.
+        func scalar(_ sql: String) throws -> Int {
             try withConnection { connection in
                 var statement: OpaquePointer?
                 try #require(sqlite3_prepare_v2(connection, sql, -1, &statement, nil) == SQLITE_OK)

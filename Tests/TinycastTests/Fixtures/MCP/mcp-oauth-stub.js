@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // An OAuth-protected MCP server on an ephemeral loopback port, announced as `ready <port>`.
 const http = require('node:http');
 let base = '';

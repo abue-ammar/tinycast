@@ -111,11 +111,11 @@ extension AIChatTests {
         let scratch = try ChatScratch()
         let chat = try await Self.replyWithASearchBetweenTwoCalls(scratch)
         let expected = ["tools a", "search news", "tools b", "text Done."]
-        #expect(Self.shape(chat.session.messages.last?.segments) == expected, "live, before any text arrived")
+        #expect(Self.shape(chat.session.messages.last?.segments) == expected, "live, before reopening")
         let reloaded = scratch.reopened().session(id: chat.session.id)
         #expect(Self.shape(reloaded?.messages.last?.segments) == expected)
         #expect(
-            try scratch.count("SELECT position FROM message_searches") == 1,
+            try scratch.scalar("SELECT position FROM message_searches") == 1,
             "a search's position is its place among the reply's searches and calls")
     }
 
@@ -180,8 +180,8 @@ extension AIChatTests {
         _ = Self.staleAndFresh(in: scratch)
         let cutoff = try #require(AIRetention.month.cutoff(from: Self.retentionNow))
         _ = scratch.store.prune(before: cutoff)
-        #expect(try scratch.count("SELECT COUNT(*) FROM messages") == 2)
-        #expect(try scratch.count("SELECT COUNT(*) FROM message_images") == 0)
+        #expect(try scratch.scalar("SELECT COUNT(*) FROM messages") == 2)
+        #expect(try scratch.scalar("SELECT COUNT(*) FROM message_images") == 0)
     }
 
     @Test func foreverNamesNoCutoff() {
@@ -244,7 +244,7 @@ extension AIChatTests {
         scratch.store.setPinned(true, id: pinned)
         scratch.store.clearAll()
         #expect(scratch.store.conversations.map(\.id) == [pinned])
-        #expect(try scratch.count("SELECT COUNT(*) FROM conversation_details") == 1)
+        #expect(try scratch.scalar("SELECT COUNT(*) FROM conversation_details") == 1)
     }
 
     // MARK: Titles

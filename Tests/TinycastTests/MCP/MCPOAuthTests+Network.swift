@@ -7,13 +7,18 @@ extension MCPOAuthTests {
     @MainActor
     @Suite(.timeLimit(.minutes(1)))
     struct OAuthServer {
+        /// Held by the suite, so the server outlives every request a test makes.
+        private let stub: OAuthStub
+
+        init() async throws {
+            stub = try await OAuthStub()
+        }
+
         @Test func discoveryCarriesTheScopesThe401Requested() async throws {
-            let stub = try await OAuthStub()
             #expect(try await MCPOAuthService.discover(stub.base + "/mcp").scope == "read")
         }
 
         @Test func dynamicRegistrationRegistersANativeClient() async throws {
-            let stub = try await OAuthStub()
             let discovered = try await MCPOAuthService.discover(stub.base + "/mcp")
             let registration = try await MCPOAuthService.registration(
                 for: discovered, credentials: MCPOAuth.Credentials())
@@ -22,14 +27,12 @@ extension MCPOAuthTests {
         }
 
         @Test func theCodeExchangeCarriesTheResource() async throws {
-            let stub = try await OAuthStub()
             let token = try await MCPOAuthService.token(
                 registration: stub.registration, code: "fixture-code", verifier: "fixture-verifier")
             #expect(token.accessToken == "fixture-access")
         }
 
         @Test func aSuppliedClientIDNeverReachesTheRegistrationEndpoint() async throws {
-            let stub = try await OAuthStub()
             let publicClient = MCPOAuth.Credentials.supplied(clientID: "supplied+client", clientSecret: "")
             let registration = try await MCPOAuthService.registration(
                 for: stub.discovery(advertising: nil), credentials: publicClient)
@@ -39,7 +42,6 @@ extension MCPOAuthTests {
 
         /// No secret, a form-encoded Basic pair, or one body field: never two at once.
         @Test func theTokenEndpointSeesTheSecretTheWayTheRegistrationSays() async throws {
-            let stub = try await OAuthStub()
             let pasted = MCPOAuth.Credentials.supplied(clientID: "supplied+client", clientSecret: "s3cr:t/=")
             let publicClient = MCPOAuth.Credentials.supplied(clientID: "supplied+client", clientSecret: "")
             let registrations = [
@@ -65,7 +67,6 @@ extension MCPOAuthTests {
         }
 
         @Test func concurrentRefreshesShareOneExchangeAndKeepTheRotatedToken() async throws {
-            let stub = try await OAuthStub()
             let server = try stub.signedIn("Fixture", refreshToken: "fixture-refresh")
             let manager = MCPOAuthManager(secrets: stub.secrets)
             async let first = manager.accessToken(for: server)
@@ -77,7 +78,6 @@ extension MCPOAuthTests {
         }
 
         @Test func aSignedInConnectionDiscoversTools() async throws {
-            let stub = try await OAuthStub()
             let server = try stub.signedIn("Fixture", refreshToken: "fixture-refresh")
             let manager = MCPOAuthManager(secrets: stub.secrets)
             let connection = MCPServerConnection(
@@ -89,7 +89,6 @@ extension MCPOAuthTests {
         }
 
         @Test func a401RefreshesAndRetriesTheRequestOnce() async throws {
-            let stub = try await OAuthStub()
             var sends = 0
             let url = stub.base + "/mcp"
             let transport = try MCPHTTPTransport(url: url, headerName: "", headerValue: "") { rejected in
@@ -104,7 +103,6 @@ extension MCPOAuthTests {
         }
 
         @Test func aSecond401RequiresSignIn() async throws {
-            let stub = try await OAuthStub()
             var attempts = 0
             let transport = try MCPHTTPTransport(
                 url: stub.base + "/always-401", headerName: "", headerValue: ""
@@ -121,7 +119,6 @@ extension MCPOAuthTests {
         }
 
         @Test func aSameOriginRedirectIsFollowedWithItsCredentials() async throws {
-            let stub = try await OAuthStub()
             let transport = try MCPHTTPTransport(
                 url: stub.base + "/mcp-moved", headerName: "", headerValue: ""
             ) { _ in
@@ -135,7 +132,6 @@ extension MCPOAuthTests {
 
         /// `localhost` is another origin than `127.0.0.1`, however the two resolve.
         @Test func aCrossOriginRedirectIsRefusedAndItsTargetNeverHearsFromUs() async throws {
-            let stub = try await OAuthStub()
             let transport = try MCPHTTPTransport(
                 url: stub.base + "/mcp-away", headerName: "", headerValue: ""
             ) { _ in
@@ -148,7 +144,6 @@ extension MCPOAuthTests {
         }
 
         @Test func anAuthenticatedOAuthRequestNeverFollowsARedirect() async throws {
-            let stub = try await OAuthStub()
             var redirected = URLRequest(url: try #require(URL(string: stub.base + "/redirect")))
             redirected.setValue("Bearer fixture-access", forHTTPHeaderField: "Authorization")
             let (_, response) = try await MCPOAuthHTTP.send(redirected)
@@ -159,7 +154,6 @@ extension MCPOAuthTests {
         /// A refresh the server could not serve is not a rejected grant, so the session survives.
         @Test(arguments: ["fixture-unavailable", "fixture-dropped"])
         func aTransientRefreshFailureKeepsTheSession(_ refresh: String) async throws {
-            let stub = try await OAuthStub()
             let server = try stub.signedIn(refresh, refreshToken: refresh)
             let manager = MCPOAuthManager(secrets: stub.secrets)
             await #expect(throws: MCPOAuth.Failure.network) { try await manager.accessToken(for: server) }
@@ -173,7 +167,6 @@ extension MCPOAuthTests {
 
         /// A rotating server may already have spent the old refresh token, so the new one is kept.
         @Test func closingTheEditorLetsARefreshInFlightFinishAndKeepItsRotatedToken() async throws {
-            let stub = try await OAuthStub()
             let server = try stub.signedIn("Held", refreshToken: "fixture-held")
             let manager = MCPOAuthManager(secrets: stub.secrets)
             let refresh = Task { try await manager.accessToken(for: server) }
@@ -185,7 +178,6 @@ extension MCPOAuthTests {
         }
 
         @Test func signingOutDiscardsARefreshInFlight() async throws {
-            let stub = try await OAuthStub()
             let server = try stub.signedIn("Held", refreshToken: "fixture-held")
             let manager = MCPOAuthManager(secrets: stub.secrets)
             let refresh = Task { try await manager.accessToken(for: server) }
@@ -203,7 +195,6 @@ extension MCPOAuthTests {
                 ("fixture-unavailable", "five-minutes")
             ] as [(String?, String)])
         func aLentTokenOutlastsTheTurnWhereItCan(_ refresh: String?, _ lent: String) async throws {
-            let stub = try await OAuthStub()
             let server = try stub.signedIn(
                 "Lent", accessToken: "five-minutes", refreshToken: refresh, expiresAt: Date() + 300)
             let manager = MCPOAuthManager(secrets: stub.secrets)
@@ -212,7 +203,6 @@ extension MCPOAuthTests {
         }
 
         @Test func aRetargetedServerCannotBorrowTheToken() async throws {
-            let stub = try await OAuthStub()
             var moved = try stub.signedIn("Fixture", refreshToken: "fixture-refresh")
             moved.transport = .http(url: stub.base + "/other", headerName: "")
             let manager = MCPOAuthManager(secrets: stub.secrets)
@@ -222,7 +212,6 @@ extension MCPOAuthTests {
         }
 
         @Test func testingAnEditedURLLeavesTheSavedServerSignedIn() async throws {
-            let stub = try await OAuthStub()
             let server = try stub.signedIn("Fixture", refreshToken: "fixture-refresh")
             let manager = MCPOAuthManager(secrets: stub.secrets)
             #expect(try await manager.accessToken(for: server) == "fixture-access")
@@ -239,7 +228,6 @@ extension MCPOAuthTests {
         }
 
         @Test func signingOutDeletesBothTokensAndIsPublished() async throws {
-            let stub = try await OAuthStub()
             let server = try stub.signedIn("Fixture", refreshToken: "fixture-refresh")
             let manager = MCPOAuthManager(secrets: stub.secrets)
             #expect(try await manager.accessToken(for: server) == "fixture-access")
@@ -271,11 +259,20 @@ private final class OAuthStub {
         process.standardInput = input
         process.standardOutput = output
         try process.run()
+        do {
+            base = try await Self.base(announcedOn: output)
+        } catch {
+            process.terminate()
+            throw error
+        }
+        secrets = MCPSecretStore(keychain: KeychainSecretStore(scope: "MCPOAuthTests-\(UUID().uuidString)"))
+    }
+
+    private static func base(announcedOn output: Pipe) async throws -> String {
         var lines = output.fileHandleForReading.bytes.lines.makeAsyncIterator()
         let ready = try #require(try await lines.next(), "the stub announces its port")
         let port = try #require(ready.split(separator: " ").last.flatMap { Int($0) })
-        base = "http://127.0.0.1:\(port)"
-        secrets = MCPSecretStore(keychain: KeychainSecretStore(scope: "MCPOAuthTests-\(UUID().uuidString)"))
+        return "http://127.0.0.1:\(port)"
     }
 
     isolated deinit {

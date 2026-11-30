@@ -312,8 +312,8 @@ observation delays.
 
 `MCPOAuthTests` runs `Fixtures/MCP/mcp-oauth-stub.js` with `node`, one stub per test on a loopback
 port the stub picks and announces, so those tests run in parallel. Its `CallbackListener` tests share
-the single-use callback on `127.0.0.1:4962`, which must be free, and run serialized. Each stub owns a
-Keychain scope of its own, removed with the stub.
+the single-use callback on `127.0.0.1:4962`, which must be free, and run serialized, each closing
+its listener before the next. Each stub owns a Keychain scope of its own, removed with the stub.
 
 ### Purity checks
 

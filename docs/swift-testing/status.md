@@ -378,6 +378,11 @@ Docs: `testing.md` gains an `AIChatTests` row and describes the OAuth stub, `mcp
       `Fixtures/MCP/` and takes a port of its own per test, so only the `CallbackListener` tests on
       4962 are `.serialized`; each stub owns a Keychain scope, removed with it
 
+Review fixes: the user approved `MCPOAuthListener.close()`, so each listener test frees the fixed
+port before the next, and 30 repeated runs passed. The OAuth suite owns its stub for the whole test,
+and a stub whose port cannot be read is stopped. The SQL helper is `scalar(_:)`, and `MCPTests`
+checks the handle and title of both server kinds.
+
 ## B13 · Raycast import
 
 Not an extension test: it guards "Import from Raycast" (`.rayconfig`), which stays in the app.
@@ -576,8 +581,9 @@ Decisions made during the migration, beyond the brief's. Newest last.
   task after cancellation and observes the next scheduled wait after restart with a fresh cache.
 - B12: a Node peer serving HTTP listens on port 0 and prints `ready <port>`, one per test; a test
   waiting for the peer to hold a request long-polls an endpoint that answers once it does.
-- B12: the harness probed the fixed callback port with `bind` between listener tests. 25 repeated
-  runs never found it held, so the serialized tests start their listeners without a wait.
+- B12 review: the user approved `MCPOAuthListener.close()`, which cancels and awaits the run that
+  holds the fixed callback port. Each serialized listener test closes its listeners, replacing the
+  harness's `bind` probe between tests.
 - B12: a reply asks its provider for a stream on its own task, so `StalledProvider` also finishes
   a stream requested after `finishAll()`; the harness's bounded settle had hidden that it never did.
 
