@@ -397,7 +397,7 @@ passphrase still derive: about 11 s each at `-Onone`, in parallel, inside the fu
 The old `prefix(11)` check is a row of the sweep. Each rejection now names its error, and an RFC 7914
 vector pins `Scrypt` directly.
 
-- [x] RaycastTests · 393 · 138 cases in 24 tests
+- [x] RaycastTests · 393 · 137 cases in 23 tests
 
 ## H · Helper-only sources
 

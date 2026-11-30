@@ -42,6 +42,7 @@ struct RaycastTests {
     }
 
     @Test func anUnknownContainerSchemaIsCorrupt() throws {
+        #expect(try Zlib.gunzip(Export.gzippedHeader) == Export.header(schemaVersion: 3))
         let file = try Export(gzippedHeader: Zlib.gzip(Export.header(schemaVersion: 4))).file
         #expect(throws: RaycastImportError.corrupt) {
             try RaycastDecoder.decrypt(file, passphrase: Export.passphrase)
@@ -95,20 +96,15 @@ struct RaycastTests {
         }
     }
 
-    @Test func gunzipStopsAtTheDefaultCap() throws {
-        let gzipped = try Zlib.gzip(Data(repeating: 0x5a, count: Self.pastTheDefaultCap))
+    /// Built at test time, never committed: 70 MB, past the 64 MB default cap.
+    @Test func theImportCapInflatesWhatTheDefaultCapRefuses() throws {
+        let length = 70 * 1024 * 1024
+        let gzipped = try Zlib.gzip(Data(repeating: 0x5a, count: length))
         #expect(throws: ZlibError.tooLarge) {
             try Zlib.gunzip(gzipped)
         }
+        #expect(try Zlib.gunzip(gzipped, maxOutput: 512 * 1024 * 1024).count == length)
     }
-
-    @Test func theImportCapInflatesWhatTheDefaultCapRefuses() throws {
-        let gzipped = try Zlib.gzip(Data(repeating: 0x5a, count: Self.pastTheDefaultCap))
-        #expect(try Zlib.gunzip(gzipped, maxOutput: 512 * 1024 * 1024).count == Self.pastTheDefaultCap)
-    }
-
-    /// Built at test time, never committed: 70 MB, past the 64 MB default cap.
-    private static let pastTheDefaultCap = 70 * 1024 * 1024
 }
 
 /// A `RAYCFG3` container sealed in-process, so no real export is committed.
