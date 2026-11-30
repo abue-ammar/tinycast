@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: B13 · Raycast import** (build mode)
+**Next: H · Helper-only sources** (plan mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -30,8 +30,8 @@ the old harness.
 | B10   | Settings, backup, sync, updates        | build | 8    | done c61798d2 |
 | B11   | AI providers                           | build | 4    | done 253c6850 |
 | B12   | AI chat and MCP                        | build | 3    | done 8f4fa35d |
-| B13   | Raycast import                         | build | 1    | next   |
-| H     | Helper-only sources                    | plan  | 2    | todo   |
+| B13   | Raycast import                         | build | 1    | done (this commit) |
+| H     | Helper-only sources                    | plan  | 2    | next   |
 | S1    | Stand-ins: small                       | plan  | 5    | todo   |
 | S2    | Stand-ins: hotkeys                     | plan  | 2    | todo   |
 | S3    | Stand-ins: snippets, dictation field   | plan  | 2    | todo   |
@@ -387,8 +387,17 @@ checks the handle and title of both server kinds.
 
 Not an extension test: it guards "Import from Raycast" (`.rayconfig`), which stays in the app.
 
-- [ ] RaycastTests · 393 · scrypt takes ~47 s at `-Onone`: needs a cheaper derive in the test, or an
-      opt-in gate for the slow case
+One suite over two files under `Backup/`: the core (recognition, container, scrypt, gzip) and
+`+Clipboard`. The focused and full decision-6 runs and lint passed: the full run took 110 s for 2,535
+cases with one opt-in skip. Docs: `raycast-import.md`'s invariants name the suite and its cost.
+
+The fixture carries its scrypt key, derived offline, and its gzipped header as bytes, so the
+truncation sweep is `@Test(arguments: 8..<payloadStart)`. Only the two decrypt slices and the wrong
+passphrase still derive: about 11 s each at `-Onone`, in parallel, inside the full run. No gate.
+The old `prefix(11)` check is a row of the sweep. Each rejection now names its error, and an RFC 7914
+vector pins `Scrypt` directly.
+
+- [x] RaycastTests · 393 · 138 cases in 24 tests
 
 ## H · Helper-only sources
 
@@ -586,6 +595,8 @@ Decisions made during the migration, beyond the brief's. Newest last.
   harness's `bind` probe between tests.
 - B12: a reply asks its provider for a stream on its own task, so `StalledProvider` also finishes
   a stream requested after `finishAll()`; the harness's bounded settle had hidden that it never did.
+- B13: a fixture that needs a slow derive carries its output, derived offline; only the subject's
+  own derives run, ungated, since they finish in parallel well inside the full run.
 
 ## Open problems
 
