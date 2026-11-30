@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: S2 · Stand-ins: hotkeys** (plan mode)
+**Next: S3 · Stand-ins: snippets, dictation field** (plan mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -33,8 +33,8 @@ the old harness.
 | B13   | Raycast import                         | build | 1    | done 342e9fec |
 | H     | Helper-only sources                    | plan  | 2    | done 64e55f1e |
 | S1    | Stand-ins: small                       | plan  | 5    | done afb7fd6a |
-| S2    | Stand-ins: hotkeys                     | plan  | 2    | next   |
-| S3    | Stand-ins: snippets, dictation field   | plan  | 2    | todo   |
+| S2    | Stand-ins: hotkeys                     | plan  | 2    | done (this commit) |
+| S3    | Stand-ins: snippets, dictation field   | plan  | 2    | next   |
 | S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | todo   |
 | S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | todo   |
 | S6    | Stand-ins: app installation            | plan  | 1    | todo   |
@@ -457,8 +457,19 @@ one line of why.
 
 ## S2 · Stand-ins: hotkeys
 
-- [ ] HyperKeyTests · 472 · 1, plus `HyperKeyFixtures.swift` (52)
-- [ ] HotKeyDispatchTests · 268 · 10, plus `HotKeyDispatchFixtures.swift` (63)
+Done. `HotKeyRegistering` carries the Carbon registrations, and `KeyboardMappingSystem` carries
+the HID client. The app defaults are `HotKeyCenter` and `HIDEventSystem`. The user approved injecting
+the modifier tap installer so the double-Shift case can keep its binding while using a private Mach
+port. The suites share neither preferences nor keyboard fixtures across tests.
+
+The focused run passed all 102 cases. The final full decision-6 run passed 2,724 tests with one
+opt-in skip. Lint passed with no warnings in the S2 files, and the unsigned Debug build passed.
+In the regular Tinycast Dev build, a Carbon shortcut opened the palette. The app changed Caps Lock
+from the existing Right Control mapping to F18 on both keyboards, then restored both mappings and
+cleared the recovery journal on quit. Docs updated in `testing.md` and `features/hotkeys.md`.
+
+- [x] HyperKeyTests · 472 · 59 cases in 41 tests, including `HyperKeyTests+Remapper`
+- [x] HotKeyDispatchTests · 268 · 43 cases in 24 tests
 
 ## S3 · Stand-ins: snippets, dictation field
 
@@ -641,6 +652,8 @@ Decisions made during the migration, beyond the brief's. Newest last.
 - S1: a CLI peer records what it was launched with to a file named in its launch environment, and
   the test checks the report; the stub itself asserts nothing.
 - S1: `ScratchDirectory(_:in:)` roots scratch under another parent when the path is the subject.
+- S2: the user approved injecting the modifier tap installer. The double-Shift binding uses a
+  private Mach port while the real monitor updates the binding.
 
 ## Open problems
 
