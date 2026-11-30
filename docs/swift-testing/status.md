@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: S1 · Stand-ins: small** (plan mode)
+**Next: S2 · Stand-ins: hotkeys** (plan mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -32,8 +32,8 @@ the old harness.
 | B12   | AI chat and MCP                        | build | 3    | done 8f4fa35d |
 | B13   | Raycast import                         | build | 1    | done 342e9fec |
 | H     | Helper-only sources                    | plan  | 2    | done 64e55f1e |
-| S1    | Stand-ins: small                       | plan  | 5    | next   |
-| S2    | Stand-ins: hotkeys                     | plan  | 2    | todo   |
+| S1    | Stand-ins: small                       | plan  | 5    | done   |
+| S2    | Stand-ins: hotkeys                     | plan  | 2    | next   |
 | S3    | Stand-ins: snippets, dictation field   | plan  | 2    | todo   |
 | S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | todo   |
 | S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | todo   |
@@ -432,11 +432,23 @@ change before anything is written: the smallest seam that works, injected at `in
 behaviour as its default, never on a hot path (search, ranking, calculation, drawing). The batch then
 exercises the changed feature by hand in the Debug app and says so in its commit.
 
-- [ ] PaletteMenuClickTests · 267 · 3
-- [ ] MicrophoneMuteTests · 192 · 1
-- [ ] OpenCodeMCPTests · 242 · 1
-- [ ] LauncherSettingsFileTests · 265 · 3
-- [ ] PasteboardTests · 402 · 3
+Done. Two seams, both user-approved: `SystemActionRunner.AudioProperties` carries the toggle's four
+CoreAudio calls (default `.system`), and `LauncherSettingsFile` takes `installedEntries` in place of
+`AppIndex`, which `AppCore` passes as `appIndex.apps`. The other stand-ins only made a harness
+compile: the real `PaletteState`, `InstalledAIManager` (never reached on the OpenCode route),
+`HotKeyManager` (registers nothing until `activate()`) and clipboard types serve the suites. The
+focused run (83 tests), 20 repeated runs of the palette, microphone and OpenCode suites, the full
+decision-6 run (2,661 passed, one opt-in skip) and lint passed. By hand in the Debug app: microphone
+mute toggled both ways with the right HUD, and a `settings.json` app record's alias applied and
+cleared. Docs: `testing.md`'s rows, `ai.md`, `clipboard.md`.
+
+- [x] PaletteMenuClickTests · 267 · 20 tests, 21 cases; each press sequence starts from a fresh panel
+- [x] MicrophoneMuteTests · 192 · 14 cases in 4 tests over a `FakeMicrophone` per test
+- [x] OpenCodeMCPTests · 242 · 17 tests; the inline Python CLI is `Fixtures/AI/opencode-stub.js`,
+      which reports what it saw for the test to check; the over-cap call now must fail
+- [x] LauncherSettingsFileTests · 265 · 17 tests over the real stores and a `ScratchDefaults`
+- [x] PasteboardTests · 402 · 42 cases in 25 tests; the `/private/tmp` durability case runs in a
+      `ScratchDirectory(in:)` there, beside a `temporaryDirectory` row
 
 ## S2 · Stand-ins: hotkeys
 
@@ -619,6 +631,11 @@ Decisions made during the migration, beyond the brief's. Newest last.
   app linking its frameworks; the helper's `@main` file stays out.
 - H: the user approved `ClipboardTextIndexer(wait:)`, its three waits injected with `Task.sleep` as
   the default; a test holds a wait, reads its duration and resumes it.
+- S1: the user approved `SystemActionRunner.AudioProperties` (the four CoreAudio calls, raw addresses
+  kept so a suite checks which property is touched) and `LauncherSettingsFile(installedEntries:)`.
+- S1: a CLI peer records what it was launched with to a file named in its launch environment, and
+  the test checks the report; the stub itself asserts nothing.
+- S1: `ScratchDirectory(_:in:)` roots scratch under another parent when the path is the subject.
 
 ## Open problems
 

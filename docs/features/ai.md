@@ -789,7 +789,8 @@ window, and every chat action either surface sends) is the nineteenth feature co
   shown-model and switched-off-route rules, and a tool's override from settings to launch),
   `AIResponsesTests` (endpoint routing, native request parts, stream completion and failures,
   tool continuation, turn budgets and cancellation),
-  `OpenCodeMCPTests` (bridge authentication, scoped catalog, exact permissions, calls and limits),
+  `OpenCodeMCPTests` (bridge authentication, scoped catalog, exact permissions, calls and limits, and
+  an installed turn against the `opencode-stub.js` peer),
   `ChatMarkdownTests` (selectable replies, find highlights, safe links and native equation layout),
   `SyntaxHighlightTests` (every grammar's tokens, language aliases, the size limit, and that every
   prefix of a streaming block scans in order and inside its own bounds),

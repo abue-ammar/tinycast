@@ -122,7 +122,7 @@ final class ClipboardManager {
         return roots + [containers + bundleID + "/"]
     }
 
-    /// Both parameters are injected environment facts, so a harness can drive its own scratch.
+    /// Both parameters are injected environment facts, so a suite can drive its own scratch.
     nonisolated static func fileURLs(
         on pasteboard: NSPasteboard, volatileRoots roots: [String] = volatileRoots
     ) -> [String]? {

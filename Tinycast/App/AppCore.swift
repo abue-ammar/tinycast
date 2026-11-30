@@ -1045,7 +1045,8 @@ final class AppCore {
     private func makeSettingsBindings() -> SettingsBindingSet {
         let shortcuts = HotKeySettingsFile(hotKeys: hotKeys)
         let launcher = LauncherSettingsFile(
-            appIndex: appIndex, aliases: aliases, visibility: visibility, shortcuts: shortcuts)
+            installedEntries: { [appIndex] in appIndex.apps }, aliases: aliases, visibility: visibility,
+            shortcuts: shortcuts)
         let bindings = SettingsFileSchema.bindings(
             settings: settings, ai: aiSettings, quickActions: quickActionSettings,
             shortcuts: shortcuts, launcher: launcher,

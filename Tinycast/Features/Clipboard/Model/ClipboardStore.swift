@@ -296,7 +296,7 @@ final class ClipboardStore {
     @ObservationIgnored private var staleImagesStmt: OpaquePointer?
     @ObservationIgnored private var deleteStaleStmt: OpaquePointer?
 
-    /// `directory` defaults to the per-channel store; the harness passes a throwaway one.
+    /// `directory` defaults to the per-channel store; a suite passes a throwaway one.
     init(directory: URL? = nil, opensDatabase: Bool = true) {
         let base = directory ?? Self.defaultDirectory
         imagesDir = base.appendingPathComponent("images", isDirectory: true)
