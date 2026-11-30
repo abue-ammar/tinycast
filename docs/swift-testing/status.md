@@ -30,7 +30,7 @@ the old harness.
 | B10   | Settings, backup, sync, updates        | build | 8    | done c61798d2 |
 | B11   | AI providers                           | build | 4    | done 253c6850 |
 | B12   | AI chat and MCP                        | build | 3    | done 8f4fa35d |
-| B13   | Raycast import                         | build | 1    | done (this commit) |
+| B13   | Raycast import                         | build | 1    | done 342e9fec |
 | H     | Helper-only sources                    | plan  | 2    | next   |
 | S1    | Stand-ins: small                       | plan  | 5    | todo   |
 | S2    | Stand-ins: hotkeys                     | plan  | 2    | todo   |
