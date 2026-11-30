@@ -420,7 +420,7 @@ Docs: `testing.md` says how a helper-only source reaches the target.
       and lifetime) and `+Indexer` (scheduling and retries)
 - [x] DictationInferenceTests · 146 · 37 cases in 16 tests
 
-Review fixes: the clearing test keeps a pinned clip through `clearAll()`, so the stale generation
+Review fixes in `6f76b081`: the clearing test keeps a pinned clip through `clearAll()`, so the stale generation
 alone rejects late text, and a stale OCR query is caught publishing to a filter-only search;
 removing the query's guard fails it. The indexer scenario retries at once and refuses a busy Mac
 behind waits that return at once, which would spin the main actor.
