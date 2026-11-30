@@ -47,7 +47,7 @@ bare `NSApplication`, so no hotkey, menu-bar item, monitor or preference load ru
 
 Swift Testing runs tests in parallel, within a suite and across suites. That is safe because each test
 roots its scratch state somewhere of its own (see [Isolation](#isolation)). `.serialized` is for a suite
-whose tests share something none of them can own alone, such as `MCPOAuthTests`' fixed ports, and
+whose tests share something none of them can own alone, such as the fixed callback port of `MCPOAuthTests`' listener tests, and
 carries a one-line comment naming it.
 
 Suites test the **shipped sources**, never a copy. The pure layer's boundary is held by
@@ -295,6 +295,7 @@ If a change touches anything in the right column, the suite on the left is manda
 | `OpenCodeMCPTests`          | OpenCode's per-turn MCP bridge and installed CLI launch, authentication, scoped catalog, consent dispatch, serial calls, result budgets and cancellation                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `AppleIntelligenceTests`    | On-device status, snapshot deltas, transcript assembly and error mapping; real generation is opt-in                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `SyntaxHighlightTests`      | `AI/Model/SyntaxGrammar.swift`, `SyntaxHighlighter.swift`, `SyntaxStructuredLexers.swift`: every grammar's tokens, language aliases, the size limit and streaming prefixes                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `AIChatTests`               | `ChatSession` requests and budgets, attachments, `ChatHistoryStore` saves, repair, retention, renames and pins, Markdown blocks and math, choices, citations, find, the tool loop and the chat surfaces                                                                                                                                                                                                                                                                                                                                                                                      |
 | `ChatMarkdownTests`         | Selectable Markdown rendering, find highlights, link filtering and display and inline math                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `MCPTests`                  | `MCP/Model/` and `MCPSettingsStore`: JSON-RPC framing, handles, tool names, output flattening, trust, `@server` addressing, the shape a vendor CLI is handed, and which servers Tinycast leaves to that CLI                                                                                                                                                                                                                                                                                                                                                                                  |
 | `MCPStdioTests`             | `MCP/Service/` against a stub server: handshake, listing, calling, and every way one can go away                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -309,9 +310,10 @@ an exit mode finishes.
 Completion checks use bounded state waits; exclusion windows and intentional timeout cases keep their
 observation delays.
 
-`MCPOAuthTests` starts `Tests/ai-fixtures/mcp-oauth-stub.js` on `127.0.0.1:4963` and tests the
-single-use callback on `127.0.0.1:4962`. Both ports must be free; the suite never chooses another
-port. Its Keychain scope is unique to each run and removed on completion.
+`MCPOAuthTests` runs `Fixtures/MCP/mcp-oauth-stub.js` with `node`, one stub per test on a loopback
+port the stub picks and announces, so those tests run in parallel. Its `CallbackListener` tests share
+the single-use callback on `127.0.0.1:4962`, which must be free, and run serialized. Each stub owns a
+Keychain scope of its own, removed with the stub.
 
 ### Purity checks
 

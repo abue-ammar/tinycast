@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: B12 · AI chat and MCP** (build mode)
+**Next: B13 · Raycast import** (build mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -29,8 +29,8 @@ the old harness.
 | B9    | Notes                                  | build | 2    | done 2eb500f7 |
 | B10   | Settings, backup, sync, updates        | build | 8    | done c61798d2 |
 | B11   | AI providers                           | build | 4    | done 253c6850 |
-| B12   | AI chat and MCP                        | build | 3    | next   |
-| B13   | Raycast import                         | build | 1    | todo   |
+| B12   | AI chat and MCP                        | build | 3    | done (this commit) |
+| B13   | Raycast import                         | build | 1    | next   |
 | H     | Helper-only sources                    | plan  | 2    | todo   |
 | S1    | Stand-ins: small                       | plan  | 5    | todo   |
 | S2    | Stand-ins: hotkeys                     | plan  | 2    | todo   |
@@ -366,10 +366,17 @@ loop ending before the next invocation. The syntax suite checks every prefix of 
 
 ## B12 · AI chat and MCP
 
-- [ ] AIChatTests · 1,945
-- [ ] MCPTests · 326
-- [ ] MCPOAuthTests · 632 · fixtures; fixed ports 4962/4963: `.serialized`; saves to the login
-      Keychain through `KeychainSecretStore`: give the test its own store
+`AIChatTests` lives under `AI/`, the MCP suites under `MCP/`. The focused decision-6 run passed 351
+cases in 218 tests, and 20 repeated runs of the chat and MCP suites and 25 of `MCPOAuthTests` passed.
+The full run passed 17,828 cases with one opt-in skip; lint passed with no warnings in these suites.
+Docs: `testing.md` gains an `AIChatTests` row and describes the OAuth stub, `mcp.md` names the suites.
+
+- [x] AIChatTests · 1,945 · 218 cases in 129 tests over six files: the core, `+Attachments`,
+      `+History`, `+Markdown`, `+ToolLoop` and `+Surfaces`
+- [x] MCPTests · 326 · 46 cases in 30 tests
+- [x] MCPOAuthTests · 632 · 87 cases in 59 tests over three files; the stub moved to
+      `Fixtures/MCP/` and takes a port of its own per test, so only the `CallbackListener` tests on
+      4962 are `.serialized`; each stub owns a Keychain scope, removed with it
 
 ## B13 · Raycast import
 
@@ -567,6 +574,12 @@ Decisions made during the migration, beyond the brief's. Newest last.
   handles a real monitor event. The content-folder tests pass a scratch Application Support root.
 - B10: the user approved a controllable wait for the update pump. The suite awaits the existing
   task after cancellation and observes the next scheduled wait after restart with a fresh cache.
+- B12: a Node peer serving HTTP listens on port 0 and prints `ready <port>`, one per test; a test
+  waiting for the peer to hold a request long-polls an endpoint that answers once it does.
+- B12: the harness probed the fixed callback port with `bind` between listener tests. 25 repeated
+  runs never found it held, so the serialized tests start their listeners without a wait.
+- B12: a reply asks its provider for a stream on its own task, so `StalledProvider` also finishes
+  a stream requested after `finishAll()`; the harness's bounded settle had hidden that it never did.
 
 ## Open problems
 

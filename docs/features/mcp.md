@@ -139,7 +139,7 @@ not read MCP settings. `AIChatCoordinator.send` is the one place the two meet.
   the server out, because it is never passed.
 - **Tinycast exposes nothing back.** A server request (sampling, elicitation, roots) is declined
   with a JSON-RPC error. The client advertises no capabilities in `initialize`.
-- **`Model/` stays Foundation-only.** `MCPTests` compiles the shipped models and pins the framing,
+- **`Model/` stays Foundation-only.** `MCPTests` pins the shipped models' framing,
   handles, tool names, output flattening, trust and addressing; `MCPStdioTests` drives a real
   subprocess. `MCPOAuthTests` pins OAuth parsing, PKCE, endpoint binding, callback lifetime,
   dynamic and supplied client registration, refresh coalescing, redirects and bounded 401 recovery.
@@ -224,7 +224,7 @@ The two tool events are deliberately separate. `.toolCallRequested` is what a tr
 carries only the wire name; the loop consumes it and never forwards it. `.toolCall` is what the loop
 emits in its place, already carrying what a transcript row has to show.
 
-`AIRequestBody` builds each provider's JSON. It is pure and harness-pinned because the shapes are
+`AIRequestBody` builds each provider's JSON. It is pure and pinned by `AIProviderTests` because the shapes are
 unforgiving: OpenAI-compatible routes take `{type: "function", function: {…}}` and results as their own
 `role: "tool"` turns, while Anthropic takes `input_schema` with no wrapper, a `tool_use` content
 block whose `input` is the arguments parsed back into an object, and results as `tool_result` blocks

@@ -1,9 +1,13 @@
+#!/usr/bin/env node
+// An OAuth-protected MCP server on an ephemeral loopback port, announced as `ready <port>`.
 const http = require('node:http');
-const base = 'http://127.0.0.1:4963';
+let base = '';
+let port = 0;
 let refreshes = 0;
 let calls = 0;
 let redirects = 0;
 let held = [];
+let heldWaiters = [];
 let registrations = 0;
 const supplied = 'supplied+client';
 const clientAuth = [];
@@ -46,7 +50,10 @@ const server = http.createServer(async (req, res) => {
     if (fields.get('grant_type') === 'refresh_token') {
       if (fields.get('refresh_token') === 'fixture-unavailable') return send(503, {});
       if (fields.get('refresh_token') === 'fixture-dropped') return req.socket.destroy();
-      if (fields.get('refresh_token') === 'fixture-held') return held.push(() => send(200, issued));
+      if (fields.get('refresh_token') === 'fixture-held') {
+        held.push(() => send(200, issued));
+        return heldWaiters.splice(0).forEach(reply => reply());
+      }
       refreshes++;
       if (fields.get('refresh_token') !== 'fixture-refresh') return send(400, {error: 'invalid_grant'});
     } else if (fields.get('code') !== 'fixture-code' || !fields.get('code_verifier')) return send(400, {});
@@ -61,10 +68,14 @@ const server = http.createServer(async (req, res) => {
     return res.end();
   }
   if (req.url === '/mcp-away') {
-    res.writeHead(307, { Location: 'http://localhost:4963/unexpected' });
+    res.writeHead(307, { Location: `http://localhost:${port}/unexpected` });
     return res.end();
   }
   if (req.url === '/unexpected') { redirects++; return send(200, {}); }
+  if (req.url === '/held') {
+    if (held.length > 0) return send(200, {});
+    return heldWaiters.push(() => send(200, {}));
+  }
   if (req.url === '/release') { held.splice(0).forEach(reply => reply()); return send(200, {}); }
   if (req.url === '/counts') return send(200, { refreshes, calls, redirects, held: held.length, registrations });
   if (req.url === '/client-auth') return send(200, clientAuth);
@@ -86,4 +97,11 @@ const server = http.createServer(async (req, res) => {
   send(404, {});
 });
 server.on('error', error => { console.error(error.code); process.exit(1); });
-server.listen(4963, '127.0.0.1', () => console.log('ready'));
+server.listen(0, '127.0.0.1', () => {
+  port = server.address().port;
+  base = `http://127.0.0.1:${port}`;
+  console.log(`ready ${port}`);
+});
+// The test holds stdin open; it closes when the test lets go, or when the host dies.
+process.stdin.on('end', () => process.exit(0));
+process.stdin.resume();
