@@ -105,15 +105,25 @@ extension ClipboardTextTests {
     }
 
     @Test func clearingDiscardsLateExtractionAndSearch() async throws {
-        let (store, invoice) = try recognizedHistory()
+        let (store, _) = try recognizedHistory()
+        store.addFiles(["/tmp/pinned.pdf"], sourceBundleID: nil)
+        let pinned = try #require(store.items.first)
+        store.togglePinned(pinned)
         _ = store.search("Receipt", filter: .all)
         let pending = try #require(store.textSearchTask)
         let generation = store.extractionGeneration
 
         store.clearAll()
-        #expect(!store.setExtractedText("late", for: invoice, generation: generation))
-        await pending.value
-        #expect(store.search("Receipt", filter: .all).isEmpty)
+        try #require(store.items.contains { $0.id == pinned.id })
+        #expect(!store.setExtractedText("late", for: pinned, generation: generation))
+        // A filter that starts no OCR query leaves a cache the stale query would publish to.
+        _ = store.search("Receipt", filter: .text)
+        await confirmation(expectedCount: 0) { published in
+            store.onSearchResultsChanged = { _, _, _ in published() }
+            await pending.value
+            store.onSearchResultsChanged = nil
+        }
+        #expect(store.setExtractedText("late", for: pinned, generation: store.extractionGeneration))
     }
 
     /// A history whose only clip is a PDF named "invoice", with text search off.

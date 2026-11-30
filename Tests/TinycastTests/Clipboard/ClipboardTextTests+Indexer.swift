@@ -85,7 +85,7 @@ extension ClipboardTextTests {
 
     @Test(.timeLimit(.minutes(1)))
     func persistentFailuresStopAfterThreeAttempts() async throws {
-        let scenario = try IndexerScenario(in: scratch, retryDelay: 0) { _ in throw ExtractionFailure() }
+        let scenario = try IndexerScenario(in: scratch) { _ in throw ExtractionFailure() }
         _ = try scenario.capture("/tmp/failure.pdf")
         scenario.indexer.start()
         await scenario.indexer.waitUntilStopped()
@@ -98,7 +98,7 @@ extension ClipboardTextTests {
 
     @Test(.timeLimit(.minutes(1)))
     func reenablingRetriesAnExhaustedItemAndSuccessClearsItsRetryState() async throws {
-        let scenario = try IndexerScenario(in: scratch, retryDelay: 0) { call in
+        let scenario = try IndexerScenario(in: scratch) { call in
             guard call > 3 else { throw ExtractionFailure() }
             return "RECOVERED 4826"
         }
@@ -181,8 +181,7 @@ extension ClipboardTextTests {
 
 private struct ExtractionFailure: Error {}
 
-/// A store with text search on, wired to an indexer as `AppCore` wires them, with every wait and
-/// extraction in the test's hands.
+/// Text search on, wired as `AppCore` wires it; a failed item is due again at once.
 @MainActor
 private final class IndexerScenario {
     let store: ClipboardStore
@@ -192,16 +191,17 @@ private final class IndexerScenario {
     let indexer: ClipboardTextIndexer
 
     init(
-        in scratch: ScratchDirectory, retryDelay: TimeInterval = 30, holdingWaits: Bool = false,
+        in scratch: ScratchDirectory, holdingWaits: Bool = false,
         idle: Bool = true, answer: @escaping @Sendable (Int) async throws -> String
     ) throws {
+        try #require(holdingWaits || idle, "a busy check behind waits that return at once spins main")
         let store = ClipboardStore(directory: scratch.url.appending(path: "indexer"))
         try #require(store.setTextSearchEnabled(true))
         let extractor = ScriptedExtractor(answer: answer)
         let waits = Waits(holding: holdingWaits)
         let flag = Flag(idle)
         let indexer = ClipboardTextIndexer(
-            store: store, retryDelay: retryDelay, canRun: { flag.value },
+            store: store, retryDelay: 0, canRun: { flag.value },
             extract: { try await extractor.extract($0) }, wait: { try await waits.wait($0) })
         store.onItemsChanged = { [weak indexer] in indexer?.schedule() }
         self.store = store
@@ -292,7 +292,7 @@ private final class ScriptedExtractor: Sendable {
         return try #require(await starts.next())
     }
 
-    /// Suspends until the extraction is cancelled, as the helper's process is when the indexer stops.
+    /// Suspends until cancelled, as the helper's process is when the indexer stops.
     static func holdUntilCancelled() async throws {
         let (held, keeper) = AsyncStream.makeStream(of: Void.self)
         for await _ in held {}
