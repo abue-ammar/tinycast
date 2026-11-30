@@ -31,7 +31,7 @@ the old harness.
 | B11   | AI providers                           | build | 4    | done 253c6850 |
 | B12   | AI chat and MCP                        | build | 3    | done 8f4fa35d |
 | B13   | Raycast import                         | build | 1    | done 342e9fec |
-| H     | Helper-only sources                    | plan  | 2    | done   |
+| H     | Helper-only sources                    | plan  | 2    | done 64e55f1e |
 | S1    | Stand-ins: small                       | plan  | 5    | next   |
 | S2    | Stand-ins: hotkeys                     | plan  | 2    | todo   |
 | S3    | Stand-ins: snippets, dictation field   | plan  | 2    | todo   |
