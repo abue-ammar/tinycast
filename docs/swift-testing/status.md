@@ -450,9 +450,10 @@ cleared. Docs: `testing.md`'s rows, `ai.md`, `clipboard.md`.
 - [x] PasteboardTests · 402 · 42 cases in 25 tests; the `/private/tmp` durability case runs in a
       `ScratchDirectory(in:)` there, beside a `temporaryDirectory` row
 
-Review fixes: each microphone toggle row pins its read-back device and one default-input lookup, so
-the two single-row tests that repeated a fixture are gone; `testing.md` describes the pasteboard
-durability cases as they are; the stub and `installedEntries` comments are one line of why.
+Review fixes in `62b1085a`: each microphone toggle row pins its read-back device and one
+default-input lookup, so the two single-row tests that repeated a fixture are gone; `testing.md`
+describes the pasteboard durability cases as they are; the stub and `installedEntries` comments are
+one line of why.
 
 ## S2 · Stand-ins: hotkeys
 
