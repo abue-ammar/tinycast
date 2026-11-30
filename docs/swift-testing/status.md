@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: H · Helper-only sources** (plan mode)
+**Next: S1 · Stand-ins: small** (plan mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -31,8 +31,8 @@ the old harness.
 | B11   | AI providers                           | build | 4    | done 253c6850 |
 | B12   | AI chat and MCP                        | build | 3    | done 8f4fa35d |
 | B13   | Raycast import                         | build | 1    | done 342e9fec |
-| H     | Helper-only sources                    | plan  | 2    | next   |
-| S1    | Stand-ins: small                       | plan  | 5    | todo   |
+| H     | Helper-only sources                    | plan  | 2    | done   |
+| S1    | Stand-ins: small                       | plan  | 5    | next   |
 | S2    | Stand-ins: hotkeys                     | plan  | 2    | todo   |
 | S3    | Stand-ins: snippets, dictation field   | plan  | 2    | todo   |
 | S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | todo   |
@@ -409,8 +409,16 @@ The app target excludes these sources, so `@testable import Tinycast` cannot rea
 test target compiles them (for example a second, unhosted target that builds the helper sources
 itself), record it under Decisions, then convert.
 
-- [ ] ClipboardTextTests · 380 · `ClipboardTextExtractor`, `ClipboardTextHelper`
-- [ ] DictationInferenceTests · 146 · `Dictation/Helper`
+Done. The four helper-only files the suites need are listed by path in `TinycastTests`' sources, so
+one target stays (decision 2) and the app still never links Vision, PDFKit or Core ML. The user
+approved a `wait` seam on `ClipboardTextIndexer` (default `Task.sleep`), so the indexer tests step
+through its delay, idle and retry waits instead of sleeping; the test-only `delay:` parameter is gone.
+The focused, the 20-times-repeated `ClipboardTextTests` and the full decision-6 runs and lint passed.
+Docs: `testing.md` says how a helper-only source reaches the target.
+
+- [x] ClipboardTextTests · 380 · 28 tests over three files: the core (extraction), `+Store` (search
+      and lifetime) and `+Indexer` (scheduling and retries)
+- [x] DictationInferenceTests · 146 · 37 cases in 16 tests
 
 ## S1 · Stand-ins: small
 
@@ -601,6 +609,11 @@ Decisions made during the migration, beyond the brief's. Newest last.
   a stream requested after `finishAll()`; the harness's bounded settle had hidden that it never did.
 - B13: a fixture that needs a slow derive carries its output, derived offline; only the subject's
   own derives run, ungated, since they finish in parallel well inside the full run.
+
+- H: a helper-only source is compiled into `TinycastTests` by path, so a suite reaches it without the
+  app linking its frameworks; the helper's `@main` file stays out.
+- H: the user approved `ClipboardTextIndexer(wait:)`, its three waits injected with `Task.sleep` as
+  the default; a test holds a wait, reads its duration and resumes it.
 
 ## Open problems
 

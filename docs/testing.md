@@ -42,6 +42,8 @@ The Test action runs the host in English so assertions on localized text use the
 on every Mac. The Run action uses the system language.
 
 The target is hosted by `Tinycast Dev.app` and reaches the app's code with `@testable import Tinycast`.
+A source only a helper compiles, such as `ClipboardTextExtractor`, is listed by path in the target's
+`project.yml` sources, so a suite reaches it while the app never links Vision, PDFKit or Core ML.
 A host launched for tests does not start the app: `TinycastLaunch` sees the test session and runs a
 bare `NSApplication`, so no hotkey, menu-bar item, monitor or preference load runs underneath a suite.
 

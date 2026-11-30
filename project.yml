@@ -131,6 +131,11 @@ targets:
       - path: Tests/TinycastTests/Fixtures
         type: folder
         buildPhase: resources
+      # Helper-only: the app never links Vision, PDFKit or Core ML.
+      - Tinycast/Features/Clipboard/Service/ClipboardTextExtractor.swift
+      - Tinycast/Features/Dictation/Helper/DictationTensor.swift
+      - Tinycast/Features/Dictation/Helper/DictationTokenizer.swift
+      - Tinycast/Features/Dictation/Helper/DictationMel.swift
     dependencies:
       - target: Tinycast
     configFiles:
