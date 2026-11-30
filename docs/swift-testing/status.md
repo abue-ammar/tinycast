@@ -443,12 +443,16 @@ mute toggled both ways with the right HUD, and a `settings.json` app record's al
 cleared. Docs: `testing.md`'s rows, `ai.md`, `clipboard.md`.
 
 - [x] PaletteMenuClickTests · 267 · 20 tests, 21 cases; each press sequence starts from a fresh panel
-- [x] MicrophoneMuteTests · 192 · 14 cases in 4 tests over a `FakeMicrophone` per test
+- [x] MicrophoneMuteTests · 192 · 12 cases in 2 tests over a `FakeMicrophone` per test
 - [x] OpenCodeMCPTests · 242 · 17 tests; the inline Python CLI is `Fixtures/AI/opencode-stub.js`,
       which reports what it saw for the test to check; the over-cap call now must fail
 - [x] LauncherSettingsFileTests · 265 · 17 tests over the real stores and a `ScratchDefaults`
 - [x] PasteboardTests · 402 · 42 cases in 25 tests; the `/private/tmp` durability case runs in a
       `ScratchDirectory(in:)` there, beside a `temporaryDirectory` row
+
+Review fixes: each microphone toggle row pins its read-back device and one default-input lookup, so
+the two single-row tests that repeated a fixture are gone; `testing.md` describes the pasteboard
+durability cases as they are; the stub and `installedEntries` comments are one line of why.
 
 ## S2 · Stand-ins: hotkeys
 

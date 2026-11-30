@@ -54,7 +54,7 @@ final class LauncherSettingsFile {
     /// Waiting records outlive a relaunch, so a re-render never drops another Mac's apps.
     private static let waitingKey = "launcherWaitingRecords"
 
-    /// The entries Settings lists, read at each scan; `AppIndex.apps` in the app.
+    /// Read at every scan, so a waiting record applies once its app turns up.
     private let installedEntries: @MainActor () -> [AppEntry]
     private let aliases: AliasStore
     private let visibility: VisibilityStore

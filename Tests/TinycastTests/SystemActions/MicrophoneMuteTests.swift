@@ -6,10 +6,12 @@ import Testing
 @testable import Tinycast
 
 struct MicrophoneMuteTests {
+    /// `device` is where the mute is read and written: the input that was default when it began.
     struct Toggle: Sendable, CustomTestStringConvertible {
         let name: String
         let microphone: FakeMicrophone.State
         let muted: Bool
+        var device: AudioDeviceID = 78
         var testDescription: String { name }
     }
 
@@ -18,34 +20,24 @@ struct MicrophoneMuteTests {
         Toggle(name: "a muted input unmutes", microphone: .init(muted: 1), muted: false),
         Toggle(name: "a slow device confirms late", microphone: .init(delayedReads: 2), muted: true),
         Toggle(
-            name: "a default input switch mid-toggle", microphone: .init(nextDefaultDevice: 99), muted: true),
-        Toggle(name: "the new input unmutes", microphone: .init(device: 99, muted: 1), muted: false)
+            name: "a default input switch mid-toggle reads back from the written device",
+            microphone: .init(nextDefaultDevice: 99), muted: true),
+        Toggle(
+            name: "the next toggle follows the new input", microphone: .init(device: 99, muted: 1),
+            muted: false,
+            device: 99)
     ])
-    func aToggleReportsTheConfirmedState(_ toggle: Toggle) async throws {
+    func aToggleConfirmsOnTheDefaultInput(_ toggle: Toggle) async throws {
         let microphone = FakeMicrophone(toggle.microphone)
         let muted = try await SystemActionRunner.toggleMicrophoneMute(audio: microphone.properties)
         let state = microphone.state
         #expect(muted == toggle.muted)
         #expect(state.muted == (toggle.muted ? 1 : 0))
         #expect(state.writes == [toggle.muted ? 1 : 0])
-        #expect(!state.touchedAnotherProperty)
-    }
-
-    @Test func oneToggleResolvesTheDefaultInputOnceAndReadsBackFromIt() async throws {
-        let microphone = FakeMicrophone(.init(nextDefaultDevice: 99))
-        _ = try await SystemActionRunner.toggleMicrophoneMute(audio: microphone.properties)
-        let state = microphone.state
         #expect(state.defaultLookups == 1)
         #expect(!state.controlDevices.isEmpty)
-        #expect(state.controlDevices.allSatisfy { $0 == 78 })
-    }
-
-    @Test func theNextToggleFollowsTheNewInput() async throws {
-        let microphone = FakeMicrophone(.init(device: 99, muted: 1))
-        _ = try await SystemActionRunner.toggleMicrophoneMute(audio: microphone.properties)
-        let state = microphone.state
-        #expect(!state.controlDevices.isEmpty)
-        #expect(state.controlDevices.allSatisfy { $0 == 99 })
+        #expect(state.controlDevices.allSatisfy { $0 == toggle.device })
+        #expect(!state.touchedAnotherProperty)
     }
 
     struct Failure: Sendable, CustomTestStringConvertible {

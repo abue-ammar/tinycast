@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Stands in for `opencode run`. Records its arguments, permission rules and prompt to
-// $TC_OPENCODE_STUB_REPORT; when its configuration names an MCP server, it lists that server's
-// tools, calls the first with {text: "through CLI"} and records both. Then it answers one line.
+// Stands in for `opencode run`; records what it saw to $TC_OPENCODE_STUB_REPORT for the test.
 const fs = require('fs');
 const http = require('http');
 

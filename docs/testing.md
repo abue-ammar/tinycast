@@ -186,8 +186,9 @@ pasteboard, where a running Tinycast would record test data as a genuine copy. `
 also uses a private pasteboard. `ClipboardManager.fileURLs(on:volatileRoots:)` and
 `Paster.write(_:store:to:)` each take the thing they act on as a parameter: a seam that exists so the
 test never has to reach for the shared board. Its scratch tree lives under `temporaryDirectory`, which
-is itself a volatile root, so the cases about _reading_ files inject an empty root list and the one case
-about durability is the one that runs against the shipped roots. File URL boards also cover the capture
+is itself a volatile root, so the cases about _reading_ files inject an empty root list and the
+durability cases run against the shipped roots, with a staged file in `/private/tmp` (a
+`ScratchDirectory(_:in:)`) and one in `temporaryDirectory`. File URL boards also cover the capture
 cap, exact ordering, rejected prefixes, duplicates and symlinks using private fixtures. The reader cases
 add the limit boundaries and the predicate call counts.
 

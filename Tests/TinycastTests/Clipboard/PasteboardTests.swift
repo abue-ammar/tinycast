@@ -259,7 +259,7 @@ struct PasteboardTests {
     @Test func anImageEntryWritesBackAsItsDataAndItsFileButNoText() throws {
         let image = try scratch.file("shot.png", contents: "png")
         let store = ClipboardStore(directory: scratch.url.appending(path: "store"))
-        _ = store.importEntries([ClipboardItem(imagePath: image.path, sourceBundleID: nil)])
+        store.importEntries([ClipboardItem(imagePath: image.path, sourceBundleID: nil)])
         let board = boards.make()
         #expect(Paster.write(try #require(store.items.first), store: store, to: board))
         #expect(board.data(forType: .png) == Data("png".utf8))
