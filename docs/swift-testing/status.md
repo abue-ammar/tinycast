@@ -33,7 +33,7 @@ the old harness.
 | B13   | Raycast import                         | build | 1    | done 342e9fec |
 | H     | Helper-only sources                    | plan  | 2    | done 64e55f1e |
 | S1    | Stand-ins: small                       | plan  | 5    | done afb7fd6a |
-| S2    | Stand-ins: hotkeys                     | plan  | 2    | done (this commit) |
+| S2    | Stand-ins: hotkeys                     | plan  | 2    | done 06956558 |
 | S3    | Stand-ins: snippets, dictation field   | plan  | 2    | next   |
 | S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | todo   |
 | S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | todo   |
