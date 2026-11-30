@@ -399,6 +399,10 @@ vector pins `Scrypt` directly.
 
 - [x] RaycastTests · 393 · 137 cases in 23 tests
 
+Review fixes in `2ccd2055`: the unknown-schema test first checks that the literal header is
+`header(schemaVersion: 3)` gzipped, the two cap checks share one 70 MB fixture, and the decoder's
+invariant states its own reason. The clipboard tests stay in `Backup/`: decision 5 keeps one suite.
+
 ## H · Helper-only sources
 
 The app target excludes these sources, so `@testable import Tinycast` cannot reach them. Decide how a
