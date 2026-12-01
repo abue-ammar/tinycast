@@ -37,7 +37,7 @@ the old harness.
 | S3    | Stand-ins: snippets, dictation field   | plan  | 2    | done bf5b0321 |
 | S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | done 2cf7c752 |
 | S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | done 9f429d20 |
-| S6    | Stand-ins: app installation            | plan  | 1    | done   |
+| S6    | Stand-ins: app installation            | plan  | 1    | done 18b698c2 |
 | F     | Final: clean-up and sign-off           | build | –    | next   |
 
 Modes are explained in the brief: _plan_ means the session proposes and you approve before it
