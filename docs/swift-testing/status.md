@@ -36,7 +36,7 @@ the old harness.
 | S2    | Stand-ins: hotkeys                     | plan  | 2    | done 06956558 |
 | S3    | Stand-ins: snippets, dictation field   | plan  | 2    | done bf5b0321 |
 | S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | done 2cf7c752 |
-| S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | done   |
+| S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | done 9f429d20 |
 | S6    | Stand-ins: app installation            | plan  | 1    | next   |
 | F     | Final: clean-up and sign-off           | build | –    | todo   |
 
