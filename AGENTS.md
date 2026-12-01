@@ -6,10 +6,6 @@ and an emoji picker. It also **runs Raycast extensions** natively, in JavaScript
 SwiftUI + AppKit, running as an accessory with no Dock icon (`LSUIElement`). Zero third-party
 dependencies.
 
-> **Migration in progress.** The tests are moving to Swift Testing. Before any work, read
-> [docs/swift-testing/README.md](docs/swift-testing/README.md) and its `status.md`. (Temporary: the
-> migration's last commit deletes this note.)
-
 ## Posture: modern-first, always
 
 **Tinycast supports macOS 26 and later, with macOS 27 strongly preferred.** Swift 6+ with complete
