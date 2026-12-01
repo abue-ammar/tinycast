@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: S6 · Stand-ins: app installation** (plan mode)
+**Next: F · Final: clean-up and sign-off** (build mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -37,8 +37,8 @@ the old harness.
 | S3    | Stand-ins: snippets, dictation field   | plan  | 2    | done bf5b0321 |
 | S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | done 2cf7c752 |
 | S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | done 9f429d20 |
-| S6    | Stand-ins: app installation            | plan  | 1    | next   |
-| F     | Final: clean-up and sign-off           | build | –    | todo   |
+| S6    | Stand-ins: app installation            | plan  | 1    | done   |
+| F     | Final: clean-up and sign-off           | build | –    | next   |
 
 Modes are explained in the brief: _plan_ means the session proposes and you approve before it
 builds.
@@ -528,8 +528,15 @@ Lint and the unsigned Debug build passed with no warnings in the changed files.
 
 ## S6 · Stand-ins: app installation
 
-- [ ] AppInstallationTests · 420 · 23; its `testLaunch` checks were removed in R2;
-      `--localized-index` relaunches its own executable per language: solve it as P2 does
+`AppInstallationTests` uses the shipped index and stores with scratch app bundles and preferences.
+The language cases use `.lproj` tables in place of the old self-relaunch and include a hosted case
+where Foundation resolves the interface name while the index displays a different system name.
+
+The focused run passed 26 cases in 16 tests. The full decision-6 run passed 2,898 tests with one
+opt-in Apple Intelligence skip and no runtime warnings. Lint passed with no warnings in the changed
+files, and the unsigned Debug build passed without warnings.
+
+- [x] AppInstallationTests · 420 · 26 cases in 16 tests
 
 ## F · Final
 
@@ -705,6 +712,9 @@ Decisions made during the migration, beyond the brief's. Newest last.
 - S5: the user approved an awaitable uninstall operation with injected confirmation, quit, Trash,
   and refusal notice. Quicklinks injects palette and platform effects while keeping the real
   `PaletteState` and store. The two opening entry points return a task when asynchronous work starts.
+- S6: the user approved injecting `AppIndex`'s system-language reader, which defaults to
+  `SystemLanguages.preferred` on each refresh. The suite selects an interface `.lproj` explicitly
+  and indexes the scratch bundle with a separate system language.
 
 ## Open problems
 

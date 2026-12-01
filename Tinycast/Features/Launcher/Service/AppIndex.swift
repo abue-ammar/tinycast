@@ -410,13 +410,18 @@ final class AppIndex {
     private var refreshPending = false
     private let ranking: LauncherRankingStore
     private let aliases: AliasStore
+    private let systemLanguages: () -> [String]
     private var settings: AppSettings?
     /// Fires after every scan, even unchanged: LaunchServices can trail a deletion by seconds.
     @ObservationIgnored var onScan: (() -> Void)?
 
-    init(ranking: LauncherRankingStore, aliases: AliasStore) {
+    init(
+        ranking: LauncherRankingStore, aliases: AliasStore,
+        systemLanguages: @escaping () -> [String] = { SystemLanguages.preferred }
+    ) {
         self.ranking = ranking
         self.aliases = aliases
+        self.systemLanguages = systemLanguages
     }
 
     private var commandEntries: [AppEntry] {
@@ -591,7 +596,7 @@ final class AppIndex {
             refreshPending = false
             let scopes = settings?.searchScopes ?? SearchScopes.defaults
             let reusingPanes = paneCache
-            let languages = BundleLocalization.indexedLanguages(SystemLanguages.preferred)
+            let languages = BundleLocalization.indexedLanguages(systemLanguages())
             let reusing = BundleNameCache(reusing: nameCache, languages: languages)
             let (found, cache, panes) = await Task.detached(priority: .utility) {
                 AppIndex.scan(
