@@ -517,8 +517,14 @@ The focused run passed 33 cases in 24 tests. The full decision-6 run passed 2,88
 opt-in skip and no runtime warnings. Lint passed with no warnings in the changed files, and the
 unsigned Debug build passed without warnings.
 
+Review fixes restore coverage of the uninstall success message, the typed Settings deletion action,
+and a draft whose disabled quicklink is deleted during editing. Cancelling an open task stops new
+work and propagates cancellation to a pending launch or retry. The focused run passed 36 cases in
+26 tests. The full decision-6 run passed 2,882 tests with one opt-in skip and no runtime warnings.
+Lint and the unsigned Debug build passed with no warnings in the changed files.
+
 - [x] UninstallCoordinatorTests · 189 · 4 confirmation and quit combinations
-- [x] QuicklinkCoordinatorTests · 668 · 29 cases in 23 tests
+- [x] QuicklinkCoordinatorTests · 668 · 32 cases in 25 tests
 
 ## S6 · Stand-ins: app installation
 

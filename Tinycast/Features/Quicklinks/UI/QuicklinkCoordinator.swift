@@ -19,7 +19,7 @@ final class QuicklinkCoordinator {
             QuicklinkLauncher.open
         var copyText: @MainActor (String) -> Bool = { Paster.copyPlainText($0) }
         var reveal: @MainActor (URL) -> Void = AppLauncher.showInFinder
-        let forwardDeletion: @MainActor (UUID) -> Bool
+        let sendToMainApp: @MainActor (SettingsAction) -> Bool
         let confirm: @MainActor (String, String, String, String, DialogTone, DialogAction.Role) async -> Bool
         let showMessage: @MainActor (String, DialogTone) -> Void
         let showNotice: @MainActor (String, String, String, DialogTone) async -> Void
@@ -111,7 +111,7 @@ final class QuicklinkCoordinator {
         }
         return Task {
             guard let copied = await copyingSelection(into: attempt, from: app) else { return }
-            await open(copied.filling(argument))?.value
+            await finishOpening(open(copied.filling(argument)))
         }
     }
 
@@ -206,19 +206,22 @@ final class QuicklinkCoordinator {
         }
         return Task {
             guard let copied = await copyingSelection(into: attempt, from: app) else { return }
-            await open(copied)?.value
+            await finishOpening(open(copied))
         }
     }
 
     private func copyingSelection(
         into attempt: OpenAttempt, from app: NSRunningApplication
     ) async -> OpenAttempt? {
+        guard !Task.isCancelled else { return nil }
         // The palette holds key, so the ⌘C would land in its own search field.
         if effects.isPaletteVisible() { effects.hidePalette(false) }
         var attempt = attempt
         attempt.context.selection = await effects.copySelection(app) ?? ""
         attempt.copySource = nil
-        guard let quicklink = openableQuicklink(id: attempt.quicklink.id) else { return nil }
+        guard !Task.isCancelled, let quicklink = openableQuicklink(id: attempt.quicklink.id) else {
+            return nil
+        }
         attempt.quicklink = quicklink
         return attempt
     }
@@ -253,9 +256,11 @@ final class QuicklinkCoordinator {
         }
         let openWith = forcingDefaultApp ? nil : quicklink.openWithBundleID
         return Task {
+            guard !Task.isCancelled else { return }
             do throws(QuicklinkLauncher.Failure) {
                 try await effects.launch(link, openWith, settings.quicklinkOpensNewWindow)
             } catch {
+                guard !Task.isCancelled else { return }
                 await presentQuicklinkFailure(quicklink, link: link, failure: error)
             }
         }
@@ -277,9 +282,18 @@ final class QuicklinkCoordinator {
             await effects.reportFailure(
                 String(localized: "Couldn’t Open \(quicklink.name)"),
                 String(localized: "\(name) isn’t installed any more."), symbol,
-                String(localized: "Open with Default"))
+                String(localized: "Open with Default")), !Task.isCancelled
         else { return }
-        await performQuicklinkOpen(quicklink, link: link, forcingDefaultApp: true)?.value
+        await finishOpening(performQuicklinkOpen(quicklink, link: link, forcingDefaultApp: true))
+    }
+
+    private func finishOpening(_ task: Task<Void, Never>?) async {
+        guard let task else { return }
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     private func applicationName(forBundleID bundleID: String) -> String? {
@@ -309,7 +323,7 @@ final class QuicklinkCoordinator {
                     .danger, .destructive)
             else { return }
         }
-        if !effects.forwardDeletion(id) {
+        if !effects.sendToMainApp(.deleteQuicklink(id)) {
             await removeQuicklink(id: id)
         }
     }

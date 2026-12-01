@@ -127,9 +127,9 @@ final class AppCore {
             copySelection: { [unowned self] in await self.textInjector.copySelection(from: $0) },
             handlesDeepLink: { [unowned self] in self.deepLinkCoordinator.handles($0) },
             openDeepLink: { [unowned self] in self.deepLinkCoordinator.open($0, source: $1) },
-            forwardDeletion: { [unowned self] id in
+            sendToMainApp: { [unowned self] action in
                 guard let mainApp = self.mainApp else { return false }
-                mainApp.send(.deleteQuicklink(id))
+                mainApp.send(action)
                 return true
             },
             confirm: { [unowned self] title, message, symbol, confirmTitle, tone, role in
@@ -169,7 +169,8 @@ final class AppCore {
             moveToTrash: UninstallRunner.moveToTrash,
             showNotice: { [unowned self] title, message in
                 await self.showNotice(title: title, message: message, symbol: "trash", tone: .danger)
-            }),
+            },
+            showMessage: { [unowned self] in self.showMessage($0) }),
         core: self)
     @ObservationIgnored private(set) lazy var extensionCoordinator = ExtensionCoordinator(
         extensions: extensions, palette: palette, paletteCoordinator: paletteCoordinator,

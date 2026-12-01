@@ -303,6 +303,6 @@ xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platf
     -only-testing:TinycastTests/QuicklinkTests -only-testing:TinycastTests/QuicklinkCoordinatorTests
 ```
 
-`QuicklinkCoordinatorTests` uses a scratch library and isolated preferences. It awaits opening and
-selection fallback, and checks argument prompts, editing, deletion, literal copy, and Finder requests
-with effects supplied by the test. Copy success is checked on a private pasteboard.
+`QuicklinkCoordinatorTests` uses a scratch library and isolated preferences. It checks opening,
+selection fallback, cancellation, argument prompts, editing, the Settings deletion action, literal
+copy, and Finder requests with effects supplied by the test. Copy success is checked on a private pasteboard.

@@ -42,7 +42,7 @@ Same split as `WindowManagement`: a pure half that decides, an impure half that 
 | `Service/UninstallSession.swift`                     | `@MainActor` lifecycle behind the screen                                                                                     |
 | `UI/UninstallScreen.swift`, `UI/UninstallView.swift` | The palette screen, list, row and actions menu                                                                               |
 | `UI/UninstallCoordinator.swift`                      | Palette actions and post-uninstall cleanup                                                                                  |
-| `UI/UninstallOperation.swift`                        | Confirms the selected items, waits for the selected installation to quit, and hands the items to the Trash runner            |
+| `UI/UninstallOperation.swift`                        | Confirms the selected items, waits for the installation to quit, runs the Trash move, and presents the result               |
 
 `UninstallTests` covers the first five, so they stay Foundation-only and take every environment
 fact as a parameter. The scanner hands the rules **child names**, never
@@ -262,8 +262,8 @@ xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platf
     -only-testing:TinycastTests/UninstallTests -only-testing:TinycastTests/UninstallCoordinatorTests
 ```
 
-`UninstallCoordinatorTests` records confirmation, quit, and Trash requests and checks the busy state
-after each result. `UninstallTests` checks the pure rules using in-memory fixtures. The streamed-size
+`UninstallCoordinatorTests` records confirmation, quit, and Trash requests and checks the result
+feedback and busy state. `UninstallTests` checks the pure rules using in-memory fixtures. The streamed-size
 tests verify that a landed size preserves the plan's order, neighbouring rows' pending states and
 the checked set. Beyond the per-rule
 checks, a cross-identity sweep runs once per app: for a set of realistic apps × every root × every

@@ -41,9 +41,10 @@ struct QuicklinkCoordinatorTests {
         #expect(try scenario.headerAccessory() == nil)
         await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
 
-        #expect(scenario.interactions.launched == [
-            Launch(destination: "https://example.com/?q=selected%20text", bundleID: Self.browser)
-        ])
+        #expect(
+            scenario.interactions.launched == [
+                Launch(destination: "https://example.com/?q=selected%20text", bundleID: Self.browser)
+            ])
         #expect(scenario.interactions.shownModes.isEmpty)
         #expect(scenario.interactions.copyWhileVisible.isEmpty)
     }
@@ -59,12 +60,19 @@ struct QuicklinkCoordinatorTests {
         await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
 
         let targets = scenario.interactions.capturedTargets
-        #expect(targets.map { $0?.externalApp?.processIdentifier } == [NSRunningApplication.current.processIdentifier, nil])
-        #expect(targets.map { $0?.ownEditor.map(ObjectIdentifier.init) } == [nil, ObjectIdentifier(previousEditor)])
-        #expect(scenario.interactions.launched == [
-            Launch(destination: "https://example.com/?q=selected%20text", bundleID: Self.browser),
-            Launch(destination: "https://example.com/?q=selected%20text", bundleID: Self.browser)
-        ])
+        #expect(
+            targets.map { $0?.externalApp?.processIdentifier } == [
+                NSRunningApplication.current.processIdentifier, nil
+            ])
+        #expect(
+            targets.map { $0?.ownEditor.map(ObjectIdentifier.init) } == [
+                nil, ObjectIdentifier(previousEditor)
+            ])
+        #expect(
+            scenario.interactions.launched == [
+                Launch(destination: "https://example.com/?q=selected%20text", bundleID: Self.browser),
+                Launch(destination: "https://example.com/?q=selected%20text", bundleID: Self.browser)
+            ])
     }
 
     @Test func copyFallbackHidesThePaletteBeforeReadingSelection() async throws {
@@ -74,11 +82,36 @@ struct QuicklinkCoordinatorTests {
 
         await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
 
-        #expect(scenario.interactions.launched == [
-            Launch(destination: "https://example.com/?q=Swift%20%26%20macOS", bundleID: Self.browser)
-        ])
+        #expect(
+            scenario.interactions.launched == [
+                Launch(destination: "https://example.com/?q=Swift%20%26%20macOS", bundleID: Self.browser)
+            ])
         #expect(scenario.interactions.copyWhileVisible == [false])
         #expect(!scenario.palette.isVisible)
+    }
+
+    @Test func cancellingAnOpenBeforeLaunchKeepsTheDestinationClosed() async throws {
+        let scenario = try Scenario(template: "https://example.com/")
+        let opening = try #require(scenario.coordinator.openQuicklink(id: scenario.quicklink.id))
+
+        opening.cancel()
+        await opening.value
+
+        #expect(scenario.interactions.launched.isEmpty)
+    }
+
+    @Test func cancellationDuringSelectionCopyStopsTheOpen() async throws {
+        let scenario = try Scenario()
+        scenario.interactions.copiedSelection = "Swift"
+        let opening = try #require(scenario.coordinator.openQuicklink(id: scenario.quicklink.id))
+        scenario.interactions.onCopySelection = { opening.cancel() }
+        defer { scenario.interactions.onCopySelection = nil }
+
+        await opening.value
+
+        #expect(scenario.interactions.copyWhileVisible == [false])
+        #expect(scenario.interactions.launched.isEmpty)
+        #expect(scenario.interactions.messages.isEmpty)
     }
 
     @Test func requiredArgumentsArePromptedForBeforeSelectionIsRequired() async throws {
@@ -91,17 +124,20 @@ struct QuicklinkCoordinatorTests {
         #expect(scenario.interactions.messages.isEmpty)
         #expect(scenario.interactions.copyWhileVisible.isEmpty)
 
-        await scenario.coordinator.openQuicklink(id: scenario.quicklink.id, values: ["Site": "swift.org"])?.value
+        await scenario.coordinator.openQuicklink(id: scenario.quicklink.id, values: ["Site": "swift.org"])?
+            .value
 
         #expect(scenario.interactions.launched.isEmpty)
         #expect(scenario.interactions.messages == ["Couldn’t get the selected text"])
 
         scenario.interactions.selection = "Swift"
-        await scenario.coordinator.openQuicklink(id: scenario.quicklink.id, values: ["Site": "swift.org"])?.value
+        await scenario.coordinator.openQuicklink(id: scenario.quicklink.id, values: ["Site": "swift.org"])?
+            .value
 
-        #expect(scenario.interactions.launched == [
-            Launch(destination: "https://example.com/?q=Swift&site=swift.org", bundleID: Self.browser)
-        ])
+        #expect(
+            scenario.interactions.launched == [
+                Launch(destination: "https://example.com/?q=Swift&site=swift.org", bundleID: Self.browser)
+            ])
     }
 
     @Test func defaultBrowserOverrideSurvivesTheArgumentPrompt() async throws {
@@ -110,11 +146,13 @@ struct QuicklinkCoordinatorTests {
 
         await scenario.coordinator.openQuicklink(id: scenario.quicklink.id, forcingDefaultApp: true)?.value
         #expect(scenario.interactions.shownModes == [.quicklinks])
-        await scenario.coordinator.openQuicklink(id: scenario.quicklink.id, values: ["Site": "swift.org"])?.value
+        await scenario.coordinator.openQuicklink(id: scenario.quicklink.id, values: ["Site": "swift.org"])?
+            .value
 
-        #expect(scenario.interactions.launched == [
-            Launch(destination: "https://example.com/?q=Swift&site=swift.org", bundleID: nil)
-        ])
+        #expect(
+            scenario.interactions.launched == [
+                Launch(destination: "https://example.com/?q=Swift&site=swift.org", bundleID: nil)
+            ])
     }
 
     @Test func passingSelectedTextAsAnArgumentRequiresAnEnabledShortcutAndNonblankSelection() async throws {
@@ -143,14 +181,18 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func shortcutFillsOnlyTheFirstArgumentFromSelection() async throws {
-        let scenario = try Scenario(template: #"https://example.com/?a={argument name="A"}&b={argument name="B"}"#)
+        let scenario = try Scenario(
+            template: #"https://example.com/?a={argument name="A"}&b={argument name="B"}"#)
         scenario.settings.quicklinkPassesSelectedText = true
         scenario.interactions.selection = "Swift"
 
         await scenario.coordinator.openQuicklinkFromHotKey(id: scenario.quicklink.id)?.value
 
         let accessory = try #require(try scenario.headerAccessory())
-        #expect(scenario.palette.commandArguments == [PaletteState.argumentKey(scenario.quicklink.entryID, "A"): "Swift"])
+        #expect(
+            scenario.palette.commandArguments == [
+                PaletteState.argumentKey(scenario.quicklink.entryID, "A"): "Swift"
+            ])
         #expect(accessory.firstIncompleteField == "B")
     }
 
@@ -172,9 +214,10 @@ struct QuicklinkCoordinatorTests {
 
         await scenario.coordinator.openQuicklinkFromHotKey(id: scenario.quicklink.id)?.value
 
-        #expect(scenario.interactions.launched == [
-            Launch(destination: "https://example.com/?q=Swift", bundleID: Self.browser)
-        ])
+        #expect(
+            scenario.interactions.launched == [
+                Launch(destination: "https://example.com/?q=Swift", bundleID: Self.browser)
+            ])
         #expect(scenario.interactions.copyWhileVisible == [false])
     }
 
@@ -226,9 +269,10 @@ struct QuicklinkCoordinatorTests {
         scenario.settings.quicklinksEnabled = true
         await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
 
-        #expect(scenario.interactions.launched == [
-            Launch(destination: scenario.quicklink.link, bundleID: Self.browser)
-        ])
+        #expect(
+            scenario.interactions.launched == [
+                Launch(destination: scenario.quicklink.link, bundleID: Self.browser)
+            ])
         #expect(scenario.interactions.copyWhileVisible.isEmpty)
     }
 
@@ -238,7 +282,8 @@ struct QuicklinkCoordinatorTests {
         let destination = "\(scheme)://command/search-files?fallbackText=~%2FDownloads"
         scenario.interactions.handledDeepLink = URL(string: destination)
 
-        await scenario.coordinator.openQuicklink(id: scenario.quicklink.id, values: ["Argument": "~/Downloads"])?.value
+        await scenario.coordinator.openQuicklink(
+            id: scenario.quicklink.id, values: ["Argument": "~/Downloads"])?.value
 
         #expect(scenario.interactions.launched.isEmpty)
         #expect(scenario.interactions.deepLinks.map(\.url.absoluteString) == [destination])
@@ -312,7 +357,8 @@ struct QuicklinkCoordinatorTests {
         #expect(scenario.store.quicklinks.count == 3)
     }
 
-    @Test func savingConfirmsCreationAndEditingButLeavesADeletedItemsDraftWithAnError() throws {
+    @Test(arguments: [false, true])
+    func savingConfirmsCreationAndEditingButLeavesADeletedItemsDraftWithAnError(_ enabled: Bool) throws {
         let scenario = try Scenario()
         scenario.coordinator.editQuicklink(nil)
         let creation = try #require(scenario.coordinator.editor)
@@ -327,6 +373,9 @@ struct QuicklinkCoordinatorTests {
         scenario.coordinator.saveQuicklink()
         #expect(scenario.interactions.messages == ["Quicklink created", "Quicklink saved"])
 
+        scenario.coordinator.setQuicklinkEnabled(enabled, id: scenario.quicklink.id)
+        let saved = try #require(scenario.store.quicklink(id: scenario.quicklink.id))
+        #expect(saved.isEnabled == enabled)
         scenario.coordinator.editQuicklink(scenario.quicklink)
         try scenario.store.remove(id: scenario.quicklink.id)
         scenario.coordinator.saveQuicklink()
@@ -339,7 +388,8 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test(arguments: [false, true])
-    func settingsDeletionAlwaysConfirmsWhileLauncherUsesThePreference(_ confirmInLauncher: Bool) async throws {
+    func settingsDeletionAlwaysConfirmsWhileLauncherUsesThePreference(_ confirmInLauncher: Bool) async throws
+    {
         let scenario = try Scenario()
         scenario.settings.quicklinkConfirmsBeforeDelete = confirmInLauncher
 
@@ -360,7 +410,11 @@ struct QuicklinkCoordinatorTests {
 
         await scenario.coordinator.deleteQuicklink(id: scenario.quicklink.id, alwaysConfirm: true)
 
-        #expect(scenario.interactions.forwardedDeletions == [scenario.quicklink.id])
+        let forwardedDeletions = scenario.interactions.sentActions.map { action -> UUID? in
+            guard case .deleteQuicklink(let id) = action else { return nil }
+            return id
+        }
+        #expect(forwardedDeletions == [scenario.quicklink.id])
         #expect(scenario.store.quicklink(id: scenario.quicklink.id) != nil)
     }
 
@@ -400,6 +454,7 @@ struct QuicklinkCoordinatorTests {
         var capturedTargets: [InjectionTarget?] = []
         var selection = ""
         var copiedSelection: String?
+        var onCopySelection: (() -> Void)?
         var copyWhileVisible: [Bool] = []
         var accessibilityTrusted = true
         var handledDeepLink: URL?
@@ -412,7 +467,7 @@ struct QuicklinkCoordinatorTests {
         var confirms = false
         var confirmations = 0
         var canForwardDeletion = false
-        var forwardedDeletions: [UUID] = []
+        var sentActions: [SettingsAction] = []
 
         func showPalette(_ mode: PaletteMode) {
             shownModes.append(mode)
@@ -424,7 +479,9 @@ struct QuicklinkCoordinatorTests {
             palette.noteVisible(true)
         }
 
-        func context(target: InjectionTarget?, clipboardHistory: [String]) -> SnippetTemplateEngine.ExpansionContext {
+        func context(
+            target: InjectionTarget?, clipboardHistory: [String]
+        ) -> SnippetTemplateEngine.ExpansionContext {
             capturedTargets.append(target)
             return SnippetTemplateEngine.ExpansionContext(
                 clipboardHistory: clipboardHistory, selection: selection, now: .distantPast,
@@ -442,6 +499,7 @@ struct QuicklinkCoordinatorTests {
                 captureContext: context,
                 copySelection: { _ in
                     self.copyWhileVisible.append(self.palette.isVisible)
+                    self.onCopySelection?()
                     return self.copiedSelection
                 },
                 isAccessibilityTrusted: { self.accessibilityTrusted },
@@ -455,9 +513,9 @@ struct QuicklinkCoordinatorTests {
                     return self.writeText(text)
                 },
                 reveal: { self.revealed.append($0) },
-                forwardDeletion: { id in
+                sendToMainApp: { action in
                     guard self.canForwardDeletion else { return false }
-                    self.forwardedDeletions.append(id)
+                    self.sentActions.append(action)
                     return true
                 },
                 confirm: { _, _, _, _, _, _ in
@@ -506,9 +564,10 @@ struct QuicklinkCoordinatorTests {
 
         func headerAccessory() throws -> PaletteHeaderAccessory? {
             var readings: [PaletteHeaderAccessory?] = []
-            let hosting = NSHostingView(rootView: HeaderProbe(quicklink: quicklink, palette: palette) {
-                readings.append($0)
-            })
+            let hosting = NSHostingView(
+                rootView: HeaderProbe(quicklink: quicklink, palette: palette) {
+                    readings.append($0)
+                })
             hosting.layoutSubtreeIfNeeded()
             return try #require(readings.last)
         }
@@ -521,9 +580,10 @@ struct QuicklinkCoordinatorTests {
         @FocusState private var field: String?
 
         var body: some View {
-            read(QuicklinkArgumentsAccessory.make(
-                quicklink: quicklink, vm: palette, metrics: .standard, focus: $field,
-                placement: .besideSearchField, onOpenOptions: { _ in }, onSubmit: {}))
+            read(
+                QuicklinkArgumentsAccessory.make(
+                    quicklink: quicklink, vm: palette, metrics: .standard, focus: $field,
+                    placement: .besideSearchField, onOpenOptions: { _ in }, onSubmit: {}))
             return Color.clear
         }
     }

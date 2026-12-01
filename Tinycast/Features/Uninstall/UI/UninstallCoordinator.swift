@@ -62,17 +62,13 @@ final class UninstallCoordinator {
         guard !items.isEmpty else { return }
         Task {
             let running = plan.isTargetRunning || runningApps.isRunning(app)
-            guard
-                let report = await operation.perform(
-                    app: app, items: items, isRunning: running, session: session)
-            else { return }
-
-            if report.removedBundle {
-                removeUninstalledReferences(app)
-                await appIndex.refresh()
+            await operation.perform(app: app, items: items, isRunning: running, session: session) { report in
+                if report.removedBundle {
+                    removeUninstalledReferences(app)
+                    await appIndex.refresh()
+                }
+                if !palette.pop() { palette.prepare(mode: .launcher) }
             }
-            if !palette.pop() { palette.prepare(mode: .launcher) }
-            await presentUninstallReport(report)
         }
     }
 
@@ -111,22 +107,5 @@ final class UninstallCoordinator {
         visibility.removeItemKeys([app.preferenceKey])
         ranking.reset(itemKey: app.preferenceKey)
         aliases.removeKeys([app.preferenceKey])
-    }
-
-    private func presentUninstallReport(_ report: UninstallReport) async {
-        guard report.hasFailures else {
-            guard report.trashedCount > 0 else { return }
-            let freed = MeasuredSize(bytes: report.freedBytes).formatted
-            core.showMessage(String(localized: "Moved \(report.trashedCount) items to the Trash · \(freed)"))
-            return
-        }
-        let listed = report.failed.prefix(5).map { "\($0.name) — \($0.reason)" }
-        let remaining = report.failed.count - listed.count
-        await core.showNotice(
-            title: report.trashedCount > 0
-                ? String(localized: "Some Items Weren’t Moved") : String(localized: "Nothing Was Moved"),
-            message: listed.joined(separator: "\n")
-                + (remaining > 0 ? "\n" + String(localized: "and \(remaining) more.") : ""),
-            symbol: "trash", tone: .danger)
     }
 }

@@ -24,6 +24,7 @@ struct UninstallCoordinatorTests {
         var quitInstallations: [URL] = []
         var moved: [UninstallCandidate] = []
         var notices: [String] = []
+        var messages: [String] = []
         var busyAtQuit: [Bool] = []
 
         let operation = UninstallOperation(
@@ -46,18 +47,31 @@ struct UninstallCoordinatorTests {
             showNotice: { title, _ in
                 events.append("notice")
                 notices.append(title)
+            },
+            showMessage: { message in
+                events.append("message")
+                messages.append(message)
             })
 
-        let report = await operation.perform(app: app, items: selected, isRunning: false, session: session)
+        await operation.perform(app: app, items: selected, isRunning: false, session: session) { report in
+            events.append("report")
+            #expect(report.trashed == selected)
+            #expect(!session.isTrashing)
+        }
 
         let shouldMove = confirmed && quitSucceeded
-        #expect(events == (confirmed ? ["confirm", "quit", shouldMove ? "trash" : "notice"] : ["confirm"]))
+        let expectedEvents =
+            confirmed
+            ? ["confirm", "quit"] + (shouldMove ? ["trash", "report", "message"] : ["notice"])
+            : ["confirm"]
+        #expect(events == expectedEvents)
         #expect(quitBundleIDs == (confirmed ? [bundleID] : []))
         #expect(quitInstallations == (confirmed ? [installation] : []))
         #expect(busyAtQuit == (confirmed ? [true] : []))
         #expect(moved == (shouldMove ? selected : []))
         #expect(notices == (confirmed && !quitSucceeded ? ["Nothing Was Moved"] : []))
-        #expect((report != nil) == shouldMove)
+        #expect(
+            messages == (shouldMove ? ["Moved 1 item to the Trash · \(MeasuredSize.zero.formatted)"] : []))
         #expect(!session.isTrashing)
     }
 }
