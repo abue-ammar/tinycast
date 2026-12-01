@@ -154,8 +154,7 @@ feature's doc, under its own `## Invariants`.
 - **Tests are Swift Testing suites** (`@Suite`, `@Test`, `#expect`) in the `TinycastTests` target, hosted
   by the Debug app. They run inside a real app process, so a suite never touches state the machine
   shares: no `UserDefaults.standard`, `NSPasteboard.general` or real `AppPaths`; scratch state is the
-  suite's own. A converted harness is rewritten, never transliterated: its coverage carries over, its
-  helpers, structure and state do not. See [testing.md](docs/testing.md#writing-a-suite).
+  suite's own. See [testing.md](docs/testing.md#writing-a-suite).
 - **XcodeGen owns the project.** `Tinycast.xcodeproj` is committed but generated from `project.yml`;
   after editing it, run `xcodegen generate` and commit both. No SwiftPM, and never `Bundle.module`.
 

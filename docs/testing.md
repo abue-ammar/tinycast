@@ -120,22 +120,19 @@ struct CalcTests {
   A test body never reads `ProcessInfo` to decide whether to run. A failing test is fixed or deleted,
   never hidden behind `.disabled` or `withKnownIssue`.
 
-#### Rewrite, never transliterate
+#### What a suite never does
 
-A suite reads as if it had been written for Swift Testing from the start. What carries over from an
-old harness is its **coverage**: every input it checked, with the same expected value. Its structure,
-helpers and state do not.
+A suite is written for Swift Testing, never as a script of checks that a `main()` runs in order.
 
-- **One test per behaviour.** The old `static func` list is a hint, not a template, and the order
-  `main()` ran things in means nothing: tests are independent and run in parallel. Never one `@Test`
-  that runs everything.
-- **The check sits in the test.** Assertion helpers (`expect`, `check`, `fail`, `expectDisplay` and
-  the like) go. A helper may build an input or read a result, such as `display(of:)` above; the
+- **One test per behaviour.** Tests are independent and run in parallel, so the order they are
+  written in means nothing. Never one `@Test` that runs everything.
+- **The check sits in the test.** No assertion helpers (`expect`, `check`, `fail`, `expectDisplay`
+  and the like). A helper may build an input or read a result, such as `display(of:)` above; the
   `#expect` stays at the call site, so a failure points at the test's own line and prints the values.
 - **No mutable `static` state.** Shared, immutable fixtures are `static let`. Anything a test changes is
   its own, created in `init`.
-- **No hand-rolled waiting.** Semaphores, `RunLoop` spins and sleeps become `async`/`await` or
-  `confirmation`.
+- **No hand-rolled waiting.** A test waits with `async`/`await` or `confirmation`, never a
+  semaphore, a `RunLoop` spin or a sleep.
 - **`Issue.record`** only where no expression can state the check.
 
 SwiftLint enforces this with custom rules in `.swiftlint.yml`, scoped to `Tests/TinycastTests/`. They
@@ -368,7 +365,7 @@ formatter, deliberately; the configuration and the measurements behind that are 
 
 Its custom rules guard the architecture: a `Model/` file (and `Features/PaletteRowIndex.swift`) may
 not import AppKit, SwiftUI or Cocoa in any spelling ([Purity checks](#purity-checks)), and a suite
-may not take the old harness shape ([Rewrite, never transliterate](#rewrite-never-transliterate)).
+may not take the script shape ([What a suite never does](#what-a-suite-never-does)).
 SwiftLint lets a comment switch any rule off, so before SwiftLint runs, the script fails on any
 `swiftlint:disable` or `swiftlint:enable` in `Tinycast/` or `Tests/TinycastTests/`.
 

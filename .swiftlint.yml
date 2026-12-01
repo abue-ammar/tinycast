@@ -62,7 +62,7 @@ custom_rules:
     message: 'A Model/ file stays Foundation-only; take the fact it needs as a parameter.'
     severity: error
   test_main:
-    name: Harness entry point in a suite
+    name: Entry point in a suite
     included: 'Tests/TinycastTests/.*\.swift$'
     regex: '@main\b|\bstatic\s+func\s+main\b'
     excluded_match_kinds: [comment, doccomment, string]

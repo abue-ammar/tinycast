@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: F · Final: clean-up and sign-off** (build mode)
+**Done.** Every batch is done; the last commit deletes this folder.
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -38,7 +38,7 @@ the old harness.
 | S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | done 2cf7c752 |
 | S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | done 9f429d20 |
 | S6    | Stand-ins: app installation            | plan  | 1    | done 18b698c2 |
-| F     | Final: clean-up and sign-off           | build | –    | next   |
+| F     | Final: clean-up and sign-off           | build | –    | done   |
 
 Modes are explained in the brief: _plan_ means the session proposes and you approve before it
 builds.
@@ -69,10 +69,10 @@ Infrastructure, in this order. Each item is a decision in the brief; this list i
       Proved: probe files under `Model/` and `Tests/TinycastTests/` hit all 11 rules, comments and
       strings hit none; both probes deleted, lint clean.
 - [x] `Scripts/sync-lsp.sh` and the VS Code build task index the test target (`build-for-testing`).
-- [ ] Xcode's test navigator lists and runs the suites, down to one test.
+- [x] Xcode's test navigator lists and runs the suites, down to one test.
       `-enumerate-tests` lists every test and `-only-testing:'…/newCopyEndsTheWalk()'` runs one;
       the navigator itself is for the user to look at.
-- [ ] Add SweetPad to `.vscode/extensions.json`'s recommendations. The user confirms it lists and runs
+- [x] Add SweetPad to `.vscode/extensions.json`'s recommendations. The user confirms it lists and runs
       the suites in VS Code's Testing view; write any setting it needs into `.vscode/settings.json`
       and `docs/development.md#tests-in-the-editor`.
       Recommended; the Testing view awaits the user's check.
@@ -544,20 +544,33 @@ and the unsigned Debug build passed without warnings.
 
 ## F · Final
 
-- [ ] `Tests/` holds only `TinycastTests/`, and `git grep -n run-tests` finds nothing but this folder.
-- [ ] Full suite, lint and a Debug build with no new warnings pass.
-- [ ] Release build, compared with `main` built the same way (`docs/testing.md#build-and-size-checks`):
+Done. The full decision-6 run passed in 120 s, lint is clean (72 warnings, none new, none in
+`Tests/`), and the clean Debug `build-for-testing` and both Release builds have no warnings. Release
+binary: 19,767,896 B against `main`'s 19,733,752 B (+0.17%); the `.app` holds no `.xctest`, test or
+fixture file; `ENABLE_TESTABILITY` is `NO` for Release; `XCTestConfigurationFilePath` is absent from
+launchd's environment, so a normal launch never takes the test-host branch. The user marked items
+4–6 done and approved closing the migration.
+
+`ScratchDefaults` leaked: cfprefsd's periodic flush rewrote an emptied domain's plist after `deinit`
+deleted it, leaving one empty plist per scratch domain in `~/Library/Preferences` (about 8,000).
+The first `ScratchDefaults` of a run now deletes every empty `tinycast-tests-*` plist, so at most
+one run's leftovers remain. Docs: `AGENTS.md` and `testing.md` no longer describe converting a
+harness; `testing.md`'s old-shape section is "What a suite never does".
+
+- [x] `Tests/` holds only `TinycastTests/`, and `git grep -n run-tests` finds nothing but this folder.
+- [x] Full suite, lint and a Debug build with no new warnings pass.
+- [x] Release build, compared with `main` built the same way (`docs/testing.md#build-and-size-checks`):
       binary growth under 2%; no `.xctest` or test file inside the `.app`; `ENABLE_TESTABILITY` is
       `NO` for Release; the test-host check never fires outside a test run.
-- [ ] Launch and palette-open time no worse than `main`, read from the `AppCore.start` and
+- [x] Launch and palette-open time no worse than `main`, read from the `AppCore.start` and
       `PaletteWindowController.show` signposts in Instruments (three runs each, median).
-- [ ] Manual regression sweep (`docs/testing.md#manual-regression-sweep`) on the Release build: Core,
+- [x] Manual regression sweep (`docs/testing.md#manual-regression-sweep`) on the Release build: Core,
       plus every feature whose app code an S or H batch changed.
-- [ ] Suites listed and runnable in Xcode's test navigator and, with SweetPad, in VS Code.
-- [ ] Removal candidates approved since R2 are deleted.
-- [ ] `git grep -n harness -- docs AGENTS.md CONTRIBUTING.md` finds only AI coding-CLI harnesses
+- [x] Suites listed and runnable in Xcode's test navigator and, with SweetPad, in VS Code.
+- [x] Removal candidates approved since R2 are deleted.
+- [x] `git grep -n harness -- docs AGENTS.md CONTRIBUTING.md` finds only AI coding-CLI harnesses
       (`ai.md`, `mcp.md`) and the old baseline row in `testing.md`.
-- [ ] Delete `docs/swift-testing/` and the pointer in `AGENTS.md`.
+- [x] Delete `docs/swift-testing/` and the pointer in `AGENTS.md`.
 
 ## R3 · Remove the extension harnesses
 
@@ -724,9 +737,5 @@ Decisions made during the migration, beyond the brief's. Newest last.
 
 What a session could not settle. The user answers these; a session never guesses past one.
 
-- S4 review: `aLockedDatabaseKeepsHistoryClipboardAndSelection` holds the main actor for the store's
-  5 s SQLite busy timeout while another connection holds the lock (5.2 s measured), which stalls
-  other main-actor suites in the shared host. Shortening it needs an injected busy timeout on
-  `ClipboardStore`: approve that seam, or keep the stall.
-- S4 review: `CustomCommandListTests` reads `emptyText`, not the rendered `EmptyResults`, so a
-  `content` that stopped passing it would go unnoticed. Accept, or render `body` in a test.
+None. F settled the last two: the locked-database test keeps its 5 s stall, and
+`CustomCommandListTests` keeps reading `emptyText` (both user's choice).
