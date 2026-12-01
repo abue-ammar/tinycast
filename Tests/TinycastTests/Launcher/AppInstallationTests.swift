@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 import Testing
 
@@ -45,6 +46,7 @@ struct AppInstallationTests {
 
     @Test func versionsAreSearchableAndThePreviewKeepsItsName() async throws {
         let apps = try await Installations()
+        apps.launcher.favorites.replace(keys: [apps.bundleID])
         let preview = try #require(
             apps.launcher.results("Android Studio").entries.first { $0.url == apps.preview })
         #expect(preview.name == "Android Studio Preview")
@@ -62,12 +64,16 @@ struct AppInstallationTests {
         #expect(results.favoriteCount == 1)
         #expect(first.url == apps.stable)
         #expect(results.entries.filter { $0.bundleID == apps.bundleID }.count == 4)
+        let matches = apps.launcher.results("Android Studio").entries
+        #expect(matches.filter { $0.bundleID == apps.bundleID }.count == 4)
     }
 
     @Test func suggestionsUseTheRepresentativeAfterTheAppIsUnpinnedAndVisited() async throws {
         let apps = try await Installations()
         let launcher = apps.launcher
         launcher.favorites.replace(keys: [apps.bundleID])
+        #expect(launcher.results("").favoriteCount == 1)
+
         launcher.favorites.replace(keys: [])
         launcher.ranking.visit(itemKey: apps.bundleID, query: nil)
 
@@ -75,6 +81,7 @@ struct AppInstallationTests {
         let suggested = results.entries.prefix(results.suggestionCount).filter {
             $0.bundleID == apps.bundleID
         }
+        #expect(results.favoriteCount == 0)
         #expect(suggested.map(\.url) == [apps.stable])
         await launcher.ranking.flush()
     }
@@ -180,7 +187,7 @@ struct AppInstallationTests {
 
     @Test(arguments: ["ru", "ja", "ko", "de", "fr", "es", "pt", "it", "nl", "sv"])
     func interfaceOnlyTranslationsDoNotChangeIndexedNamesOrSearchTerms(_ language: String) async throws {
-        let launcher = try Launcher()
+        let launcher = try Launcher(systemLanguages: ["en"])
         let app = try LocalizedApp(in: launcher.root, systemLanguage: "en", interfaceLanguage: language)
         let bundle = try #require(Bundle(url: app.url))
         let preferred = Bundle.preferredLocalizations(from: bundle.localizations, forPreferences: [language])
@@ -200,6 +207,25 @@ struct AppInstallationTests {
         #expect(launcher.results("DeclaredFixtureName").entries.contains { $0.bundleID == app.bundleID })
         #expect(launcher.results("SystemLanguageFixture").entries.contains { $0.bundleID == app.bundleID })
         #expect(!launcher.results("InterfaceOnlyFixture").entries.contains { $0.bundleID == app.bundleID })
+    }
+
+    @Test func theDefaultIndexReadsMacOSLanguagePreferences() async throws {
+        let globalLanguages =
+            CFPreferencesCopyValue(
+                "AppleLanguages" as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser,
+                kCFPreferencesAnyHost) as? [String]
+        let interfaceLanguages = Locale.preferredLanguages
+        let systemLanguage = (globalLanguages ?? interfaceLanguages).first ?? "en"
+        let interfaceLanguage = interfaceLanguages.first ?? "en"
+        let launcher = try Launcher()
+        let app = try LocalizedApp(
+            in: launcher.root, systemLanguage: systemLanguage, interfaceLanguage: interfaceLanguage)
+
+        await launcher.scan(scopes: [app.url])
+
+        let indexed = try #require(launcher.index.apps.first { $0.bundleID == app.bundleID })
+        #expect(indexed.name == "SystemLanguageFixture")
+        #expect(launcher.results("SystemLanguageFixture").entries.contains { $0.bundleID == app.bundleID })
     }
 
     @Test func theIndexUsesSystemLanguageWhenFoundationResolvesTheInterfaceName() async throws {
@@ -258,7 +284,7 @@ struct AppInstallationTests {
         let favorites: FavoritesStore
         let index: AppIndex
 
-        init(systemLanguages: [String] = ["en"]) throws {
+        init(systemLanguages: [String]? = nil) throws {
             scratch = try ScratchDirectory("app-installations")
             preferences = try ScratchDefaults("app-installations")
             root = scratch.url.resolvingSymlinksInPath()
@@ -268,7 +294,11 @@ struct AppInstallationTests {
             visibility = VisibilityStore(defaults: defaults)
             favorites = FavoritesStore(defaults: defaults)
             hotKeys = HotKeyManager(defaults: defaults)
-            index = AppIndex(ranking: ranking, aliases: aliases, systemLanguages: { systemLanguages })
+            if let systemLanguages {
+                index = AppIndex(ranking: ranking, aliases: aliases, systemLanguages: { systemLanguages })
+            } else {
+                index = AppIndex(ranking: ranking, aliases: aliases)
+            }
         }
 
         func scan(scopes: [URL]) async {
@@ -327,9 +357,11 @@ struct AppInstallationTests {
             try writePlist(
                 ["CFBundleDisplayName": "SystemLanguageFixture"],
                 to: resources.appending(path: "\(systemLanguage).lproj/InfoPlist.strings"))
-            try writePlist(
-                ["CFBundleDisplayName": "InterfaceOnlyFixture"],
-                to: resources.appending(path: "\(interfaceLanguage).lproj/InfoPlist.strings"))
+            if interfaceLanguage != systemLanguage {
+                try writePlist(
+                    ["CFBundleDisplayName": "InterfaceOnlyFixture"],
+                    to: resources.appending(path: "\(interfaceLanguage).lproj/InfoPlist.strings"))
+            }
         }
     }
 

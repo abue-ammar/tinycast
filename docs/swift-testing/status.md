@@ -532,11 +532,15 @@ Lint and the unsigned Debug build passed with no warnings in the changed files.
 The language cases use `.lproj` tables in place of the old self-relaunch and include a hosted case
 where Foundation resolves the interface name while the index displays a different system name.
 
-The focused run passed 26 cases in 16 tests. The full decision-6 run passed 2,898 tests with one
-opt-in Apple Intelligence skip and no runtime warnings. Lint passed with no warnings in the changed
-files, and the unsigned Debug build passed without warnings.
+Review fixes restore pinned searches and the cached empty query before unpinning. The default
+index's language lookup passed under a Russian interface override and failed when given the
+interface preferences.
 
-- [x] AppInstallationTests · 420 · 26 cases in 16 tests
+The suite passed 27 cases in 17 tests. The full decision-6 run passed 2,899 tests with one opt-in
+Apple Intelligence skip and no runtime warnings. Formatting and lint passed for the changed suite,
+and the unsigned Debug build passed without warnings.
+
+- [x] AppInstallationTests · 420 · 27 cases in 17 tests
 
 ## F · Final
 
