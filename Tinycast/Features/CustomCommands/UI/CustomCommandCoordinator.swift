@@ -1,10 +1,18 @@
 import AppKit
 import Observation
 
+/// What a list of custom commands asks of its owner.
+@MainActor
+protocol CustomCommandHandling: AnyObject {
+    func editCustomCommand(_ command: CustomCommand?)
+    func runCustomCommand(id: UUID, values: [String: String])
+    func deleteCustomCommand(id: UUID) async
+}
+
 /// Owns custom commands: the library, the one run funnel with its gates, and a deletion's cleanup.
 @MainActor
 @Observable
-final class CustomCommandCoordinator {
+final class CustomCommandCoordinator: CustomCommandHandling {
     private(set) var editor: CustomCommandEditorSession?
     private let store: CustomCommandStore
     private let settings: AppSettings

@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: S4 · Stand-ins: clipboard, custom commands** (plan mode)
+**Next: S5 · Stand-ins: uninstall, quicklinks** (plan mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -35,8 +35,8 @@ the old harness.
 | S1    | Stand-ins: small                       | plan  | 5    | done afb7fd6a |
 | S2    | Stand-ins: hotkeys                     | plan  | 2    | done 06956558 |
 | S3    | Stand-ins: snippets, dictation field   | plan  | 2    | done bf5b0321 |
-| S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | next   |
-| S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | todo   |
+| S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | done   |
+| S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | next   |
 | S6    | Stand-ins: app installation            | plan  | 1    | todo   |
 | F     | Final: clean-up and sign-off           | build | –    | todo   |
 
@@ -487,8 +487,17 @@ checked-in self-signed Dev configuration, matching the pre-S3 build's signing re
 
 ## S4 · Stand-ins: clipboard, custom commands
 
-- [ ] ClipboardCoordinatorTests · 301 · 12
-- [ ] CustomCommandListTests · 171 · 13
+Done. Three seams, all user-approved. `ClipboardEditRunner` owns Edit Entry, with the dialog, the
+HUD and the pasteboard injected; `ClipboardCoordinator.editClip` awaits it, and `Paster.copy` and
+`copyPlainText` take a board. `CustomCommandListScreen` and `CustomCommandActionsMenu` take
+`any CustomCommandHandling`, which `CustomCommandCoordinator` adopts, and the screen's empty-state
+text is `emptyText`. The focused suites passed 20 repeated runs. Docs: `testing.md`'s two rows,
+`clipboard.md`.
+
+- [x] ClipboardCoordinatorTests · 301 · 19 cases in 7 tests; copies are read off a private board:
+      the internal marker tells the in-place copy from an unmarked new one, and an unchanged
+      `changeCount` means nothing was written
+- [x] CustomCommandListTests · 171 · 10 cases in 9 tests
 
 ## S5 · Stand-ins: uninstall, quicklinks
 
@@ -668,9 +677,13 @@ Decisions made during the migration, beyond the brief's. Newest last.
 - S3: the user approved isolated `AppSettings` preferences and injected dictation capture,
   transcription, presentation, ducking, cue playback, target lookup, clipboard output and waits.
   The suite awaits coordinator tasks and uses SwiftUI layout to apply composer rebinding and teardown.
+- S4: an `AppCore`-bound coordinator is never built in a test. What a suite drives moves to a type
+  taking only what it touches (`ClipboardEditRunner`), or the caller takes a protocol the coordinator
+  adopts (`CustomCommandHandling`). A copy is checked on a private board, not counted.
 
 ## Open problems
 
 What a session could not settle. The user answers these; a session never guesses past one.
 
-None.
+- S4: the by-hand check in Tinycast Dev (Edit Entry under a hiding query and filter; Custom Commands
+  run, edit and both empty messages) awaits the user's go-ahead to drive the app.

@@ -14,6 +14,7 @@ final class ClipboardCoordinator {
     /// One Copy Text at a time: a newer trigger cancels the helper an older one is waiting on.
     private var textTask: Task<Void, Never>?
     private var pasteSequence: PasteSequence?
+    private let editRunner: ClipboardEditRunner
 
     init(
         clipboardStore: ClipboardStore,
@@ -33,6 +34,10 @@ final class ClipboardCoordinator {
         self.windowController = windowController
         self.paletteCoordinator = paletteCoordinator
         self.core = core
+        editRunner = ClipboardEditRunner(
+            store: clipboardStore, palette: palette,
+            editText: { [unowned core] in await core.editClipboardText($0) },
+            showMessage: { [unowned core] in core.showMessage($0, tone: $1) })
     }
 
     /// Off means the poller stops, the database closes and nothing new is ever recorded.
@@ -92,7 +97,7 @@ final class ClipboardCoordinator {
         paletteCoordinator.hidePalette(restoreFocus: false)
         // A paste promotes the item, so follow it and keep the moved row highlighted.
         if Paster.paste(item, store: clipboardStore, previousApp: previous) {
-            selectClip(item)
+            palette.selectClip(item, in: clipboardStore)
         } else {
             reportUnavailable(item)
         }
@@ -103,7 +108,7 @@ final class ClipboardCoordinator {
         let previous = windowController.previousApp
         paletteCoordinator.hidePalette(restoreFocus: false)
         if Paster.pastePlainText(item, store: clipboardStore, previousApp: previous) {
-            selectClip(item)
+            palette.selectClip(item, in: clipboardStore)
         }
     }
 
@@ -178,7 +183,7 @@ final class ClipboardCoordinator {
     func copyToClipboard(_ item: ClipboardItem) {
         paletteCoordinator.hidePalette(restoreFocus: false)
         if Paster.copy(item, store: clipboardStore) {
-            selectClip(item)
+            palette.selectClip(item, in: clipboardStore)
         } else {
             reportUnavailable(item)
         }
@@ -262,43 +267,13 @@ final class ClipboardCoordinator {
     }
 
     func editClip(_ item: ClipboardItem) async {
-        guard item.kind == .text else { return }
-        guard let text = await core.editClipboardText(item.text ?? ""), !text.isEmpty else { return }
-        do {
-            guard let edited = try clipboardStore.updateText(text, of: item) else {
-                Paster.copyPlainText(text)
-                return
-            }
-            Paster.copy(edited, store: clipboardStore)
-            guard palette.mode == .clipboard else { return }
-            if !palette.clipboardFilter.matches(edited) { palette.clipboardFilter = .all }
-            if clipboardStore.rowIndex(of: edited, in: palette.query, filter: palette.clipboardFilter) == nil
-            {
-                palette.query = ""
-            }
-            selectClip(edited)
-            palette.preserveSelection()
-            palette.followToken = UUID()
-        } catch .tooLong {
-            let limit = ClipboardStore.maxTextLength.formatted()
-            core.showMessage(
-                String(localized: "Too long to save. Keep it under \(limit) characters."), tone: .danger)
-        } catch {
-            core.showMessage(String(localized: "Couldn’t save the clipboard entry"), tone: .danger)
-        }
+        await editRunner.edit(item)
     }
 
     /// Pin or unpin an entry; the selection and scroll follow the row as it moves.
     func togglePinnedClip(_ item: ClipboardItem) {
         clipboardStore.togglePinned(item)
-        selectClip(item)
+        palette.selectClip(item, in: clipboardStore)
         palette.followToken = UUID()
-    }
-
-    /// Select `item`'s row as currently filtered; a moved row isn't always index 0.
-    private func selectClip(_ item: ClipboardItem) {
-        palette.selection =
-            clipboardStore.rowIndex(
-                of: item, in: palette.query, filter: palette.clipboardFilter) ?? 0
     }
 }

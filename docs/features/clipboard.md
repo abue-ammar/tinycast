@@ -280,6 +280,7 @@ panel. ↵ starts a new line as in any editor, so ⌘↵ saves and Esc cancels;
 `DialogAccessory.acceptsLineBreaks` is what hands ↵ to the field. An input method's ↵ always commits
 its marked text, in every dialog.
 
+`ClipboardEditRunner` saves the edit, with the dialog and the HUD injected by `ClipboardCoordinator`.
 `ClipboardStore.updateText(_:of:)` rewrites the row's `text` under the same id, so the `items_au`
 trigger reindexes FTS and nothing else changes. `Paster.copy` then writes it marked and promotes it
 unless pinned, and the palette stays up with the row selected and scrolled into view, so ⌘V pastes
