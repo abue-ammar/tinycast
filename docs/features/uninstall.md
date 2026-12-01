@@ -41,7 +41,8 @@ Same split as `WindowManagement`: a pure half that decides, an impure half that 
 | `Service/UninstallRunner.swift`                      | **Impure.** `trashItem`, and nothing else                                                                                    |
 | `Service/UninstallSession.swift`                     | `@MainActor` lifecycle behind the screen                                                                                     |
 | `UI/UninstallScreen.swift`, `UI/UninstallView.swift` | The palette screen, list, row and actions menu                                                                               |
-| `UI/UninstallCoordinator.swift`                      | The action surface; confirmation lives here, not in the runner                                                               |
+| `UI/UninstallCoordinator.swift`                      | Palette actions and post-uninstall cleanup                                                                                  |
+| `UI/UninstallOperation.swift`                        | Confirms the selected items, waits for the selected installation to quit, and hands the items to the Trash runner            |
 
 `UninstallTests` covers the first five, so they stay Foundation-only and take every environment
 fact as a parameter. The scanner hands the rules **child names**, never
@@ -240,9 +241,10 @@ Finder. There is no launcher keybinding for Uninstall; it is a menu action only.
 trade); the two Finder actions hand focus to Finder and so hide the palette. Show Info has no AppKit
 route and drives Finder over Apple events, which raises the system Automation prompt on first use.
 
-`UninstallCoordinator.performUninstall()` is the one funnel, so neither ↵ nor the menu row can skip the
-confirmation. After confirmation it checks the selected copy again and **waits for it to exit** before
-trashing anything: an app still quitting writes its saved state and preferences back behind the trash.
+Both ↵ and the menu row call `UninstallCoordinator.performUninstall()`, which delegates to
+`UninstallOperation`. After confirmation the operation checks the selected copy again and **waits for
+it to exit** before trashing anything. An app still quitting writes its saved state and preferences
+back behind the trash.
 If it hasn't exited within `AppLauncher`'s grace period (a save sheet left standing), nothing is moved.
 The wait checks `NSRunningApplication.isTerminated`, since workspace exit notifications exclude
 background and menu-bar apps. It then trashes, and **only clears the app's hotkey, favorite, visibility
@@ -256,12 +258,14 @@ what stayed behind.
 
 ```sh
 xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" \
-    -derivedDataPath build/DerivedData -quiet -only-testing:TinycastTests/UninstallTests
+    -derivedDataPath build/DerivedData -quiet \
+    -only-testing:TinycastTests/UninstallTests -only-testing:TinycastTests/UninstallCoordinatorTests
 ```
 
-No filesystem, no temp directories: every input is a `String` or a `PathFacts`. The streamed-size tests
-cover the half a walk cannot: a landed size never reorders the plan, never disturbs a neighbour's
-pending state and never re-derives the checked set. Beyond the per-rule
+`UninstallCoordinatorTests` records confirmation, quit, and Trash requests and checks the busy state
+after each result. `UninstallTests` checks the pure rules using in-memory fixtures. The streamed-size
+tests verify that a landed size preserves the plan's order, neighbouring rows' pending states and
+the checked set. Beyond the per-rule
 checks, a cross-identity sweep runs once per app: for a set of realistic apps × every root × every
 artifact shape, no app's artifacts may ever be attributed to another. That is the one test that
 catches a regression in the matcher as a whole rather than in a single rule.

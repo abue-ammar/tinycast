@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: S5 · Stand-ins: uninstall, quicklinks** (plan mode)
+**Next: S6 · Stand-ins: app installation** (plan mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -36,8 +36,8 @@ the old harness.
 | S2    | Stand-ins: hotkeys                     | plan  | 2    | done 06956558 |
 | S3    | Stand-ins: snippets, dictation field   | plan  | 2    | done bf5b0321 |
 | S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | done 2cf7c752 |
-| S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | next   |
-| S6    | Stand-ins: app installation            | plan  | 1    | todo   |
+| S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | done   |
+| S6    | Stand-ins: app installation            | plan  | 1    | next   |
 | F     | Final: clean-up and sign-off           | build | –    | todo   |
 
 Modes are explained in the brief: _plan_ means the session proposes and you approve before it
@@ -507,8 +507,18 @@ names the new board parameters, and an over-long comment is shortened.
 
 ## S5 · Stand-ins: uninstall, quicklinks
 
-- [ ] UninstallCoordinatorTests · 189 · 17
-- [ ] QuicklinkCoordinatorTests · 668 · 32
+`UninstallOperation` awaits confirmation, rechecks the exact installation through the quit operation,
+and hands the selected items to the Trash runner after it exits. The quicklink coordinator receives
+its UI and platform effects and returns the task for an asynchronous open. Its suite uses a scratch
+library, isolated preferences, a private pasteboard, and SwiftUI layout to read the real argument
+accessory. It checks both the directly summoned editor closing and navigation back to an open palette.
+
+The focused run passed 33 cases in 24 tests. The full decision-6 run passed 2,880 tests with one
+opt-in skip and no runtime warnings. Lint passed with no warnings in the changed files, and the
+unsigned Debug build passed without warnings.
+
+- [x] UninstallCoordinatorTests · 189 · 4 confirmation and quit combinations
+- [x] QuicklinkCoordinatorTests · 668 · 29 cases in 23 tests
 
 ## S6 · Stand-ins: app installation
 
@@ -686,6 +696,9 @@ Decisions made during the migration, beyond the brief's. Newest last.
 - S4: an `AppCore`-bound coordinator is never built in a test. What a suite drives moves to a type
   taking only what it touches (`ClipboardEditRunner`), or the caller takes a protocol the coordinator
   adopts (`CustomCommandHandling`). A copy is checked on a private board, not counted.
+- S5: the user approved an awaitable uninstall operation with injected confirmation, quit, Trash,
+  and refusal notice. Quicklinks injects palette and platform effects while keeping the real
+  `PaletteState` and store. The two opening entry points return a task when asynchronous work starts.
 
 ## Open problems
 
