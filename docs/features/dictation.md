@@ -117,9 +117,9 @@ compilation of its 2-bit weights; Ultra's encoder and both variants' decoder/joi
 ## Validation
 
 `DictationCueTests` checks system resource paths, playback ordering and missing sounds without audio output.
-`DictationFieldTests` checks composer switching and teardown, scoped cancellation, delayed insertion and
-the order of sound cues against ducking
-with synthetic capture and real AppKit editors, without recording audio or touching the shared clipboard.
+`DictationFieldTests` exercises the coordinator with real AppKit editors and synthetic capture and
+transcription. It checks composer switching and teardown, scoped cancellation, queued insertion,
+live delivery failure, and cue timing and order against ducking.
 `DictationTests` checks formatting and model options; `DictationInferenceTests` checks score selection,
 byte BPE, Fourier/mel features, listening bands and audio partitioning without downloading a model. `DictationWorkerTests`
 exercises framed IPC, worker reuse/switching, removal, cancellation and broken pipes against a Node

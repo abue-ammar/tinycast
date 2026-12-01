@@ -2,7 +2,7 @@
 
 Temporary; deleted with [README.md](README.md) in the last commit. Read the brief first.
 
-**Next: S3 · Stand-ins: snippets, dictation field** (plan mode)
+**Next: S4 · Stand-ins: clipboard, custom commands** (plan mode)
 
 Statuses: `todo`, `next`, `done <commit>`. Exactly one batch is `next`. Numbers are line counts of
 the old harness.
@@ -34,8 +34,8 @@ the old harness.
 | H     | Helper-only sources                    | plan  | 2    | done 64e55f1e |
 | S1    | Stand-ins: small                       | plan  | 5    | done afb7fd6a |
 | S2    | Stand-ins: hotkeys                     | plan  | 2    | done 06956558 |
-| S3    | Stand-ins: snippets, dictation field   | plan  | 2    | next   |
-| S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | todo   |
+| S3    | Stand-ins: snippets, dictation field   | plan  | 2    | done (this commit) |
+| S4    | Stand-ins: clipboard, custom commands  | plan  | 2    | next   |
 | S5    | Stand-ins: uninstall, quicklinks       | plan  | 2    | todo   |
 | S6    | Stand-ins: app installation            | plan  | 1    | todo   |
 | F     | Final: clean-up and sign-off           | build | –    | todo   |
@@ -476,8 +476,14 @@ Shift settings. The lock failure case again uses a path beneath an existing regu
 
 ## S3 · Stand-ins: snippets, dictation field
 
-- [ ] SnippetsTests · 2,237 · 4
-- [ ] DictationFieldTests · 524 · 12
+The focused suites and full decision-6 run passed. The full run reported 2,840 passed tests and
+one opt-in skip. Lint and the unsigned Debug build passed. In Tinycast Dev, Search Snippets picked
+up an external Markdown edit in a temporary library. The AI Chat mic started live capture, closing
+the window canceled capture, and reopening returned the mic to idle. The smoke check used the
+checked-in self-signed Dev configuration, matching the pre-S3 build's signing requirement.
+
+- [x] SnippetsTests · 2,237 · 252 cases in 105 tests over seven files
+- [x] DictationFieldTests · 524 · 15 cases in 11 tests
 
 ## S4 · Stand-ins: clipboard, custom commands
 
@@ -657,6 +663,11 @@ Decisions made during the migration, beyond the brief's. Newest last.
 - S1: `ScratchDirectory(_:in:)` roots scratch under another parent when the path is the subject.
 - S2: the user approved injecting the modifier tap installer. The double-Shift binding uses a
   private Mach port while the real monitor updates the binding.
+- S3: the user approved injecting the snippet reload wait and the text injector's clipboard-history
+  effects and copy request. The watcher tests await real filesystem events and control the debounce.
+- S3: the user approved isolated `AppSettings` preferences and injected dictation capture,
+  transcription, presentation, ducking, cue playback, target lookup, clipboard output and waits.
+  The suite awaits coordinator tasks and uses SwiftUI layout to apply composer rebinding and teardown.
 
 ## Open problems
 

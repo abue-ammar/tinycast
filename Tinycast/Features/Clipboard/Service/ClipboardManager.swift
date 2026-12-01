@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class ClipboardManager {
+final class ClipboardManager: PasteboardCaptureControlling {
     /// Marker we attach to the pasteboard when *we* write to it, so polling ignores our own pastes.
     static let internalType = NSPasteboard.PasteboardType("com.tinycast.internal")
 

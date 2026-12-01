@@ -109,7 +109,17 @@ private final class DictationPanel: NSPanel, AnimatedPanel {
 }
 
 @MainActor
-final class DictationPanelController {
+protocol DictationPanelPresenting: AnyObject {
+    var state: DictationDisplayState { get }
+    var onAccept: (() -> Void)? { get set }
+    var onCancel: (() -> Void)? { get set }
+
+    func show()
+    func close()
+}
+
+@MainActor
+final class DictationPanelController: DictationPanelPresenting {
     let state = DictationDisplayState()
     private var panel: DictationPanel?
     var onAccept: (() -> Void)?
