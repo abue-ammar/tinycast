@@ -181,7 +181,7 @@ final class ClipboardCoordinatorTests {
         board.types?.contains(ClipboardManager.internalType) == true
     }
 
-    /// A pinned row, the subject, and a newer row that also matches "draft", on the clipboard screen.
+    /// A pinned row, the subject, and a newer row also matching "draft", on the clipboard screen.
     private func history(of text: String = "draft selected", pinned: Bool = false) throws -> ClipboardItem {
         store.addText("other pin", sourceBundleID: nil)
         store.togglePinned(try #require(store.items.first))

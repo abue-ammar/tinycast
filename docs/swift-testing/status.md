@@ -492,7 +492,13 @@ HUD and the pasteboard injected; `ClipboardCoordinator.editClip` awaits it, and 
 `copyPlainText` take a board. `CustomCommandListScreen` and `CustomCommandActionsMenu` take
 `any CustomCommandHandling`, which `CustomCommandCoordinator` adopts, and the screen's empty-state
 text is `emptyText`. The focused suites passed 20 repeated runs. Docs: `testing.md`'s two rows,
-`clipboard.md`.
+`clipboard.md`. By hand in Tinycast Dev: an edit that a "zqalpha" query hid cleared the query, stayed
+selected as one row and reached the pasteboard. A custom command ran from the list and opened in
+its editor, and a missed query showed "No matching commands". The library was not empty, so "No
+custom commands yet" was not checked by hand.
+
+Review fixes: `PaletteState.selectClip(_:in:)` lives beside `ClipboardCoordinator`, `testing.md`
+names the new board parameters, and an over-long comment is shortened.
 
 - [x] ClipboardCoordinatorTests · 301 · 19 cases in 7 tests; copies are read off a private board:
       the internal marker tells the in-place copy from an unmarked new one, and an unchanged
@@ -685,5 +691,9 @@ Decisions made during the migration, beyond the brief's. Newest last.
 
 What a session could not settle. The user answers these; a session never guesses past one.
 
-- S4: the by-hand check in Tinycast Dev (Edit Entry under a hiding query and filter; Custom Commands
-  run, edit and both empty messages) awaits the user's go-ahead to drive the app.
+- S4 review: `aLockedDatabaseKeepsHistoryClipboardAndSelection` holds the main actor for the store's
+  5 s SQLite busy timeout while another connection holds the lock (5.2 s measured), which stalls
+  other main-actor suites in the shared host. Shortening it needs an injected busy timeout on
+  `ClipboardStore`: approve that seam, or keep the stall.
+- S4 review: `CustomCommandListTests` reads `emptyText`, not the rendered `EmptyResults`, so a
+  `content` that stopped passing it would go unnoticed. Accept, or render `body` in a test.

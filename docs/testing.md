@@ -190,7 +190,9 @@ is itself a volatile root, so the cases about _reading_ files inject an empty ro
 durability cases run against the shipped roots, with a staged file in `/private/tmp` (a
 `ScratchDirectory(_:in:)`) and one in `temporaryDirectory`. File URL boards also cover the capture
 cap, exact ordering, rejected prefixes, duplicates and symlinks using private fixtures. The reader cases
-add the limit boundaries and the predicate call counts.
+add the limit boundaries and the predicate call counts. `Paster.copy(_:store:to:)` and
+`copyPlainText(_:to:)` take a board the same way, and `ClipboardEditRunner(pasteboard:)` passes its
+own, so `ClipboardCoordinatorTests` reads Edit Entry's copy off a private board.
 
 When a test needs to control an effect (a quit, a Trash move, a Carbon registration), the type under
 test takes that effect as an injected dependency. A test never redeclares an app type to stand in for

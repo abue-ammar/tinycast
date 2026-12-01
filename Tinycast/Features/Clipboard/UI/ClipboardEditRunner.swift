@@ -51,10 +51,3 @@ final class ClipboardEditRunner {
         }
     }
 }
-
-extension PaletteState {
-    /// Select `item`'s row as currently filtered; a moved row isn't always index 0.
-    func selectClip(_ item: ClipboardItem, in store: ClipboardStore) {
-        selection = store.rowIndex(of: item, in: query, filter: clipboardFilter) ?? 0
-    }
-}
