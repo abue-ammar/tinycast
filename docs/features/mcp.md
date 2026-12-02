@@ -45,6 +45,7 @@ not read MCP settings. `AIChatCoordinator.send` is the one place the two meet.
   Keychain owner. Settings reads the result over its process link. The callback binds only
   `127.0.0.1:4962`, validates state and any issuer parameter, accepts one response and closes.
   Cancellation, closing Settings, disabling AI/MCP and the five-minute timeout also close it.
+  A new sign-in waits for the last one's listener to let go of the port before it binds.
   An occupied port fails instead of choosing another port. No custom URL scheme is involved.
 - **A tool call never enters the conversation.** The whole call-and-result round trip lives inside
   one turn, in `AIToolLoopProvider`, and what `ChatSession` keeps is a `ChatToolUse` render record,
