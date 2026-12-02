@@ -14,7 +14,7 @@ struct ClipboardSearchTests {
     func searchKeepsOrdinaryAndRecognizedRowsInOrderAcrossHistoryChanges(
         _ query: String, _ filter: ClipboardFilter
     ) async throws {
-        var history = try SearchHistory()
+        let history = try SearchHistory()
         let store = history.store
         let term = query.trimmingCharacters(in: .whitespaces)
 
@@ -110,7 +110,7 @@ struct ClipboardSearchTests {
     }
 
     @MainActor
-    private struct SearchHistory {
+    private final class SearchHistory {
         enum Stage: CaseIterable {
             case initiallyDisabled, enabled, lateRecognition, promotedAndPinned, disabledWithMetadata
             case reenabled, rowDeleted, reopened, enabledAfterReopen, cleared
@@ -150,7 +150,7 @@ struct ClipboardSearchTests {
             store.load()
         }
 
-        init(through lastStage: Stage) throws {
+        convenience init(through lastStage: Stage) throws {
             try self.init()
             for stage in Stage.allCases {
                 try advance(to: stage)
@@ -158,7 +158,9 @@ struct ClipboardSearchTests {
             }
         }
 
-        mutating func advance(to stage: Stage) throws {
+        isolated deinit { store.close() }
+
+        func advance(to stage: Stage) throws {
             switch stage {
             case .initiallyDisabled:
                 break
@@ -234,7 +236,7 @@ struct ClipboardSearchTests {
             return (immediate, settled.map(ResultRow.init))
         }
 
-        private mutating func recognize(_ text: String, for entry: ClipboardItem) throws {
+        private func recognize(_ text: String, for entry: ClipboardItem) throws {
             try #require(store.setExtractedText(text, for: entry, generation: store.extractionGeneration))
             metadata[entry.id] = text
         }

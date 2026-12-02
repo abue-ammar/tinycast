@@ -11,10 +11,19 @@ struct QuicklinkCoordinatorTests {
     private static let siteTemplate = #"https://example.com/?q={selection}&site={argument name="Site"}"#
     private static let queryTemplate = #"https://example.com/?q={argument name="Query"}"#
     private static let browser = "com.example.browser"
+    private let scratch: ScratchDirectory
+
+    init() throws {
+        scratch = try ScratchDirectory("quicklink-coordinator")
+    }
+
+    private func makeScenario(template: String = selectionTemplate) throws -> Scenario {
+        try Scenario(directory: scratch.url, template: template)
+    }
 
     @Test(arguments: ["selection", "selectedText"])
     func missingSelectionTriesCopyOnceAndReportsFailure(_ token: String) async throws {
-        let scenario = try Scenario(template: "https://de.wikipedia.org/w/index.php?search={\(token)}")
+        let scenario = try makeScenario(template: "https://de.wikipedia.org/w/index.php?search={\(token)}")
 
         await scenario.coordinator.openQuicklinkFromHotKey(id: scenario.quicklink.id)?.value
 
@@ -25,7 +34,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func missingAccessibilityExplainsThePermission() async throws {
-        let scenario = try Scenario()
+        let scenario = try makeScenario()
         scenario.interactions.accessibilityTrusted = false
 
         await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
@@ -35,7 +44,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func readableSelectionOpensInTheSavedBrowserWithoutAnArgumentField() async throws {
-        let scenario = try Scenario()
+        let scenario = try makeScenario()
         scenario.interactions.selection = "selected text"
 
         #expect(try scenario.headerAccessory() == nil)
@@ -50,7 +59,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func openingFromThePaletteReadsThePreviousTarget() async throws {
-        let scenario = try Scenario()
+        let scenario = try makeScenario()
         scenario.interactions.selection = "selected text"
         let previousEditor = SelectionEditor()
         scenario.interactions.previousTarget = .ownEditor(previousEditor)
@@ -76,7 +85,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func copyFallbackHidesThePaletteBeforeReadingSelection() async throws {
-        let scenario = try Scenario()
+        let scenario = try makeScenario()
         scenario.interactions.copiedSelection = "Swift & macOS"
         scenario.palette.noteVisible(true)
 
@@ -91,7 +100,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func cancellingAnOpenBeforeLaunchKeepsTheDestinationClosed() async throws {
-        let scenario = try Scenario(template: "https://example.com/")
+        let scenario = try makeScenario(template: "https://example.com/")
         let opening = try #require(scenario.coordinator.openQuicklink(id: scenario.quicklink.id))
 
         opening.cancel()
@@ -101,7 +110,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func cancellationDuringSelectionCopyStopsTheOpen() async throws {
-        let scenario = try Scenario()
+        let scenario = try makeScenario()
         scenario.interactions.copiedSelection = "Swift"
         let opening = try #require(scenario.coordinator.openQuicklink(id: scenario.quicklink.id))
         scenario.interactions.onCopySelection = { opening.cancel() }
@@ -115,7 +124,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func requiredArgumentsArePromptedForBeforeSelectionIsRequired() async throws {
-        let scenario = try Scenario(template: Self.siteTemplate)
+        let scenario = try makeScenario(template: Self.siteTemplate)
 
         await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
 
@@ -141,7 +150,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func defaultBrowserOverrideSurvivesTheArgumentPrompt() async throws {
-        let scenario = try Scenario(template: Self.siteTemplate)
+        let scenario = try makeScenario(template: Self.siteTemplate)
         scenario.interactions.selection = "Swift"
 
         await scenario.coordinator.openQuicklink(id: scenario.quicklink.id, forcingDefaultApp: true)?.value
@@ -156,7 +165,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func passingSelectedTextAsAnArgumentRequiresAnEnabledShortcutAndNonblankSelection() async throws {
-        let scenario = try Scenario(template: Self.queryTemplate)
+        let scenario = try makeScenario(template: Self.queryTemplate)
         let expectedLaunch = Launch(
             destination: "https://example.com/?q=Swift%20%26%20macOS", bundleID: Self.browser)
         scenario.interactions.selection = "  Swift & macOS\n"
@@ -181,7 +190,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func shortcutFillsOnlyTheFirstArgumentFromSelection() async throws {
-        let scenario = try Scenario(
+        let scenario = try makeScenario(
             template: #"https://example.com/?a={argument name="A"}&b={argument name="B"}"#)
         scenario.settings.quicklinkPassesSelectedText = true
         scenario.interactions.selection = "Swift"
@@ -197,7 +206,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func shortcutDoesNotFillAnArgumentWithOptions() async throws {
-        let scenario = try Scenario(
+        let scenario = try makeScenario(
             template: #"https://example.com/?e={argument name="Engine" options="web, news"}&q={argument}"#)
         scenario.settings.quicklinkPassesSelectedText = true
         scenario.interactions.selection = "Swift"
@@ -208,7 +217,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func shortcutCanFillAnArgumentFromCopiedSelection() async throws {
-        let scenario = try Scenario(template: Self.queryTemplate)
+        let scenario = try makeScenario(template: Self.queryTemplate)
         scenario.settings.quicklinkPassesSelectedText = true
         scenario.interactions.copiedSelection = "Swift"
 
@@ -222,7 +231,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func shortcutCopiesAtMostOnceWhenBothArgumentAndSelectionArePresent() async throws {
-        let scenario = try Scenario(
+        let scenario = try makeScenario(
             template: #"https://example.com/?q={argument name="Query" default="swift"}&t={selection}"#)
         scenario.settings.quicklinkPassesSelectedText = true
 
@@ -234,7 +243,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func shortcutTogglesOnlyWhenItsOwnRowIsSelected() throws {
-        let scenario = try Scenario(template: "https://example.com/?q={argument}")
+        let scenario = try makeScenario(template: "https://example.com/?q={argument}")
         let rows = scenario.store.enabled
         let otherRow = try #require(rows.firstIndex { $0.id != scenario.quicklink.id })
         let quicklinkRow = try #require(rows.firstIndex(of: scenario.quicklink))
@@ -259,7 +268,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func plainLinkOpensWithoutCopyingSelectionAfterReenablingQuicklinks() async throws {
-        let scenario = try Scenario(template: "https://example.com/")
+        let scenario = try makeScenario(template: "https://example.com/")
         scenario.settings.quicklinksEnabled = false
 
         await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
@@ -278,7 +287,7 @@ struct QuicklinkCoordinatorTests {
 
     @Test(arguments: ["tinycast", "tinycast-dev"])
     func ownSchemeLinkRoutesInternallyWithTrustedSource(_ scheme: String) async throws {
-        let scenario = try Scenario(template: "\(scheme)://command/search-files?fallbackText={argument}")
+        let scenario = try makeScenario(template: "\(scheme)://command/search-files?fallbackText={argument}")
         let destination = "\(scheme)://command/search-files?fallbackText=~%2FDownloads"
         scenario.interactions.handledDeepLink = URL(string: destination)
 
@@ -293,7 +302,7 @@ struct QuicklinkCoordinatorTests {
     @Test(arguments: [true, false])
     func copyUsesTheSavedTemplateAndReportsTheWriteResult(_ writeSucceeds: Bool) throws {
         let template = "https://example.com/?q={argument}&selection={selection}"
-        let scenario = try Scenario(template: template)
+        let scenario = try makeScenario(template: template)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         scenario.interactions.writeText = { writeSucceeds && Paster.copyPlainText($0, to: board) }
@@ -311,7 +320,7 @@ struct QuicklinkCoordinatorTests {
 
     @Test(arguments: [false, true])
     func savingUsesTheCurrentEnabledStateAndReturnsToTheCallingSurface(_ fromPalette: Bool) throws {
-        let scenario = try Scenario()
+        let scenario = try makeScenario()
         if fromPalette {
             scenario.palette.query = "wiki"
             scenario.palette.selection = 1
@@ -338,7 +347,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func disabledFeatureBlocksOpeningAnEditorAndSavingAnExistingDraft() throws {
-        let scenario = try Scenario()
+        let scenario = try makeScenario()
         scenario.settings.quicklinksEnabled = false
 
         scenario.coordinator.editQuicklink(nil)
@@ -360,7 +369,7 @@ struct QuicklinkCoordinatorTests {
 
     @Test(arguments: [false, true])
     func savingConfirmsCreationAndEditingButLeavesADeletedItemsDraftWithAnError(_ enabled: Bool) throws {
-        let scenario = try Scenario()
+        let scenario = try makeScenario()
         scenario.coordinator.editQuicklink(nil)
         let creation = try #require(scenario.coordinator.editor)
         creation.name = "New link"
@@ -391,7 +400,7 @@ struct QuicklinkCoordinatorTests {
     @Test(arguments: [false, true])
     func settingsDeletionAlwaysConfirmsWhileLauncherUsesThePreference(_ confirmInLauncher: Bool) async throws
     {
-        let scenario = try Scenario()
+        let scenario = try makeScenario()
         scenario.settings.quicklinkConfirmsBeforeDelete = confirmInLauncher
 
         await scenario.coordinator.deleteQuicklink(id: scenario.quicklink.id, alwaysConfirm: true)
@@ -405,7 +414,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func confirmedSettingsDeletionAsksMainAppWithoutDeletingLocally() async throws {
-        let scenario = try Scenario()
+        let scenario = try makeScenario()
         scenario.interactions.confirms = true
         scenario.interactions.canForwardDeletion = true
 
@@ -420,7 +429,7 @@ struct QuicklinkCoordinatorTests {
     }
 
     @Test func revealingAFolderSendsItsURLToFinderAndDismissesThePalette() throws {
-        let scenario = try Scenario(template: "/Applications")
+        let scenario = try makeScenario(template: "/Applications")
         scenario.palette.noteVisible(true)
 
         #expect(scenario.coordinator.showQuicklinkInFinder(scenario.quicklink))
@@ -431,7 +440,7 @@ struct QuicklinkCoordinatorTests {
 
     @Test(arguments: ["https://example.com/", "~/Notes/{date}.md"])
     func nonliteralPathsLeaveThePaletteOpen(_ destination: String) throws {
-        let scenario = try Scenario(template: destination)
+        let scenario = try makeScenario(template: destination)
         scenario.palette.noteVisible(true)
 
         #expect(!scenario.coordinator.showQuicklinkInFinder(scenario.quicklink))
@@ -535,7 +544,6 @@ struct QuicklinkCoordinatorTests {
 
     @MainActor
     private struct Scenario {
-        let scratch: ScratchDirectory
         let defaults: ScratchDefaults
         let settings: AppSettings
         let interactions = Interactions()
@@ -545,13 +553,12 @@ struct QuicklinkCoordinatorTests {
 
         var palette: PaletteState { interactions.palette }
 
-        init(template: String = selectionTemplate) throws {
-            scratch = try ScratchDirectory("quicklink-coordinator")
+        init(directory: URL, template: String) throws {
             defaults = try ScratchDefaults("quicklink-coordinator")
             let settings = AppSettings(defaults: defaults.defaults, domain: defaults.name)
             settings.quicklinksEnabled = true
             self.settings = settings
-            let store = QuicklinkStore(directory: scratch.url)
+            let store = QuicklinkStore(directory: directory)
             self.store = store
             try store.add(Quicklink(name: "A different quicklink", link: "https://example.com/"))
             quicklink = try store.add(Quicklink(name: "Wikipedia", link: template, openWithBundleID: browser))

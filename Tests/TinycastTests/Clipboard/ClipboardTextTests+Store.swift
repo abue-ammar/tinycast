@@ -45,6 +45,7 @@ extension ClipboardTextTests {
 
         store.togglePinned(try #require(store.items.first))
         #expect(store.search("Receipt", filter: .all).first?.id == invoice.id)
+        await store.textSearchTask?.value
     }
 
     @Test func aPromotedOCRMatchComesFirst() async throws {
@@ -87,6 +88,7 @@ extension ClipboardTextTests {
         store.remove(invoice)
         #expect(store.search("Receipt", filter: .all).isEmpty)
         #expect(!store.setExtractedText("late", for: invoice, generation: store.extractionGeneration))
+        await store.textSearchTask?.value
     }
 
     @Test func retentionDropsACachedMatchOutsideTheResidentWindow() async throws {
@@ -102,6 +104,7 @@ extension ClipboardTextTests {
         store.maxAge = 86_400
         store.enforceLimits()
         #expect(store.search("archive", filter: .image).isEmpty)
+        await store.textSearchTask?.value
     }
 
     @Test func clearingDiscardsLateExtractionAndSearch() async throws {

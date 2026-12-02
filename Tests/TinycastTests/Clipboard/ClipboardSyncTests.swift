@@ -149,7 +149,7 @@ struct ClipboardSyncTests {
     }
 
     @MainActor
-    private struct History {
+    private final class History {
         private let scratch: ScratchDirectory
         let store: ClipboardStore
         let text: ClipboardSyncSource
@@ -161,5 +161,7 @@ struct ClipboardSyncTests {
             text = ClipboardSyncSource(.text, store: store, isActive: { true })
             images = ClipboardSyncSource(.image, store: store, isActive: { true })
         }
+
+        isolated deinit { store.close() }
     }
 }

@@ -7,15 +7,27 @@ import Testing
 @MainActor
 struct ClipboardTests {
     @MainActor
-    private struct History {
+    private final class History {
         private let scratch: ScratchDirectory
         let directory: URL
         let store: ClipboardStore
+        private var reopenedStores: [ClipboardStore] = []
 
         init(opensDatabase: Bool = true) throws {
             scratch = try ScratchDirectory("clipboard")
             directory = scratch.url.appending(path: "history")
             store = ClipboardStore(directory: directory, opensDatabase: opensDatabase)
+        }
+
+        isolated deinit {
+            for reopened in reopenedStores { reopened.close() }
+            store.close()
+        }
+
+        func reopen() -> ClipboardStore {
+            let reopened = ClipboardStore(directory: directory)
+            reopenedStores.append(reopened)
+            return reopened
         }
 
         func add(_ strings: String...) {
@@ -64,7 +76,7 @@ struct ClipboardTests {
         for await count in counts where count > 0 { break }
         try Task.checkCancellation()
         #expect(store.items.count == 1)
-        let reopened = ClipboardStore(directory: history.directory)
+        let reopened = history.reopen()
         reopened.load()
         #expect(reopened.items.count == 1)
     }
@@ -129,7 +141,7 @@ struct ClipboardTests {
         let pinned = try history.row("pinned final")
         #expect(pinned.isPinned)
 
-        let reopened = ClipboardStore(directory: history.directory)
+        let reopened = history.reopen()
         reopened.load()
         #expect(texts(in: reopened) == ["pinned final", "newest", "final copy"])
     }
@@ -192,7 +204,7 @@ struct ClipboardTests {
         store.enforceLimits()
 
         #expect(Set(texts(in: store)) == ["ancient-pinned", "fresh"])
-        let reopened = ClipboardStore(directory: history.directory)
+        let reopened = history.reopen()
         reopened.maxAge = 86_400
         reopened.load()
         #expect(Set(texts(in: reopened)) == ["ancient-pinned", "fresh"])
@@ -298,7 +310,7 @@ struct ClipboardTests {
         let history = try History()
         history.add("first", "second", "third")
         try history.pin("third", "first")
-        let reopened = ClipboardStore(directory: history.directory)
+        let reopened = history.reopen()
         reopened.load()
         #expect(texts(in: reopened) == ["third", "first", "second"])
 
@@ -308,7 +320,7 @@ struct ClipboardTests {
 
         reopened.clearAll()
         #expect(texts(in: reopened) == ["first"])
-        let afterClear = ClipboardStore(directory: history.directory)
+        let afterClear = history.reopen()
         afterClear.load()
         #expect(texts(in: afterClear) == ["first"])
     }
@@ -323,7 +335,7 @@ struct ClipboardTests {
 
         let ordered = ["newest", "new", "middle", "old"]
         #expect(texts(in: history.store) == ordered)
-        let reopened = ClipboardStore(directory: history.directory)
+        let reopened = history.reopen()
         reopened.load()
         #expect(texts(in: reopened) == ordered)
         reopened.addText("copied", sourceBundleID: nil)

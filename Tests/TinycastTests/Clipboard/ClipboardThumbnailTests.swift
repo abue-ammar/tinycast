@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 // A paused helper holds the shared derivative queue while the test changes the history.
 @Suite(.serialized, .timeLimit(.minutes(1)))
 @MainActor
-struct ClipboardThumbnailTests {
+final class ClipboardThumbnailTests {
     private let scratch: ScratchDirectory
     private let store: ClipboardStore
 
@@ -16,6 +16,8 @@ struct ClipboardThumbnailTests {
         scratch = try ScratchDirectory("clipboard-thumbnails")
         store = ClipboardStore(directory: scratch.url.appending(path: "store"))
     }
+
+    isolated deinit { store.close() }
 
     enum Removal: Sendable {
         case entry, history

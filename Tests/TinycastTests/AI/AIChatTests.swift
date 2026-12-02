@@ -135,19 +135,27 @@ struct AIChatTests {
 
 extension AIChatTests {
     @MainActor
-    struct ChatScratch {
-        let directory: ScratchDirectory
+    final class ChatScratch {
+        private let directory: ScratchDirectory
         let store: ChatHistoryStore
+        private var reopenedStores: [ChatHistoryStore] = []
 
         init() throws {
             directory = try ScratchDirectory("ai-chat")
             store = ChatHistoryStore(directory: directory.url)
         }
 
+        isolated deinit {
+            for reopened in reopenedStores { reopened.close() }
+            store.close()
+        }
+
         var database: URL { directory.url.appending(path: "ai-chats.sqlite3") }
 
         func reopened() -> ChatHistoryStore {
-            ChatHistoryStore(directory: directory.url)
+            let reopened = ChatHistoryStore(directory: directory.url)
+            reopenedStores.append(reopened)
+            return reopened
         }
 
         @discardableResult

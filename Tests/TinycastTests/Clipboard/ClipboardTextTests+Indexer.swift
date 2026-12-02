@@ -21,6 +21,9 @@ extension ClipboardTextTests {
         idleWindow.resume()
         try await scenario.waits.next().resume()
         #expect(try await scenario.extractor.nextStart() == item.id)
+
+        scenario.indexer.stop()
+        await scenario.indexer.waitUntilStopped()
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -139,6 +142,9 @@ extension ClipboardTextTests {
         let fresh = try scenario.capture("/tmp/fresh.pdf")
         try await scenario.waits.next().resume()
         #expect(try await scenario.extractor.nextStart() == fresh.id)
+
+        scenario.indexer.stop()
+        await scenario.indexer.waitUntilStopped()
     }
 
     @Test func backoffDelaysARetryUntilItIsDue() throws {
@@ -209,6 +215,11 @@ private final class IndexerScenario {
         self.waits = waits
         self.idle = flag
         self.indexer = indexer
+    }
+
+    isolated deinit {
+        indexer.stop()
+        store.close()
     }
 
     func capture(_ path: String) throws -> ClipboardItem {
