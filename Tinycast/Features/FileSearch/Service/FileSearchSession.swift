@@ -22,8 +22,6 @@ final class FileSearchSession {
     /// Kept across closes, so the blank screen opens on its rows instead of on nothing.
     @ObservationIgnored private var recent: [FileSearchResult]?
     @ObservationIgnored private var recentStamp = 0
-    /// The revision an index swap re-ran; Recent reloads once the worker gets past it.
-    @ObservationIgnored private var recentRefreshDue: Int?
 
     private struct Request: Equatable {
         static let recent = Request(query: "", filter: .all)
@@ -67,18 +65,19 @@ final class FileSearchSession {
     func refresh() -> Task<Void, Never> {
         guard let request else { return refreshRecent() }
         let search = enqueue(request)
-        if request != .recent { recentRefreshDue = revision }
-        return search
+        guard request != .recent else { return search }
+        let recents = refreshRecent()
+        return Task {
+            await search.value
+            await recents.value
+        }
     }
 
     /// Only the kept rows move, so a list on screen never shifts under the pointer.
     @discardableResult
     func refreshRecent() -> Task<Void, Never> {
-        recentRefreshDue = nil
-        recentStamp &+= 1
-        let stamp = recentStamp
-        return Task { [weak self] in
-            _ = await self?.loadRecent(stamp: stamp)
+        Task { [weak self] in
+            _ = await self?.run(.recent)
         }
     }
 
@@ -116,13 +115,9 @@ final class FileSearchSession {
         while let next = pending {
             pending = nil
             let found = await run(next.request)
-            if revision == next.revision, request == next.request {
-                if results != found { results = found }
-                state = .ready
-            }
-            if let due = recentRefreshDue, next.revision >= due || pending == nil {
-                _ = await run(.recent)
-            }
+            guard revision == next.revision, request == next.request else { continue }
+            if results != found { results = found }
+            state = .ready
         }
         workerTask = nil
     }
@@ -130,13 +125,9 @@ final class FileSearchSession {
     /// Recent's rows are kept whoever asked; stamped, so a late finisher never replaces newer rows.
     private func run(_ request: Request) async -> [FileSearchResult] {
         guard request == .recent else { return await searchOperation(request.query, request.filter) }
-        recentRefreshDue = nil
         recentStamp &+= 1
-        return await loadRecent(stamp: recentStamp)
-    }
-
-    private func loadRecent(stamp: Int) async -> [FileSearchResult] {
-        let found = await searchOperation("", .all)
+        let stamp = recentStamp
+        let found = await searchOperation(request.query, request.filter)
         if stamp == recentStamp { recent = found }
         return found
     }

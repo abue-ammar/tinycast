@@ -19,7 +19,7 @@ enum ExtensionListKey: Equatable {
             listOpen: listOpen)
     }
 
-    /// Split out so a harness can drive it: `KeyPress` cannot be constructed outside SwiftUI.
+    /// Takes the parts of a press: `KeyPress` cannot be constructed outside SwiftUI.
     static func resolve(
         key: KeyEquivalent, characters: String, modifiers: EventModifiers, listOpen: Bool
     ) -> ExtensionListKey {

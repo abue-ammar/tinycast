@@ -95,7 +95,7 @@ struct FileSearchSessionTests {
         #expect(await log.calls == ["report", "report"])
     }
 
-    @Test func refreshPreparesRecentsAndRerunsTheVisibleQueryBeforeUpdatingRecents() async throws {
+    @Test func refreshReloadsRecentsAndRerunsTheVisibleQuery() async throws {
         let log = SearchLog()
         let session = FileSearchSession(searchOperation: log.search)
         await session.refresh().value
@@ -105,45 +105,51 @@ struct FileSearchSessionTests {
         await session.refresh().value
         #expect(session.state == .ready)
 
-        #expect(await log.calls == ["", "report", "report", ""])
+        #expect(await log.calls.sorted() == ["", "", "report", "report"])
     }
 
-    @Test func aNewerRecentRefreshSupersedesOneWaitingForTheVisibleQuery() async throws {
-        let paused = PausedSearch()
-        defer { paused.resume() }
-        let log = SearchLog(pausing: ["report": paused])
+    @Test func aLateRecentRefreshNeverReplacesANewerOne() async throws {
+        let older = PausedSearch()
+        defer { older.resume() }
+        let log = SearchLog(pausing: ["": older])
         let session = FileSearchSession(searchOperation: log.search)
         let search = try #require(session.search("report"))
-        await paused.waitForStart()
-        let delayed = session.refresh()
-        await session.refreshRecent().value
-        paused.resume()
         await search.value
+        let delayed = session.refresh()
+        await older.waitForStart()
+        await session.refreshRecent().value
+        older.resume()
         await delayed.value
 
-        #expect(await log.calls == ["report", "", "report"])
         session.cancel()
         let recents = try #require(session.search(""))
-        #expect(!session.results.isEmpty)
+        #expect(session.results.first?.name == "recent 2")
         await recents.value
     }
 
-    @Test func typingDuringTheRerunDoesNotHoldBackTheRecentRefresh() async throws {
+    @Test func aTypedQueryAndARecentRefreshNeverWaitForEachOther() async throws {
         let log = SearchLog()
         let session = FileSearchSession(searchOperation: log.search)
         let search = try #require(session.search("report"))
         await search.value
         let rerun = PausedSearch()
-        defer { rerun.resume() }
+        let recents = PausedSearch()
+        defer {
+            rerun.resume()
+            recents.resume()
+        }
         await log.pause("report", with: rerun)
+        await log.pause("", with: recents)
         let refresh = session.refresh()
         await rerun.waitForStart()
+        await recents.waitForStart()
         let typed = try #require(session.search("reports"))
         rerun.resume()
-        await refresh.value
         await typed.value
+        #expect(session.results.first?.name == "reports")
 
-        #expect(await log.calls == ["report", "report", "", "reports"])
+        recents.resume()
+        await refresh.value
         #expect(session.results.first?.name == "reports")
     }
 
@@ -232,12 +238,13 @@ struct FileSearchSessionTests {
             defer { active -= 1 }
             maximumActive = max(maximumActive, active)
             calls.append(filter == .all ? query : "\(query) [\(filter.title)]")
+            let name = query.isEmpty ? "recent \(calls.count(where: \.isEmpty))" : query
             if let pause = pauses.removeValue(forKey: query) {
                 await pause.suspend()
             }
             let home = URL(filePath: "/Users/test")
             return [
-                FileSearchResult(url: home.appending(path: query), isDirectory: false, homeDirectory: home)
+                FileSearchResult(url: home.appending(path: name), isDirectory: false, homeDirectory: home)
             ]
         }
     }

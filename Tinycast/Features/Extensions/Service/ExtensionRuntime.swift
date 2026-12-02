@@ -32,14 +32,11 @@ final class ExtensionRuntime: @unchecked Sendable {
     /// Set once at startup; read on the JS queue, so it is written before the runtime ever boots.
     private nonisolated(unsafe) weak var delegate: ExtensionRuntimeDelegate?
     private let hostAPI: ExtensionHostAPI
-    private let runtimeOverride: URL?
 
-    /// `runtimeURL` overrides the bundled runtime; only the harness passes it.
-    init(hostAPI: ExtensionHostAPI, runtimeURL: URL? = nil, priority: DispatchQoS = .userInitiated) {
+    init(hostAPI: ExtensionHostAPI, priority: DispatchQoS = .userInitiated) {
         queue = DispatchQueue(
             label: "com.tinycast.extensions.js", qos: priority, autoreleaseFrequency: .workItem)
         self.hostAPI = hostAPI
-        self.runtimeOverride = runtimeURL
     }
 
     @MainActor
@@ -80,8 +77,7 @@ final class ExtensionRuntime: @unchecked Sendable {
     private func bootOnQueue(config: ExtensionBootConfig) throws {
         guard context == nil else { return }
         guard
-            let url = runtimeOverride
-                ?? Bundle.main.url(forResource: "RaycastRuntime.generated", withExtension: "js"),
+            let url = Bundle.main.url(forResource: "RaycastRuntime.generated", withExtension: "js"),
             let source = try? String(contentsOf: url, encoding: .utf8)
         else { throw RuntimeError.runtimeResourceMissing }
 
