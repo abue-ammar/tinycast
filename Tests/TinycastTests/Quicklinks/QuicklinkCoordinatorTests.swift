@@ -306,6 +306,7 @@ struct QuicklinkCoordinatorTests {
         #expect(!scenario.palette.isVisible)
         #expect(scenario.interactions.launched.isEmpty)
         #expect(scenario.interactions.messages == [writeSucceeds ? "Link copied" : "Couldn’t copy link"])
+        #expect(scenario.interactions.messageTones == [writeSucceeds ? .success : .danger])
     }
 
     @Test(arguments: [false, true])
@@ -464,6 +465,7 @@ struct QuicklinkCoordinatorTests {
         var copyWrites: [String] = []
         var revealed: [URL] = []
         var messages: [String] = []
+        var messageTones: [DialogTone] = []
         var confirms = false
         var confirmations = 0
         var canForwardDeletion = false
@@ -522,7 +524,10 @@ struct QuicklinkCoordinatorTests {
                     self.confirmations += 1
                     return self.confirms
                 },
-                showMessage: { message, _ in self.messages.append(message) },
+                showMessage: { message, tone in
+                    self.messages.append(message)
+                    self.messageTones.append(tone)
+                },
                 showNotice: { title, _, _, _ in self.messages.append(title) },
                 reportFailure: { _, _, _, _ in false })
         }

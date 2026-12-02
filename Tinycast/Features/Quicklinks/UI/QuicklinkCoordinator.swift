@@ -359,7 +359,7 @@ final class QuicklinkCoordinator {
         guard let quicklink = openableQuicklink(id: id) else { return }
         effects.hidePalette(false)
         guard effects.copyText(quicklink.link) else {
-            effects.showMessage(String(localized: "Couldn’t copy link"), .success)
+            effects.showMessage(String(localized: "Couldn’t copy link"), .danger)
             return
         }
         effects.showMessage(String(localized: "Link copied"), .success)
