@@ -9,6 +9,7 @@ final class OnboardingShortcutSession {
         case rejected(ShortcutCaptureSession.Conflict)
         case heldBySpotlight
         case suggestion
+        case needsAccessibility
         case spotlightOff
     }
 
@@ -40,7 +41,13 @@ final class OnboardingShortcutSession {
 
     var assignedBinding: HotKeyBinding? { hotKeys.binding(for: .togglePalette) }
     var binding: HotKeyBinding { assignedBinding ?? Self.suggestedBinding }
-    var isReady: Bool { assignedBinding != nil && availability == .available }
+    var isReady: Bool {
+        assignedBinding != nil && availability == .available && !needsAccessibility
+    }
+
+    private var needsAccessibility: Bool {
+        binding.usesModifierTapMonitor && hotKeys.modifierTapMonitor.needsAccessibility
+    }
 
     var heldCaps: [String] {
         guard hotKeys.recordingAction == .togglePalette else { return [] }
@@ -57,6 +64,7 @@ final class OnboardingShortcutSession {
         case .heldBySpotlight: return .heldBySpotlight
         case .available:
             if assignedBinding == nil { return .suggestion }
+            if needsAccessibility { return .needsAccessibility }
             return spotlightReplacement == nil ? nil : .spotlightOff
         }
     }
@@ -77,6 +85,7 @@ final class OnboardingShortcutSession {
     }
 
     func confirm() {
+        guard !needsAccessibility else { return }
         isConfirmed = true
         stopListening()
     }

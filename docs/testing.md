@@ -1082,10 +1082,10 @@ tccutil reset Accessibility com.abueammar.tinycast.dev 2>/dev/null || true
   part of the window that fades. The logo stays visible throughout. The menu bar and the desktop
   brighten together, and the native shadow becomes visible as the dimming clears. With Reduce
   Motion or Tinycast animations disabled, the wizard appears directly with its shadow
-- Welcome leads straight to the pasting step. Without Accessibility there is no Skip: Grant Access is
-  the only way forward, and Return opens System Settings. Once access is granted, the button becomes
-  Next and continues to import. Each short page is centered between the top of the window and the
-  footer. Next and Back slide the pages in opposite directions.
+- Welcome leads straight to the pasting step. Without Accessibility, Skip continues to import, and
+  Grant Access or Return opens System Settings. Once access is granted, Skip goes away and the button
+  becomes Next. Each short page is centered between the top of the window and the footer. Next and
+  Back slide the pages in opposite directions.
   Escape leaves the wizard open on every step. Closing the wizard opens the launcher, as Get
   Started does, and onboarding does not return on relaunch. Quit Tinycast partway, during the intro
   or on any step: the next launch shows onboarding again from the intro. Settings › General ›
@@ -1103,8 +1103,10 @@ tccutil reset Accessibility com.abueammar.tinycast.dev 2>/dev/null || true
 - On the last step, check Launch at login reflects the current setting after importing or skipping.
   Without clicking anything, hold modifiers: the keys follow them. Type a shortcut: it is saved at
   once and survives Back and Next. Type one Tinycast already uses: the card names its owner. A lone
-  modifier tap records nothing; a double tap does. Press the saved shortcut and verify the keys
-  respond before the palette opens, ready for typing. Onboarding has no Dock entry.
+  modifier tap records nothing; a double tap does. Without Accessibility, a double tap shows the
+  Grant Access notice and pressing it again does not finish onboarding; granting clears the notice.
+  Press the saved shortcut and verify the keys respond before the palette opens, ready for typing.
+  Onboarding has no Dock entry.
   With no binding, check that ⌘ Space is offered when available. With Spotlight on ⌘ Space, Replace
   Spotlight binds ⌘ Space and unticks Spotlight in System Settings › Keyboard › Keyboard Shortcuts;
   it stays off after logging out and back in. Undo ticks it again and clears the binding. With
