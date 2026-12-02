@@ -300,7 +300,6 @@ extension CalcTests {
 
     // MARK: Whatever the Mac's own zone
 
-    /// Where the Mac is, and when the query is asked.
     struct Home: Sendable, CustomTestStringConvertible {
         let zone: String
         let now: String
@@ -347,7 +346,6 @@ extension CalcTests {
         #expect(try Self.evaluate(query, at: Self.septemberNoon, zone: home) == nil)
     }
 
-    /// A source clock with no target converts to wherever the Mac is.
     struct LocalConversion: Sendable, CustomTestStringConvertible {
         let zone: String
         let target: String

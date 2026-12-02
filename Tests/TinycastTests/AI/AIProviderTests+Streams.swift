@@ -156,7 +156,6 @@ extension AIProviderTests {
         #expect(StreamFixtures.answerText(events) == "answer <think>literal</think> world")
     }
 
-    /// `true` ends on DONE, `false` on EOF.
     @Test(arguments: [true, false])
     func unclosedReasoningAndUndecidedContentFlushAtTheEnd(_ done: Bool) {
         let unclosed = StreamFixtures.decodeContent(["<think>reason</thi"], done: done)
@@ -220,7 +219,6 @@ extension AIProviderTests {
 
     // MARK: Refusals
 
-    /// A refusal is read, not discarded: the status's line, then what the provider said under it.
     @Test(arguments: Refusal.all)
     func aRefusalShowsTheProvidersOwnWordsUnderItsStatusLine(_ refusal: Refusal) {
         let shown = AIProviderFailure.description(
@@ -666,7 +664,6 @@ private enum StreamFixtures {
         return events
     }
 
-    /// The error an Anthropic `error` event with this `error` object fails the stream with.
     static func anthropicError(_ error: String, secrets: [String] = []) throws -> any Error {
         var decoder = AIStreamDecoder(shape: .anthropic, secrets: secrets)
         let frame = Data(#"data: {"type":"error","error":\#(error)}"#.utf8) + Data("\n\n".utf8)

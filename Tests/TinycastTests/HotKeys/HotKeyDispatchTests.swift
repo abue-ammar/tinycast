@@ -370,7 +370,6 @@ struct HotKeyDispatchTests {
         return KeyShortcut(carbonKeyCode: keyCode, carbonModifiers: KeyShortcut.carbonModifiers(from: chord))
     }
 
-    /// Stores each action on its own ⌘F-key, as an editing role would.
     static func storeBindings(for actions: [HotKeyAction], in defaults: UserDefaults) {
         let (editor, _) = manager(on: defaults)
         for (offset, action) in actions.enumerated() {
@@ -396,7 +395,6 @@ private enum ControlSide: UInt64 {
     var flags: UInt64 { CGEventFlags.maskControl.rawValue | rawValue }
 }
 
-/// An active manager with hold-to-talk dictation on Hyper+G, counting what it dispatches.
 @MainActor
 final class HyperDictation {
     static let equivalentID = "secureInputEquivalent." + HotKeyAction.dictation.defaultsKey
@@ -432,7 +430,6 @@ final class HyperDictation {
     }
 }
 
-/// The Carbon layer in memory: what is registered, with the callbacks a key press would reach.
 @MainActor
 final class FakeHotKeyCenter: HotKeyRegistering {
     struct Entry {

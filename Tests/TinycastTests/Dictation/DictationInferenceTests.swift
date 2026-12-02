@@ -72,7 +72,6 @@ struct DictationInferenceTests {
         }
     }
 
-    /// Byte-level BPE: every byte is its own piece, plus one merge of "a" and "b".
     private static func tokenizer() throws -> DictationTokenizer {
         var vocabulary = [String: Int]()
         var extra = 256
@@ -143,7 +142,6 @@ struct DictationInferenceTests {
 
     // MARK: Audio chunks and live cuts
 
-    /// Constant speech at `level`, silenced over `pause`.
     struct Samples: Sendable, CustomTestStringConvertible {
         let count: Int
         var level: Float = 0.5

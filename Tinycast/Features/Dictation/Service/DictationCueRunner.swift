@@ -4,7 +4,6 @@ import AppKit
 final class DictationCueRunner {
     enum Cue { case start, stop }
 
-    /// What a cue plays; `NSSound` in the app.
     @MainActor protocol Sound {
         @discardableResult func play() -> Bool
         @discardableResult func stop() -> Bool

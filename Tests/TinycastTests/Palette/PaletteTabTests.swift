@@ -4,7 +4,6 @@ import Testing
 
 /// The three surfaces stay reachable one way, and a stop that is turned off is skipped.
 struct PaletteTabTests {
-    /// A Tab press: the screen it lands on, which ring stops are on, and where it must go.
     struct Press: CustomTestStringConvertible, Sendable {
         let testDescription: String
         let mode: PaletteMode

@@ -128,7 +128,6 @@ extension RaycastTests {
     /// The old pins in date order, then the recent text; the old unpinned text is pruned.
     private static let retainedTexts = ["earlier pin", "later pin", "recent ordinary"]
 
-    /// Two old pins, old and recent unpinned text, and an old pinned image.
     private static func retentionCandidates() throws -> [ClipboardItem] {
         try importClipboard(
             [

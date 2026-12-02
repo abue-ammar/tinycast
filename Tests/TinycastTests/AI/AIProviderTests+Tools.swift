@@ -275,7 +275,6 @@ private enum ToolsFixtures {
     static let anthropicDefault = AIHTTPConfiguration(
         provider: .anthropic, baseURL: URL(string: AIProviderKind.anthropic.defaultBaseURL)!, model: "claude")
 
-    /// A call, its result and a failed result for a call the turn never made.
     static let toolTurn = AIRequest(
         messages: [
             AIMessage(role: .user, text: "read it"),

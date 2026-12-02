@@ -188,10 +188,8 @@ struct LauncherSettingsFileTests {
     }
 }
 
-/// The launcher's stores over a preferences domain of the test's own, with an in-memory scan.
 @MainActor
 private final class Launcher {
-    /// What the app index found, which a test changes as a scan would.
     final class Installed {
         var entries: [AppEntry] = []
     }
@@ -221,7 +219,6 @@ private final class Launcher {
         apps = file.appsBinding(for: .applications)
     }
 
-    /// A second file over the same preferences, as the next launch builds it.
     func relaunched() -> LauncherSettingsFile {
         Self.file(
             installed: installed, aliases: aliases, visibility: visibility, shortcuts: shortcuts,
@@ -242,7 +239,6 @@ private final class Launcher {
         visibility.setItemVisible(false, forKey: Self.clipboardHistory)
     }
 
-    /// A bound, aliased and hidden app the scan never finds.
     func customizeUnlistedApp() {
         let bundleID = LauncherSettingsFileTests.bundleID
         hotKeys.setBinding(LauncherSettingsFileTests.chord, for: .app(bundleID: bundleID))
@@ -259,7 +255,6 @@ private final class Launcher {
         try #require(apps.write(cleared).isEmpty)
     }
 
-    /// A record for an app no scan has found, written whole and then partially edited.
     func waitForUnknownApp() throws {
         let bundleID = LauncherSettingsFileTests.bundleID
         let record: SettingsFileJSON = .object([

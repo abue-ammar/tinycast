@@ -234,7 +234,6 @@ struct PasteboardTests {
 
     // MARK: Writing entries back
 
-    /// The round trip: what Finder handed over goes back out as a file, plus the path as text.
     @Test func aFileEntryWritesBackAsTheFileAndItsPath() throws {
         let file = try scratch.file("report.pdf")
         let store = ClipboardStore(directory: scratch.url.appending(path: "store"))
@@ -280,7 +279,6 @@ struct PasteboardTests {
     }
 }
 
-/// Unique-name pasteboards the test makes, released from the pasteboard server with it.
 @MainActor
 private final class Boards {
     private var made: [NSPasteboard] = []
@@ -309,7 +307,6 @@ private final class Boards {
     }
 }
 
-/// Files the capture must skip (missing, volatile, a link to either) beside ones it keeps.
 private struct RejectedFiles {
     let missing: URL
     let rejected: [URL]
@@ -330,7 +327,6 @@ private struct RejectedFiles {
 }
 
 extension ScratchDirectory {
-    /// A file at `path` inside the scratch directory, with any folders it needs.
     fileprivate func file(_ path: String, contents: String = "x") throws -> URL {
         let file = url.appending(path: path)
         try FileManager.default.createDirectory(

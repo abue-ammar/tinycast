@@ -27,7 +27,6 @@ extension WindowRoomTests {
     // MARK: Learning a room
 
     static let columnsOnMonitor = RoomLayoutEngine.frames(count: 2, kind: .columns, in: monitor, gap: gap)
-    /// Two windows side by side, the second app holding the leading column.
     static let sideBySide = [
         live(0, "app.a", title: "A", id: 1, frame: columnsOnMonitor[1]),
         live(1, "app.b", title: "B", id: 2, frame: columnsOnMonitor[0])

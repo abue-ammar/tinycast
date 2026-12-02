@@ -101,7 +101,6 @@ extension AIChatTests {
         #expect(reloaded.messages[1].reasoning == chat.session.messages[1].reasoning)
     }
 
-    /// Only the end is trimmed; the start and the middle are kept.
     @Test(arguments: [
         ("Let me see.\n\n", "Let me see."), ("One.\n\nTwo. \n \t\n", "One.\n\nTwo."),
         ("  Indented\nlines", "  Indented\nlines"), (" \n\n", ""), ("", "")
@@ -221,7 +220,6 @@ extension AIChatTests {
         #expect(chats.window.holds(recent))
     }
 
-    /// Whichever way the policy goes, and however long the chat sat idle.
     @Test(arguments: [
         (AIOpensTo.recent, AINewChatAfter.fiveMinutes, true), (.recent, .fiveMinutes, false),
         (.newConversation, .fiveMinutes, true), (.newConversation, .fiveMinutes, false),
@@ -385,7 +383,6 @@ extension AIChatTests {
         return (chat, provider)
     }
 
-    /// The window showing a chat saved a minute ago, as Recent Conversation opens it.
     private static func windowOnRecentChat(_ scratch: ChatScratch) -> (AIChatSurfacesState, UUID) {
         let chats = AIChatSurfacesState(history: scratch.store)
         let recent = scratch.saved("last question", at: Date() - 60)

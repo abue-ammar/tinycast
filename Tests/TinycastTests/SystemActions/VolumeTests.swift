@@ -59,7 +59,6 @@ struct VolumeTests {
         }
     }
 
-    /// A device that stores each level a hair off the line still walks the full range.
     @Test(arguments: [(false, 0.01, 0.0), (true, -0.01, 1)])
     func aDeviceReadingOffTheLineStillReachesTheEnd(_ up: Bool, _ drift: Double, _ end: Double) {
         var stored = 0.5

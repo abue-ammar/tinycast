@@ -267,7 +267,6 @@ extension CustomCommandTests {
             handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         }
 
-        /// The shell text that blocks until `release()`.
         var wait: String { "read -r line < '\(path)'" }
 
         func release() throws {

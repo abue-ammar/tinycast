@@ -177,7 +177,6 @@ extension WindowCommandTests {
         #expect(Self.displayStep(.centerHalf, step) == expected)
     }
 
-    /// From the second press on, the window sits on a display it was just moved to.
     @Test func realPressesWalkTheStripFromWhereEachLanded() throws {
         let walk = try [
             (WindowCommand.ID.leftHalf, Self.twinRight), (.rightHalf, Self.mainScreen),
@@ -244,7 +243,6 @@ extension WindowCommandTests {
                 wrapsDisplays: wraps, keepsProportions: keepsProportions))?.frame
     }
 
-    /// Presses `command` `count` times under the display cycle, each from where the last landed.
     static func presses(
         _ command: WindowCommand.ID, _ count: Int, from window: CGRect,
         on screens: [WindowPlacementEngine.Screen]
@@ -272,7 +270,6 @@ extension WindowCommandTests {
         return landed
     }
 
-    /// Runs each step in order, with Keep aspect ratio as that step sets it.
     static func sequence(
         _ steps: [(WindowCommand.ID, keepsProportions: Bool)], from window: CGRect,
         on screens: [WindowPlacementEngine.Screen]

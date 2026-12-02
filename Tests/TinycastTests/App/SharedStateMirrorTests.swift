@@ -6,7 +6,6 @@ import Testing
 /// Settings' defaults edits round-trip through the main app without losing or echoing a value.
 @MainActor
 struct SharedStateMirrorTests {
-    /// Every message either role sent, in order, for the test to deliver by hand.
     @MainActor
     final class Outbox {
         var states: [SharedDefaultsState] = []
@@ -46,7 +45,6 @@ struct SharedStateMirrorTests {
         store.defaults.dictionary(forKey: Self.aliasesKey) as? [String: String]
     }
 
-    /// The main app edits one alias while Settings edits another and drops a third.
     private func crossFirstEdits() throws {
         main.defaults.set(["existing": "main edit", "removed": "old"], forKey: Self.aliasesKey)
         owner.flush()
@@ -54,7 +52,6 @@ struct SharedStateMirrorTests {
         peer.apply(try #require(outbox.states.first))
     }
 
-    /// The main app takes Settings' first edit while Settings is already making its second.
     private func acknowledgeFirstEditDuringSecond() throws {
         owner.apply(try #require(outbox.edits.first))
         settings.defaults.set(["existing": "main edit", "added": "second edit"], forKey: Self.aliasesKey)
@@ -100,7 +97,6 @@ struct SharedStateMirrorTests {
 
     // MARK: Scalars
 
-    /// Each side sets the same switch the other way before either hears from the other.
     private func crossSwitchEdits() throws {
         main.defaults.set(false, forKey: "switch")
         settings.defaults.set(true, forKey: "switch")

@@ -15,7 +15,6 @@ struct PalettePlacementTests {
 
     /// A 1440p display with the menu bar taken off the top.
     static let laptop = CGRect(x: 0, y: 0, width: 2560, height: 1415)
-    /// A second display stacked to the right, as `NSScreen.screens` would report it.
     static let external = CGRect(x: 2560, y: 0, width: 1920, height: 1055)
     /// The largest palette still has to land on the smallest display Tinycast supports.
     static let smallest = CGRect(x: 0, y: 0, width: 1440, height: 875)
@@ -92,7 +91,6 @@ struct PalettePlacementTests {
         #expect(PalettePlacement.anchor(for: offset, on: Self.external) == drop)
     }
 
-    /// Same display, moved to the other side in Displays settings.
     @Test func aRearrangedDisplayKeepsTheDropOnItself() {
         let rearranged = CGRect(x: -1920, y: 0, width: 1920, height: 1055)
         let moved = PalettePlacement.anchor(for: Self.droppedOffset, on: rearranged)
@@ -314,10 +312,8 @@ struct PalettePlacementTests {
 
     // MARK: Fixtures
 
-    /// A drop on `external`, 400pt from its left edge and 260pt below its top.
     static let droppedOffset = PalettePlacement.offset(
         of: CGPoint(x: external.minX + 400, y: external.maxY - 260), on: external)
-    /// `external` at a lower resolution: the same top-left, shorter and narrower.
     static let rescaled = CGRect(x: 2560, y: 0, width: 1440, height: 775)
 
     static func home(_ screen: CGRect) -> CGPoint {
@@ -329,7 +325,6 @@ struct PalettePlacementTests {
             stored, graspable: graspable, visibleFrame: screen, minimumVisible: minimumVisible)
     }
 
-    /// The compact and expanded windows at one Interface Size.
     struct Glass {
         let outset = Theme.Size.paletteGlassOutset
         let compactSize: CGSize
@@ -346,7 +341,6 @@ struct PalettePlacementTests {
         }
     }
 
-    /// A drag on one display, with its home, its expanded detent and a height between the two.
     struct Drag {
         static let fast = PalettePlacement.maxSnapEntrySpeedPointsPerSecond + 1
 
@@ -376,7 +370,6 @@ struct PalettePlacementTests {
         }
     }
 
-    /// A menu opened from a 750 × 475 palette on a display reaching below the origin.
     enum MenuPanel {
         static let parent = CGRect(x: 100, y: 200, width: 750, height: 475)
         static let visible = CGRect(x: 0, y: -400, width: 1440, height: 1200)

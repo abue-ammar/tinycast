@@ -62,7 +62,6 @@ struct AIChatTests {
         #expect(session.requestMessages().last?.images.count == AIAttachmentBudget.maxCount)
     }
 
-    /// The budget drops whole turns oldest-first, never half a turn.
     @Test(arguments: [(10, ["aaaaa", "bbbbb", "cc"]), (9, ["cc"])])
     func theContextBudgetKeepsOnlyWholeTurns(_ budget: Int, _ kept: [String]) {
         let messages = [
@@ -135,7 +134,6 @@ struct AIChatTests {
 // MARK: - Fixtures
 
 extension AIChatTests {
-    /// A chat database of the test's own, with direct SQL access behind the store's back.
     @MainActor
     struct ChatScratch {
         let directory: ScratchDirectory
@@ -148,7 +146,6 @@ extension AIChatTests {
 
         var database: URL { directory.url.appending(path: "ai-chats.sqlite3") }
 
-        /// A second store over the same file, as the next launch would open it.
         func reopened() -> ChatHistoryStore {
             ChatHistoryStore(directory: directory.url)
         }
@@ -162,7 +159,6 @@ extension AIChatTests {
             return session.id
         }
 
-        /// The first column of the query's first row.
         func scalar(_ sql: String) throws -> Int {
             try withConnection { connection in
                 var statement: OpaquePointer?
@@ -200,7 +196,6 @@ extension AIChatTests {
 }
 
 extension AIChatTests {
-    /// A route that replays one scripted round per request, so what drives it is what is tested.
     final class ScriptedProvider: AIProvider {
         private let state: Mutex<(rounds: [[AIStreamEvent]], seen: [AIRequest])>
 
@@ -222,7 +217,6 @@ extension AIChatTests {
         }
     }
 
-    /// Holds every reply open until told to finish; a reply asked for after that finishes at once.
     final class StalledProvider: AIProvider {
         private let state = Mutex<(open: [AIProviderStream.Continuation], released: Bool)>(([], false))
 

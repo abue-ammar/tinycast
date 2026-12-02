@@ -226,7 +226,6 @@ private final class Flag {
     }
 }
 
-/// The indexer's waits: each returns at once, or, when held, is reported and lasts until resumed.
 @MainActor
 private final class Waits {
     struct Wait {
@@ -266,7 +265,6 @@ private final class Waits {
     }
 }
 
-/// Stands in for the helper: reports each item it starts on and answers by call number.
 private final class ScriptedExtractor: Sendable {
     private let calls = Mutex(0)
     private let started = AsyncStream<UUID>.makeStream()

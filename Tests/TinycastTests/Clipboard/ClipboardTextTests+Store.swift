@@ -126,7 +126,6 @@ extension ClipboardTextTests {
         #expect(store.setExtractedText("late", for: pinned, generation: store.extractionGeneration))
     }
 
-    /// A history whose only clip is a PDF named "invoice", with text search off.
     private func history() throws -> (ClipboardStore, ClipboardItem) {
         let store = ClipboardStore(directory: scratch.url.appending(path: "history"))
         store.maxAge = ClipboardRetention.forever.maxAge
@@ -134,7 +133,6 @@ extension ClipboardTextTests {
         return (store, try #require(store.items.first))
     }
 
-    /// The same history with text search on and "Receipt ZX" recognized in the PDF.
     private func recognizedHistory() throws -> (ClipboardStore, ClipboardItem) {
         let (store, invoice) = try history()
         try #require(store.setTextSearchEnabled(true))

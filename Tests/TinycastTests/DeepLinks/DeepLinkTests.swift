@@ -7,7 +7,6 @@ struct DeepLinkTests {
     static let scheme = "tinycast"
     static let snippetPath = "/Users/me/Snippets/Sign off ✍️.md"
 
-    /// Every stored row a link names by UUID.
     enum StoredRow: CaseIterable, Sendable {
         case customWindowSize, windowLayout, windowRoom, quickAction, customCommand, quicklink
         case appleShortcut

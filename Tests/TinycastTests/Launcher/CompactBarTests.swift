@@ -3,7 +3,6 @@ import Testing
 
 @testable import Tinycast
 
-/// The compact bar's shortcut slots: their order, their keyboard walk and how they are stored.
 @MainActor
 struct CompactBarTests {
     static let defaults = CommandID.defaultCompactBarCommands
@@ -75,7 +74,6 @@ struct CompactBarTests {
 
     // MARK: Preferences
 
-    /// What `AppSettings` reads back from the stored identifiers.
     static func stored(in defaults: UserDefaults) -> [CommandID]? {
         defaults.stringArray(forKey: key).flatMap(CommandID.compactBarCommands(from:))
     }

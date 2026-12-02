@@ -241,7 +241,6 @@ extension MCPOAuthTests {
     }
 }
 
-/// The OAuth stub on a loopback port of its own, with a Keychain scope of its own.
 @MainActor
 private final class OAuthStub {
     let base: String
@@ -280,7 +279,6 @@ private final class OAuthStub {
         for id in servers { try? secrets.remove(for: id) }
     }
 
-    /// What dynamic registration answers: the stub's one native client.
     var registration: MCPOAuth.Registration {
         MCPOAuth.Registration(
             resource: base + "/mcp", issuer: base, clientID: "fixture-client", clientSecret: nil,
@@ -298,7 +296,6 @@ private final class OAuthStub {
             scope: nil)
     }
 
-    /// An OAuth server whose stored session has expired, unless `expiresAt` says otherwise.
     func signedIn(
         _ name: String, accessToken: String = "expired", refreshToken: String?, expiresAt: Date = .distantPast
     ) throws -> MCPServer {

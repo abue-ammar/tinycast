@@ -10,7 +10,6 @@ struct UninstallTests {
     static let recentDocuments =
         "Application Support/com.apple.sharedfilelist/com.apple.LSSharedFileList.ApplicationRecentDocuments"
 
-    /// The installed apps the rules are asked about, each as `UninstallIdentity.make` sees it.
     enum App: Sendable {
         case books, safari, stableChannel, devChannel, vendor, bar, barista, cleaner, booksReader
         case sharedMail, mail, go, zed, zedBesidePreview, reserved, code

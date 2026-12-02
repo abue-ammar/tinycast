@@ -3,7 +3,6 @@ import Testing
 
 @testable import Tinycast
 
-/// The frames both helpers and Settings' own process speak: bounded both ways, nil at a clean end.
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct PipeFramingTests {
@@ -92,7 +91,6 @@ struct PipeFramingTests {
 
     // MARK: Process links
 
-    /// A link to a peer that echoes every frame and ends at `quit`, as Settings' process ends.
     private func echoingPeer() async throws -> ProcessLink<Message, Message> {
         let peer = try await NodeScript(
             "Platform/process-link-peer.js", in: scratch, named: "process-link-peer")

@@ -154,7 +154,6 @@ struct WindowCommandTests {
 
     // MARK: Size cycle
 
-    /// The five halves cycle ½ → ⅓ → ⅔, wrapping.
     static let sizeSteps: [(WindowCommand.ID, Int, WindowCommand.ID)] = [
         (.leftHalf, 1, .firstThird), (.leftHalf, 2, .firstTwoThirds), (.leftHalf, 3, .leftHalf),
         (.rightHalf, 1, .lastThird), (.rightHalf, 2, .lastTwoThirds), (.centerHalf, 1, .centerThird),
@@ -186,7 +185,6 @@ struct WindowCommandTests {
         #expect(Self.frame(.centerHalf, gap: 10, step: 1, cycle: .sizes) == expected)
     }
 
-    /// A step handed to a command that doesn't cycle must be ignored outright.
     @Test(arguments: 0...5)
     func aStepIsIgnoredWhereNothingCycles(_ step: Int) throws {
         let third = try #require(Self.frame(.firstThird))

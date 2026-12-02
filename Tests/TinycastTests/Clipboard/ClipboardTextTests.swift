@@ -88,7 +88,6 @@ struct ClipboardTextTests {
 
     // MARK: Fixtures
 
-    /// A white bitmap that text is drawn onto with CoreText.
     struct Canvas {
         let context: CGContext
 
@@ -137,7 +136,6 @@ struct ClipboardTextTests {
         try receiptCanvas().writePNG(to: scratch.url.appending(path: "scan.png"))
     }
 
-    /// A page of embedded text, then a page that is only a scanned image.
     static func writePDF(to url: URL, text: String, scan: CGImage) throws {
         var box = CGRect(x: 0, y: 0, width: 1000, height: 300)
         let consumer = try #require(CGDataConsumer(url: url as CFURL))
@@ -153,7 +151,6 @@ struct ClipboardTextTests {
 
     // MARK: Search
 
-    /// Searches once, awaits the OCR query it started, and returns what the same search shows then.
     static func settledSearch(
         _ query: String, filter: ClipboardFilter, in store: ClipboardStore
     ) async -> [ClipboardItem] {

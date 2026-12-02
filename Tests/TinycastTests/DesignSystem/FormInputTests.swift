@@ -218,7 +218,6 @@ struct FormInputTests {
 
 // MARK: - Fixtures
 
-/// A SwiftUI view in a borderless window of its own, closed when the test lets go of it.
 @MainActor
 private final class Mounted {
     let hosting: NSView
@@ -249,7 +248,6 @@ private final class Mounted {
         return view.subviews.lazy.compactMap { self.find(type, in: $0) }.first
     }
 
-    /// The bounds of the light pixels drawn, in pixels: where the text actually renders.
     func inkBounds() -> CGRect {
         guard let image = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return .null }
         hosting.cacheDisplay(in: hosting.bounds, to: image)
@@ -300,7 +298,6 @@ private final class SingleLineField {
         return CGFloat(image.pixelsHigh) / height
     }
 
-    /// Takes first responder and returns the field editor AppKit supplies for it.
     func focus() throws -> NSTextView {
         window.makeFirstResponder(input)
         render()
@@ -332,7 +329,6 @@ private final class TextArea {
     func render() { mounted.render() }
     func find() -> FormTextArea.InputView? { mounted.find(FormTextArea.InputView.self) }
 
-    /// Types `text` into the focused area, as a keystroke would.
     func type(_ text: String) {
         window.makeFirstResponder(input)
         input.insertText(text, replacementRange: NSRange(location: 0, length: 0))

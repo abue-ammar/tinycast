@@ -19,7 +19,6 @@ struct IconCacheTests {
         autoreleasepool { (image.representations.first as? NSBitmapImageRep)?.pixelsWide ?? 0 }
     }
 
-    /// The bytes `source` leaves on a canvas of `size`, drawn into `frame` or filling it.
     private static func rendered(_ source: NSImage, size: IconSize, frame: NSRect? = nil) throws -> Data {
         try autoreleasepool {
             let rep = try #require(
@@ -39,7 +38,6 @@ struct IconCacheTests {
         }
     }
 
-    /// The alpha a symbol leaves on a 32-pixel canvas: how much ink it draws.
     private static func ink(_ name: String) throws -> Int {
         let side = 32
         let symbol = try #require(NSImage(systemSymbolName: name, accessibilityDescription: nil))
@@ -142,7 +140,6 @@ struct IconCacheTests {
         "/System/Applications/Preview.app"
     ]
 
-    /// Every app × appearance × backing scale × row size the launcher draws.
     nonisolated private static let rowShapes = [false, true].flatMap { dark in
         [1, 2].flatMap { scale in [24, 26, 29].map { (dark, CGFloat(scale), CGFloat($0)) } }
     }
@@ -228,7 +225,6 @@ struct IconCacheTests {
 
     // MARK: Style
 
-    /// A restyle has to both drop what is cached and move the generation views key their fetch on.
     @Test func aRestyleDropsTheCacheAndMovesTheGeneration() {
         let before = IconCache.style.generation
         let warm = IconCache.symbolIcon(named: "star")
@@ -252,7 +248,6 @@ struct IconCacheTests {
         #expect(IconCache.style.generation == settled + 1)
     }
 
-    /// System Settings' Tinted Dark style with `tint` picked, in a domain of the test's own.
     private static func tintedDark(_ tint: String, in scratch: ScratchDefaults) {
         scratch.defaults.set("TintedDark", forKey: "AppleIconAppearanceTheme")
         scratch.defaults.set(tint, forKey: "AppleIconAppearanceTintColor")

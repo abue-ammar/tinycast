@@ -4,7 +4,6 @@ import Testing
 @testable import Tinycast
 
 struct PaletteSelectionTests {
-    /// A screen's row order, named for the screen it models.
     struct Shape: CustomTestStringConvertible, Sendable {
         let testDescription: String
         var hasCalculator = false
@@ -44,7 +43,6 @@ struct PaletteSelectionTests {
         Shape(testDescription: "the emoji grid", counts: [8, 20, 5])
     ]
 
-    /// Each of the launcher's nine sections alone, with and without the card.
     static let eachSectionAlone = [false, true].flatMap { hasCalculator in
         (0..<9).map { section in
             Shape(
@@ -54,7 +52,6 @@ struct PaletteSelectionTests {
         }
     }
 
-    /// Each of the launcher's nine sections hidden, with and without the card.
     static let eachSectionHidden = [false, true].flatMap { hasCalculator in
         (0..<9).map { section in
             Shape(
@@ -64,7 +61,6 @@ struct PaletteSelectionTests {
         }
     }
 
-    /// Every three-section shape of up to three rows each, empty sections included.
     static let smallShapes = [false, true].flatMap { hasCalculator in
         (0...3).flatMap { a in
             (0...3).flatMap { b in

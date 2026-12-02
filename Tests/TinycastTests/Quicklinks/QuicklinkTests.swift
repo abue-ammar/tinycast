@@ -16,7 +16,6 @@ struct QuicklinkTests {
         scratch = try ScratchDirectory("quicklinks")
     }
 
-    /// What `detect` should resolve to, as text a test turns into the destination itself.
     enum Destination: Sendable {
         case web(String), deeplink(String), network(String), path(String)
 

@@ -82,7 +82,6 @@ extension AIChatTests {
         ("one\ntwo\n\nthree", [.paragraph("one\ntwo"), .paragraph("three")])
     ]
 
-    /// Tables, rules, lazy quotes, nested and task lists, fences and CommonMark's heading edges.
     @Test(arguments: blockCases)
     func markdownParsesBlocksTheWayCommonMarkDoes(_ source: String, _ blocks: [MarkdownBlock]) {
         #expect(MarkdownBlock.parse(source) == blocks)
@@ -108,7 +107,6 @@ extension AIChatTests {
             MarkdownMath.pieces(of: #"so \(x + \frac{1}{"#) == [.text("so "), .unclosed(#"\(x + \frac{1}{"#)])
     }
 
-    /// A formula that won't typeset stays its source.
     @Test func aFormulaIsOneCharacterInEmphasisOrALinkAndKeepsTheLink() {
         let inline = MarkdownBlock.inline(#"**Bold \(x\)** and $\foo$ and [$y$](https://example.com)"#)
         #expect(String(inline.characters) == "Bold \u{FFFC} and $\\foo$ and \u{FFFC}")
@@ -129,7 +127,6 @@ extension AIChatTests {
         #expect(blocks[2] == .paragraph("where $b \\ne 0$."))
     }
 
-    /// Outside the subset, unclosed, followed by prose on its line, or inside a fence.
     @Test(
         arguments: [
             (#"\[ \unknown{x} \]"#, [.code(language: "latex", text: #"\unknown{x}"#)]),
@@ -151,7 +148,6 @@ extension AIChatTests {
         "a & b", #"a \\ b"#
     ]
 
-    /// A top-level `&` or `\\` lays out as aligned or gathered rows.
     @Test(arguments: supportedTeX)
     func theSupportedSubsetTypesets(_ tex: String) {
         #expect(MathNode.parse(tex) != nil)

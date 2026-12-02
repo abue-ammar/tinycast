@@ -3,7 +3,6 @@ import Testing
 
 @testable import Tinycast
 
-/// Pins how a stored `AppleLanguages` list reads back, and what each choice launches into.
 struct LanguageTests {
     struct Reading: CustomTestStringConvertible, Sendable {
         let testDescription: String

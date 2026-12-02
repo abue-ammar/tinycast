@@ -14,7 +14,6 @@ struct CalloutTests {
     static let cornerRadius = Theme.Radius.menuPanel
     static let caretWidth = Theme.Size.calloutCaretWidth
 
-    /// Pane `xxl` padding, row `xl` padding, then half the field.
     static let fieldInsetFromPaneEdge = Theme.Spacing.xxl + Theme.Spacing.xl + Theme.Size.shortcutRecorder / 2
     /// The nearest the tip may sit to an edge before it would grow out of a corner arc.
     static let caretLimit = cornerRadius + caretWidth / 2
@@ -98,7 +97,6 @@ struct CalloutTests {
         #expect(abs(placement.caretX - Self.size.width / 2) < 0.001)
     }
 
-    /// Once the body is clamped, the tip walks toward the edge to keep aiming.
     @Test func aClampedCalloutStillPointsAtTheFieldsCentre() {
         let field = CGRect(x: 500, y: 400, width: 80, height: 24)
         let placement = Self.resolve(field: field, container: Self.pane)

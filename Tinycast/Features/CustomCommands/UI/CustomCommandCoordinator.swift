@@ -1,7 +1,6 @@
 import AppKit
 import Observation
 
-/// What a list of custom commands asks of its owner.
 @MainActor
 protocol CustomCommandHandling: AnyObject {
     func editCustomCommand(_ command: CustomCommand?)

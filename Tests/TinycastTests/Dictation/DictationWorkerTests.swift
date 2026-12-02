@@ -222,7 +222,6 @@ struct DictationWorkerTests {
             sampleCount: samples.count, language: nil)
     }
 
-    /// Every model's required files exist, so each reads as installed.
     @MainActor
     private func installedStore() async throws -> (DictationModelStore, WorkerCount) {
         let root = scratch.url.appending(path: "models", directoryHint: .isDirectory)
@@ -251,10 +250,8 @@ private final class WorkerCount {
     var count = 0
 }
 
-/// A download that receives its first 1,024 bytes and then holds its root until cancelled.
 private final class HeldDownload {
     let task: Task<Void, Error>
-    /// `nil` when the download ended before any byte arrived.
     let firstProgress: (received: Int64, total: Int64)?
 
     init(into root: URL) async {
@@ -279,7 +276,6 @@ private final class HeldDownload {
     }
 }
 
-/// Serves a model tree whose every file is `content`; the request's host says how it misbehaves.
 private final class DownloadFixture: URLProtocol {
     enum Mode: String {
         case plain, hold, corrupt
@@ -329,7 +325,6 @@ private final class DownloadFixture: URLProtocol {
 
     override func stopLoading() {}
 
-    /// Every file either model needs, with the checksum of `content`.
     private static let manifest: Data = {
         let checksum = SHA256.hash(data: content).map { String(format: "%02x", $0) }.joined()
         let names = DictationModel.redux.requiredFiles.union(DictationModel.qwenSmall.requiredFiles)

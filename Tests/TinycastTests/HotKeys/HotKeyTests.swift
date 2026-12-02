@@ -72,7 +72,6 @@ struct HotKeyTests {
         #expect(spelling.binding(from: "cmd++") == Self.combo(kVK_ANSI_Equal, cmdKey))
     }
 
-    /// What the recorder refuses, fn's missing double-tap, and a side on an ordinary combination.
     @Test(arguments: ["k", "shift+k", "cmd+", "cmd+nope", "cmd+key-999", "double-tap fn", "left cmd+k"])
     func whatTheRecorderRefusesDoesNotRead(_ text: String) {
         #expect(Self.plain.binding(from: text) == nil)
@@ -477,7 +476,6 @@ struct HotKeyTests {
 
     // MARK: Hyper beside the sided modifiers
 
-    /// The chord a Hyper key produces, with the device bits it sets on the way.
     struct HyperPress: Sendable, CustomTestStringConvertible {
         let key: HyperKeyPhysicalKey
         let includesShift: Bool

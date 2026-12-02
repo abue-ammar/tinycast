@@ -5,7 +5,6 @@ import Testing
 
 /// `UCKeyTranslate` answers a named key's keycode with a control character the ASCII test admits.
 struct ASCIILayoutTests {
-    /// A key SwiftUI reports, and the character the layout translates its keycode to under ⌘.
     struct Translation: CustomTestStringConvertible, Sendable {
         let testDescription: String
         let key: KeyEquivalent
@@ -16,7 +15,6 @@ struct ASCIILayoutTests {
         }
     }
 
-    /// A letter key, what the layout calls it if anything, and the key a shortcut must match.
     struct Recovery: CustomTestStringConvertible, Sendable {
         let testDescription: String
         let key: KeyEquivalent

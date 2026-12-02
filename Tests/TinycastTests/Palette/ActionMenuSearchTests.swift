@@ -2,7 +2,6 @@ import Testing
 
 @testable import Tinycast
 
-/// The Actions menu filters with the launcher's own fuzzy matcher.
 struct ActionMenuSearchTests {
     @Test func aWhitespaceOnlyQueryIsEmptyAndKeepsEveryAction() {
         let query = ActionMenuSearchQuery("  \n")

@@ -1,6 +1,5 @@
 import AppKit
 
-/// Saves an edited text entry, copies it, and keeps the palette on its row.
 @MainActor
 final class ClipboardEditRunner {
     typealias EditText = @MainActor (String) async -> String?

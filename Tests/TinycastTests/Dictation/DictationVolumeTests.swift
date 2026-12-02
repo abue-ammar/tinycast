@@ -6,7 +6,6 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct DictationVolumeTests {
-    /// A volume control that records, for each write, whether a snapshot on disk could undo it.
     @MainActor
     final class Device {
         let uid: String
@@ -62,7 +61,6 @@ struct DictationVolumeTests {
     private let scratch: ScratchDirectory
     private let fileURL: URL
     private let speakers = Device()
-    /// What a crash mid-fade leaves behind: the speakers at a tenth of their 0.5.
     private let duckedSnapshot = DictationVolumeSnapshot(deviceUID: "speakers", original: 0.5, lastSet: 0.05)
 
     init() throws {
@@ -70,7 +68,6 @@ struct DictationVolumeTests {
         fileURL = scratch.url.appending(path: "volume.json")
     }
 
-    /// The speakers are both the default output and the device a snapshot names.
     private func makeDucker(at fileURL: URL? = nil) -> DictationAudioDucker {
         let speakers = speakers
         let fileURL = fileURL ?? self.fileURL

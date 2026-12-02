@@ -114,7 +114,6 @@ struct MCPStdioTests {
     }
 }
 
-/// The stub server, installed in a scratch directory of its own and launched by absolute path.
 @MainActor
 private final class StubServer {
     let server: MCPServer

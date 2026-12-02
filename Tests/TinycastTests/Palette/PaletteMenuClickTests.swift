@@ -182,7 +182,6 @@ struct PaletteMenuClickTests {
     }
 }
 
-/// An offscreen palette panel over a view that records the presses reaching it.
 @MainActor
 private final class PaletteFixture {
     static let inField = NSPoint(x: 100, y: 116)
@@ -208,7 +207,6 @@ private final class PaletteFixture {
         panel.close()
     }
 
-    /// What the controller does on a menu: dismissal closes it and lets go of the handler.
     func openMenu() {
         state.menuOpen = true
         panel.onDismissMenu = { [weak self] in
@@ -245,7 +243,6 @@ private final class PaletteFixture {
         return (field, textArea)
     }
 
-    /// Mounts a SwiftUI field in a scroll view, as an extension form does, and finds its AppKit field.
     func mountSwiftUITextField() throws -> NSTextField {
         let hosting = NSHostingView(
             rootView: ScrollView {
@@ -266,7 +263,6 @@ private final class PaletteFixture {
     }
 }
 
-/// A focused text field in the palette panel, with the boundary arrows it forwards.
 @MainActor
 private final class HeaderField {
     let editor: NSTextView

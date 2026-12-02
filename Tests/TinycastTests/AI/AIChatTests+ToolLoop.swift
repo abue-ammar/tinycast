@@ -228,7 +228,6 @@ extension AIChatTests {
         return events
     }
 
-    /// Stands in for the MCP coordinator: it records what it was asked and answers the same way.
     final class RecordingInvoker: Sendable {
         private let result: String
         private let received = Mutex<[AIToolCall]>([])

@@ -287,7 +287,6 @@ extension AIChatTests {
     private static let retentionNow = Date(timeIntervalSince1970: 1_000_000)
     private static let renameNow = Date(timeIntervalSince1970: 2_000_000)
 
-    /// A reply cut off mid-stream, a search into it, as a crash would leave it on disk.
     private static func interruptedChat() -> ChatSession {
         let created = Date(timeIntervalSince1970: 1_000)
         var session = ChatSession(createdAt: created)
@@ -299,7 +298,6 @@ extension AIChatTests {
         return session
     }
 
-    /// Two turns whose first rows were marked on disk before the second turn's saves.
     private static func savedTwiceAfterTampering(_ scratch: ChatScratch) throws -> ChatSession {
         let created = Date(timeIntervalSince1970: 2_000)
         var session = ChatSession(createdAt: created)

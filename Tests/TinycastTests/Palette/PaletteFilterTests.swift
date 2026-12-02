@@ -4,7 +4,6 @@ import Testing
 
 /// ⌘P targets only the current screen's header menu.
 struct PaletteFilterTests {
-    /// A ⌘P press: the screen it lands on, and the header menu it must open.
     struct Press: CustomTestStringConvertible, Sendable {
         let testDescription: String
         let mode: PaletteMode

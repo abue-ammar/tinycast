@@ -168,7 +168,6 @@ struct MCPOAuthTests {
         #expect(code == "hello+world")
     }
 
-    /// A repeated or wrong state, another issuer, a missing issuer or another path.
     @Test(arguments: [
         callback + "&state=state", callback.replacingOccurrences(of: "state=state", with: "state=wrong"),
         callback.replacingOccurrences(of: "auth.test", with: "attacker.test"), "/callback?code=c&state=state",

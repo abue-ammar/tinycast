@@ -555,7 +555,6 @@ struct CalcTests {
 }
 
 extension CalcTests {
-    /// A query, the moment, zone and rates it is asked with, and the part of its answer it pins.
     struct Case: Sendable, CustomTestStringConvertible {
         enum Answer: Equatable, Sendable {
             case display(String)
@@ -605,7 +604,6 @@ extension CalcTests {
             Case(query, .noResult, region: region)
         }
 
-        /// Asked before any exchange-rate snapshot has landed.
         var offline: Case {
             var changed = self
             changed.rates = nil
@@ -630,7 +628,6 @@ extension CalcTests {
             return changed
         }
 
-        /// Typed and answered in another number format, as the palette renders it.
         func localized(_ separators: Separators) -> Case {
             var changed = self
             changed.separators = separators

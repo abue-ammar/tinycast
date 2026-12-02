@@ -101,7 +101,6 @@ extension AIProviderTests {
     }
 }
 
-/// A launched Codex stub that has answered `pause` and reads nothing more until it is resumed.
 @MainActor
 private final class PausedCodex {
     let client: CodexAppServerClient
@@ -135,7 +134,6 @@ private final class PausedCodex {
         try Data().write(to: root.appending(path: "resume"))
     }
 
-    /// The log once a write sent after the in-flight frame has been answered.
     func resumeThroughBarrier(after bulk: Task<[String: JSONValue], Error>) async throws -> String {
         try resume()
         _ = try await bulk.value

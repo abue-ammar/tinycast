@@ -124,7 +124,6 @@ struct EntryIconTests {
         return url
     }
 
-    /// The larger side of the alpha bounding box, as a share of the canvas; nil when nothing drew.
     private func inkExtent(of image: NSImage) throws -> CGFloat? {
         let side = 96
         let rep = try #require(

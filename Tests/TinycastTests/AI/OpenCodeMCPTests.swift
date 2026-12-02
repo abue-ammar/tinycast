@@ -220,7 +220,6 @@ struct OpenCodeMCPTests {
     }
 }
 
-/// What the session's tool saw, in order, and the events and failures the bridge reported.
 @MainActor
 private final class ToolLog {
     enum Signal: Sendable { case started, cancelled }
@@ -246,14 +245,11 @@ private final class ToolLog {
     }
 }
 
-/// A started bridge over an echo tool, and a client for its loopback server; stopped on release.
 @MainActor
 private final class RunningBridge {
     enum Result: Sendable {
         case echo
-        /// A failure far past the per-result cap, so every reply is truncated.
         case oversized
-        /// Reports `.started`, then holds until cancelled and reports `.cancelled`.
         case held(AsyncStream<ToolLog.Signal>.Continuation)
     }
 
@@ -303,7 +299,6 @@ private final class RunningBridge {
     }
 }
 
-/// The one server an OpenCode configuration names: its name, URL and credential.
 private struct BridgeEndpoint: Sendable {
     let server: String
     let url: URL
@@ -319,7 +314,6 @@ private struct BridgeEndpoint: Sendable {
     }
 }
 
-/// JSON-RPC over a private ephemeral session, one request per connection as OpenCode sends them.
 private final class MCPClient: Sendable {
     struct Reply: Sendable {
         let status: Int
@@ -360,7 +354,6 @@ private final class MCPClient: Sendable {
     }
 }
 
-/// An OpenCode turn run against `opencode-stub.js`, which reports what it was launched with.
 @MainActor
 private final class InstalledTurn {
     struct Report: Decodable {

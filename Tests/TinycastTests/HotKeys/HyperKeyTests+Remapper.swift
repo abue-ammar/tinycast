@@ -302,7 +302,6 @@ extension HyperKeyTests {
     }
 }
 
-/// One remapper over fake keyboards, journalling to a preferences domain of its own.
 @MainActor
 private struct Remapping {
     static let journalKey = "hyperKeyKeyboardMappings"
@@ -316,7 +315,6 @@ private struct Remapping {
         remapper = hardware.remapper(defaults: scratch.defaults)
     }
 
-    /// Caps Lock is ours on the built-in keyboard beside another tool's entry, and on a plugged-in one.
     static func onTwoKeyboards() throws -> Remapping {
         let remapping = try Remapping()
         remapping.hardware.mappings[1] = [HyperKeyTests.otherTool]
@@ -332,7 +330,6 @@ private struct Remapping {
     }
 }
 
-/// Two processes sharing the keyboards, the journal and the lock file, neither holding the lock yet.
 @MainActor
 private struct TwoProcesses {
     let scratch: ScratchDefaults
@@ -358,7 +355,6 @@ private struct TwoProcesses {
     var journal: Data? { scratch.defaults.data(forKey: Remapping.journalKey) }
 }
 
-/// The keyboards every HID client sees: their mappings, refusals and writes.
 @MainActor
 final class FakeKeyboardHardware {
     struct Keyboard: RemappableKeyboard {
@@ -366,7 +362,6 @@ final class FakeKeyboardHardware {
         let name: String
     }
 
-    /// One process's client, with its own connection callback.
     @MainActor
     final class Client: KeyboardMappingSystem {
         var onKeyboardConnected: ((Keyboard) -> Void)?

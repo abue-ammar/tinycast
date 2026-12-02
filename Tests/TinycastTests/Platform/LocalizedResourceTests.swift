@@ -48,7 +48,6 @@ struct LocalizedResourceTests {
         #expect(value.resolved() == String(localized: value))
     }
 
-    /// The app's own path: `Bundle.main` in the host's process language.
     @Test(arguments: resources)
     func resolvingTheAppBundleMatchesStringLocalized(_ resource: Resource) {
         let value = resource.resource(bundle: .main, locale: .current)

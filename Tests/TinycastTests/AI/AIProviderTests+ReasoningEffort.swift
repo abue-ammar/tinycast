@@ -156,7 +156,6 @@ extension AIProviderTests {
             provider: .gemini, declared: ["xhigh", "high", "none"], offered: ["default", "high", "none"])
     ]
 
-    /// OpenAI takes its whole ladder; Anthropic has no minimal and no None; Gemini stops at high.
     @Test(arguments: vendorLadders)
     func aVendorOffersOnlyTheLevelsItDefines(_ ladder: VendorLadder) {
         var connection = AIConnection(provider: ladder.provider, models: ["m"])

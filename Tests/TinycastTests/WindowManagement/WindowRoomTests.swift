@@ -9,7 +9,6 @@ struct WindowRoomTests {
     typealias Cell = RoomGrid.Cell
 
     static let gap: CGFloat = 16
-    /// A 1728 × 1080 visible frame under a 37-pt menu bar.
     static let area = CGRect(x: 0, y: 37, width: 1728, height: 1080)
     static let laptop = CGRect(x: 0, y: 33, width: 1728, height: 1000)
     static let monitor = CGRect(x: 0, y: 25, width: 2560, height: 1390)
@@ -416,7 +415,6 @@ struct WindowRoomTests {
         frames.allSatisfy { box.insetBy(dx: -1, dy: -1).contains($0) }
     }
 
-    /// Dragged by hand: three thirds on top, ⅔ + ⅓ below, gaps a little uneven.
     static func roomByHand(_ visible: CGRect) -> [CGRect] {
         let x = visible.minX, y = visible.minY, w = visible.width, h = visible.height
         return [
@@ -428,7 +426,6 @@ struct WindowRoomTests {
         ]
     }
 
-    /// A deterministic sample of 60 rooms of `count` windows, mixing real apps' minimum sizes.
     static func sampleMinimums(count: Int) -> [[CGSize]] {
         let sizes = [
             CGSize(width: 900, height: 600), CGSize(width: 606, height: 454), CGSize(width: 600, height: 400),

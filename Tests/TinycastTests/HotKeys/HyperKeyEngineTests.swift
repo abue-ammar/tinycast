@@ -22,7 +22,6 @@ struct HyperKeyEngineTests {
 
     // MARK: The chord
 
-    /// Every key that can be the Hyper key, by each route it offers, with and without ⇧.
     struct Chord: Sendable, CustomTestStringConvertible {
         let route: HyperKeyRoute
         let includesShift: Bool
@@ -40,7 +39,6 @@ struct HyperKeyEngineTests {
         var held: UInt64 { route.modifier?.deviceMask ?? 0 }
         var isF18: Bool { route.modifier == nil }
 
-        /// Presses the Hyper key on a fresh engine and returns the engine and what the press became.
         func pressed() -> (HyperKeyEngine, HyperKeyEngine.Result) {
             var engine = HyperKeyEngine(route: route, includesShift: includesShift)
             let result = engine.handle(

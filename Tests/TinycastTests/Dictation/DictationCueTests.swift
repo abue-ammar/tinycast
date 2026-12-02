@@ -5,7 +5,6 @@ import Testing
 
 @MainActor
 struct DictationCueTests {
-    /// Every sound the runner loads and every call it makes on one, in order, without audio.
     @MainActor
     final class Speaker {
         let missing: Set<String>

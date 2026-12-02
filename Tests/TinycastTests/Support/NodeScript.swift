@@ -3,7 +3,6 @@ import Testing
 
 @testable import Tinycast
 
-/// A Node fixture installed as an executable in a scratch `bin`, with the shell's `node` beside it.
 struct NodeScript {
     let executable: URL
     let node: URL

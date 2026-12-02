@@ -9,7 +9,6 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct CommandEscapeTapTests {
-    /// A key-down the tap sees on its own run loop.
     struct Keystroke: CustomTestStringConvertible, Sendable {
         let testDescription: String
         let keyCode: Int
@@ -207,7 +206,6 @@ struct CommandEscapeTapTests {
     }
 }
 
-/// Counts the root-search actions the tap delivers to the main actor.
 @MainActor
 private final class Chords {
     private(set) var count = 0
@@ -217,7 +215,6 @@ private final class Chords {
     }
 }
 
-/// Stands in for CoreGraphics: hands the worker private ports and records what it asked of them.
 private final class TapFixture: Sendable {
     struct Request: Equatable, Sendable {
         let location: CGEventTapLocation
@@ -343,7 +340,6 @@ private final class TapFixture: Sendable {
         }
     }
 
-    /// Suspends until the state meets the condition, re-checked on every change rather than polled.
     private func wait(until isMet: @escaping @Sendable (State) -> Bool) async {
         await withCheckedContinuation { continuation in
             let met = state.withLock { state in
@@ -406,7 +402,6 @@ private struct TapInstallation: @unchecked Sendable {
     }
 }
 
-/// What a worker's thread does as it exits.
 private final class ExitSignal: Sendable {
     let fire: @Sendable () -> Void
 
@@ -415,7 +410,6 @@ private final class ExitSignal: Sendable {
     }
 }
 
-/// Holds a worker thread, as a slow system call would, until the test lets it go.
 private final class Gate: Sendable {
     private let reader: FileHandle
     private let writer: FileHandle

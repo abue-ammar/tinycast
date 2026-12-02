@@ -124,7 +124,6 @@ struct AppleIntelligenceTests {
         #expect(finished, "the on-device stream terminated with .finished")
     }
 
-    /// A transcript entry reduced to what a check compares: its role and its text.
     private enum Entry: Equatable {
         case instructions(String), prompt(String), response(String), other
 

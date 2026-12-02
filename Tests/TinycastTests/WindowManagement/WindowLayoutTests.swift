@@ -11,7 +11,6 @@ struct WindowLayoutTests {
     static let mainScreen = Screen(
         id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
         visibleFrame: CGRect(x: 0, y: 0, width: 1440, height: 900))
-    /// A second display to the right, differently sized, with a menu-bar inset.
     static let rightScreen = Screen(
         id: 2, frame: CGRect(x: 1440, y: -300, width: 2560, height: 1440),
         visibleFrame: CGRect(x: 1440, y: -275, width: 2560, height: 1415))
@@ -206,7 +205,6 @@ struct WindowLayoutTests {
         #expect(WindowLayoutGeometry.describe(right, on: Self.mainScreen, gap: 0).anchor == .right)
     }
 
-    /// Moving vertically must never change the horizontal choice.
     @Test(arguments: Array(stride(from: CGFloat(0), through: 600, by: 50)))
     func eachAxisPicksItsAnchorFromItsOwnAxisAlone(_ dy: CGFloat) {
         let box = Self.mainScreen.visibleFrame
@@ -240,7 +238,6 @@ struct WindowLayoutTests {
         #expect(resolved.count > 1000)
     }
 
-    /// Describing what we just produced and resolving again must not drift.
     @Test(arguments: screens.indices, fuzzGaps)
     func everyEntryResolvesSoundlyAndSurvivesADescribeRoundTrip(_ index: Int, _ gap: CGFloat) throws {
         let screen = Self.screens[index]
@@ -302,7 +299,6 @@ struct WindowLayoutTests {
         WindowLayout(name: name, usesPreferredGap: gap, entries: entries)
     }
 
-    /// The box itself, a 1-pt corner, every anchor and a 5 × 5 sweep, in whole points inside the box.
     static func roundTripFrames(on screen: Screen, gap: CGFloat) -> [CGRect] {
         let box = WindowLayoutGeometry.box(screen, gap: gap)
         let swept = CGSize(width: 517, height: 331)

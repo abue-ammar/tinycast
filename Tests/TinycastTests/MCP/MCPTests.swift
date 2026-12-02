@@ -176,7 +176,6 @@ struct MCPTests {
         ("@files", "files", "")
     ]
 
-    /// Only a leading, known handle scopes a turn; anything else is sent exactly as typed.
     @Test(arguments: addresses)
     func addressingTakesOnlyALeadingKnownHandle(_ text: String, _ slug: String?, _ rest: String) {
         let address = MCPComposerAddress.parse(text, slugs: ["github", "files"])

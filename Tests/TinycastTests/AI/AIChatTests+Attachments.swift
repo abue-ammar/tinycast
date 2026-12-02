@@ -32,7 +32,6 @@ extension AIChatTests {
             AIAttachmentBudget.admits(images: [], documents: [], addingBytes: AIAttachmentBudget.maxBytes))
     }
 
-    /// A document's bytes count the same as a picture's.
     @Test(arguments: [([small], []), ([], [pdf])] as [([AIImage], [AIDocument])])
     func bytesAreCountedAcrossTheTurnNotPerFile(_ images: [AIImage], _ documents: [AIDocument]) {
         #expect(
@@ -91,7 +90,6 @@ extension AIChatTests {
 
     // MARK: Classification
 
-    /// An archive, a video and a bare name are refused.
     @Test(
         arguments: [
             ("a.PNG", .image), ("a.pdf", .pdf), ("a.md", .text), ("a.swift", .text), ("a.zip", nil),

@@ -34,7 +34,6 @@ extension WindowCommandTests {
         .makeLarger, .makeSmaller, .moveLeft, .moveRight, .moveUp, .moveDown, .nextDisplay, .previousDisplay
     ]
 
-    /// Every input the sweep covers for one command on one set of displays.
     static func fuzzInputs(
         _ command: WindowCommand.ID, on screens: [WindowPlacementEngine.Screen]
     ) -> [WindowPlacementEngine.Input] {

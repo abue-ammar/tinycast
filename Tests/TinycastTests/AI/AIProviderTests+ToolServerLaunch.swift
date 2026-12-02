@@ -398,7 +398,6 @@ private enum LaunchFixtures {
         handle: "notes", title: "Notes",
         transport: .url("https://notes.example/mcp", headerName: "X-Api-Key", headerValue: "k1"))
 
-    /// The reader runs `computer-use` and a `files` of their own, named like Tinycast's.
     static let codexArguments = CodexMCPLaunch.arguments(
         servers: [stdio, oauth, custom], disabling: ["computer-use", "files"])
 
@@ -418,7 +417,6 @@ private enum LaunchFixtures {
             transport: .command(path: "/usr/bin/printenv", arguments: [], environment: environment))
     }
 
-    /// Handles and keys whose spellings would meet in one variable under a careless scheme.
     static let collidingServers = [
         local("github-x", ["TOKEN": "one"]),
         local("github", ["X_TOKEN": "two"]),
@@ -431,7 +429,6 @@ private enum LaunchFixtures {
         local("中国", ["TOKEN": "eight"])
     ]
 
-    /// What the launch printed to stdout, run with only the variables Codex would hand it.
     static func run(
         _ launch: (path: String, arguments: [String]), environment: [String: String],
         in scratch: ScratchDirectory
@@ -454,7 +451,6 @@ private enum LaunchFixtures {
     static let claudeArguments = ClaudeMCPLaunch.arguments(
         configurationPath: "/tmp/m.json", handles: ["files", "linear"], rounds: 25)
 
-    /// One server's record in Claude's MCP configuration, which must decode as `mcpServers`.
     static func claudeEntry(_ handle: String) throws -> [String: Any] {
         let configuration = try object(ClaudeMCPLaunch.configuration(servers: claudeServers))
         let entries = try #require(configuration["mcpServers"] as? [String: Any])
@@ -476,7 +472,6 @@ private enum LaunchFixtures {
                 + #""tool_name":"mcp__files__read","input":{"path":"/tmp"}}}"#)
     }
 
-    /// The `control_response`'s own answer, inside its `response` envelope.
     static func innerResponse(of data: Data) throws -> [String: Any] {
         let decoded = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let envelope = try #require(decoded["response"] as? [String: Any])

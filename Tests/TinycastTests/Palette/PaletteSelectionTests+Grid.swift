@@ -14,7 +14,6 @@ extension PaletteSelectionTests {
         var index: PaletteRowIndex { PaletteRowIndex(sectionCounts: counts) }
         var lastRow: Int { counts.reduce(0) { $0 + rows(in: $1) } - 1 }
 
-        /// Where a flat index lands: its visual row, and its column of that row.
         func cell(_ flat: Int) -> (row: Int, column: Int) {
             var row = 0
             var start = 0

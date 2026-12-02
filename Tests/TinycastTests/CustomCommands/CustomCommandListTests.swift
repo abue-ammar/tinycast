@@ -109,7 +109,6 @@ struct CustomCommandListTests {
             store: store, coordinator: commands, vm: palette, metrics: .standard, openActions: {})
     }
 
-    /// Alpha and Beta run, Beta hidden from root search; Disabled never lists.
     private func library() throws -> (alpha: CustomCommand, beta: CustomCommand) {
         let alpha = try store.add(CustomCommand(name: "Alpha", command: "alpha"))
         let beta = try store.add(CustomCommand(name: "Beta", command: "beta", showsInRootSearch: false))

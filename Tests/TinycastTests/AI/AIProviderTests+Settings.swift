@@ -11,7 +11,6 @@ extension AIProviderTests {
         let testDescription: String
         let opensTo: AIOpensTo
         let after: AINewChatAfter
-        /// Seconds since the conversation was last active; `nil` when there is none to resume.
         let idle: TimeInterval?
         let decision: AIConversationOpenPolicy.Decision
     }
@@ -140,7 +139,6 @@ extension AIProviderTests {
         #expect(store.defaultModel == .appleIntelligence)
     }
 
-    /// A configured connection must not be displaced by resolution running a second time.
     @MainActor
     @Test func resolutionNeverOverridesASelectionTheReaderMade() throws {
         let scratch = try ScratchDefaults("ai-settings")
@@ -277,7 +275,6 @@ extension AIProviderTests {
     struct CommandCase: CustomTestStringConvertible, Sendable {
         let testDescription: String
         let path: String
-        /// Otherwise only `~/bin/codex` is runnable.
         let everythingRuns: Bool
         let command: InstalledAILaunch.Command
     }
@@ -500,7 +497,6 @@ private enum SettingsFixtures {
         ])
     static let appEnvironment = ["PATH": "/usr/bin", "HOME": "/Users/reader", "NO_COLOR": "1"]
 
-    /// Saves a one-model connection and makes it the reader's choice.
     @MainActor
     static func chooseLocalConnection(in store: AISettingsStore) -> UUID {
         let id = UUID()
@@ -533,7 +529,6 @@ private enum SettingsFixtures {
         return (first, second)
     }
 
-    /// A path, plus variables with a repeat and an unusable name the store must drop.
     @MainActor
     static func overrideCodex(in store: AISettingsStore) throws {
         store.setCommandPath("  ~/bin/codex \n", for: .codex)
@@ -546,7 +541,6 @@ private enum SettingsFixtures {
             ], for: .codex)
     }
 
-    /// Claude's proxy is saved through a working Keychain, then read through one that fails.
     @MainActor
     static func lockedClaudeStore(_ defaults: UserDefaults, kept: KeptVariables) throws -> AISettingsStore {
         try AISettingsStore(defaults: defaults, environmentStore: kept.store).setEnvironment(
@@ -555,7 +549,6 @@ private enum SettingsFixtures {
     }
 }
 
-/// Stands in for the Keychain: what a test saved, read back the way a launch would.
 private final class KeptVariables: Sendable {
     private let values = Mutex<[InstalledAIKind: [String: String]]>([:])
 
@@ -569,7 +562,6 @@ private final class KeptVariables: Sendable {
             save: { saved, kind in self.values.withLock { $0[kind] = saved } })
     }
 
-    /// Saves like `store`, but every read fails the way a locked Keychain does.
     var lockedStore: InstalledAIEnvironmentStore {
         InstalledAIEnvironmentStore(
             values: { _ in throw KeychainUnreadable() },

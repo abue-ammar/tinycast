@@ -6,7 +6,6 @@ import Testing
 
 /// One press may never skip a step the user can still see and throw work away.
 struct PaletteEscapeTests {
-    /// One Escape press: the palette's state when it lands, and the step it must take.
     struct Press: CustomTestStringConvertible, Sendable {
         let testDescription: String
         var menuOpen = false
@@ -27,7 +26,6 @@ struct PaletteEscapeTests {
         }
     }
 
-    /// A key-down the tap sees, and whether it is the root-search chord.
     struct Chord: CustomTestStringConvertible, Sendable {
         let testDescription: String
         var keyCode = kVK_Escape
@@ -78,7 +76,6 @@ struct PaletteEscapeTests {
             testDescription: "an empty extension query exits the screen, which owns its own stack",
             mode: .extensionCommand, expected: .exitExtensionScreen),
         Press(testDescription: "an empty launcher query hides the palette", expected: .hidePalette),
-        // The surface where the field is not a search field: a chat draft.
         Press(
             testDescription: "an unsent chat draft clears before chat itself is left",
             query: "why is the sky", mode: .ai, expected: .clearQuery)

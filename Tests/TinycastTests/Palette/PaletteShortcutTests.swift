@@ -2,9 +2,7 @@ import Testing
 
 @testable import Tinycast
 
-/// Which chords the palette reads as a row shortcut, and which it leaves to the field.
 struct PaletteShortcutTests {
-    /// A key press with its modifiers, and the shortcut it must resolve to.
     struct Chord: CustomTestStringConvertible, Sendable {
         let testDescription: String
         var key: Character?

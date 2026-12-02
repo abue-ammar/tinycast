@@ -186,7 +186,6 @@ struct AIProviderTests {
     }
 }
 
-/// The content parts of a request body's first message.
 private func firstMessageParts(of body: [String: Any]) -> [[String: Any]]? {
     (body["messages"] as? [[String: Any]])?.first?["content"] as? [[String: Any]]
 }

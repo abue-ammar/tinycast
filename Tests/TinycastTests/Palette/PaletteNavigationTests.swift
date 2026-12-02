@@ -10,7 +10,6 @@ struct PaletteNavigationTests {
         .snippetEditor, .quicklinkEditor, .eventEditor, .customCommandEditor
     ]
 
-    /// The launcher mid-search, three rows down: the screen every motion starts from.
     static func searchingLauncher() -> PaletteState {
         let state = PaletteState()
         state.prepare(mode: .launcher)
@@ -277,7 +276,6 @@ struct PaletteNavigationTests {
 
     // MARK: Preserved selection
 
-    /// The clipboard after a programmatic query and filter change that chose row 2.
     static func preservedClipboard() -> PaletteState {
         let state = PaletteState()
         state.prepare(mode: .clipboard)
@@ -333,7 +331,6 @@ struct PaletteNavigationTests {
 
     static let rest = CGPoint(x: 400, y: 300)
 
-    /// A palette shown with the pointer already resting over a row: disarmed, anchored there.
     static func shown() -> PaletteState {
         let state = PaletteState()
         state.disarmHoverHighlight(pointerAt: rest)

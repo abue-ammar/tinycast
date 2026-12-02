@@ -56,7 +56,6 @@ extension WindowCommandTests {
         #expect(!decision.canRestore)
     }
 
-    /// A chain the display cycle carried elsewhere keeps counting from where it started.
     @Test func aChainContinuesOnTheDisplayItLandedOn() {
         var memory = Memory()
         let seed = Self.decide(memory, .leftHalf, Self.window, cycleLength: 4)
@@ -235,7 +234,6 @@ extension WindowCommandTests {
             now: clock, isFullScreen: isFullScreen)
     }
 
-    /// One Left Half press on `window`, committed as landing on the left half.
     static func seeded(tile: WindowCommand.ID? = nil) -> Memory {
         var memory = Memory()
         let decision = decide(memory, .leftHalf, window)
@@ -245,7 +243,6 @@ extension WindowCommandTests {
         return memory
     }
 
-    /// Left Half, then Maximize, Top Right Quarter and Center Third, each landing where it places.
     static func afterARun() throws -> (memory: Memory, applied: CGRect) {
         var memory = seeded()
         var applied = half
@@ -258,7 +255,6 @@ extension WindowCommandTests {
         return (memory, applied)
     }
 
-    /// A memory of capacity 64 after 100 windows each took one press, in key order.
     static func filled() -> Memory {
         var memory = Memory(capacity: 64)
         for key in 0..<100 {
