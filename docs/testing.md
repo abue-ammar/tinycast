@@ -33,8 +33,8 @@ xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platf
     -only-testing:'TinycastTests/CalcTests/tooDeepAnExpressionHasNoResult()'
 ```
 
-`-quiet` leaves the build's errors and each failed check with its values. Xcode's test navigator, and
-VS Code's Testing view with SweetPad, run the same target, down to a single test (editor setup:
+`-quiet` leaves the build's errors and each failed check with its values. Xcode's test navigator
+runs the same target, down to a single test (editor setup:
 [development.md](development.md#tests-in-the-editor)). There is no test script: nothing wraps
 `xcodebuild`.
 

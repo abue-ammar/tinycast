@@ -123,9 +123,7 @@ Re-run it after adding a suite, then **Swift: Restart LSP Server** from the Comm
 already-running server does not re-read `.compile`.
 
 Xcode's test navigator lists and runs the suites with no setup. VS Code's Swift extension discovers
-tests only in SwiftPM packages, so for an Xcode target its Testing view needs SweetPad, an editor
-extension that drives `xcodebuild` (recommended in `.vscode/extensions.json`; the app itself depends on
-nothing). Select the `Tinycast` scheme in it. Without it, run a suite with
+tests only in SwiftPM packages, so there run a suite with
 `xcodebuild test … -only-testing:TinycastTests/<Suite>` ([testing.md](testing.md#the-test-suite)).
 
 ## Linting
