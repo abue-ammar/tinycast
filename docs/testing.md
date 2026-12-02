@@ -652,6 +652,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Creating, renaming and deleting a file in `~/Desktop` shows in results within a second
 - **Rebuild Index** rebuilds while the old index keeps answering
 - Return opens, Command-Return reveals in Finder, and Copy Path keeps the palette open with a HUD
+- ⌘Y and ⌘K → Quick Look open an image, PDF, text file and movie, and the movie plays; a `.yml`, `.zip` or
+  folder has no row and ⌘Y does nothing
+- Escape, Space and ⌘Y close Quick Look onto the same row, and typing reaches the search field
+- With Quick Look open, clicking another app closes it and the palette; it also opens over a full-screen app
 - A file and a folder drag into Finder as copies and into a browser's upload field; a cancelled drag
   flies back and leaves the palette up, a landed one hides it
 - Replacing a query quickly never lets an older result list overwrite the current query

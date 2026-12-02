@@ -10,6 +10,7 @@ final class FileSearchCoordinator {
     private let paletteCoordinator: PaletteCoordinator
     private let windowController: PaletteWindowController
     private var sharePicker: NSSharingServicePicker?
+    let quickLook = FileSearchQuickLookController()
     private unowned let core: AppCore
 
     init(
@@ -27,6 +28,9 @@ final class FileSearchCoordinator {
         self.core = core
         indexer.onIndexChanged = { [weak session] in session?.refresh() }
         indexer.onRecentChanged = { [weak session] in session?.refreshRecent() }
+        quickLook.onKeyLost = { [weak paletteCoordinator] in
+            paletteCoordinator?.hidePalette(restoreFocus: false)
+        }
     }
 
     func applyEnabled() {
@@ -113,6 +117,10 @@ final class FileSearchCoordinator {
     func showInFinder(_ result: FileSearchResult) {
         paletteCoordinator.hidePalette(restoreFocus: false)
         AppLauncher.showInFinder(result.url)
+    }
+
+    func toggleQuickLook(_ result: FileSearchResult) {
+        quickLook.toggle(result.url)
     }
 
     /// macOS's own share sheet, anchored to the palette's trailing edge so the row stays beside it.
