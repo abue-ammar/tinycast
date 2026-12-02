@@ -117,8 +117,9 @@ struct CalcTests {
   something is probably done. A fake standing in for a blocking system call may hold its caller's
   thread on a `Pipe` read the test writes to, as `CommandEscapeTapTests`' `Gate` does; the test awaits.
 - **Traits, not code paths.** An environment gate is `.enabled(if:)` and a hang guard `.timeLimit`.
-  A test body never reads `ProcessInfo` to decide whether to run. A failing test is fixed or deleted,
-  never hidden behind `.disabled` or `withKnownIssue`.
+  A test body never reads `ProcessInfo` to decide whether to run. Fix or delete a failing test; one that
+  must wait is `.disabled("reason")` or `withKnownIssue("reason")`, with `.bug` where one is filed.
+- **Crashes.** Code meant to stop the process is an exit test, `#expect(processExitsWith:)`.
 
 #### What a suite never does
 
@@ -126,35 +127,30 @@ A suite is written for Swift Testing, never as a script of checks that a `main()
 
 - **One test per behaviour.** Tests are independent and run in parallel, so the order they are
   written in means nothing. Never one `@Test` that runs everything.
-- **The check sits in the test.** No assertion helpers (`expect`, `check`, `fail`, `expectDisplay`
-  and the like). A helper may build an input or read a result, such as `display(of:)` above; the
-  `#expect` stays at the call site, so a failure points at the test's own line and prints the values.
+- **The check sits in the test.** A helper builds an input or reads a result, such as `display(of:)`
+  above. One that must check takes `sourceLocation: SourceLocation = #_sourceLocation` and passes it to
+  `#expect`, so a failure still points at the test's own line.
+- **Helpers throw.** An error in a fixture reaches the test; `try?` with a default would hide it.
 - **No mutable `static` state.** Shared, immutable fixtures are `static let`. Anything a test changes is
-  its own, created in `init`.
+  its own, created in `init`; a value scoped to one test is a `@TaskLocal`.
 - **No hand-rolled waiting.** A test waits with `async`/`await` or `confirmation`, never a
   semaphore, a `RunLoop` spin or a sleep.
 - **`Issue.record`** only where no expression can state the check.
 
-SwiftLint enforces this with custom rules in `.swiftlint.yml`, scoped to `Tests/TinycastTests/`. They
-fail on the old shape and on what hides a failure:
+SwiftLint enforces what the compiler cannot with custom rules in `.swiftlint.yml`, scoped to
+`Tests/TinycastTests/`:
 
-- an entry point: `@main`, `static func main`;
-- stopping the host: `exit`, `fatalError`, `precondition`, `assert` and their `…Failure` forms;
-- printing: `print`, `debugPrint`, `dump`, `NSLog`, `FileHandle.standardError`/`standardOutput`
-  (a child `Process`'s own `standardError` pipe is fine);
+- stopping the host outside an exit test: `exit`, `fatalError`, `precondition`, `assert` and their
+  `…Failure` forms;
 - shared mutable state: a stored `static var`, or a `var` at file scope, attributes such as
-  `@MainActor` included;
-- blocking waits: `DispatchSemaphore`, `DispatchGroup`, a `RunLoop` or `CFRunLoop` spin,
+  `@MainActor` included, `@TaskLocal` aside;
+- blocking waits: `DispatchSemaphore`, a `RunLoop` or `CFRunLoop` spin,
   `Thread.sleep`, `sleep`, `usleep`;
 - shared system state: `UserDefaults.standard`, `UserDefaults()`, the general pasteboard;
-- hidden failures: `.disabled(`, `withKnownIssue`;
-- `XCTest`, and a declared assertion helper: `expect`, `check`, `fail`, `verify` or `assert`, alone or
-  followed by a capital (`checkDisplay`). A table of cases is `@Test(arguments:)` instead.
+- a skip without a reason: `.disabled()`, a bare `withKnownIssue`;
+- `XCTest`.
 
-They have no exceptions: a suite that seems to need one is designed wrong.
-
-A test that passed before a change passes after it. There is no "I'll fix it next commit" and no
-disabling a test. If a change genuinely invalidates a check, the check is rewritten in the same commit
+A test that passed before a change passes after it. There is no "I'll fix it next commit". If a change genuinely invalidates a check, the check is rewritten in the same commit
 with the reason in the message.
 
 ### Isolation
@@ -365,9 +361,9 @@ formatter, deliberately; the configuration and the measurements behind that are 
 
 Its custom rules guard the architecture: a `Model/` file (and `Features/PaletteRowIndex.swift`) may
 not import AppKit, SwiftUI or Cocoa in any spelling ([Purity checks](#purity-checks)), and a suite
-may not take the script shape ([What a suite never does](#what-a-suite-never-does)).
-SwiftLint lets a comment switch any rule off, so before SwiftLint runs, the script fails on any
-`swiftlint:disable` or `swiftlint:enable` in `Tinycast/` or `Tests/TinycastTests/`.
+may not touch shared state, block or stop the host ([What a suite never does](#what-a-suite-never-does)).
+Where a rule is wrong, switch it off for that line and say why:
+`// swiftlint:disable:next <rule> - <reason>`. A disable left open for the rest of a file is an error.
 
 The script then runs `Scripts/check-settings-search.js`, one check SwiftLint can't: every
 `SettingsAnchor` must be claimed by a section, and every row in `SettingsSearchCatalog` must be

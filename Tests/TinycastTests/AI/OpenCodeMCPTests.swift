@@ -127,11 +127,16 @@ struct OpenCodeMCPTests {
     }
 
     @Test func concurrentCallsRunOneAtATime() async throws {
-        let bridge = try await RunningBridge(maxCalls: nil, result: .oversized, takes: .milliseconds(20))
+        let release = AsyncStream<Void>.makeStream()
+        let bridge = try await RunningBridge(maxCalls: nil, result: .oversized) {
+            for await _ in release.stream {}
+        }
         let endpoint = bridge.endpoint
         let client = bridge.client
         async let first = client.post("tools/call", params: ["name": .string(Self.wireName)], to: endpoint)
         async let second = client.post("tools/call", params: ["name": .string(Self.wireName)], to: endpoint)
+        for await waiting in Observations({ bridge.bridge.waitingCalls }) where waiting == 1 { break }
+        release.continuation.finish()
         let replies = try await [first, second]
         #expect(replies.allSatisfy { $0.result?["isError"] == .bool(true) })
         #expect(bridge.log.peak == 1)
@@ -263,11 +268,13 @@ private final class RunningBridge {
     let endpoint: BridgeEndpoint
     let client = MCPClient()
 
-    init(maxCalls: Int? = 2, result: Result = .echo, takes work: Duration = .zero) async throws {
+    init(
+        maxCalls: Int? = 2, result: Result = .echo, work: @escaping @Sendable () async -> Void = {}
+    ) async throws {
         let log = log
         let session = AIToolSession(tools: [Self.tool], maxCalls: maxCalls) { call in
             await log.begin(call)
-            if work > .zero { try? await Task.sleep(for: work) }
+            await work()
             await log.end()
             switch result {
             case .echo:

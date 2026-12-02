@@ -73,8 +73,8 @@ extension AIProviderTests {
     ])
     func capturedStreamsDecodeHoweverTheyArrive(_ capture: StreamCapture) throws {
         let data = try Data(contentsOf: Fixture.url("AI/\(capture.file).txt"))
-        let whole = StreamFixtures.decodeAll(data, slice: data.count)
-        #expect(whole == StreamFixtures.decodeAll(data, slice: 7), "decodes the same in 7-byte slices")
+        let whole = try StreamFixtures.decodeAll(data, slice: data.count)
+        #expect(try whole == StreamFixtures.decodeAll(data, slice: 7), "decodes the same in 7-byte slices")
         let text = StreamFixtures.answerText(whole)
         if let expected = capture.text {
             #expect(text == expected)
@@ -98,8 +98,8 @@ extension AIProviderTests {
 
     @Test func aThinkTagCaptureKeepsReasoningAnswerAndUsageOrder() throws {
         let data = try Data(contentsOf: Fixture.url("AI/openai-think-tags.txt"))
-        let whole = StreamFixtures.decodeAll(data, slice: data.count)
-        #expect(whole == StreamFixtures.decodeAll(data, slice: 7), "survives 7-byte slices")
+        let whole = try StreamFixtures.decodeAll(data, slice: data.count)
+        #expect(try whole == StreamFixtures.decodeAll(data, slice: 7), "survives 7-byte slices")
         #expect(StreamFixtures.reasoningText(whole) == "Plan carefully.")
         #expect(StreamFixtures.answerText(whole) == "The answer.")
         #expect(whole.contains(.thinking))
@@ -107,32 +107,32 @@ extension AIProviderTests {
     }
 
     @Test(arguments: StreamFixtures.taggedReplySplits)
-    func everyThreeWaySplitOfATaggedReplyKeepsReasoningAndAnswer(_ first: Int, _ second: Int) {
+    func everyThreeWaySplitOfATaggedReplyKeepsReasoningAndAnswer(_ first: Int, _ second: Int) throws {
         let content = StreamFixtures.taggedReply
-        let events = StreamFixtures.decodeContent([
+        let events = try StreamFixtures.decodeContent([
             String(content[..<first]), String(content[first..<second]), String(content[second...])
         ])
         #expect(StreamFixtures.reasoningText(events) == "reason")
         #expect(StreamFixtures.answerText(events) == "answer")
     }
 
-    @Test func oneCharacterPerDeltaKeepsReasoningAndAnswer() {
-        let events = StreamFixtures.decodeContent(StreamFixtures.taggedReply.map(String.init))
+    @Test func oneCharacterPerDeltaKeepsReasoningAndAnswer() throws {
+        let events = try StreamFixtures.decodeContent(StreamFixtures.taggedReply.map(String.init))
         #expect(StreamFixtures.reasoningText(events) == "reason")
         #expect(StreamFixtures.answerText(events) == "answer")
     }
 
-    @Test func onlyLeadingTagSpaceAndTheAnswerSeparatorAreRemoved() {
-        let events = StreamFixtures.decodeContent([
+    @Test func onlyLeadingTagSpaceAndTheAnswerSeparatorAreRemoved() throws {
+        let events = try StreamFixtures.decodeContent([
             " \n", "<think> ", "\n", "reason \n</thi", "nk>\n", "\t", "answer", " \n"
         ])
         #expect(StreamFixtures.reasoningText(events) == " \nreason \n")
         #expect(StreamFixtures.answerText(events) == "answer \n")
     }
 
-    @Test func aSingleDeltaEmitsReasoningBeforeAnswerText() {
+    @Test func aSingleDeltaEmitsReasoningBeforeAnswerText() throws {
         #expect(
-            StreamFixtures.decodeContent(["<think>r</think>answer"])
+            try StreamFixtures.decodeContent(["<think>r</think>answer"])
                 == [.thinking, .reasoning("r"), .text("answer"), .finished])
     }
 
@@ -140,28 +140,30 @@ extension AIProviderTests {
         "<div>x</div>", "<thinking>…", "\n\nHello", "Hello <think>x</think> world",
         "Hello<think>x</think> world", "</think>answer"
     ])
-    func contentThatIsNotALeadingThinkBlockStaysVerbatim(_ literal: String) {
-        let events = StreamFixtures.decodeContent(literal.map(String.init))
+    func contentThatIsNotALeadingThinkBlockStaysVerbatim(_ literal: String) throws {
+        let events = try StreamFixtures.decodeContent(literal.map(String.init))
         #expect(StreamFixtures.answerText(events) == literal)
         #expect(!events.contains(.thinking))
     }
 
     @Test(arguments: ["<think></think>", "<think> \n\t</think>"])
-    func emptyOrWhitespaceOnlyReasoningEmitsNothing(_ content: String) {
-        #expect(StreamFixtures.decodeContent(content.map(String.init)) == [.finished])
+    func emptyOrWhitespaceOnlyReasoningEmitsNothing(_ content: String) throws {
+        #expect(try StreamFixtures.decodeContent(content.map(String.init)) == [.finished])
     }
 
-    @Test func recognitionNeverResumesAfterTheFirstBlock() {
-        let events = StreamFixtures.decodeContent(["<think>r</think>", "answer <think>literal</think> world"])
+    @Test func recognitionNeverResumesAfterTheFirstBlock() throws {
+        let events = try StreamFixtures.decodeContent([
+            "<think>r</think>", "answer <think>literal</think> world"
+        ])
         #expect(StreamFixtures.answerText(events) == "answer <think>literal</think> world")
     }
 
     @Test(arguments: [true, false])
-    func unclosedReasoningAndUndecidedContentFlushAtTheEnd(_ done: Bool) {
-        let unclosed = StreamFixtures.decodeContent(["<think>reason</thi"], done: done)
+    func unclosedReasoningAndUndecidedContentFlushAtTheEnd(_ done: Bool) throws {
+        let unclosed = try StreamFixtures.decodeContent(["<think>reason</thi"], done: done)
         #expect(StreamFixtures.reasoningText(unclosed) == "reason</thi")
         #expect(StreamFixtures.answerText(unclosed).isEmpty)
-        #expect(StreamFixtures.answerText(StreamFixtures.decodeContent(["<thi"], done: done)) == "<thi")
+        #expect(try StreamFixtures.answerText(StreamFixtures.decodeContent(["<thi"], done: done)) == "<thi")
     }
 
     @Test func endOfFileFlushesTheHeldPrefixOnce() throws {
@@ -179,7 +181,7 @@ extension AIProviderTests {
         #expect(try decoder.finish() == [])
     }
 
-    @Test func reasoningPrecedesToolsWithoutReorderingToolUsageOrCompletion() {
+    @Test func reasoningPrecedesToolsWithoutReorderingToolUsageOrCompletion() throws {
         let tools = Data(
             """
             data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"read","arguments":"{}"}}]}}]}
@@ -191,7 +193,7 @@ extension AIProviderTests {
             data: [DONE]
 
             """.utf8)
-        let events = StreamFixtures.decodeAll(
+        let events = try StreamFixtures.decodeAll(
             StreamFixtures.contentFrame("<think>r</think>") + tools, slice: 7)
         #expect(
             events == [
@@ -201,7 +203,7 @@ extension AIProviderTests {
             ])
     }
 
-    @Test func reasoningContentKeepsItsOwnEventSequence() {
+    @Test func reasoningContentKeepsItsOwnEventSequence() throws {
         let native = Data(
             """
             data: {"choices":[{"delta":{"reasoning_content":"native"}}]}
@@ -212,7 +214,7 @@ extension AIProviderTests {
 
             """.utf8)
         #expect(
-            StreamFixtures.decodeAll(native, slice: 7) == [
+            try StreamFixtures.decodeAll(native, slice: 7) == [
                 .thinking, .reasoning("native"), .text("answer"), .finished
             ])
     }
@@ -635,15 +637,15 @@ private enum StreamFixtures {
         (first...taggedReply.count).map { (first, $0) }
     }
 
-    static func contentFrame(_ content: String) -> Data {
-        let quoted = (try? JSONEncoder().encode(content)).flatMap { String(bytes: $0, encoding: .utf8) } ?? ""
-        return Data("data: {\"choices\":[{\"delta\":{\"content\":\(quoted)}}]}\n\n".utf8)
+    static func contentFrame(_ content: String) throws -> Data {
+        let quoted = try JSONEncoder().encode(content)
+        return Data("data: {\"choices\":[{\"delta\":{\"content\":".utf8) + quoted + Data("}}]}\n\n".utf8)
     }
 
-    static func decodeContent(_ fragments: [String], done: Bool = true) -> [AIStreamEvent] {
-        var data = fragments.reduce(into: Data()) { $0 += contentFrame($1) }
+    static func decodeContent(_ fragments: [String], done: Bool = true) throws -> [AIStreamEvent] {
+        var data = try fragments.reduce(into: Data()) { $0 += try contentFrame($1) }
         if done { data += Data("data: [DONE]\n\n".utf8) }
-        return decodeAll(data, slice: max(1, data.count))
+        return try decodeAll(data, slice: max(1, data.count))
     }
 
     static func reasoningText(_ events: [AIStreamEvent]) -> String {
@@ -654,13 +656,13 @@ private enum StreamFixtures {
         events.compactMap { if case .text(let text) = $0 { text } else { nil } }.joined()
     }
 
-    static func decodeAll(_ data: Data, slice: Int) -> [AIStreamEvent] {
+    static func decodeAll(_ data: Data, slice: Int) throws -> [AIStreamEvent] {
         var decoder = AIStreamDecoder(shape: .openAICompatible)
         var events: [AIStreamEvent] = []
         for start in stride(from: 0, to: data.count, by: slice) {
-            events += (try? decoder.feed(data[start..<min(start + slice, data.count)])) ?? []
+            events += try decoder.feed(data[start..<min(start + slice, data.count)])
         }
-        events += (try? decoder.finish()) ?? []
+        events += try decoder.finish()
         return events
     }
 

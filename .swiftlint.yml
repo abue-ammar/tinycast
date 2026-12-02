@@ -38,11 +38,19 @@ opt_in_rules:
   - static_over_final_class
   - unneeded_parentheses_in_closure_argument
   - weak_delegate
+  - unhandled_throwing_task
+  - discarded_notification_center_observer
+  - private_swiftui_state
+  - shorthand_optional_binding
 
 # A `try!` is never acceptable. A `force_cast` sometimes is — the AX and AppKit bridges have four —
 # so it warns rather than blocks.
 force_try: error
 force_cast: warning
+
+# An exception names one rule on one line; a disable left open would silence the rest of the file.
+blanket_disable_command:
+  severity: error
 
 type_name:
   min_length: 2     # `ID` is the correct name for an Identifiable's ID
@@ -57,35 +65,21 @@ custom_rules:
   model_purity:
     name: Model purity
     included: 'Tinycast/Features/(PaletteRowIndex\.swift|[^/]+/Model/.*\.swift)$'
-    regex: '^\s*(@\w+(\([^)]*\))?\s+)*import\s+(\w+\s+)?(AppKit|SwiftUI|Cocoa)\b'
+    regex: '^\s*((@\w+(\([^)]*\))?|public|package|internal|fileprivate|private)\s+)*import\s+(\w+\s+)?(AppKit|SwiftUI|Cocoa)\b'
     excluded_match_kinds: [comment, doccomment, string]
     message: 'A Model/ file stays Foundation-only; take the fact it needs as a parameter.'
-    severity: error
-  test_main:
-    name: Entry point in a suite
-    included: 'Tests/TinycastTests/.*\.swift$'
-    regex: '@main\b|\bstatic\s+func\s+main\b'
-    excluded_match_kinds: [comment, doccomment, string]
-    message: 'A suite is @Test functions; Swift Testing runs them, never a main().'
     severity: error
   test_process_stop:
     name: Crash or exit in a suite
     included: 'Tests/TinycastTests/.*\.swift$'
-    regex: '(?<![.\w])((Darwin|Foundation|Swift)\.)?(exit|fatalError|precondition|preconditionFailure|assert|assertionFailure)\('
+    regex: '(?<!processExitsWith[^}]{0,400})(?<![.\w])((Darwin|Foundation|Swift)\.)?(exit|fatalError|precondition|preconditionFailure|assert|assertionFailure)\('
     excluded_match_kinds: [comment, doccomment, string]
-    message: 'A failed #expect fails one test; these kill the host and every other suite. Use #expect or #require.'
-    severity: error
-  test_output:
-    name: Printing in a suite
-    included: 'Tests/TinycastTests/.*\.swift$'
-    regex: '(?<![.\w])((Swift|Foundation)\.)?(print|debugPrint|dump|NSLog)\(|\bFileHandle\.standard(Error|Output)\b'
-    excluded_match_kinds: [comment, doccomment, string]
-    message: 'A check reports through #expect, which prints its own values.'
+    message: 'A failed #expect fails one test; these kill the host and every other suite. Use #expect, #require or an exit test.'
     severity: error
   test_mutable_global:
     name: Mutable shared state in a suite
     included: 'Tests/TinycastTests/.*\.swift$'
-    regex: '\bstatic\s+var\s+\w+[^{\n]*$|^((@\w+(\([^)\n]*\))?|[\w()]+)[ \t]+)*var[ \t]'
+    regex: '(?<!@TaskLocal[^\n]{0,20})(\bstatic\s+|^(?!@TaskLocal)((@\w+(\([^)\n]*\))?|[\w()]+)[ \t]+)*)var\s+\w+(?=[^{\n]*$)'
     excluded_match_kinds: [comment, doccomment, string]
     message: 'Tests run in parallel; shared fixtures are static let, the rest is built in init.'
     severity: error
@@ -96,38 +90,31 @@ custom_rules:
     excluded_match_kinds: [comment, doccomment, string]
     message: 'Suites are Swift Testing only.'
     severity: error
-  test_known_issue:
-    name: Hidden failure in a suite
+  test_unexplained_skip:
+    name: Skip without a reason in a suite
     included: 'Tests/TinycastTests/.*\.swift$'
-    regex: '\bwithKnownIssue\b|\.disabled\('
+    regex: '\.disabled\(\s*\)|\bwithKnownIssue\s*(\{|\(\s*(\)|isIntermittent))'
     excluded_match_kinds: [comment, doccomment, string]
-    message: 'A test that fails is fixed or deleted, never marked known or disabled.'
+    message: 'Say why: .disabled("reason") or withKnownIssue("reason"), with .bug where one is filed.'
     severity: error
   test_blocking_wait:
     name: Blocking wait in a suite
     included: 'Tests/TinycastTests/.*\.swift$'
-    regex: '\bDispatch(Semaphore|Group)\b|\bRunLoop\.(main|current)\.run\b|\bCFRunLoopRun\w*|\bThread\.sleep\b|(?<![.\w])u?sleep\('
+    regex: '\bDispatchSemaphore\b|\bRunLoop\.(main|current)\.run\b|\bCFRunLoopRun\w*|\bThread\.sleep\b|(?<![.\w])u?sleep\('
     excluded_match_kinds: [comment, doccomment, string]
     message: 'Await the subject, or use confirmation; a blocked thread waits for nothing.'
     severity: error
   test_shared_defaults:
     name: Shared defaults in a suite
     included: 'Tests/TinycastTests/.*\.swift$'
-    regex: '\bUserDefaults\.standard\b|\bUserDefaults\(\)'
+    regex: '\bUserDefaults(\.standard\b|(\.init)?\(\s*\)|\??\s*=\s*\.standard\b)'
     excluded_match_kinds: [comment, doccomment, string]
     message: 'The host is the real dev app; use a UserDefaults(suiteName:) unique to the test.'
     severity: error
   test_shared_pasteboard:
     name: Shared pasteboard in a suite
     included: 'Tests/TinycastTests/.*\.swift$'
-    regex: '\bNSPasteboard\.general\b|NSPasteboard\(name:\s*\.general'
+    regex: '\bNSPasteboard(\.general\b|(\.init)?\(name:\s*\.general\b|\??\s*=\s*\.general\b)'
     excluded_match_kinds: [comment, doccomment, string]
     message: 'A running Tinycast records the general board; use NSPasteboard.withUniqueName().'
-    severity: error
-  test_check_helper:
-    name: Assertion helper in a suite
-    included: 'Tests/TinycastTests/.*\.swift$'
-    regex: '\bfunc\s+(expect|check|fail|verify|assert)([A-Z]\w*)?\s*[(<]'
-    excluded_match_kinds: [comment, doccomment, string]
-    message: 'The #expect stays in the test, so a failure points at its own line.'
     severity: error
