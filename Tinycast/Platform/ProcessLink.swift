@@ -24,8 +24,9 @@ final class ProcessLink<Outgoing: Encodable & Sendable, Incoming: Decodable & Se
     private init(reading: FileHandle, writing: FileHandle, child: Process?) {
         self.reading = reading
         self.child = child
-        channel = DispatchIO(type: .stream, fileDescriptor: writing.fileDescriptor, queue: writer) {
-            @Sendable _ in
+        channel = DispatchIO(
+            type: .stream, fileDescriptor: writing.fileDescriptor, queue: writer
+        ) { @Sendable _ in
             try? writing.close()
         }
     }

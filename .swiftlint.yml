@@ -20,6 +20,7 @@ disabled_rules:
   - large_tuple
   - function_parameter_count                  # SwiftUI initialisers
   - multiple_closures_with_trailing_closure   # fights SwiftUI
+  - optional_data_string_conversion           # its strict form drops text one bad byte spoils
   - opening_brace                             # ─┐ a formatter's job, and there is no formatter
   - trailing_comma                            # ─┘ here, so these would just be standing noise
   # `count` is a hit count on LauncherRankingRecord and PaletteRowIndex, not a collection count.
@@ -31,7 +32,6 @@ opt_in_rules:
   - last_where
   - contains_over_filter_count
   - contains_over_first_not_nil
-  - optional_data_string_conversion
   - implicitly_unwrapped_optional
   - redundant_nil_coalescing
   - toggle_bool
