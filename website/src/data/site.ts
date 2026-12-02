@@ -62,28 +62,6 @@ export const nav = [
 // where both install CTAs point.
 export const brewInstallCommand = "brew install --cask tinycast";
 
-// The logo wall under the hero, in render order. The track starts at the first
-// entry with the left edge under the mask, so the two least-known names lead
-// and the ones worth reading land mid-viewport on load.
-export const companies = [
-  "voidzero",
-  "bytedance",
-  "apple",
-  "google",
-  "microsoft",
-  "openai",
-  "anthropic",
-  "stripe",
-  "cloudflare",
-  "github",
-  "samsung",
-  "alibaba",
-  "oracle",
-  "redhat",
-] as const;
-
-export type Company = (typeof companies)[number];
-
 export type Badge = {
   href: string;
   alt: string;
