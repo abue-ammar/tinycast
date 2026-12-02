@@ -386,6 +386,32 @@ struct FileSearchTests {
         #expect(FileSearchPreviewKind(pathExtension: pathExtension) == expected)
     }
 
+    @Test(arguments: [
+        "a.png", "a.svg", "a.pdf", "a.txt", "a.SWIFT", "a.json", "a.xml", "a.plist", "a.csv", "a.html",
+        "a.rtf", "a.docx", "a.xlsx", "a.pptx", "a.ttf", "a.ics", "a.eml", "a.usdz", "a.stl", "a.mp4", "a.mov",
+        "a.mp3", "a.flac"
+    ])
+    func quickLookSupportsWhatTheSystemPreviews(_ name: String) {
+        #expect(FileSearchQuickLookPolicy.supports(file(name)))
+    }
+
+    @Test(arguments: [
+        "a.ts", "a.mts", "a.yml", "a.css", "a.zip", "a.rss", "a.xib", "a.mobileconfig", "a.vcf", "a.mid",
+        "a.unknownextension", "Makefile", ".gitignore"
+    ])
+    func quickLookRefusesWhatTheSystemDrawsAsAnIcon(_ name: String) {
+        #expect(!FileSearchQuickLookPolicy.supports(file(name)))
+    }
+
+    @Test func quickLookRefusesAFolderNamedLikeAFile() {
+        #expect(!FileSearchQuickLookPolicy.supports(file("a.pdf", isDirectory: true)))
+    }
+
+    private func file(_ name: String, isDirectory: Bool = false) -> FileSearchResult {
+        FileSearchResult(
+            url: home.appending(path: name), isDirectory: isDirectory, homeDirectory: home)
+    }
+
     @Test(
         arguments: [
             ("ts", Data("export const x = () => <div>é</div>\n".utf8), true, .text),

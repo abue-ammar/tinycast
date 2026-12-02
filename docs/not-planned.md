@@ -201,8 +201,7 @@ Tinycast is an all-in-one launcher, not a full window manager. Its window tools 
 - **The camera inside the palette.** It stays in its own window. ([#1578](https://github.com/abue-ammar/tinycast/issues/1578))
 - **Spelling suggestions in Define Word.** ([#1551](https://github.com/abue-ammar/tinycast/issues/1551))
 - **File Search extras:** Finder tags, folder search inside Finder or Open dialogs, Tab into a
-  folder, play controls for audio and video, and two Quick Look shortcuts. File Search finds files,
-  and that's all. ([#1001](https://github.com/abue-ammar/tinycast/issues/1001), [#326](https://github.com/abue-ammar/tinycast/issues/326), [#1125](https://github.com/abue-ammar/tinycast/issues/1125), [#685](https://github.com/abue-ammar/tinycast/issues/685), [#683](https://github.com/abue-ammar/tinycast/issues/683))
+  folder, and play controls for audio and video. File Search finds files, and that's all. ([#1001](https://github.com/abue-ammar/tinycast/issues/1001), [#326](https://github.com/abue-ammar/tinycast/issues/326), [#1125](https://github.com/abue-ammar/tinycast/issues/1125), [#685](https://github.com/abue-ammar/tinycast/issues/685), [#683](https://github.com/abue-ammar/tinycast/issues/683))
 - **Fetch website icons for Quicklinks.** **Instead:** pick an icon yourself. ([#826](https://github.com/abue-ammar/tinycast/issues/826))
 
 ## Things macOS or other apps won't let us do
