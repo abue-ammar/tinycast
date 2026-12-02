@@ -121,18 +121,19 @@ the live diff's date comparison, so a tool that writes under `~/.claude` all day
 An empty query lists **Recent**: the 20 newest files with prior 2, by modification date. The session
 keeps those rows across closes and recomputes them in the background whenever the index is swapped in
 or a live update reaches a file Recent can list, so the screen opens on current rows at once. That
-recompute never touches the published results, so a list on screen holds still. Each run is stamped,
-and one that finishes after a newer one is dropped.
+recompute updates the kept rows while the published list holds still. When an index swap also re-runs
+the visible query, Recent reloads beside it, so neither waits for the other or holds back a typed query.
+A newer recents request supersedes an older one, even if the older one finishes last.
 
 Search results follow **Pop to Root Search**: closing with **Immediately** clears the session at once.
 With a delay, results stay with the preserved query until the reset fires; reopening before it fires
 keeps them. Live updates never re-run a published query, so a file removed meanwhile still lists and
 reports the failure when opened. Icons and previews are still purged on close.
 
-The 2026-10-13 benchmark (`Tests/FileSearchPerformanceTests.swift`, `/System /Applications /Library /usr`,
-844,911 entries) crawled in 5.2 s with a 103 MB helper peak and wrote a 16.6 MB index, down from 40 MB
-before names were interned and the per-entry folder and parent columns dropped. With whole-module
-optimization, queries took 0.3–2.7 ms and single letters 3.4 ms. On 2026-11-18 (857,059 entries)
+The 2026-10-13 measurement (`/System /Applications /Library /usr`, 844,911 entries) crawled in 5.2 s
+with a 103 MB helper peak and wrote a 16.6 MB index, down from 40 MB before names were interned and
+the per-entry folder and parent columns dropped. With whole-module optimization, queries took
+0.3–2.7 ms and single letters 3.4 ms. On 2026-11-18 (857,059 entries)
 single-term and name-filled queries were unchanged by folder matching, and queries completed through
 folders (`lproj localizable`, `appkit resources`, `xcode plist`) took 2.2–3.5 ms: about 1–1.5 ms for
 the folder pass, the rest for building the rows it adds.

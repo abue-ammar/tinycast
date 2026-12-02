@@ -115,6 +115,9 @@ Disabling automatic checks takes effect immediately and survives relaunch. Turni
 resumes the same schedule, with the startup delay and cached check time respected. Check for Updates
 always works independently of this preference, including while automatic checking is disabled.
 
+`UpdateCheckTests` controls the pump's waits and GitHub responses to check cancellation, restart,
+cache freshness and independent manual checks.
+
 **× means later.** On an offered version it hides the pill and records nothing, so the pill comes back
 at the next launch, or sooner for a newer release. Check for Updates always offers whatever is newer
 than what is running, unless an update is already downloading or waiting for quit. Then it shows that

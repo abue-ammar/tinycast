@@ -22,9 +22,20 @@ private func hotKeyCarbonEventHandler(
     return center.handle(hotKeyID, kind: kind, flagsRaw: flagsRaw)
 }
 
+/// What `HotKeyManager` needs from the Carbon layer, so a suite registers nothing system-wide.
+@MainActor
+protocol HotKeyRegistering: AnyObject {
+    var isPaused: Bool { get set }
+    func register(
+        id: String, shortcut: KeyShortcut, onKeyDown: @escaping (UInt64) -> Void,
+        onKeyUp: (() -> Void)?)
+    func unregister(id: String)
+    func isReservedOutsideApp(_ shortcut: KeyShortcut) -> Bool
+}
+
 /// The Carbon layer only; which shortcuts exist is `HotKeyManager`'s business.
 @MainActor
-final class HotKeyCenter {
+final class HotKeyCenter: HotKeyRegistering {
     private struct Entry {
         let shortcut: KeyShortcut
         let onKeyDown: (UInt64) -> Void

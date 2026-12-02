@@ -5,12 +5,14 @@ import Observation
 @MainActor
 final class SettingsFileRepository {
     var onIssues: (([SettingsFileIssue]) -> Void)?
+    var onMonitorEventHandled: (() -> Void)?
 
     private let fileURL: URL
     private let bindings: [SettingsFileBinding]
     /// Runs once every binding has written, for a change that spans keys.
     private let commit: () -> [SettingsFileIssue]
     private let monitor: SettingsFileMonitor
+    private let waitBeforeSave: @MainActor (Duration) async throws -> Void
     /// The bytes last read or written, so the monitor's echo of a save is not taken for an edit.
     private var lastSeen: Data?
     /// The render the stores and the file last agreed on; a save writes only past it.
@@ -21,10 +23,14 @@ final class SettingsFileRepository {
 
     init(
         fileURL: URL, bindings: [SettingsFileBinding],
+        waitBeforeSave: @escaping @MainActor (Duration) async throws -> Void = {
+            try await Task.sleep(for: $0)
+        },
         commit: @escaping () -> [SettingsFileIssue] = { [] }
     ) {
         self.fileURL = fileURL
         self.bindings = bindings
+        self.waitBeforeSave = waitBeforeSave
         self.commit = commit
         monitor = SettingsFileMonitor(fileURL: fileURL)
     }
@@ -44,7 +50,11 @@ final class SettingsFileRepository {
         } else {
             save()
         }
-        monitor.onChange = { [weak self] in self?.reload() }
+        monitor.onChange = { [weak self] in
+            guard let self else { return }
+            reload()
+            onMonitorEventHandled?()
+        }
         monitor.start()
     }
 
@@ -100,12 +110,13 @@ final class SettingsFileRepository {
 
     private func scheduleSave() {
         guard saveTask == nil else { return }
-        saveTask = Task { [weak self] in
+        saveTask = Task { [weak self, waitBeforeSave] in
             do {
-                try await Task.sleep(for: Self.saveDelay)
+                try await waitBeforeSave(Self.saveDelay)
             } catch {
                 return
             }
+            guard !Task.isCancelled else { return }
             self?.save()
         }
     }

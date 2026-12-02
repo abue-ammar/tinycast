@@ -3,7 +3,18 @@ import AudioToolbox
 import CoreMedia
 
 @MainActor
-final class DictationCapture {
+protocol DictationCapturing: AnyObject {
+    var onLevels: (([Float]) -> Void)? { get set }
+    var onLimit: (() -> Void)? { get set }
+    var isBluetooth: Bool { get }
+
+    func start(microphoneID: String?) async throws
+    func stop() async -> [Float]
+    func snapshot() -> [Float]
+}
+
+@MainActor
+final class DictationCapture: DictationCapturing {
     enum Failure: LocalizedError {
         case microphoneUnavailable
         case microphoneDenied

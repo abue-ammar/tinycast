@@ -3,22 +3,42 @@ import AppKit
 @MainActor
 @Observable
 final class QuicklinkCoordinator {
+    @MainActor
+    struct Effects {
+        let isPaletteVisible: @MainActor () -> Bool
+        let showPalette: @MainActor (PaletteMode) -> Void
+        let hidePalette: @MainActor (_ restoreFocus: Bool) -> Void
+        var currentTarget: @MainActor () -> InjectionTarget? = InjectionTarget.current
+        let previousTarget: @MainActor () -> InjectionTarget?
+        let captureContext: @MainActor (InjectionTarget?, [String]) -> SnippetTemplateEngine.ExpansionContext
+        let copySelection: @MainActor (NSRunningApplication) async -> String?
+        var isAccessibilityTrusted: @MainActor () -> Bool = Permissions.isAccessibilityTrusted
+        let handlesDeepLink: @MainActor (URL) -> Bool
+        let openDeepLink: @MainActor (URL, DeepLinkSource) -> Void
+        var launch: @MainActor (String, String?, Bool) async throws(QuicklinkLauncher.Failure) -> Void =
+            QuicklinkLauncher.open
+        var copyText: @MainActor (String) -> Bool = { Paster.copyPlainText($0) }
+        var reveal: @MainActor (URL) -> Void = AppLauncher.showInFinder
+        let sendToMainApp: @MainActor (SettingsAction) -> Bool
+        let confirm: @MainActor (String, String, String, String, DialogTone, DialogAction.Role) async -> Bool
+        let showMessage: @MainActor (String, DialogTone) -> Void
+        let showNotice: @MainActor (String, String, String, DialogTone) async -> Void
+        let reportFailure: @MainActor (String, String, String, String) async -> Bool
+    }
+
     private(set) var editor: QuicklinkEditorSession?
     private let store: QuicklinkStore
     private let settings: AppSettings
     private let appIndex: AppIndex
-    private let injector: TextInjector
     private let hotKeys: HotKeyManager
     private let favorites: FavoritesStore
     private let visibility: VisibilityStore
     private let ranking: LauncherRankingStore
     private let aliases: AliasStore
-    private let windowController: PaletteWindowController
-    private let paletteCoordinator: PaletteCoordinator
+    private let palette: PaletteState
     /// `{clipboard offset=N}` reads the history a snippet expansion does; one owner, one depth.
     private let clipboardHistory: @MainActor () -> [String]
-    /// Dialogs and the HUD stay owned by the composition root.
-    private unowned let core: AppCore
+    private let effects: Effects
 
     /// The quicklink whose ⌘↵ override must survive the trip to the header's argument fields.
     private var pendingDefaultAppOverride: UUID?
@@ -27,37 +47,33 @@ final class QuicklinkCoordinator {
         store: QuicklinkStore,
         settings: AppSettings,
         appIndex: AppIndex,
-        injector: TextInjector,
         hotKeys: HotKeyManager,
         favorites: FavoritesStore,
         visibility: VisibilityStore,
         ranking: LauncherRankingStore,
         aliases: AliasStore,
-        windowController: PaletteWindowController,
-        paletteCoordinator: PaletteCoordinator,
+        palette: PaletteState,
         clipboardHistory: @escaping @MainActor () -> [String],
-        core: AppCore
+        effects: Effects
     ) {
         self.store = store
         self.settings = settings
         self.appIndex = appIndex
-        self.injector = injector
         self.hotKeys = hotKeys
         self.favorites = favorites
         self.visibility = visibility
         self.ranking = ranking
         self.aliases = aliases
-        self.windowController = windowController
-        self.paletteCoordinator = paletteCoordinator
+        self.palette = palette
         self.clipboardHistory = clipboardHistory
-        self.core = core
+        self.effects = effects
     }
 
     // MARK: - Feature presence
 
     /// Either switch off means the feature reaches the launcher not at all — rows and commands.
     func applyQuicklinksPresence() {
-        if !settings.quicklinksEnabled, core.palette.mode == .quicklinkEditor {
+        if !settings.quicklinksEnabled, palette.mode == .quicklinkEditor {
             cancelQuicklinkEditing()
         }
         let visible = settings.quicklinksEnabled && settings.quicklinksShowInLauncher
@@ -72,25 +88,30 @@ final class QuicklinkCoordinator {
     // MARK: - Opening
 
     /// `values` are the header's argument fields; anything missing sends the row back to them.
+    @discardableResult
     func openQuicklink(
         id: UUID, forcingDefaultApp: Bool = false, values: [String: String] = [:]
-    ) {
-        guard let quicklink = openableQuicklink(id: id) else { return }
-        open(makeAttempt(quicklink, values: values, forcingDefaultApp: forcingDefaultApp))
+    ) -> Task<Void, Never>? {
+        guard let quicklink = openableQuicklink(id: id) else { return nil }
+        return open(makeAttempt(quicklink, values: values, forcingDefaultApp: forcingDefaultApp))
     }
 
     /// The only entry that seeds an argument from the selection.
-    func openQuicklinkFromHotKey(id: UUID) {
-        guard let quicklink = openableQuicklink(id: id) else { return }
-        guard !isPrompting(for: quicklink) else { return paletteCoordinator.hidePalette() }
+    @discardableResult
+    func openQuicklinkFromHotKey(id: UUID) -> Task<Void, Never>? {
+        guard let quicklink = openableQuicklink(id: id) else { return nil }
+        if isPrompting(for: quicklink) {
+            effects.hidePalette(true)
+            return nil
+        }
         let attempt = makeAttempt(quicklink, values: [:], forcingDefaultApp: false)
         guard let argument = selectedTextArgument(for: quicklink) else { return open(attempt) }
         guard attempt.context.selection.isEmpty, let app = attempt.copySource else {
             return open(attempt.filling(argument))
         }
-        Task {
+        return Task {
             guard let copied = await copyingSelection(into: attempt, from: app) else { return }
-            open(copied.filling(argument))
+            await finishOpening(open(copied.filling(argument)))
         }
     }
 
@@ -99,15 +120,16 @@ final class QuicklinkCoordinator {
         guard let quicklink = store.quicklink(id: id) else { return }
         let arguments = SnippetTemplateEngine.declaredArguments(in: quicklink.link)
         guard let target = arguments.first(where: { !$0.isOptional }) ?? arguments.first else {
-            return openQuicklink(id: id)
+            openQuicklink(id: id)
+            return
         }
         openQuicklink(id: id, values: [target.name: seed])
     }
 
     private func isPrompting(for quicklink: Quicklink) -> Bool {
-        guard paletteCoordinator.isShowing(.quicklinks) else { return false }
-        let rows = store.enabled(matching: core.palette.query)
-        let selection = core.palette.selection
+        guard effects.isPaletteVisible(), palette.mode == .quicklinks else { return false }
+        let rows = store.enabled(matching: palette.query)
+        let selection = palette.selection
         return rows.indices.contains(selection) && rows[selection].id == quicklink.id
     }
 
@@ -140,12 +162,10 @@ final class QuicklinkCoordinator {
     ) -> OpenAttempt {
         // With the palette closed a shortcut still reads the selection from wherever the caret is.
         let target =
-            windowController.isVisible
-            ? windowController.previousTarget : InjectionTarget.current()
+            effects.isPaletteVisible() ? effects.previousTarget() : effects.currentTarget()
         return OpenAttempt(
             quicklink: quicklink,
-            context: injector.captureExpansionContext(
-                target: target, clipboardHistory: clipboardHistory()),
+            context: effects.captureContext(target, clipboardHistory()),
             copySource: target?.externalApp, values: values, forcingDefaultApp: forcingDefaultApp)
     }
 
@@ -158,7 +178,7 @@ final class QuicklinkCoordinator {
     }
 
     /// Every open ends here, so neither missing values nor an empty selection can be bypassed.
-    private func open(_ attempt: OpenAttempt) {
+    private func open(_ attempt: OpenAttempt) -> Task<Void, Never>? {
         var attempt = attempt
         let quicklink = attempt.quicklink
         let encoding: SnippetTemplateEngine.ValueEncoding =
@@ -172,69 +192,75 @@ final class QuicklinkCoordinator {
         guard expansion.missingArguments.isEmpty else {
             pendingDefaultAppOverride = attempt.forcingDefaultApp ? quicklink.id : nil
             promptForArguments(quicklink, values: attempt.values)
-            return
+            return nil
         }
         pendingDefaultAppOverride = nil
         guard expansion.readsSelection, attempt.context.selection.isEmpty else {
-            performQuicklinkOpen(
+            return performQuicklinkOpen(
                 quicklink, link: expansion.text, forcingDefaultApp: attempt.forcingDefaultApp)
-            return
         }
         // An empty `{selection}` fails rather than opening a search for nothing.
-        guard let app = attempt.copySource else { return reportMissingSelection() }
-        Task {
+        guard let app = attempt.copySource else {
+            reportMissingSelection()
+            return nil
+        }
+        return Task {
             guard let copied = await copyingSelection(into: attempt, from: app) else { return }
-            open(copied)
+            await finishOpening(open(copied))
         }
     }
 
     private func copyingSelection(
         into attempt: OpenAttempt, from app: NSRunningApplication
     ) async -> OpenAttempt? {
+        guard !Task.isCancelled else { return nil }
         // The palette holds key, so the ⌘C would land in its own search field.
-        if windowController.isVisible { paletteCoordinator.hidePalette(restoreFocus: false) }
+        if effects.isPaletteVisible() { effects.hidePalette(false) }
         var attempt = attempt
-        attempt.context.selection = await injector.copySelection(from: app) ?? ""
+        attempt.context.selection = await effects.copySelection(app) ?? ""
         attempt.copySource = nil
-        guard let quicklink = openableQuicklink(id: attempt.quicklink.id) else { return nil }
+        guard !Task.isCancelled, let quicklink = openableQuicklink(id: attempt.quicklink.id) else {
+            return nil
+        }
         attempt.quicklink = quicklink
         return attempt
     }
 
     private func reportMissingSelection() {
-        core.showMessage(
-            Permissions.isAccessibilityTrusted()
+        effects.showMessage(
+            effects.isAccessibilityTrusted()
                 ? String(localized: "Couldn’t get the selected text")
                 : String(localized: "Allow Tinycast to use Accessibility in System Settings"),
-            tone: .danger)
+            .danger)
     }
 
     /// Search Quicklinks is the one argument surface, so a shortcut missing values lands there.
     private func promptForArguments(_ quicklink: Quicklink, values: [String: String]) {
-        paletteCoordinator.showPalette(mode: .quicklinks)
+        effects.showPalette(.quicklinks)
         // After the show: `prepare` runs inside it and would clear everything set beforehand.
-        core.palette.selection = store.enabled.firstIndex(of: quicklink) ?? 0
+        palette.selection = store.enabled.firstIndex(of: quicklink) ?? 0
         for (name, value) in values {
-            core.palette.commandArguments[PaletteState.argumentKey(quicklink.entryID, name)] = value
+            palette.commandArguments[PaletteState.argumentKey(quicklink.entryID, name)] = value
         }
-        core.palette.pendingArgumentEntryID = quicklink.entryID
+        palette.pendingArgumentEntryID = quicklink.entryID
     }
 
     private func performQuicklinkOpen(
         _ quicklink: Quicklink, link: String, forcingDefaultApp: Bool
-    ) {
-        if windowController.isVisible { paletteCoordinator.hidePalette(restoreFocus: false) }
+    ) -> Task<Void, Never>? {
+        if effects.isPaletteVisible() { effects.hidePalette(false) }
         // Tinycast's own link stays in-process: chosen here, so it never asks or steals focus.
-        if let url = URL(string: link), core.deepLinkCoordinator.handles(url) {
-            return core.deepLinkCoordinator.open(url, source: .tinycast)
+        if let url = URL(string: link), effects.handlesDeepLink(url) {
+            effects.openDeepLink(url, .tinycast)
+            return nil
         }
         let openWith = forcingDefaultApp ? nil : quicklink.openWithBundleID
-        Task {
+        return Task {
+            guard !Task.isCancelled else { return }
             do throws(QuicklinkLauncher.Failure) {
-                try await QuicklinkLauncher.open(
-                    link, openWithBundleID: openWith,
-                    inNewWindow: settings.quicklinkOpensNewWindow)
+                try await effects.launch(link, openWith, settings.quicklinkOpensNewWindow)
             } catch {
+                guard !Task.isCancelled else { return }
                 await presentQuicklinkFailure(quicklink, link: link, failure: error)
             }
         }
@@ -245,20 +271,29 @@ final class QuicklinkCoordinator {
     ) async {
         let symbol = quicklink.iconSymbol ?? Quicklink.sfSymbol
         guard let bundleID = failure.missingApplicationBundleID else {
-            await core.showNotice(
-                title: String(localized: "Couldn’t Open \(quicklink.name)"),
-                message: failure.localizedDescription, symbol: symbol, tone: .danger)
+            await effects.showNotice(
+                String(localized: "Couldn’t Open \(quicklink.name)"),
+                failure.localizedDescription, symbol, .danger)
             return
         }
         // The only failure with a usable second option, so it offers it rather than dead-ending.
         let name = applicationName(forBundleID: bundleID) ?? bundleID
         guard
-            await core.reportFailure(
-                title: String(localized: "Couldn’t Open \(quicklink.name)"),
-                message: String(localized: "\(name) isn’t installed any more."), symbol: symbol,
-                recovery: String(localized: "Open with Default"))
+            await effects.reportFailure(
+                String(localized: "Couldn’t Open \(quicklink.name)"),
+                String(localized: "\(name) isn’t installed any more."), symbol,
+                String(localized: "Open with Default")), !Task.isCancelled
         else { return }
-        performQuicklinkOpen(quicklink, link: link, forcingDefaultApp: true)
+        await finishOpening(performQuicklinkOpen(quicklink, link: link, forcingDefaultApp: true))
+    }
+
+    private func finishOpening(_ task: Task<Void, Never>?) async {
+        guard let task else { return }
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
     }
 
     private func applicationName(forBundleID bundleID: String) -> String? {
@@ -281,16 +316,14 @@ final class QuicklinkCoordinator {
         guard let quicklink = store.quicklink(id: id) else { return }
         if alwaysConfirm || settings.quicklinkConfirmsBeforeDelete {
             guard
-                await core.confirm(
-                    title: String(localized: "Delete “\(quicklink.name)”?"),
-                    message: String(localized: "Its shortcut, favorite slot and learned ranking go with it."),
-                    symbol: quicklink.iconSymbol ?? Quicklink.sfSymbol,
-                    confirmTitle: String(localized: "Delete"))
+                await effects.confirm(
+                    String(localized: "Delete “\(quicklink.name)”?"),
+                    String(localized: "Its shortcut, favorite slot and learned ranking go with it."),
+                    quicklink.iconSymbol ?? Quicklink.sfSymbol, String(localized: "Delete"),
+                    .danger, .destructive)
             else { return }
         }
-        if let mainApp = core.mainApp {
-            mainApp.send(.deleteQuicklink(id))
-        } else {
+        if !effects.sendToMainApp(.deleteQuicklink(id)) {
             await removeQuicklink(id: id)
         }
     }
@@ -301,10 +334,9 @@ final class QuicklinkCoordinator {
         do {
             try store.remove(id: id)
         } catch {
-            await core.showNotice(
-                title: String(localized: "Couldn’t Delete “\(quicklink.name)”"),
-                message: error.localizedDescription,
-                symbol: quicklink.iconSymbol ?? Quicklink.sfSymbol, tone: .danger)
+            await effects.showNotice(
+                String(localized: "Couldn’t Delete “\(quicklink.name)”"), error.localizedDescription,
+                quicklink.iconSymbol ?? Quicklink.sfSymbol, .danger)
             return
         }
         removeQuicklinkReferences(ids: [id], entryIDs: [quicklink.entryID])
@@ -325,12 +357,12 @@ final class QuicklinkCoordinator {
 
     func copyQuicklink(id: UUID) {
         guard let quicklink = openableQuicklink(id: id) else { return }
-        paletteCoordinator.hidePalette(restoreFocus: false)
-        guard Paster.copyPlainText(quicklink.link) else {
-            core.showMessage(String(localized: "Couldn’t copy link"))
+        effects.hidePalette(false)
+        guard effects.copyText(quicklink.link) else {
+            effects.showMessage(String(localized: "Couldn’t copy link"), .danger)
             return
         }
-        core.showMessage(String(localized: "Link copied"))
+        effects.showMessage(String(localized: "Link copied"), .success)
     }
 
     func duplicateQuicklink(id: UUID) {
@@ -340,16 +372,16 @@ final class QuicklinkCoordinator {
     /// Quicklinks are authored data, so a refused write says so rather than reading as a no-op.
     private func report(_ error: QuicklinkError) {
         Task {
-            await core.showNotice(
-                title: String(localized: "Couldn’t Save the Change"), message: error.localizedDescription,
-                symbol: Quicklink.sfSymbol, tone: .danger)
+            await effects.showNotice(
+                String(localized: "Couldn’t Save the Change"), error.localizedDescription,
+                Quicklink.sfSymbol, .danger)
         }
     }
 
     func editQuicklink(_ quicklink: Quicklink?) {
         guard settings.quicklinksEnabled else { return }
         editor = QuicklinkEditorSession(quicklink: quicklink)
-        paletteCoordinator.showPalette(mode: .quicklinkEditor)
+        effects.showPalette(.quicklinkEditor)
     }
 
     /// A new quicklink already filled in, from a link; nothing is written until it is saved.
@@ -360,7 +392,7 @@ final class QuicklinkCoordinator {
         editor.link = link
         editor.openWithBundleID = openWithBundleID
         self.editor = editor
-        paletteCoordinator.showPalette(mode: .quicklinkEditor)
+        effects.showPalette(.quicklinkEditor)
     }
 
     func saveQuicklink() {
@@ -382,17 +414,17 @@ final class QuicklinkCoordinator {
                 confirmation = String(localized: "Quicklink saved")
             }
             cancelQuicklinkEditing()
-            core.showMessage(confirmation)
+            effects.showMessage(confirmation, .success)
         } catch {
             editor.errorMessage = error.localizedDescription
         }
     }
 
     func cancelQuicklinkEditing() {
-        guard core.palette.mode == .quicklinkEditor else { return }
-        if !core.palette.pop(preservingSelection: true) {
-            paletteCoordinator.hidePalette()
-            core.palette.prepare(mode: .launcher)
+        guard palette.mode == .quicklinkEditor else { return }
+        if !palette.pop(preservingSelection: true) {
+            effects.hidePalette(true)
+            palette.prepare(mode: .launcher)
         }
         editor = nil
     }
@@ -413,8 +445,8 @@ final class QuicklinkCoordinator {
     @discardableResult
     func showQuicklinkInFinder(_ quicklink: Quicklink) -> Bool {
         guard let path = Self.revealablePath(of: quicklink) else { return false }
-        paletteCoordinator.hidePalette(restoreFocus: false)
-        AppLauncher.showInFinder(URL(fileURLWithPath: path))
+        effects.hidePalette(false)
+        effects.reveal(URL(fileURLWithPath: path))
         return true
     }
 
@@ -447,10 +479,9 @@ final class QuicklinkCoordinator {
 
     func exportQuicklinks() async {
         guard !store.quicklinks.isEmpty else {
-            await core.showNotice(
-                title: String(localized: "Nothing to Export"),
-                message: String(localized: "You haven’t created any quicklinks yet."),
-                symbol: Quicklink.sfSymbol, tone: .neutral)
+            await effects.showNotice(
+                String(localized: "Nothing to Export"),
+                String(localized: "You haven’t created any quicklinks yet."), Quicklink.sfSymbol, .neutral)
             return
         }
         guard let url = BackupActions.chooseSaveLocation(named: "Tinycast-Quicklinks") else {
@@ -458,11 +489,10 @@ final class QuicklinkCoordinator {
         }
         do {
             try QuicklinkArchive.encode(store.quicklinks).write(to: url, options: .atomic)
-            core.showMessage(String(localized: "Exported \(store.quicklinks.count) Quicklinks"))
+            effects.showMessage(String(localized: "Exported \(store.quicklinks.count) Quicklinks"), .success)
         } catch {
-            await core.showNotice(
-                title: String(localized: "Export Failed"), message: error.localizedDescription,
-                symbol: Quicklink.sfSymbol, tone: .danger)
+            await effects.showNotice(
+                String(localized: "Export Failed"), error.localizedDescription, Quicklink.sfSymbol, .danger)
         }
     }
 
@@ -477,18 +507,17 @@ final class QuicklinkCoordinator {
     func importQuicklinks(offered incoming: [Quicklink]) async {
         guard settings.quicklinksEnabled, !incoming.isEmpty else { return }
         guard
-            await core.confirm(
-                title: String(localized: "Add \(incoming.count) quicklinks from a link?"),
-                message: incoming.map { $0.name.isEmpty ? $0.link : "\($0.name) — \($0.link)" }
+            await effects.confirm(
+                String(localized: "Add \(incoming.count) quicklinks from a link?"),
+                incoming.map { $0.name.isEmpty ? $0.link : "\($0.name) — \($0.link)" }
                     .joined(separator: "\n"),
-                symbol: Quicklink.sfSymbol, confirmTitle: String(localized: "Add"), tone: .neutral,
-                confirmRole: .standard)
+                Quicklink.sfSymbol, String(localized: "Add"), .neutral, .standard)
         else { return }
         let added = addImportedQuicklinks(incoming)
         guard !added.isEmpty else {
-            return core.showMessage(String(localized: "Nothing to Import"), tone: .neutral)
+            return effects.showMessage(String(localized: "Nothing to Import"), .neutral)
         }
-        core.showMessage(String(localized: "Imported \(added.count) quicklinks."))
+        effects.showMessage(String(localized: "Imported \(added.count) quicklinks."), .success)
     }
 
     func importQuicklinks() async {
@@ -498,10 +527,10 @@ final class QuicklinkCoordinator {
             let added = addImportedQuicklinks(incoming)
             // Everything offered was already here, so say so rather than "0 imported".
             guard !added.isEmpty else {
-                await core.showNotice(
-                    title: String(localized: "Nothing to Import"),
-                    message: String(localized: "Every quicklink in this file is already in your library."),
-                    symbol: Quicklink.sfSymbol, tone: .neutral)
+                await effects.showNotice(
+                    String(localized: "Nothing to Import"),
+                    String(localized: "Every quicklink in this file is already in your library."),
+                    Quicklink.sfSymbol, .neutral)
                 return
             }
             let skipped = incoming.count - added.count
@@ -512,13 +541,11 @@ final class QuicklinkCoordinator {
                     localized: """
                         Imported \(added.count) quicklinks. Skipped \(skipped) already in your library.
                         """)
-            await core.showNotice(
-                title: String(localized: "Quicklinks Imported"), message: summary,
-                symbol: Quicklink.sfSymbol, tone: .success)
+            await effects.showNotice(
+                String(localized: "Quicklinks Imported"), summary, Quicklink.sfSymbol, .success)
         } catch {
-            await core.showNotice(
-                title: String(localized: "Import Failed"), message: error.localizedDescription,
-                symbol: Quicklink.sfSymbol, tone: .danger)
+            await effects.showNotice(
+                String(localized: "Import Failed"), error.localizedDescription, Quicklink.sfSymbol, .danger)
         }
     }
 }

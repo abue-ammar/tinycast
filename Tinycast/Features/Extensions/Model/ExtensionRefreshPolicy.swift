@@ -1,6 +1,6 @@
 import Foundation
 
-/// Pure: every moment arrives as a parameter, so the harness drives it.
+/// Pure: every moment arrives as a parameter.
 enum ExtensionRefreshPolicy {
     /// What a manifest may ask for; tighter would burn battery re-rendering a subtitle.
     static let minimumInterval: TimeInterval = 60

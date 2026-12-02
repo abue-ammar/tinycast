@@ -8,8 +8,9 @@ final class RegionNumberFormatMonitor {
     @ObservationIgnored private var token: NotificationCenter.ObservationToken?
 
     init() {
-        token = NotificationCenter.default.addObserver(of: Locale.self, for: .currentLocaleDidChange) {
-            [weak self] _ in
+        token = NotificationCenter.default.addObserver(
+            of: Locale.self, for: .currentLocaleDidChange
+        ) { [weak self] _ in
             self?.system = Self.read()
         }
     }

@@ -3,7 +3,14 @@ import Foundation
 import OSLog
 
 @MainActor
-final class DictationAudioDucker {
+protocol DictationAudioDucking {
+    func begin()
+    func end()
+    func restoreImmediately()
+}
+
+@MainActor
+final class DictationAudioDucker: DictationAudioDucking {
     struct Output {
         let deviceUID: String
         let read: () throws -> Float

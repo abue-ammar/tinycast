@@ -27,23 +27,28 @@ final class UpdateCheckStore {
 
     private let fileURL: URL
     @ObservationIgnored private let fetch: @Sendable () async -> Data?
+    @ObservationIgnored private let wait: @MainActor (Duration, Duration?) async throws -> Void
     private var installedVersion: AppVersion?
     private var checksInFlight = 0
     /// At most one uninvited appearance per version per launch.
     @ObservationIgnored private var announcedVersion: AppVersion?
-    @ObservationIgnored private var pump: Task<Void, Never>?
+    @ObservationIgnored private(set) var pump: Task<Void, Never>?
 
     init(
         channel: ReleaseChannel = ReleaseChannel(bundleID: Bundle.main.bundleIdentifier),
         runningVersion: AppVersion? = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
             .flatMap(AppVersion.init),
         fileURL: URL = AppPaths.caches().appendingPathComponent("update-check.json"),
-        fetch: @escaping @Sendable () async -> Data? = UpdateCheckStore.body
+        fetch: @escaping @Sendable () async -> Data? = UpdateCheckStore.body,
+        wait: @escaping @MainActor (Duration, Duration?) async throws -> Void = {
+            try await Task.sleep(for: $0, tolerance: $1)
+        }
     ) {
         self.channel = channel
         self.runningVersion = runningVersion
         self.fileURL = fileURL
         self.fetch = fetch
+        self.wait = wait
         guard let data = try? Data(contentsOf: fileURL),
             let cache = try? JSONDecoder().decode(Cache.self, from: data)
         else { return }
@@ -64,12 +69,12 @@ final class UpdateCheckStore {
         guard channel.updatesItself, runningVersion != nil else { return }
         // Replace rather than bail: an exited loop leaves a non-nil task that would block restart.
         stop()
-        pump = Task { [weak self] in
-            try? await Task.sleep(for: delay)
+        pump = Task { [weak self, wait] in
+            try? await wait(delay, nil)
             while !Task.isCancelled {
                 // Optional-chained: the sleep must not retain the store, or nothing can release it.
-                guard let wait = await self?.advance() else { return }
-                try? await Task.sleep(for: .seconds(wait), tolerance: Self.wakeTolerance)
+                guard let interval = await self?.advance() else { return }
+                try? await wait(.seconds(interval), Self.wakeTolerance)
             }
         }
     }

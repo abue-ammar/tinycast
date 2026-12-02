@@ -216,10 +216,10 @@ picker. ⌘J hands a Quick AI conversation to the window.
   treated the same way: the decoder is handed the key and header values, an Anthropic `error` event shows its message
   under its line, and an OpenAI-compatible one reads through `metadata.raw` too, or says the provider
   stopped the response when there is no sentence to show.
-- **`Model/` stays Foundation-only.** `AIProviderTests` compiles the shipped provider models and pins
+- **`Model/` stays Foundation-only.** `AIProviderTests` pins the shipped provider models'
   endpoints, request bodies, stream parsing, persistence repair, Codex protocol framing and both
   CLI routes' MCP launch encodings. Request
-  bodies are `AIRequestBody`'s, in `Model/`, precisely so a wrong shape fails a harness rather than a
+  bodies are `AIRequestBody`'s, in `Model/`, precisely so a wrong shape fails a test rather than a
   conversation.
 - **Grok and Cursor are text transports, not agents, and so is Claude with no server to
   run.** Claude runs one turn with no tools, browser integration, slash commands or persisted
@@ -781,13 +781,17 @@ window, and every chat action either surface sends) is the nineteenth feature co
   to the defaults. After the first message the menu is a label and cannot be changed.
 - Delete a preset: the dialog asks first, the row leaves Settings and the composer menu, and chats it
   started keep their instructions.
-- Harnesses: `AIProviderTests` (instruction composition and its enable/disable setting, a preset's
+- Suites: `AIProviderTests` (instruction composition and its enable/disable setting, a preset's
   instructions, `ChatPresetStore`'s validation and unreadable-file refusal, endpoints,
   request bodies, stream decoding including leading
   think tags across content and SSE splits, persistence repair,
   Codex framing, on-device routing, the two MCP launch encodings and the two consent channels, the
   shown-model and switched-off-route rules, and a tool's override from settings to launch),
-  `OpenCodeMCPTests` (bridge authentication, scoped catalog, exact permissions, calls and limits),
+  `AIResponsesTests` (endpoint routing, native request parts, stream completion and failures,
+  tool continuation, turn budgets and cancellation),
+  `OpenCodeMCPTests` (bridge authentication, scoped catalog, exact permissions, calls and limits, and
+  an installed turn against the `opencode-stub.js` peer),
+  `ChatMarkdownTests` (selectable replies, find highlights, safe links and native equation layout),
   `SyntaxHighlightTests` (every grammar's tokens, language aliases, the size limit, and that every
   prefix of a streaming block scans in order and inside its own bounds),
   `AIChatTests` (`ChatSession`, `MarkdownBlock` with its math delimiters, LaTeX subset and
@@ -797,8 +801,8 @@ window, and every chat action either surface sends) is the nineteenth feature co
   `AIChatSurfacesState`'s one-live-place rule),
   and `AppleIntelligenceTests` (status copy, snapshot deltas,
   transcript assembly and error mapping, plus an optional real generation enabled with
-  `TINYCAST_TEST_APPLE_INTELLIGENCE=1` when this Mac can run one), all in
-  `run-tests.sh`.
+  `TINYCAST_TEST_APPLE_INTELLIGENCE=1` when this Mac can run one), all in the `TinycastTests`
+  target.
 
 ## Installed commands
 
@@ -938,6 +942,9 @@ and when one that was at least 80% falls below half of where it was, which only 
 `PlanUsageAlertPolicy` compares one read with the one before it, so a limit already high at launch
 stays quiet, and each refresh earns one notice at most, the most severe.
 
+`PlanUsageTests` covers both providers' replies, reset credits, window thresholds and pace,
+pinning, alerts, display text and the order of overlapping reads.
+
 ### Usage sweep
 
 - With Show usage in menu bar on and Claude or Codex ready, the gauge appears within a second of
@@ -1026,7 +1033,7 @@ truncated: a silently truncated CSV is a lie the model then answers confidently.
 `AIAttachmentPolicy` is the one place deciding what may be attached and as what. It is pure and
 Foundation-only, so `AIChatTests` pins it. It uses **extension allowlists rather than
 `UTType.conforms(to:)`**: a machine's installed apps declare types, so a conformance answer differs
-between two Macs and would make a harness machine-dependent, the exact environment coupling
+between two Macs and would make a test machine-dependent, the exact environment coupling
 `Model/` exists to keep out. Adding a type is a one-line change; a type answer that differs per Mac
 is a bug you cannot reproduce.
 Images are re-encoded to PNG and bounded to 1568px on the long edge, off-main on a detached task so

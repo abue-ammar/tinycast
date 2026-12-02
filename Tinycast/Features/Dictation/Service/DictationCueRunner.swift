@@ -4,14 +4,22 @@ import AppKit
 final class DictationCueRunner {
     enum Cue { case start, stop }
 
+    @MainActor protocol Sound {
+        @discardableResult func play() -> Bool
+        @discardableResult func stop() -> Bool
+    }
+
     private static let resources = URL(
         filePath: "/System/Library/PrivateFrameworks/AssistantServices.framework/Resources",
         directoryHint: .isDirectory)
 
-    private let startSound = NSSound(
-        contentsOf: resources.appending(path: "dt-begin.caf"), byReference: true)
-    private let stopSound = NSSound(
-        contentsOf: resources.appending(path: "dt-confirm.caf"), byReference: true)
+    private let startSound: (any Sound)?
+    private let stopSound: (any Sound)?
+
+    init(load: (URL) -> (any Sound)? = { NSSound(contentsOf: $0, byReference: true) }) {
+        startSound = load(Self.resources.appending(path: "dt-begin.caf"))
+        stopSound = load(Self.resources.appending(path: "dt-confirm.caf"))
+    }
 
     func play(_ cue: Cue) {
         startSound?.stop()
@@ -19,3 +27,5 @@ final class DictationCueRunner {
         (cue == .start ? startSound : stopSound)?.play()
     }
 }
+
+extension NSSound: DictationCueRunner.Sound {}

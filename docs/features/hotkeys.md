@@ -5,11 +5,13 @@
 - `KeyShortcut`: Sendable model, Carbon keycode + modifiers, layout-aware glyphs via `UCKeyTranslate`.
 - `HotKeyBinding`: what an action is bound to: `.combo(KeyShortcut)`,
   `.doubleTap(DoubleTapModifier)`, sided `.modifier` / `.doubleModifier`, `.globe`, or `.doubleGlobe`.
-- `HotKeyCenter`: the Carbon `RegisterEventHotKey` layer, pausable.
+- `HotKeyCenter` wraps Carbon's `RegisterEventHotKey`. `HotKeyManager` takes a
+  `HotKeyRegistering` so tests can check which shortcuts it would register.
 - Dictation alone also observes Carbon's key-release event for hold-to-talk.
 - `DoubleTapModifier` / `DoubleTapDetector`: the double-tap recognizer.
 - `ModifierKey` / `ModifierKeyDetector`: reported sides, lone presses, taps and holds.
-- `ModifierTapMonitor`: the shared modifier-only tap, including Dictation's hold/release callbacks.
+- `ModifierTapMonitor` owns the modifier-only tap and Dictation's hold and release callbacks.
+  Its installer accepts a private Mach port for the dispatch suite.
 
 `HotKeyManager` owns them all: persistence, conflict lookup, and dispatch. Every action reads and
 writes one `HotKeyBinding`, so all cases share persistence, conflict detection, the recorder and
@@ -169,7 +171,7 @@ register a modifier-only shortcut at all, so this is a separate engine that meet
 at `HotKeyBinding`.
 
 `DoubleTapDetector` is the recognizer: Foundation-only, pure, and clock-injected (`now` is a caller-
-supplied monotonic timestamp), so `Tests/HotKeyTests.swift` drives it without an event tap. A **tap**
+supplied monotonic timestamp), so `HotKeyTests` drives it without an event tap. A **tap**
 is a press that starts from no modifiers held, keeps exactly one of the four held with no `fn`
 alongside, sees no key press or mouse click, and is released within `maxHold` (250 ms). A
 **double-tap** is a second tap of the same modifier
@@ -244,7 +246,8 @@ installed or repaired.
 
 ### Per-keyboard remapping
 
-`KeyboardRemapper` writes through `HIDEventSystem`, the private IOKit SPI `hidutil` itself drives. It is
+`KeyboardRemapper` writes through a `KeyboardMappingSystem`. The app uses `HIDEventSystem`, which
+drives the same private IOKit SPI as `hidutil`. `HyperKeyTests` supplies fake keyboards. The SPI is
 bound with `dlsym` in `Platform/HIDEventSystem.swift`, the only file that touches it, so a macOS that
 drops a symbol reports `.remapUnavailable` instead of crashing. Each keyboard's original Caps Lock
 mapping is preserved. A matching entry already placed by another tool is left unowned; Tinycast only

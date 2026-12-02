@@ -1,0 +1,292 @@
+import Foundation
+import Testing
+
+@testable import Tinycast
+
+struct CloudSyncTests {
+    private let start = Date(timeIntervalSinceReferenceDate: 0)
+    private let fields = Data([1])
+    private let tag = "tag"
+    private let includesAll: (String) -> Bool = { _ in true }
+    private var minute: Date { start + 60 }
+    private var twoMinutes: Date { start + 120 }
+
+    @Test func recordNamesAreStableAndSourceSpecificWithoutRevealingTheKey() {
+        let key = "Groceries.md"
+        let record = SyncSourceID.notes.recordName(for: key)
+        #expect(record == SyncSourceID.notes.recordName(for: key))
+        #expect(!record.contains("Groceries"))
+        #expect(SyncSourceID(recordName: record) == .notes)
+        #expect(record != SyncSourceID.snippets.recordName(for: key))
+    }
+
+    @Test func clipboardCategoriesAloneRequireOptIn() {
+        #expect(SyncCategory.allCases.filter(\.isOptIn) == [.clipboardText, .clipboardImages])
+    }
+
+    @Test(arguments: [
+        (SyncSourceID.clipboardText, SyncCategory.clipboardText), (.clipboardImages, .clipboardImages)
+    ])
+    func eachClipboardSourceHasItsOwnCategory(_ source: SyncSourceID, _ category: SyncCategory) {
+        #expect(source.category(of: "k") == category)
+    }
+
+    @Test func removingAnItemThatNeverUploadedCancelsItsPendingSave() {
+        var ledger = joinedNotes()
+        let record = SyncSourceID.notes.recordName(for: "a.md")
+        #expect(
+            ledger.record(["a.md": "v1"], of: .notes, now: start, includes: includesAll) == [record: .save])
+        #expect(ledger.record(["a.md": "v1"], of: .notes, now: minute, includes: includesAll).isEmpty)
+        #expect(ledger.record([:], of: .notes, now: minute, includes: includesAll).isEmpty)
+        #expect(ledger.entry(named: record) == nil)
+    }
+
+    @Test func deletingAnUploadedItemQueuesADeleteUntilTheServerConfirmsIt() throws {
+        var ledger = joinedNotes()
+        let record = SyncSourceID.notes.recordName(for: "b.md")
+        _ = ledger.record(["b.md": "v1"], of: .notes, now: start, includes: includesAll)
+        _ = ledger.willSend(record)
+        ledger.didSave(record, systemFields: fields, changeTag: tag)
+        let saved = try #require(ledger.entry(named: record))
+        #expect(saved.pending == nil)
+        #expect(ledger.record([:], of: .notes, now: minute, includes: includesAll) == [record: .delete])
+        ledger.didDelete(record)
+        #expect(ledger.entry(named: record) == nil)
+    }
+
+    @Test func confirmingAnOlderSaveKeepsTheNewerEditPending() throws {
+        var ledger = joinedNotes()
+        let record = SyncSourceID.notes.recordName(for: "c.md")
+        _ = ledger.record(["c.md": "v1"], of: .notes, now: start, includes: includesAll)
+        _ = ledger.willSend(record)
+        _ = ledger.record(["c.md": "v2"], of: .notes, now: minute, includes: includesAll)
+        ledger.didSave(record, systemFields: fields, changeTag: tag)
+        let edited = try #require(ledger.entry(named: record))
+        #expect(edited.pending == .save)
+    }
+
+    @Test func anEmptySnapshotDoesNotDeleteSettingsThisMacNeverHeld() {
+        var ledger = SyncLedger()
+        ledger.join([.otherSettings])
+        let key = "emoji.gridColumns"
+        let record = SyncSourceID.settings.recordName(for: key)
+        _ = ledger.receive(
+            record, source: .settings, key: key, modifiedAt: start, changeTag: tag,
+            systemFields: fields)
+        ledger.didApply(record, localVersion: nil)
+        #expect(ledger.record([:], of: .settings, now: minute, includes: includesAll).isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func anExcludedSettingIsNotDeletedWhenItDisappearsFromASnapshot(_ uploaded: Bool) throws {
+        var ledger = SyncLedger()
+        ledger.join([.otherSettings])
+        let key = "emoji.skinTone"
+        let record = SyncSourceID.settings.recordName(for: key)
+        _ = ledger.record([key: "v1"], of: .settings, now: start, includes: includesAll)
+        if uploaded {
+            _ = ledger.willSend(record)
+            ledger.didSave(record, systemFields: fields, changeTag: tag)
+        }
+        let before = try #require(ledger.entry(named: record))
+        #expect(ledger.record([:], of: .settings, now: minute, includes: { $0 != key }).isEmpty)
+        #expect(ledger.entry(named: record) == before)
+    }
+
+    @Test func aDeferredRemoteDeletionKeepsTheClipFromUploadingAgain() {
+        var ledger = SyncLedger()
+        let clip = SyncSourceID.clipboardText.recordName(for: "clip")
+        let other = SyncSourceID.clipboardText.recordName(for: "other")
+        let changes = ledger.record(
+            ["clip": "v1", "other": "v1"], of: .clipboardText, now: start, isDeferred: { $0 == clip },
+            includes: includesAll)
+        #expect(changes == [other: .save])
+    }
+
+    @Test func aDeferredRemoteArrivalStillKeepsThePreviouslySyncedClip() throws {
+        var ledger = SyncLedger()
+        let record = SyncSourceID.clipboardText.recordName(for: "clip")
+        _ = ledger.record(["clip": "v1"], of: .clipboardText, now: minute, includes: includesAll)
+        _ = ledger.willSend(record)
+        ledger.didSave(record, systemFields: fields, changeTag: tag)
+        let changes = ledger.record(
+            [:], of: .clipboardText, now: twoMinutes, isDeferred: { $0 == record }, includes: includesAll)
+        #expect(changes.isEmpty)
+        let retained = try #require(ledger.entry(named: record))
+        #expect(retained.version == "v1")
+    }
+
+    @Test func theLaterOfALocalEditAndRemoteCopyWins() throws {
+        var ledger = joinedNotes()
+        let key = "d.md"
+        let record = SyncSourceID.notes.recordName(for: key)
+        _ = ledger.record([key: "local"], of: .notes, now: twoMinutes, includes: includesAll)
+
+        let older = ledger.receive(
+            record, source: .notes, key: key, modifiedAt: minute, changeTag: tag, systemFields: fields)
+        let before = try #require(ledger.entry(named: record))
+        #expect(older == .keepLocal)
+        #expect(before.pending == .save)
+
+        let newer = ledger.receive(
+            record, source: .notes, key: key, modifiedAt: twoMinutes + 1, changeTag: tag, systemFields: fields
+        )
+        let after = try #require(ledger.entry(named: record))
+        #expect(newer == .apply)
+        #expect(after.pending == nil)
+    }
+
+    @Test func aMatchingTimestampFavorsTheServerAndApplyingItDoesNotEcho() {
+        var ledger = joinedNotes()
+        let key = "e.md"
+        let record = SyncSourceID.notes.recordName(for: key)
+        _ = ledger.record([key: "local"], of: .notes, now: minute, includes: includesAll)
+        let decision = ledger.receive(
+            record, source: .notes, key: key, modifiedAt: minute, changeTag: tag, systemFields: fields)
+        #expect(decision == .apply)
+        ledger.didApply(record, localVersion: "reread")
+        #expect(ledger.record([key: "reread"], of: .notes, now: twoMinutes, includes: includesAll).isEmpty)
+    }
+
+    @Test func refetchSkipsAKnownVersionAndStillComparesNewerEdits() {
+        var ledger = joinedNotes()
+        let key = "r.md"
+        let record = SyncSourceID.notes.recordName(for: key)
+        _ = ledger.record([key: "v1"], of: .notes, now: start, includes: includesAll)
+        _ = ledger.willSend(record)
+        ledger.didSave(record, systemFields: fields, changeTag: "saved")
+
+        let same = ledger.receive(
+            record, source: .notes, key: key, modifiedAt: start, changeTag: "saved", systemFields: fields)
+        let newer = ledger.receive(
+            record, source: .notes, key: key, modifiedAt: minute, changeTag: "newer", systemFields: fields)
+        #expect(same == .unchanged)
+        #expect(newer == .apply)
+
+        _ = ledger.record([key: "v2"], of: .notes, now: twoMinutes, includes: includesAll)
+        let refetched = ledger.receive(
+            record, source: .notes, key: key, modifiedAt: minute, changeTag: "newer", systemFields: fields)
+        #expect(refetched == .keepLocal)
+    }
+
+    @Test func aRemoteDeleteKeepsAnUnsyncedEditAndAppliesOnceTheItemIsSettled() throws {
+        var ledger = joinedNotes()
+        let key = "f.md"
+        let record = SyncSourceID.notes.recordName(for: key)
+        _ = ledger.record([key: "v1"], of: .notes, now: minute, includes: includesAll)
+        #expect(ledger.receiveDeletion(record) == .keepLocal)
+        let kept = try #require(ledger.entry(named: record))
+        #expect(kept.systemFields == nil)
+
+        _ = ledger.willSend(record)
+        ledger.didSave(record, systemFields: fields, changeTag: tag)
+        let deletion = ledger.receiveDeletion(record)
+        if case .apply(let entry) = deletion {
+            #expect(entry.key == key)
+        } else {
+            Issue.record("Expected a settled item to be deleted, got \(deletion)")
+        }
+    }
+
+    @Test func anUnknownDeletionLeavesOtherRecordsAlone() throws {
+        var ledger = joinedNotes()
+        let key = "e.md"
+        let record = SyncSourceID.notes.recordName(for: key)
+        _ = ledger.record([key: "reread"], of: .notes, now: start, includes: includesAll)
+        let before = try #require(ledger.entry(named: record))
+        #expect(ledger.receiveDeletion("notes.nothing") == .ignore)
+        #expect(ledger.entry(named: record) == before)
+    }
+
+    @Test func forgettingACategoryDropsItsItemsAndRequiresAnotherJoin() {
+        var ledger = SyncLedger()
+        let key = "Groceries.md"
+        let record = SyncSourceID.notes.recordName(for: key)
+        _ = ledger.receive(
+            record, source: .notes, key: key, modifiedAt: start, changeTag: tag, systemFields: fields)
+        ledger.join([.notes])
+        ledger.forget(.notes)
+        #expect(ledger.entry(named: record) == nil)
+        #expect(!ledger.isJoined(.notes, key: "x.md"))
+    }
+
+    @Test func countsDistinguishLocalItemsFromUploadedItems() {
+        var ledger = SyncLedger()
+        let record = SyncSourceID.notes.recordName(for: "g.md")
+        _ = ledger.receive(
+            record, source: .notes, key: "g.md", modifiedAt: start, changeTag: tag, systemFields: fields)
+        ledger.didApply(record, localVersion: "v1")
+        _ = ledger.record(["g.md": "v1", "h.md": "v1"], of: .notes, now: start, includes: includesAll)
+        let (local, uploaded) = ledger.counts(of: .notes)
+        #expect(local == 2)
+        #expect(uploaded == 1)
+    }
+
+    @Test(arguments: SettingsFileKey.allCases.filter { $0.name == "enabled" || $0.name == "builtInEnabled" })
+    func featureSwitchesStayOnTheirMac(_ key: SettingsFileKey) {
+        #expect(SyncSettingScope.category(of: key) == nil)
+    }
+
+    @Test(arguments: [
+        SettingsFileKey.language, .notesFolder, .snippetsFolder, .dictationModel, .dictationMicrophone,
+        .fileSearchScopes, .searchScopes
+    ])
+    func deviceSpecificSettingsStayOnTheirMac(_ key: SettingsFileKey) {
+        #expect(SyncSettingScope.category(of: key) == nil)
+    }
+
+    @Test(arguments: [
+        (SyncSettingScope.launchAtLoginKey, SyncCategory?.some(.launchAtLogin)), ("future.key", nil)
+    ])
+    func specialAndUnknownSettingsHaveTheirOwnScope(_ key: String, _ category: SyncCategory?) {
+        #expect(SyncSettingScope.category(of: key) == category)
+    }
+
+    @Test(arguments: [SettingsFileKey.customWindowSizes, .windowLayouts, .windowRooms])
+    func windowLayoutsShareOneCategory(_ key: SettingsFileKey) {
+        #expect(SyncSettingScope.category(of: key) == .windowLayouts)
+    }
+
+    @Test(arguments: [
+        (
+            "snippet:/Users/a/Snippets/greeting.md", "snippet:greeting.md",
+            "snippet:/Users/b/Dropbox/Snippets/greeting.md"
+        ),
+        (
+            "file:///Users/a/Documents/Plan%20B.pdf", "file:~/Documents/Plan%20B.pdf",
+            "file:///Users/b/Documents/Plan%20B.pdf"
+        )
+    ])
+    func homeFilesAndSnippetsUseTheDestinationMacsFolders(
+        _ local: String, _ portable: String, _ restored: String
+    ) {
+        let from = entryKeys(home: "/Users/a", snippets: "/Users/a/Snippets")
+        let to = entryKeys(home: "/Users/b", snippets: "/Users/b/Dropbox/Snippets")
+        let key = from.portable(local)
+        #expect(key == portable)
+        #expect(to.local(key) == restored)
+    }
+
+    @Test(arguments: ["com.apple.Safari", "snippet:/Elsewhere/x.md"])
+    func bundleIDsAndSnippetsOutsideTheFolderAreUnchanged(_ key: String) {
+        let keys = entryKeys(home: "/Users/a", snippets: "/Users/a/Snippets")
+        #expect(keys.portable(key) == key)
+    }
+
+    @Test func deviceLastSeenRoundsToTheHour() {
+        let seen = SyncDevice.seen(at: Date(timeIntervalSinceReferenceDate: 7_250))
+        #expect(seen == Date(timeIntervalSinceReferenceDate: 7_200))
+    }
+
+    private func joinedNotes() -> SyncLedger {
+        var ledger = SyncLedger()
+        ledger.join([.notes])
+        return ledger
+    }
+
+    private func entryKeys(home: String, snippets: String) -> SyncEntryKey {
+        SyncEntryKey(
+            snippetFolder: URL(filePath: snippets, directoryHint: .isDirectory),
+            homeDirectory: URL(filePath: home, directoryHint: .isDirectory))
+    }
+}

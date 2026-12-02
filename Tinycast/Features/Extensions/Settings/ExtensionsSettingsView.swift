@@ -487,8 +487,7 @@ private struct ExtensionDisclosure: View {
             heading(
                 installed.manifest.commands.count == 1
                     ? String(localized: "Command") : String(localized: "Commands"))
-            ForEach(Array(installed.manifest.commands.enumerated()), id: \.element.id) {
-                index, command in
+            ForEach(Array(installed.manifest.commands.enumerated()), id: \.element.id) { index, command in
                 if index > 0 { rule }
                 CommandRows(installed: installed, command: command)
             }

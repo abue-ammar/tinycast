@@ -12,6 +12,7 @@ final class UninstallCoordinator {
     private let visibility: VisibilityStore
     private let ranking: LauncherRankingStore
     private let aliases: AliasStore
+    private let operation: UninstallOperation
     /// Dialog and message-HUD presentation only — never for state this type owns.
     private unowned let core: AppCore
 
@@ -26,6 +27,7 @@ final class UninstallCoordinator {
         visibility: VisibilityStore,
         ranking: LauncherRankingStore,
         aliases: AliasStore,
+        operation: UninstallOperation,
         core: AppCore
     ) {
         self.session = session
@@ -38,6 +40,7 @@ final class UninstallCoordinator {
         self.visibility = visibility
         self.ranking = ranking
         self.aliases = aliases
+        self.operation = operation
         self.core = core
     }
 
@@ -59,40 +62,13 @@ final class UninstallCoordinator {
         guard !items.isEmpty else { return }
         Task {
             let running = plan.isTargetRunning || runningApps.isRunning(app)
-            let size = MeasuredSize(bytes: items.reduce(0) { $0 + ($1.size?.bytes ?? 0) }).formatted
-            var message = String(
-                localized: """
-                    \(items.count) items (\(size)) will be moved to the Trash, where you can put them \
-                    back.
-                    """)
-            if running { message += " " + String(localized: "\(app.name) will quit first.") }
-            guard
-                await core.confirm(
-                    title: String(localized: "Uninstall “\(app.name)”?"), message: message,
-                    symbol: "trash", confirmTitle: String(localized: "Move to Trash"))
-            else { return }
-
-            session.setTrashing(true)
-            // An app still quitting rewrites its saved state and preferences behind the trash.
-            if let bundleID = app.bundleID,
-                await !AppLauncher.quitAwaitingExit(bundleID: bundleID, url: app.url)
-            {
-                session.setTrashing(false)
-                await core.showNotice(
-                    title: String(localized: "Nothing Was Moved"),
-                    message: String(localized: "\(app.name) didn’t quit. Quit it, then try again."),
-                    symbol: "trash", tone: .danger)
-                return
+            await operation.perform(app: app, items: items, isRunning: running, session: session) { report in
+                if report.removedBundle {
+                    removeUninstalledReferences(app)
+                    await appIndex.refresh()
+                }
+                if !palette.pop() { palette.prepare(mode: .launcher) }
             }
-            let report = await UninstallRunner.moveToTrash(items)
-            session.setTrashing(false)
-
-            if report.removedBundle {
-                removeUninstalledReferences(app)
-                await appIndex.refresh()
-            }
-            if !palette.pop() { palette.prepare(mode: .launcher) }
-            await presentUninstallReport(report)
         }
     }
 
@@ -131,22 +107,5 @@ final class UninstallCoordinator {
         visibility.removeItemKeys([app.preferenceKey])
         ranking.reset(itemKey: app.preferenceKey)
         aliases.removeKeys([app.preferenceKey])
-    }
-
-    private func presentUninstallReport(_ report: UninstallReport) async {
-        guard report.hasFailures else {
-            guard report.trashedCount > 0 else { return }
-            let freed = MeasuredSize(bytes: report.freedBytes).formatted
-            core.showMessage(String(localized: "Moved \(report.trashedCount) items to the Trash · \(freed)"))
-            return
-        }
-        let listed = report.failed.prefix(5).map { "\($0.name) — \($0.reason)" }
-        let remaining = report.failed.count - listed.count
-        await core.showNotice(
-            title: report.trashedCount > 0
-                ? String(localized: "Some Items Weren’t Moved") : String(localized: "Nothing Was Moved"),
-            message: listed.joined(separator: "\n")
-                + (remaining > 0 ? "\n" + String(localized: "and \(remaining) more.") : ""),
-            symbol: "trash", tone: .danger)
     }
 }

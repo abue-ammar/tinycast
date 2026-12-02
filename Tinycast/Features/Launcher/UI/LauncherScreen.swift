@@ -182,7 +182,8 @@ struct LauncherScreen: PaletteScreen {
         // A quicklink asks for its values in root search too, so the fallback never leaves it.
         if entry.kind == .quicklink {
             return QuicklinkArgumentsAccessory.make(
-                quicklink: quicklink(for: entry), core: core, vm: vm, focus: focus,
+                quicklink: quicklink(for: entry), vm: vm,
+                metrics: core.settings.interfaceSize.metrics, focus: focus,
                 placement: .afterQuery, onOpenOptions: openArgumentOptions,
                 onSubmit: { activate(at: selection) })
         }

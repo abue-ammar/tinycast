@@ -54,7 +54,8 @@ final class LauncherSettingsFile {
     /// Waiting records outlive a relaunch, so a re-render never drops another Mac's apps.
     private static let waitingKey = "launcherWaitingRecords"
 
-    private let appIndex: AppIndex
+    /// Read at every scan, so a waiting record applies once its app turns up.
+    private let installedEntries: @MainActor () -> [AppEntry]
     private let aliases: AliasStore
     private let visibility: VisibilityStore
     private let shortcuts: HotKeySettingsFile
@@ -62,10 +63,10 @@ final class LauncherSettingsFile {
     private var bundleRecords: [SettingsFileKey: BundleRecords] = [:]
 
     init(
-        appIndex: AppIndex, aliases: AliasStore, visibility: VisibilityStore,
-        shortcuts: HotKeySettingsFile, defaults: UserDefaults = .standard
+        installedEntries: @escaping @MainActor () -> [AppEntry], aliases: AliasStore,
+        visibility: VisibilityStore, shortcuts: HotKeySettingsFile, defaults: UserDefaults = .standard
     ) {
-        self.appIndex = appIndex
+        self.installedEntries = installedEntries
         self.aliases = aliases
         self.visibility = visibility
         self.shortcuts = shortcuts
@@ -212,7 +213,7 @@ final class LauncherSettingsFile {
     private func knownBundleIDs(_ bundle: Bundle) -> Set<String> {
         let hotKeys = shortcuts.hotKeys
         var bundleIDs = Set(bundle == .app ? hotKeys.boundBundleIDs : hotKeys.boundPaneBundleIDs)
-        for entry in appIndex.apps where entry.kind == bundle.kind {
+        for entry in installedEntries() where entry.kind == bundle.kind {
             if let bundleID = entry.bundleID { bundleIDs.insert(bundleID) }
         }
         return bundleIDs

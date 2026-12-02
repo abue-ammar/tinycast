@@ -34,7 +34,7 @@ final class QuicklinkStore {
     @ObservationIgnored private var loadStmt: OpaquePointer?
     @ObservationIgnored private var deleteStmt: OpaquePointer?
 
-    /// `directory` defaults per channel; the harness passes a throwaway one.
+    /// `directory` defaults per channel; a test passes a throwaway one.
     init(directory: URL? = nil) {
         let base = directory ?? Self.defaultDirectory
         dbURL = base.appendingPathComponent("quicklinks.sqlite3")

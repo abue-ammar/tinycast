@@ -117,15 +117,17 @@ compilation of its 2-bit weights; Ultra's encoder and both variants' decoder/joi
 ## Validation
 
 `DictationCueTests` checks system resource paths, playback ordering and missing sounds without audio output.
-`DictationFieldTests` checks composer switching and teardown, scoped cancellation, delayed insertion and
-the order of sound cues against ducking
-with synthetic capture and real AppKit editors, without recording audio or touching the shared clipboard.
+`DictationFieldTests` exercises the coordinator with real AppKit editors and synthetic capture and
+transcription. It checks composer switching and teardown, scoped cancellation, queued insertion,
+live delivery failure, and cue timing and order against ducking.
 `DictationTests` checks formatting and model options; `DictationInferenceTests` checks score selection,
 byte BPE, Fourier/mel features, listening bands and audio partitioning without downloading a model. `DictationWorkerTests`
-exercises framed IPC, worker reuse/switching, removal, cancellation and broken pipes with a fixture.
+exercises framed IPC, worker reuse/switching, removal, cancellation and broken pipes against a Node
+stub worker (`Fixtures/Dictation/dictation-worker-stub.js`).
 An in-process URLProtocol fixture checks byte progress before the first file completes, combined
 progress and atomic installation for both families, including cancellation, stale staging cleanup
-and competing downloads on shared or independent cache roots, without sockets or timed waits.
+and competing downloads on shared or independent cache roots, one of them from another process
+through `/usr/bin/lockf`, without sockets or timed waits.
 `DictationVolumeTests` uses private files and injected audio controls to verify crash recovery
 before and after fade steps, user volume changes, output switching, failed writes and rapid cancellation,
 without changing the system volume or downloading a model.
@@ -136,20 +138,3 @@ capitalization adaptation on and off,
 model switching and idle release/reload. Check both processes in Activity Monitor, and validate
 Debug and Release helper names, signatures and architecture slices. Model conversions and their
 source licences must be reviewed before distribution; swapping one requires real-audio validation.
-
-For reproducible real-model measurements, build Debug, install the models through Settings, then run:
-
-```sh
-./Scripts/benchmark-dictation.sh /path/to/sample.wav
-```
-
-The optional tool converts the supplied audio to mono 16 kHz and launches the built helper directly,
-without using the microphone, clipboard or settings. It reports load and transcription times, sampled
-helper `phys_footprint` in decimal MB and the recognized text, first with a fresh helper and then with
-its model already loaded. macOS's file and Core ML caches remain untouched; a fresh helper is not a
-cold disk-cache measurement. The 50 ms memory samples are not a guaranteed absolute peak.
-Use the same audio, build configuration and otherwise idle machine for comparisons.
-
-Optional arguments select a helper `.app`, model directory and one model's raw identifier instead of
-all four. This tool is outside the deterministic suite and app targets; it neither downloads models
-nor adds bundled resources.

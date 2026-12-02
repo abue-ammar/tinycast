@@ -74,11 +74,11 @@ final class HotKeyManager {
 
     var isRecording: Bool { recordingAction != nil || isRecordingInSettings }
 
-    let modifierTapMonitor = ModifierTapMonitor()
+    let modifierTapMonitor: ModifierTapMonitor
     let capture = ShortcutCaptureSession()
 
     private let defaults: UserDefaults
-    private let center = HotKeyCenter()
+    private let center: any HotKeyRegistering
     /// False until `activate()`: a role that only edits bindings never registers one.
     private var isActive = false
     private var modifierTaps: [HotKeyBinding: HotKeyAction] = [:]
@@ -110,8 +110,13 @@ final class HotKeyManager {
     private let boundSnippetKey = "boundSnippetIDs"
     private let boundExtensionCommandKey = "boundExtensionCommandEntryIDs"
 
-    init(defaults: UserDefaults = .standard) {
+    init(
+        defaults: UserDefaults = .standard, center: any HotKeyRegistering = HotKeyCenter(),
+        modifierTapMonitor: ModifierTapMonitor = ModifierTapMonitor()
+    ) {
         self.defaults = defaults
+        self.center = center
+        self.modifierTapMonitor = modifierTapMonitor
     }
 
     func load(
@@ -313,7 +318,8 @@ final class HotKeyManager {
         secureInputHint = shortcut
         center.unregister(id: Self.secureInputHintID)
         guard let shortcut else { return }
-        center.register(id: Self.secureInputHintID, shortcut: shortcut, onKeyDown: { _ in onPress() })
+        center.register(
+            id: Self.secureInputHintID, shortcut: shortcut, onKeyDown: { _ in onPress() }, onKeyUp: nil)
     }
 
     /// A refused combo must leave Carbon, which otherwise swallows the key in every other app.

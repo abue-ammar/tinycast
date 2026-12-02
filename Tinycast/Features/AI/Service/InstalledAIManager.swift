@@ -14,12 +14,9 @@ final class InstalledAIManager {
         InstalledAILaunch()
     }
 
-    /// An admin's MCP policy makes Claude reject both MCP flags; a harness points this elsewhere.
+    /// An admin's MCP policy makes Claude reject both MCP flags.
     nonisolated static var hasManagedMCPPolicy: Bool {
-        let path =
-            ProcessInfo.processInfo.environment["TC_CLAUDE_MANAGED_MCP"]
-            ?? "/Library/Application Support/ClaudeCode/managed-mcp.json"
-        return FileManager.default.fileExists(atPath: path)
+        FileManager.default.fileExists(atPath: "/Library/Application Support/ClaudeCode/managed-mcp.json")
     }
 
     /// No MCP server at all, for a Claude process that is handed none: a plain turn or a probe.

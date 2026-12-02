@@ -38,16 +38,17 @@ enum Paster {
 
     /// Put the item on the pasteboard without pasting; the marker stops re-capture.
     @MainActor @discardableResult
-    static func copy(_ item: ClipboardItem, store: ClipboardStore) -> Bool {
-        guard write(item, store: store) else { return false }
+    static func copy(
+        _ item: ClipboardItem, store: ClipboardStore, to pb: NSPasteboard = .general
+    ) -> Bool {
+        guard write(item, store: store, to: pb) else { return false }
         store.promote(item)
         return true
     }
 
     /// Put a string on the pasteboard unmarked, so it enters history like any other copy.
     @MainActor @discardableResult
-    static func copyPlainText(_ text: String) -> Bool {
-        let pb = NSPasteboard.general
+    static func copyPlainText(_ text: String, to pb: NSPasteboard = .general) -> Bool {
         pb.clearContents()
         pb.declareTypes([.string], owner: nil)
         return pb.setString(text, forType: .string)

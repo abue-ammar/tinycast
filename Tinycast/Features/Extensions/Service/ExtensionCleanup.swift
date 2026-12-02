@@ -2,7 +2,7 @@ import Foundation
 
 /// It names the workspace too, so creating one and sweeping for one cannot disagree.
 enum ExtensionCleanup {
-    /// Injected, never read from `Bundle.main`: a harness would otherwise delete the real install.
+    /// Injected, never read from `Bundle.main`: a test would otherwise delete the real install.
     struct Roots: Sendable {
         var temp: URL
         var support: URL

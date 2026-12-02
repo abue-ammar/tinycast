@@ -12,9 +12,9 @@ version cannot replace it. Restart also reopens the selected path. Bundle-ID-bas
 Window Layouts retain macOS's default running-application substitution. Uninstall is unavailable while
 indexed copies share the bundle ID, because their support files and preferences may be shared.
 
-`./Scripts/run-tests.sh AppInstallationTests` covers the shipped index and app-wide preferences.
-Set `TINYCAST_TEST_APP_LAUNCH=1` for temporary native-app launch, quit and restart checks; the harness
-reports notification-dependent checks as skipped when the session cannot deliver workspace events.
+The `AppInstallationTests` suite covers the shipped index, app-wide preferences and localized app
+names. Launching, quitting and restarting a chosen copy is checked by hand, in the
+[manual sweep](../testing.md#launcher-and-icons).
 
 ## Invariants
 
@@ -37,7 +37,7 @@ reports notification-dependent checks as skipped when the session cannot deliver
   not name belongs to Settings › Commands and answers to that switch.
 - **The ranking lives in pure files.** `Model/LauncherMatch.swift` (the scorer),
   `Model/LauncherOrder.swift` (the comparator) and `Model/LauncherSuggestions.swift` are
-  Foundation-only and pure, so `FuzzTests` compiles the shipped code. Changing a rule means changing
+  Foundation-only and pure. `FuzzTests` exercises the shipped code. Changing a rule means changing
   [Ranking](#ranking), never adding a tuning constant.
 - **`Model/EntryNaming.swift` is the only place a name is decided, for every kind alike.** A producer
   fills `EntryNaming.Sources` (title, alternate titles, subtitle, keywords) and `profile(for:)`
@@ -416,7 +416,7 @@ with the entry's other per-entry preferences.
 for Contacts, `System Preferences` and `Settings` for System Settings, `iBooks` for Books. They index as
 alternate titles, read from the **raw** `infoDictionary`: `object(forInfoDictionaryKey:)` consults
 `InfoPlist.strings`, and Calendar's replaces its `iCal` array with the string `Calendar`.
-`EntryNaming.usable` (pure, covered by the harness) drops whatever repeats a name the entry already
+`EntryNaming.usable` (covered by `FuzzTests`) drops whatever repeats a name the entry already
 carries and the untranslated `ALTERNATE_NAME_1` placeholders several ship.
 
 **A row is labelled the way Finder labels it: the localized name if the bundle ships one, and
@@ -502,7 +502,7 @@ off (`launcherShowsSuggestions`, carried by a settings backup). `HotKeyManager.r
 
 `SystemActionCatalog` is a Foundation-only inventory of the macOS actions Tinycast exposes. Its
 stable entry IDs, labels, symbols and confirmation policy are covered by
-`Tests/SystemActionTests.swift`; platform side effects live separately in `SystemActionRunner`.
+`SystemActionTests`; platform side effects live separately in `SystemActionRunner`.
 `SystemActionCoordinator.runSystemAction(id:)` remains the one execution funnel (shared by palette activation and a
 global hotkey), hiding the floating palette before any confirmation or value dialog and surfacing
 permission-aware failures. With the palette closed it targets the frontmost app, so Hide Others and
@@ -538,7 +538,7 @@ Volume slider all render through `DialogController` rather than an `NSAlert`
 `arrow.clockwise`, Empty Trash `trash.slash`), so the dialog is recognizably about the row that
 opened it. Output volume and mute actions also show Tinycast's transient volume HUD, since macOS only draws
 its own for real media keys. Volume Up/Down walk a 5% grid (`VolumeLevel.stepped`, covered by
-`Tests/VolumeTests.swift`): each press moves one line from the level's nearest line, so from 37% up
+`VolumeTests`): each press moves one line from the level's nearest line, so from 37% up
 lands on 40% and down on 30%, and repeated presses stay on round numbers. Stepping from the nearest
 line matters for devices that store a level slightly off the one set (45.1% for 45%): stepping from
 the read-back level alone would aim at the same line again and never move.
@@ -690,12 +690,8 @@ entries (no new `AppEntry.Kind` and no `VisibilityStore` category), owned by Set
 through `SettingsTab.ownedCommands`, so `navigationEnabled` is their switch. Their invariants and
 internals live in [navigation.md](navigation.md) and [menu-search.md](menu-search.md).
 
-> **Invariant:** `Tests/FuzzTests.swift` compiles the real `Launcher/Model/LauncherMatch.swift` and
-> `LauncherOrder.swift`, so both must stay Foundation-only and pure. There is no copy of the ranking
-> to keep in sync.
-
-The ranking harness covers the frecency curve, search-term retention and its 17-day gate, pruning,
-persistence and both reset paths; see the command in `development.md`.
+`RankingTests` covers the frecency curve, search-term retention and its 17-day gate, pruning,
+persistence and both reset paths. See [testing.md](../testing.md#the-test-suite) for the test command.
 
 Launcher rows ask for the point size they actually draw at, scaled by the
 view's `displayScale`: 24/26/29pt becomes 48/52/58px at 2×. `IconCache` still rasterizes through its

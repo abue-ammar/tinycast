@@ -22,7 +22,8 @@ final class HyperKeyManager: HealthCheckable {
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let hotKeys: HotKeyManager
     @ObservationIgnored private let tap = HyperKeyTap()
-    @ObservationIgnored private lazy var remapper = KeyboardRemapper(instanceLock: instanceLock)
+    @ObservationIgnored private lazy var remapper = KeyboardRemapper<HIDEventSystem>(
+        instanceLock: instanceLock)
     @ObservationIgnored private let secureInput = SecureInputMonitor()
     @ObservationIgnored private let instanceLock = RemapInstanceLock(
         url: .temporaryDirectory.appending(path: "com.tinycast.hyper-key.lock"))

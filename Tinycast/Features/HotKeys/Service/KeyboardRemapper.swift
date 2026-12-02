@@ -1,7 +1,26 @@
 import Foundation
 
+protocol RemappableKeyboard {
+    var registryID: UInt64 { get }
+    var name: String { get }
+}
+
+/// What the remapper needs from the HID system, so a suite never writes to a real keyboard.
 @MainActor
-final class KeyboardRemapper {
+protocol KeyboardMappingSystem: AnyObject, SendableMetatype {
+    associatedtype Keyboard: RemappableKeyboard
+    var keyboards: [Keyboard] { get }
+    var onKeyboardConnected: ((Keyboard) -> Void)? { get set }
+    func keyMappings(of keyboard: Keyboard) -> [HIDKeyMapping]
+    func setKeyMappings(_ mappings: [HIDKeyMapping], on keyboard: Keyboard) -> Bool
+    func watchConnections()
+}
+
+extension HIDEventSystem: KeyboardMappingSystem {}
+extension HIDEventSystem.Keyboard: RemappableKeyboard {}
+
+@MainActor
+final class KeyboardRemapper<System: KeyboardMappingSystem> {
     private struct Recovery: Codable {
         let bootSessionID: String
         let keyboards: [String: SavedMapping]
@@ -32,13 +51,18 @@ final class KeyboardRemapper {
     private let instanceLock: RemapInstanceLock?
     private let bootSessionID: String?
     private var savedMappings: [String: SavedMapping] = [:]
-    private lazy var system: HIDEventSystem? = makeSystem()
+    private let systemFactory: () -> System?
+    private lazy var system: System? = makeSystem()
 
-    private static let recoveryKey = "hyperKeyKeyboardMappings"
+    private static var recoveryKey: String { "hyperKeyKeyboardMappings" }
 
-    init(defaults: UserDefaults = .standard, instanceLock: RemapInstanceLock? = nil) {
+    init(
+        defaults: UserDefaults, instanceLock: RemapInstanceLock? = nil,
+        makeSystem: @escaping () -> System?
+    ) {
         self.defaults = defaults
         self.instanceLock = instanceLock
+        systemFactory = makeSystem
         bootSessionID = Self.currentBootSessionID()
         reloadRecovery()
     }
@@ -50,7 +74,7 @@ final class KeyboardRemapper {
         savedMappings = recovery?.bootSessionID == bootSessionID ? recovery?.keyboards ?? [:] : [:]
     }
 
-    var keyboards: [HIDEventSystem.Keyboard] { system?.keyboards ?? [] }
+    var keyboards: [System.Keyboard] { system?.keyboards ?? [] }
 
     var remappedKeyboardNames: [String] {
         guard let mapping, let system else { return [] }
@@ -80,8 +104,8 @@ final class KeyboardRemapper {
         return reconcileAll()
     }
 
-    private func makeSystem() -> HIDEventSystem? {
-        guard let system = HIDEventSystem() else { return nil }
+    private func makeSystem() -> System? {
+        guard let system = systemFactory() else { return nil }
         system.onKeyboardConnected = { [weak self, weak system] keyboard in
             guard let self, let system else { return }
             _ = withOwnership(unavailable: Update.unchanged) {
@@ -131,7 +155,7 @@ final class KeyboardRemapper {
     }
 
     @discardableResult
-    private func update(_ keyboard: HIDEventSystem.Keyboard, in system: HIDEventSystem) -> Update {
+    private func update(_ keyboard: System.Keyboard, in system: System) -> Update {
         let id = String(keyboard.registryID)
         let existing = system.keyMappings(of: keyboard)
         let saved = savedMappings[id]
@@ -199,5 +223,11 @@ final class KeyboardRemapper {
         }
         guard status == 0 else { return nil }
         return String(bytes: bytes.prefix { $0 != 0 }, encoding: .utf8)
+    }
+}
+
+extension KeyboardRemapper where System == HIDEventSystem {
+    convenience init(defaults: UserDefaults = .standard, instanceLock: RemapInstanceLock? = nil) {
+        self.init(defaults: defaults, instanceLock: instanceLock, makeSystem: HIDEventSystem.init)
     }
 }
