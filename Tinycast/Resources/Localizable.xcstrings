@@ -94403,6 +94403,58 @@
         }
       }
     },
+    "OpenCode could not list its models. Update OpenCode, then Check Again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode konnte seine Modelle nicht auflisten. Aktualisiere OpenCode und wähle dann „Erneut prüfen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode no pudo listar sus modelos. Actualiza OpenCode y pulsa Comprobar de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode n’a pas pu lister ses modèles. Mettez à jour OpenCode, puis cliquez sur « Vérifier à nouveau »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCodeのモデルを一覧表示できませんでした。OpenCodeをアップデートしてから、再確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode에서 모델 목록을 가져오지 못했습니다. OpenCode를 업데이트한 다음 ‘다시 확인’을 누르십시오."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O OpenCode não conseguiu listar os modelos. Atualize o OpenCode e depois use Verificar novamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode не смог получить список моделей. Обновите OpenCode и нажмите «Проверить снова»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OpenCode 无法列出其模型。请更新 OpenCode，然后再次检查。"
+          }
+        }
+      }
+    },
     "OpenCode is disabled in AI Settings." : {
       "localizations" : {
         "de" : {

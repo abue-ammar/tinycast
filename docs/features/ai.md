@@ -399,8 +399,8 @@ identifier whenever no loaded model is named by it exactly, even beside partial 
 adds only an exact catalog match, so a typed prefix never becomes a stored identifier. Tinycast does
 not ship or guess an API catalog that can become stale. Codex gets its models and reasoning efforts
 from `model/list`; OpenCode gets identifiers, variants, input modalities and tool support from its server's
-`model.list`, through `opencode api GET /api/model --standalone`, and an OpenCode older than 2 fails
-the check with a message rather than reading as signed out. Claude answers an `initialize` control request (written to a
+`model.list`, and an OpenCode older than 2 fails the check with a message rather than reading as
+signed out. Claude answers an `initialize` control request (written to a
 stream-json `-p` run that then gets no prompt, so no model is called) with its own `/model` list;
 `InstalledAIModel.claudeCatalog` keeps one row per resolved model (dropping `default`, which restates
 another), names each by the version its alias points at today ("Claude Opus 5.5"), and takes each
@@ -791,6 +791,7 @@ window, and every chat action either surface sends) is the nineteenth feature co
   tool continuation, turn budgets and cancellation),
   `OpenCodeMCPTests` (bridge authentication, scoped catalog, exact permissions, calls and limits, and
   an installed turn against the `opencode-stub.js` peer),
+  `OpenCodeCatalogTests` (the wait for plugins, sign-in and failure, and that the server always stops),
   `ChatMarkdownTests` (selectable replies, find highlights, safe links and native equation layout),
   `SyntaxHighlightTests` (every grammar's tokens, language aliases, the size limit, and that every
   prefix of a streaming block scans in order and inside its own bounds),
@@ -828,7 +829,10 @@ the tool that was edited (Codex by stopping its server, which restarts on demand
 commands are never installed by Tinycast; Settings links to their own install docs and offers a sign-in
 command to copy. `InstalledAIManager` probes Claude, Grok, OpenCode and Cursor off-main, in parallel.
 Claude's auth status gates an `initialize` control request, and `InstalledAIModel.claudeCatalog` builds
-its model list from the answer. OpenCode's successful model list is both its auth check and catalog.
+its model list from the answer. OpenCode answers before its plugins load and its models come from them,
+so `OpenCodeCatalogService` runs one private `opencode serve --stdio` (`OpenCodeServer`), polls
+`plugin.list` until it lists a plugin, then reads `model.list`. That list is both its auth check and
+catalog: empty then means signed out, while a server that fails or stays silent for 30 seconds is a failure.
 Grok's `models` output is the catalog, but a signed-out CLI still exits 0 and prints that catalog under
 "You are not authenticated." That banner is the auth check, not the exit status. Cursor's
 `status --format json` gates `--list-models`.
