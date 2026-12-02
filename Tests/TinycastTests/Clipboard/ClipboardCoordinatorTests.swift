@@ -4,7 +4,6 @@ import Testing
 
 @testable import Tinycast
 
-/// Edit Entry on a real store and a private board; only the edit dialog and its HUD are scripted.
 @MainActor
 final class ClipboardCoordinatorTests {
     struct Follow: Sendable, CustomTestStringConvertible {

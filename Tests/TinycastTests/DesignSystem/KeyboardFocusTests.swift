@@ -3,7 +3,6 @@ import Testing
 
 @testable import Tinycast
 
-/// The palette's keyboard belongs to the search field, and a preview's transport may never take it.
 @MainActor
 struct KeyboardFocusTests {
     @Test func theMarkedViewRefusesFocus() {

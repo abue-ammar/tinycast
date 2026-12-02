@@ -240,7 +240,6 @@ struct HyperKeyEngineTests {
 
     // MARK: Forwarded keyboards
 
-    /// The Caps Lock key remapped to ⌃ while the keyboard reports its own releases.
     private static func forwarding() throws -> HyperKeyEngine {
         var engine = HyperKeyEngine(route: try route(.capsLock, secureInputCompatible: true))
         engine.setForwarding(true)

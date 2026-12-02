@@ -2,7 +2,6 @@ import Testing
 
 @testable import Tinycast
 
-/// ⌘P targets only the current screen's header menu.
 struct PaletteFilterTests {
     struct Press: CustomTestStringConvertible, Sendable {
         let testDescription: String

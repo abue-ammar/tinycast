@@ -157,7 +157,6 @@ struct MCPTests {
         (.never, true, .refuse), (.always, false, .allow), (.ask, false, .ask), (.ask, true, .allow)
     ]
 
-    /// Withheld stays withheld, trusted never asks, and Ask asks once per chat.
     @Test(arguments: trustVerdicts)
     func trustDecidesFromStandingAndChatGrants(
         _ trust: MCPTrust, _ grantedForChat: Bool, _ verdict: MCPTrustPolicy.Verdict

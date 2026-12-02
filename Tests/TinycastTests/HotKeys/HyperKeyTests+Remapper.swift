@@ -182,7 +182,6 @@ extension HyperKeyTests {
         #expect(remapping.hardware.mappings[1] == [Self.otherCapsLock, Self.otherTool])
     }
 
-    /// A crash mid route change leaves either side installed, under a journal that names both.
     @Test(arguments: [toF18, toRightControl])
     func aCrashDuringARouteChangeRecoversEitherSide(_ installed: HIDKeyMapping) throws {
         let remapping = try Remapping()

@@ -3,7 +3,6 @@ import Testing
 
 @testable import Tinycast
 
-/// Going back has to look like never having left: same screen, same query, same row.
 @MainActor
 struct PaletteNavigationTests {
     nonisolated static let editors: [PaletteMode] = [

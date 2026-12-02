@@ -68,7 +68,6 @@ struct MicrophoneMuteTests {
     }
 }
 
-/// CoreAudio's default input and its mute, held in memory; a write lands after `delayedReads`.
 final class FakeMicrophone: Sendable {
     struct State: Sendable {
         var device: AudioDeviceID = 78

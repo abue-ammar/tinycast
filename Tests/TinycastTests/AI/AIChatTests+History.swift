@@ -28,7 +28,6 @@ extension AIChatTests {
         #expect(session.requestMessages().first?.images == [Self.png])
     }
 
-    /// An interrupted partial answer is kept and closed by a note, as a cancel's is.
     @Test func anInterruptedReplyIsRepairedOnReopeningWithItsSearchesFinished() throws {
         let scratch = try ChatScratch()
         let session = Self.interruptedChat()

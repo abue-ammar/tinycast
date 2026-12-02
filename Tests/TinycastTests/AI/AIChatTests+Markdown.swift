@@ -397,7 +397,6 @@ extension AIChatTests {
         #expect([newest, pinned, oldest].pinnedFirst.map(\.id) == [pinned.id, newest.id, oldest.id])
     }
 
-    /// An unsaved chat steps to the top, or back to the bottom; the ends wrap.
     @Test(arguments: [(0, 1, 1), (2, 1, 0), (0, -1, 2), (nil, 1, 0), (nil, -1, 2)] as [(Int?, Int, Int)])
     func chatStepsFollowTheSidebarAndWrap(_ from: Int?, _ step: Int, _ to: Int) {
         let (newest, pinned, oldest) = Self.sidebar()

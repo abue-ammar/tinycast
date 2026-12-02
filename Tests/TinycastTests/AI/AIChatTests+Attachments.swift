@@ -163,7 +163,6 @@ extension AIChatTests {
         #expect(chat.stagingGeneration != generation)
     }
 
-    /// Taking one staged image back leaves another's decode on its way.
     @Test func backspaceTakesOnlyTheLastStagedImage() throws {
         let scratch = try ChatScratch()
         let chat = AIChatState(history: scratch.store)

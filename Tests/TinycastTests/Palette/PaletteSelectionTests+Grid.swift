@@ -2,9 +2,7 @@ import Testing
 
 @testable import Tinycast
 
-/// The emoji screen's contract: a grid move walks one visual row of the same flat row order.
 extension PaletteSelectionTests {
-    /// Sections over columns as the picker renders them: each section starts a fresh visual row.
     struct Grid: CustomTestStringConvertible, Sendable {
         let testDescription: String
         let counts: [Int]
@@ -25,7 +23,6 @@ extension PaletteSelectionTests {
             return (row, 0)
         }
 
-        /// How many cells a visual row holds: the last row of a section is usually a partial one.
         func length(ofRow row: Int) -> Int {
             var first = 0
             for count in counts {

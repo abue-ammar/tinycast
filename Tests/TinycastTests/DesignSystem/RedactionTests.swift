@@ -3,7 +3,6 @@ import Testing
 
 @testable import Tinycast
 
-/// The disguise must be stable, address-shaped, and give a squinting viewer nothing.
 struct RedactionTests {
     static let structural = Set("@._-")
 

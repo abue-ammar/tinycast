@@ -2,7 +2,6 @@ import Testing
 
 @testable import Tinycast
 
-/// The three surfaces stay reachable one way, and a stop that is turned off is skipped.
 struct PaletteTabTests {
     struct Press: CustomTestStringConvertible, Sendable {
         let testDescription: String

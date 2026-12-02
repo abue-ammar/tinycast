@@ -20,7 +20,6 @@ struct PaletteSelectionTests {
     static let launcher = Shape(
         testDescription: "the launcher with the card", hasCalculator: true, counts: [2, 1, 3])
 
-    /// Favourites, then one section per kind in `AppIndex` slice order.
     static let launcherSections = Shape(
         testDescription: "the empty-query launcher", counts: [3, 12, 5, 2, 4, 6, 8, 1, 7])
     static let launcherNoFavorites = Shape(

@@ -146,7 +146,6 @@ extension CustomCommandTests {
         try Data(text.utf8).write(to: scratch.url.appending(path: name))
     }
 
-    /// A value carrying shell syntax that would create `marker` if a shell ever ran it as code.
     func injection(_ label: String) -> (value: String, marker: URL) {
         let marker = scratch.url.appending(path: "\(label)-should-not-exist")
         return ("; touch \(marker.path)", marker)

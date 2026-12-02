@@ -48,7 +48,6 @@ extension WindowCommandTests {
         #expect(quarters.allSatisfy { $0.minX >= 10 && $0.minY >= 10 && $0.maxX <= 1430 && $0.maxY <= 890 })
     }
 
-    /// Degenerate gaps must never produce an unusable window.
     @Test(arguments: [-5, 0, 10_000] as [CGFloat])
     func anyGapStillYieldsAPositiveTileOnScreen(_ gap: CGFloat) throws {
         let tile = try #require(Self.frame(.leftHalf, gap: gap))
@@ -113,7 +112,6 @@ extension WindowCommandTests {
         #expect(wide.minX == 0 && wide.width == 1440)
     }
 
-    /// An off-screen window must not come back full-height and still off-screen.
     @Test func maximizeHeightAndWidthBringAStrayWindowBack() throws {
         let stray = CGRect(x: -900, y: -900, width: 200, height: 150)
         let tall = try #require(Self.frame(.maximizeHeight, window: stray))
@@ -131,7 +129,6 @@ extension WindowCommandTests {
         #expect(Self.frame(.center, window: centred) == centred)
     }
 
-    /// A window larger than the screen must be clamped down, not centred off-screen.
     @Test func centerClampsAnOversizedWindowOntoTheScreen() throws {
         let centred = try #require(
             Self.frame(.center, window: CGRect(x: -500, y: -500, width: 3000, height: 2000)))

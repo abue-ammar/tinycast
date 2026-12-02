@@ -3,7 +3,6 @@ import Testing
 
 @testable import Tinycast
 
-/// Settings' defaults edits round-trip through the main app without losing or echoing a value.
 @MainActor
 struct SharedStateMirrorTests {
     @MainActor

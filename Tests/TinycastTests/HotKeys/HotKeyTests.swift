@@ -79,7 +79,6 @@ struct HotKeyTests {
 
     // MARK: Globe
 
-    /// Globe's own transitions on a virtual clock; a non-physical event leaves its state alone.
     private struct GlobeKey {
         var detector = ModifierKeyDetector()
         var isDown = false

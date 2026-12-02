@@ -148,7 +148,6 @@ extension RaycastTests {
         ["mimeType": "image/png", "contentType": "url", "content": path]
     }
 
-    /// One history entry; `pinned` is the JSON its `pinned` field holds, absent when `nil`.
     private static func entry(
         createdAt: String? = "2001-01-01T00:00:00.123Z", pinned: String?,
         _ representations: [String: String]...
