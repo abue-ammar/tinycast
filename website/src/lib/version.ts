@@ -1,5 +1,6 @@
 import { site } from "../data/site";
 import { readRepoJson, repoApiUrl } from "./github";
+import { formatStarCount } from "./stars";
 
 const apiUrl = repoApiUrl ? `${repoApiUrl}/releases/latest` : null;
 
@@ -38,7 +39,7 @@ export async function starCount(): Promise<string | null> {
         ? Number((data as { stargazers_count: unknown }).stargazers_count)
         : NaN;
     if (!Number.isFinite(stars)) return null;
-    return stars < 1000 ? String(stars) : `${(stars / 1000).toFixed(1)}k`;
+    return formatStarCount(stars);
   } catch {
     // A build must not fail because GitHub is unreachable or rate-limiting.
     return null;

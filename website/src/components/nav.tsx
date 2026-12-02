@@ -10,6 +10,7 @@ import { DiscordLogo, GitHubLogo, SupportIcon } from "./ui/icon";
 import { iconButtonClass } from "./ui/icon-button";
 import { Link } from "./ui/link";
 import { SiteBrand } from "./ui/site-brand";
+import { StarCount } from "./ui/star-count";
 import { ThemeSwitch } from "./ui/theme-toggle";
 
 // One thin bar on a hairline, see-through over the hero and glass once the page
@@ -103,7 +104,7 @@ export async function GitHubLink() {
       href={site.repo}
       target="_blank"
       rel="noreferrer"
-      aria-label={stars ? `${stars} stars on GitHub` : "View source on GitHub"}
+      aria-label={stars ? undefined : "View source on GitHub"}
       title="View source on GitHub"
       className={
         stars
@@ -115,7 +116,7 @@ export async function GitHubLink() {
       {stars && (
         <span className="inline-flex items-center gap-1 font-mono text-caption">
           <Star size={12} aria-hidden="true" />
-          {stars}
+          <StarCount initial={stars} />
         </span>
       )}
     </a>
