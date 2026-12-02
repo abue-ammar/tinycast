@@ -69,6 +69,14 @@ private struct ShortcutNotice: View {
             ) {
                 Button(action: session.useSuggestion) { Text("Use \(keys)") }
             }
+        case .needsAccessibility:
+            NoticeCard(
+                title: Text("\(keys) needs Accessibility access"),
+                detail: Text("Grant access or type a different shortcut."),
+                isWarning: true
+            ) {
+                Button("Grant Access", action: Permissions.openAccessibilitySettings)
+            }
         case .heldBySpotlight:
             NoticeCard(
                 title: Text("Spotlight also uses \(keys)"),
