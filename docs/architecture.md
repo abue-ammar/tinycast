@@ -334,7 +334,7 @@ Tinycast/
   Platform/         system shims: Permissions, LaunchAtLogin, InputSourceSwitcher, ScreenTarget,
                     AppDisplayName,
                     NotificationToken, AppPaths, Signposts, HealthTicker, Memo, ActivationPolicy,
-                    PipeFraming, ProcessLink, ProcessDisplayName, LaunchedExecutable,
+                    PipeFraming, ProcessLink, ProcessDisplayName, LaunchedExecutable, QuickLookPolicy,
                     Images/, Compression/
   Resources/        RaycastRuntime.generated.js, the embedded extension runtime
   Palette/          the palette shell: PalettePanel, PaletteWindowController, RootPaletteView,

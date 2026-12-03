@@ -2,10 +2,10 @@ import AVFoundation
 import UniformTypeIdentifiers
 
 /// macOS has no public query for this, so it follows what the system's own plug-ins declare.
-enum FileSearchQuickLookPolicy {
-    static func supports(_ result: FileSearchResult) -> Bool {
-        guard !result.isDirectory,
-            let type = UTType(filenameExtension: result.url.pathExtension), !type.isDynamic
+enum QuickLookPolicy {
+    static func supports(_ url: URL, isDirectory: Bool = false) -> Bool {
+        guard !isDirectory,
+            let type = UTType(filenameExtension: url.pathExtension), !type.isDynamic
         else { return false }
         if exactTypes.contains(type) { return true }
         // `.ts` is declared as MPEG-TS video, though it is usually TypeScript.

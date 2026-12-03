@@ -32,6 +32,7 @@ The footer shows where a paste will go, like "Paste to Notes".
 | Edit Entry                 | <kbd>⌘</kbd><kbd>E</kbd>                            |
 | Copy Text, on an image     | <kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd>                |
 | Show in Finder             | <kbd>⌘</kbd><kbd>F</kbd>                            |
+| Quick Look                 | <kbd>⌘</kbd><kbd>Y</kbd>                            |
 | Paste a pinned entry       | <kbd>⌘</kbd><kbd>1</kbd> … <kbd>⌘</kbd><kbd>0</kbd> |
 | Delete Entry               | <kbd>⌃</kbd><kbd>X</kbd>                            |
 | Delete All Entries         | <kbd>⌃</kbd><kbd>⇧</kbd><kbd>X</kbd>                |
@@ -51,6 +52,9 @@ cancels. An entry can be up to 32,000 characters long.
 
 **Copy Text** reads the text in a copied image, or an image file, and puts it on the clipboard. The
 text is recognized on your Mac. If the image has no text, you see **No text found**.
+
+**Quick Look** opens a copied image, or a file macOS can preview, in the macOS Quick Look window. The
+palette stays open behind it.
 
 Pasting needs the [Accessibility permission](/docs/permissions).
 

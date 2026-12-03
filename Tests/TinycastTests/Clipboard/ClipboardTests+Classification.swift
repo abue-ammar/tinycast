@@ -104,4 +104,16 @@ extension ClipboardTests {
     func copyTextIsOfferedForImageBlobsAndImageFiles(_ item: ClipboardItem, _ expected: Bool) {
         #expect(item.offersTextExtraction == expected)
     }
+
+    @Test(arguments: [
+        (ClipboardItem(imagePath: "/tmp/shot.png", sourceBundleID: nil), true),
+        (ClipboardItem(filePath: "/Users/me/report.pdf", sourceBundleID: nil), true),
+        (ClipboardItem(filePath: "/Users/me/clip.mov", sourceBundleID: nil), true),
+        (ClipboardItem(filePath: "/Users/me/archive.zip", sourceBundleID: nil), false),
+        (ClipboardItem(filePath: "/Users/me/Documents", sourceBundleID: nil), false),
+        (ClipboardItem(text: "/Users/me/report.pdf", sourceBundleID: nil), false)
+    ])
+    func quickLookIsOfferedForImagesAndPreviewableFiles(_ item: ClipboardItem, _ expected: Bool) {
+        #expect(item.offersQuickLook == expected)
+    }
 }

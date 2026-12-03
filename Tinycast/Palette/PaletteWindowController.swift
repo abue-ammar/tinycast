@@ -22,6 +22,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     /// Live only between mouse-down and mouse-up on a drag handle; nil means a move was ours.
     private var drag: DragSession?
     private let dropGuides = PaletteDropGuideController()
+    let quickLook = PaletteQuickLookController()
     /// ⌘V: `Edit ▸ Paste` claims it before `sendEvent` whenever the board also carries text.
     private var pasteMonitor: Any?
     /// ⌘esc: the window server claims it, so no keystroke is left for the responder chain to see.
@@ -44,6 +45,10 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
 
     init(core: AppCore) {
         self.core = core
+        super.init()
+        quickLook.onKeyLost = { [unowned core] in
+            core.paletteCoordinator.hidePalette(restoreFocus: false)
+        }
     }
 
     var isVisible: Bool { panel?.isVisible ?? false }
@@ -156,7 +161,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         core.inputSourceSwitcher.endSession()
         core.calendarCoordinator.paletteDidHide()
         core.roomCoordinator.paletteDidHide()
-        core.fileSearchCoordinator.quickLook.close()
+        quickLook.close()
         core.palette.noteVisible(false)
         core.clipboardStore.setTextSearchActive(false)
         // Drop the anchor, so the next summon re-resolves for the screen in use then.
@@ -236,8 +241,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         commandEscapeTap.disable()
         guard isVisible, !core.isShowingDialog else { return }
         if core.palette.menuOpen { return }
-        if core.fileSearchCoordinator.quickLook.isVisible {
-            core.fileSearchCoordinator.quickLook.noteKeyLost()
+        if quickLook.isVisible {
+            quickLook.noteKeyLost()
             return
         }
         // A file panel sets its own level under ours, so sink rather than dismiss.
@@ -283,18 +288,18 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     // MARK: - Quick Look
 
     nonisolated override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel?) -> Bool {
-        MainActor.assumeIsolated { core.fileSearchCoordinator.quickLook.acceptsControl }
+        MainActor.assumeIsolated { quickLook.acceptsControl }
     }
 
     nonisolated override func beginPreviewPanelControl(_ panel: QLPreviewPanel?) {
         guard let panel else { return }
-        MainActor.assumeIsolated { core.fileSearchCoordinator.quickLook.beginControl(of: panel) }
+        MainActor.assumeIsolated { quickLook.beginControl(of: panel) }
     }
 
     nonisolated override func endPreviewPanelControl(_ panel: QLPreviewPanel?) {
         guard let panel else { return }
         MainActor.assumeIsolated {
-            core.fileSearchCoordinator.quickLook.endControl(of: panel)
+            quickLook.endControl(of: panel)
             if isVisible { self.panel?.makeKey() }
         }
     }
