@@ -1,6 +1,6 @@
 ---
 title: File search
-description: Find files and folders instantly from a private index on your Mac. Needs Full Disk Access.
+description: Find files and folders as you type, from a private index on your Mac. Needs Full Disk Access.
 ---
 
 Search file and folder names in the folders you choose. Tinycast builds its own index of those

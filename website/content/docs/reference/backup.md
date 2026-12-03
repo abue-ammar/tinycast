@@ -48,8 +48,7 @@ for files that don't exist on the new Mac are skipped.
 
 ## A backup can never turn on a capability
 
-Some switches are never included in a backup, because turning them on means agreeing to something,
-not just setting a preference:
+Some switches are never included in a backup, because turning one on means you agree to something:
 
 - **Snippets**: agreeing to keyword matching
 - **Extensions**: agreeing to run third-party code

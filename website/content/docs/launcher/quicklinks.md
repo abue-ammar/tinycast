@@ -98,7 +98,7 @@ selected and its first empty field ready for typing.
 ### When there is no selection
 
 If a link uses `{selection}` and no text is selected, **the quicklink doesn't open**. Tinycast shows
-"Couldn’t get the selected text" instead. If Tinycast doesn't have Accessibility permission, the
+"Couldn't get the selected text" instead. If Tinycast doesn't have Accessibility permission, the
 message asks you to allow it in System Settings.
 
 ### Selected text from a shortcut

@@ -26,7 +26,7 @@ The launcher closes before the shortcut runs, so a shortcut that works on the fr
 the app you were using.
 
 A shortcut can take as long as it needs, including waiting on a dialog of its own. When it
-succeeds, Tinycast shows nothing. When it fails, Tinycast shows **Couldn’t Run** with the
+succeeds, Tinycast shows nothing. When it fails, Tinycast shows **Couldn't Run** with the
 shortcut's name and the last lines of the error.
 
 ## Settings

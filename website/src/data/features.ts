@@ -35,7 +35,7 @@ export const coreFeatures: Feature[] = [
   {
     icon: "calculator",
     title: "Inline calculator",
-    body: "Math, units, currencies, time zones, and dates like “days till 9 Apr”.",
+    body: "Math, units, currencies, time zones, and dates like 'days till 9 Apr'.",
     href: "/docs/features/calculator",
     preview: "calculator",
   },

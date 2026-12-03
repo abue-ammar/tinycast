@@ -45,7 +45,7 @@ export const galleryItems: GalleryItem[] = [
     poster: "/dictation.jpg",
     title: "Dictation",
     caption:
-      "Turn your voice into text in any app. Fast, private and fully on-device.",
+      "Turn your voice into text in any app. A model on your Mac does the work, and audio never leaves it.",
     width: 1728,
     height: 1118,
   },
@@ -64,7 +64,7 @@ export const galleryItems: GalleryItem[] = [
     poster: "/notes.jpg",
     title: "Notes",
     caption:
-      "Capture ideas in Markdown. Keep your notes close, without breaking your flow.",
+      "Write plain Markdown notes in one floating window, above the app you're working in.",
     width: 1728,
     height: 1118,
   },
@@ -74,7 +74,7 @@ export const galleryItems: GalleryItem[] = [
     poster: "/quick-ai.jpg",
     title: "Quick AI",
     caption:
-      "Ask your favorite AI. Get quick answers or open a full chat with history.",
+      "Ask the AI provider you picked. Get a short answer, or continue in a full chat with history.",
     width: 1728,
     height: 1118,
   },
@@ -84,7 +84,7 @@ export const galleryItems: GalleryItem[] = [
     poster: "/quick-actions.jpg",
     title: "Quick Actions",
     caption:
-      "Rewrite, translate, summarize and more with AI. Create your own custom actions.",
+      "Select text and rewrite, translate or summarize it with AI. You can also write your own actions.",
     width: 1728,
     height: 1118,
   },

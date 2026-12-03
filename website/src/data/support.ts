@@ -101,7 +101,7 @@ export const thanks = {
     // Polar's customer portal for the tinycast organization; perks are claimed there.
     href: "https://polar.sh/tinycast/portal",
   },
-  share: "Know someone who lives in Spotlight? Tell them about Tinycast.",
+  share: "Know someone who uses Spotlight every day? Tell them about Tinycast.",
 } as const satisfies {
   title: string;
   body: string;
