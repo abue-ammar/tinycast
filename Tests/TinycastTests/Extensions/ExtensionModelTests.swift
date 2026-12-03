@@ -1,0 +1,188 @@
+import Foundation
+import Testing
+
+@testable import Tinycast
+
+struct ExtensionModelTests {
+    private static let host = ExtensionAPIVersion(major: 1, minor: 2)
+
+    private static func entry(
+        _ id: String, _ version: String, api: ExtensionAPIVersion = ExtensionAPIVersion(major: 1, minor: 0)
+    ) -> ExtensionIndexFile.Entry {
+        ExtensionIndexFile.Entry(
+            id: id, name: id, version: version, api: api, description: "A test extension.",
+            author: ExtensionManifest.Author(name: "Test", github: "test"), categories: ["test"],
+            permissions: [], commands: [ExtensionManifest.Command(name: "run", title: "Run", mode: .view)],
+            archive: ExtensionIndexFile.Archive(path: "\(id)/\(version)/\(id).zip", sha256: "", size: 1),
+            icon: "\(id)/media/icon.png", screenshots: [], readme: "\(id)/media/readme.md",
+            changelog: "\(id)/media/changelog.md")
+    }
+
+    private static func index(
+        _ entries: [ExtensionIndexFile.Entry], revoked: [ExtensionIndexFile.Revocation] = []
+    ) -> ExtensionIndex {
+        ExtensionIndex(ExtensionIndexFile(extensions: entries, revoked: revoked), host: host)
+    }
+
+    private static func installed(
+        _ id: String, _ version: String, pinned: Bool = false
+    ) -> ExtensionIndex.Installed {
+        ExtensionIndex.Installed(id: id, version: version, isPinned: pinned)
+    }
+
+    // MARK: Versions
+
+    @Test(arguments: [(1, 0, true), (1, 2, true), (1, 3, false), (2, 0, false), (0, 9, false)])
+    func aBuildRunsItsOwnMajorUpToItsOwnMinor(_ major: Int, _ minor: Int, _ runs: Bool) {
+        #expect(Self.host.canRun(ExtensionAPIVersion(major: major, minor: minor)) == runs)
+    }
+
+    @Test(arguments: [
+        ("1.10.0", "1.9.0", true), ("2.0.0", "1.99.99", true), ("1.2.0", "1.2.0", false),
+        ("1.1.9", "1.2.0", false)
+    ])
+    func versionsCompareAsNumbers(_ version: String, _ other: String, _ isNewer: Bool) {
+        #expect(ExtensionIndex.isVersion(version, newerThan: other) == isNewer)
+    }
+
+    // MARK: Index decisions
+
+    @Test func onlyARunnableEntryThatIsNotRevokedInstalls() {
+        let runnable = Self.entry("weather", "1.0.0")
+        let newer = Self.entry("notes", "1.0.0", api: ExtensionAPIVersion(major: 1, minor: 3))
+        let pulled = Self.entry("clock", "1.0.0")
+        let index = Self.index(
+            [runnable, newer, pulled],
+            revoked: [ExtensionIndexFile.Revocation(id: "clock", versions: ["1.0.0"])])
+        #expect(index.canInstall(runnable))
+        #expect(!index.canInstall(newer))
+        #expect(!index.canInstall(pulled))
+    }
+
+    @Test func aNewerVersionIsOfferedOrHeldByAPin() {
+        let update = Self.entry("weather", "1.3.0")
+        let index = Self.index([update])
+        #expect(index.status(of: Self.installed("weather", "1.2.0")) == .update(update))
+        #expect(index.status(of: Self.installed("weather", "1.2.0", pinned: true)) == .pinned(update))
+    }
+
+    @Test(arguments: ["1.3.0", "1.4.0"])
+    func aVersionAtOrAheadOfTheIndexIsCurrent(_ version: String) {
+        let index = Self.index([Self.entry("weather", "1.3.0")])
+        #expect(index.status(of: Self.installed("weather", version)) == .current)
+    }
+
+    @Test(arguments: [false, true])
+    func aRevokedInstallStopsEvenWhenPinned(_ pinned: Bool) {
+        let index = Self.index(
+            [Self.entry("weather", "1.3.0")],
+            revoked: [ExtensionIndexFile.Revocation(id: "weather", versions: ["1.2.0", "1.3.0"])])
+        #expect(index.status(of: Self.installed("weather", "1.2.0", pinned: pinned)) == .revoked)
+    }
+
+    @Test func aRevokedNewerVersionIsNeverOffered() {
+        let index = Self.index(
+            [Self.entry("weather", "1.3.0")],
+            revoked: [ExtensionIndexFile.Revocation(id: "weather", versions: ["1.3.0"])])
+        #expect(index.status(of: Self.installed("weather", "1.2.0")) == .current)
+    }
+
+    @Test(arguments: ["weather", "notes"])
+    func anUpdateForANewerAPIOrAMissingEntryNeedsANewerTinycast(_ id: String) {
+        let index = Self.index([
+            Self.entry("weather", "2.0.0", api: ExtensionAPIVersion(major: 2, minor: 0))
+        ])
+        #expect(index.status(of: Self.installed(id, "1.0.0")) == .needsNewerTinycast)
+    }
+
+    @Test func updateAllTakesOnlyUnpinnedUpdatesThisBuildRuns() {
+        let weather = Self.entry("weather", "1.3.0")
+        let index = Self.index([
+            weather, Self.entry("notes", "1.1.0"),
+            Self.entry("clock", "2.0.0", api: ExtensionAPIVersion(major: 2, minor: 0)),
+            Self.entry("todo", "1.0.0")
+        ])
+        let updates = index.updates(for: [
+            Self.installed("weather", "1.2.0"), Self.installed("notes", "1.0.0", pinned: true),
+            Self.installed("clock", "1.0.0"), Self.installed("todo", "1.0.0")
+        ])
+        #expect(updates == [weather])
+    }
+
+    @Test func anUnreadableEntryIsDroppedAndNeedsANewerTinycast() throws {
+        let readable = String(
+            decoding: try JSONEncoder().encode(Self.entry("weather", "1.3.0")), as: UTF8.self)
+        let json = """
+            {
+              "extensions": [
+                \(readable),
+                { "id": "notes", "name": "Notes", "version": "1.1.0", "permissions": ["camera"] }
+              ],
+              "revoked": []
+            }
+            """
+        let file = try JSONDecoder().decode(ExtensionIndexFile.self, from: Data(json.utf8))
+        #expect(file.extensions.map(\.id) == ["weather"])
+        let index = ExtensionIndex(file, host: Self.host)
+        #expect(index.status(of: Self.installed("notes", "1.0.0")) == .needsNewerTinycast)
+    }
+
+    // MARK: Command entry IDs
+
+    @Test func aCommandsEntryIDNamesTheExtensionThenTheCommand() {
+        let id = ExtensionCommandID(extensionID: "hello", command: "copy-greeting")
+        #expect(id.entryID == "extension-command:hello/copy-greeting")
+        #expect(ExtensionCommandID(entryID: id.entryID) == id)
+    }
+
+    @Test(arguments: [
+        "extension-command:hello", "extension-command:/greet", "extension-command:hello/",
+        "extension-command:a/b/c", "hello/greet", "extension:hello/greet"
+    ])
+    func aMalformedEntryIDNamesNoCommand(_ entryID: String) {
+        #expect(ExtensionCommandID(entryID: entryID) == nil)
+    }
+
+    // MARK: Screen rows
+
+    private static let wave = ExtensionUI.Action(id: "wave", title: "Wave")
+
+    @Test func aListsRowsRunThroughItsSectionsInOrder() throws {
+        let list = ExtensionUI.list(
+            ExtensionUI.List(
+                sections: [
+                    ExtensionUI.List.Section(items: [
+                        ExtensionUI.List.Item(id: "a", title: "A", actions: [Self.wave])
+                    ]),
+                    ExtensionUI.List.Section(
+                        title: "More", items: [ExtensionUI.List.Item(id: "b", title: "B")])
+                ], handlesSearch: true, searchPlaceholder: "Find…"))
+        #expect(list.rows.map(\.id) == ["a", "b"])
+        let first = try #require(list.rows.first)
+        #expect(first.actions == [Self.wave])
+        #expect(list.handlesSearch)
+        #expect(list.searchPlaceholder == "Find…")
+    }
+
+    @Test func aGridsItemsAreRowsTheHostFilters() {
+        let grid = ExtensionUI.grid(
+            ExtensionUI.Grid(
+                sections: [
+                    ExtensionUI.Grid.Section(items: [ExtensionUI.Grid.Item(id: "g", image: .symbol("star"))])
+                ],
+                columns: 4))
+        #expect(grid.rows.map(\.id) == ["g"])
+        #expect(!grid.handlesSearch)
+    }
+
+    @Test func aDetailIsOneRowWithItsActions() {
+        let detail = ExtensionUI.detail(ExtensionUI.Detail(markdown: "# Hi", actions: [Self.wave]))
+        #expect(detail.rows.map(\.actions) == [[Self.wave]])
+    }
+
+    @Test func aFormHasNoRows() {
+        let form = ExtensionUI.form(ExtensionUI.Form(fields: [], actions: [Self.wave]))
+        #expect(form.rows.isEmpty)
+        #expect(form.typeName == "form")
+    }
+}

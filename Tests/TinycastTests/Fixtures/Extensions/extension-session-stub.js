@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+// An extension that misbehaves as the command it is started with says:
+//   stale     sends an older render after a newer one, then a request
+//   late      sends a request after `stop` and exits on its reply
+//   stubborn  ignores `stop`
+// Any other command renders once and exits on `stop`.
+
+import fs from "node:fs";
+
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+// `null` once the input ends before `count` bytes arrive.
+function readExactly(count) {
+    const buffer = Buffer.alloc(count);
+    let offset = 0;
+    while (offset < count) {
+        let read = 0;
+        try {
+            read = fs.readSync(0, buffer, offset, count - offset, null);
+        } catch (error) {
+            if (error.code === "EAGAIN") { sleep(5); continue; }
+            if (error.code === "EOF") return null;
+            throw error;
+        }
+        if (read === 0) return null;
+        offset += read;
+    }
+    return buffer;
+}
+
+function receive() {
+    const header = readExactly(4);
+    const body = header && readExactly(header.readUInt32LE());
+    return body && JSON.parse(body.toString("utf8"));
+}
+
+function send(message) {
+    const body = Buffer.from(JSON.stringify(message));
+    const header = Buffer.alloc(4);
+    header.writeUInt32LE(body.length);
+    const frame = Buffer.concat([header, body]);
+    let offset = 0;
+    while (offset < frame.length) {
+        try {
+            offset += fs.writeSync(1, frame, offset, frame.length - offset);
+        } catch (error) {
+            if (error.code === "EAGAIN") { sleep(5); continue; }
+            throw error;
+        }
+    }
+}
+
+const render = (revision, markdown) =>
+    send({ type: "render", revision, ui: { type: "detail", markdown, isLoading: false, actions: [] } });
+const request = (id, call) => send({ type: "request", id, call });
+
+let mode;
+for (let message = receive(); message; message = receive()) {
+    switch (message.type) {
+    case "start":
+        mode = message.command;
+        if (mode === "stale") {
+            render(2, "two");
+            render(1, "one");
+            request(1, { type: "read-clipboard" });
+        } else {
+            render(1, "one");
+        }
+        break;
+    case "stop":
+        if (mode === "late") request(7, { type: "copy", text: "after stop" });
+        else if (mode !== "stubborn") process.exit(0);
+        break;
+    case "reply":
+        if (mode === "late" && message.id === 7) process.exit(0);
+        break;
+    }
+}

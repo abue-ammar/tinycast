@@ -126,8 +126,10 @@ Tinycast/Features/Extensions/
 │   └── InstalledExtensionStore.swift    installed set, preferences, pins, per-command switches
 ├── UI/                                  host-drawn List, Grid, Detail, Form, Actions, Markdown
 └── Settings/                            Extensions pane, per-extension page, Store, ExtensionLibrary
-Tests/ExtensionModelTests.swift          index decisions, version rules
-Tests/ExtensionSessionTests.swift        the session against the packed hello and a stand-in
+Tests/TinycastTests/Extensions/
+├── ExtensionModelTests.swift            index decisions, version rules
+├── ExtensionSessionTests.swift          the session against the packed hello and a stub
+└── ExtensionSignatureTests.swift        what the signature check refuses
 ```
 
 Installed extensions live in `AppPaths`' Application Support folder, under `Extensions/<id>.tcext`,
@@ -405,7 +407,7 @@ can run in parallel.
 
 9. **`Scripts/sync-extension-protocol.sh <tag>`** vendors `TinycastProtocol` into `Model/Protocol/`.
    Add it to AGENTS.md's generated-files list.
-10. **Model and `Tests/ExtensionModelTests.swift`**: the index decisions (install, update, pinned,
+10. **Model and `ExtensionModelTests`**: the index decisions (install, update, pinned,
     needs a newer Tinycast, revoked).
 11. **`ExtensionManager` and `ExtensionSession`**, wired in `AppCore.start()`: a signature check
     through `ExtensionSignatureService` before every spawn, spawn, `start`, request routing, a stale

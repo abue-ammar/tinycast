@@ -33,23 +33,24 @@ struct AppNameTests {
         #expect(AppDisplayName.inInfo(info) == expected)
     }
 
-    @Test(arguments: [
-        (
-            "RapidAPI.app",
-            [
-                "CFBundleDisplayName": "", "CFBundleName": "RapidAPI",
-                "CFBundleIdentifier": "com.luckymarmot.Paw"
-            ], "RapidAPI"
-        ),
-        ("Mystery.app", ["CFBundleIdentifier": "com.example.mystery"], nil),
-        (
-            "Ghost.app",
-            [
-                "CFBundleDisplayName": "  ", "CFBundleName": "",
-                "CFBundleIdentifier": "com.example.ghost"
-            ], nil
-        )
-    ] as [(String, [String: String], String?)])
+    @Test(
+        arguments: [
+            (
+                "RapidAPI.app",
+                [
+                    "CFBundleDisplayName": "", "CFBundleName": "RapidAPI",
+                    "CFBundleIdentifier": "com.luckymarmot.Paw"
+                ], "RapidAPI"
+            ),
+            ("Mystery.app", ["CFBundleIdentifier": "com.example.mystery"], nil),
+            (
+                "Ghost.app",
+                [
+                    "CFBundleDisplayName": "  ", "CFBundleName": "",
+                    "CFBundleIdentifier": "com.example.ghost"
+                ], nil
+            )
+        ] as [(String, [String: String], String?)])
     func aBundleIsNamedByTheBestUsableNameInItsPlist(
         _ filename: String, _ info: [String: String], _ expected: String?
     ) throws {

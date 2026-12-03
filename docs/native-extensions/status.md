@@ -1,6 +1,6 @@
 # Native extensions: status
 
-Last updated 2026-11-28. The design is [native-extensions-plan.md](native-extensions-plan.md); this
+Last updated 2026-12-04. The design is [native-extensions-plan.md](native-extensions-plan.md); this
 file records what is done, what was decided on the way, and what comes next.
 
 ## Phases
@@ -22,6 +22,23 @@ App step branches come off `native-extensions` and merge back into it. The exten
 to its own `main`.
 
 ## Log
+
+### 2026-12-04 · `main` merged: Swift Testing
+
+The branch holds all of `main` up to #2042, and its own tests are Swift Testing suites. The full suite,
+the opt-in `hello` cases and `./Scripts/lint.sh` pass.
+
+**Changed**
+
+- `ExtensionModelTests`, `ExtensionSessionTests`, `ExtensionSignatureTests` and
+  `RaycastExtensionsMigrationTests` replace the old harnesses. The stand-in extension is a Node stub
+  whose `start` command picks how it misbehaves.
+- `PipeFramingTests` gained the branch's cases: inherited pipes, stderr, a link's own frame limit and
+  `terminate`.
+- The packed `hello` is opt-in through `TINYCAST_TEST_HELLO_BUNDLE`. Earlier entries name the variable
+  and the test commands of their day.
+- `SettingsBackupCoverage` says why a backup leaves out the Debug-only developer mode. The old harness
+  was built without `DEBUG`, so it never saw that key.
 
 ### 2026-11-28 · Phase 3, part 2: the launcher and palette surface
 
@@ -399,9 +416,10 @@ fail on purpose until it is deleted. Then remove, in one change:
    and the `retired` keys removed from favorites, aliases, visibility and ranking.
 3. In `CloudSyncSession.receive`, the `isRetiredRecord` and `isRetiredEntry` checks in the records
    loop, and `deleteRetired`.
-4. `Tests/RaycastExtensionsMigrationTests.swift` and its line in `Scripts/run-tests.sh`.
+4. `Tests/TinycastTests/Migrations/RaycastExtensionsMigrationTests.swift`.
 5. Its row in `docs/testing.md` and its row in `docs/migrations.md`.
-6. Run `xcodegen generate`, then build, `./Scripts/run-tests.sh` and `./Scripts/lint.sh`.
+6. Run `xcodegen generate`, then build, the suites ([testing.md](../testing.md#the-test-suite)) and
+   `./Scripts/lint.sh`.
 7. Log it here with the date and the release it shipped in.
 
 Deleting the file alone fails the build at items 2 and 3, so none of them can be missed.
