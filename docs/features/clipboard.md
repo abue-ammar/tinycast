@@ -486,6 +486,15 @@ blob, a file already gone at export time is counted missing, and a restore drops
 does not exist on this Mac, the same thing the Raycast import already does for an image path.
 Carrying file bytes would make a backup unbounded and defeat the point of referencing in place.
 
+## Quick Look
+
+⌘Y, or its ⌘K row, opens an image or a referenced file in the system's Quick Look panel.
+`ClipboardItem.offersQuickLook` is the one eligibility answer, from the path's extension through the same
+`QuickLookPolicy` as File Search. A text entry has no file, so it never offers it. The panel and its
+keyboard rules are [File Search's](file-search.md#quick-look). A captured image is titled **Image**,
+because its blob is named by UUID. A vanished file or image raises the HUD every action on that row uses,
+and deleting an entry closes the panel.
+
 ## Dragging out
 
 Every row is a drag source, so reaching another app costs one gesture instead of Reveal in Finder and

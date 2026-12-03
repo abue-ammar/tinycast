@@ -286,8 +286,9 @@ says so and ↵ opens the Privacy & Security pane; during the first build it sho
 
 ### Quick Look
 
-⌘Y opens the selected file in the system's `QLPreviewPanel`, owned by `FileSearchQuickLookController`.
-`PaletteWindowController`, the palette's window delegate, answers Apple's `…PreviewPanelControl` methods.
+⌘Y opens the selected file in the system's `QLPreviewPanel`, driven by `PaletteQuickLookController`, which
+[Clipboard History](clipboard.md#quick-look) shares. `PaletteWindowController`, the palette's window delegate,
+owns it and answers Apple's `…PreviewPanelControl` methods.
 The panel is made non-activating, so it takes key as the palette does: `NSApp.activate()` is only a request,
 and when macOS refuses it the keys go to the app behind. It sits at `.dialog` level, above the palette.
 
@@ -296,7 +297,7 @@ makes the palette key again. Hiding the palette closes the panel. When key leave
 `NSApp.keyWindow` is nil, both close; a share menu opened from the panel keeps it open.
 
 **Only a file the system previews offers the row and answers the chord.** macOS has no public query for
-that, so `FileSearchQuickLookPolicy` follows the types the system's own plug-ins declare, from the
+that, so `Platform/QuickLookPolicy.swift` follows the types the system's own plug-ins declare, from the
 extension and without touching the disk. Off-screen `QLPreviewView` runs set the limits of the list:
 
 - Media must also be in `AVURLAsset.audiovisualContentTypes`, which leaves out `.mkv` and `.webm`.

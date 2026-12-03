@@ -36,6 +36,11 @@ struct ClipboardItem: Identifiable, Hashable, Sendable {
         }
     }
 
+    var offersQuickLook: Bool {
+        guard let path = imagePath ?? filePath else { return false }
+        return QuickLookPolicy.supports(URL(filePath: path, directoryHint: .inferFromPath))
+    }
+
     init(text: String, sourceBundleID: String?) {
         self.init(
             id: UUID(), kind: .text, text: text, imagePath: nil, createdAt: Date(),
