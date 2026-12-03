@@ -238,11 +238,6 @@
   --shadow-cap: 0 1.5px 0 var(--tc-border);
   /* The app screenshot: key treatment plus a deep ambient drop. */
   --shadow-window: var(--tc-window);
-
-  /* ── Motion ──────────────────────────────────────────────────────────── */
-  /* The logo wall's ticker. 40s across two copies of the list, so a single
-     pass of the seven marks reads at a walking pace. */
-  --animate-marquee: marquee 40s linear infinite;
 }
 
 @layer base {
@@ -640,16 +635,6 @@
 .rise {
   opacity: 0;
   animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-/* Half the track is one full copy of the list, so ending there is seamless. */
-@keyframes marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
 }
 
 @keyframes header-veil {

@@ -169,7 +169,11 @@ struct OnboardingView: View {
     }
 
     private var showsSkip: Bool {
-        model.step == .importData && !model.didImport
+        switch model.step {
+        case .accessibility: !accessibilityTrusted
+        case .importData: !model.didImport
+        case .welcome, .ready: false
+        }
     }
 
     private var primaryTitle: String {

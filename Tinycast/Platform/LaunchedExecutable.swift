@@ -17,18 +17,21 @@ enum LaunchedExecutable {
     }
 
     /// The inode catches a swapped bundle; the timestamp, a binary rewritten in place.
-    private struct Identity: Equatable {
+    struct Identity: Equatable {
         let device: dev_t
         let inode: ino_t
         let seconds: Int
         let nanoseconds: Int
 
-        static var current: Identity? {
+        static var current: Identity? { Bundle.main.executablePath.flatMap(Identity.init(path:)) }
+
+        init?(path: String) {
             var status = stat()
-            guard let path = Bundle.main.executablePath, stat(path, &status) == 0 else { return nil }
-            return Identity(
-                device: status.st_dev, inode: status.st_ino, seconds: status.st_mtimespec.tv_sec,
-                nanoseconds: status.st_mtimespec.tv_nsec)
+            guard stat(path, &status) == 0 else { return nil }
+            device = status.st_dev
+            inode = status.st_ino
+            seconds = status.st_mtimespec.tv_sec
+            nanoseconds = status.st_mtimespec.tv_nsec
         }
     }
 }

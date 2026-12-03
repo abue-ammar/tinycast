@@ -20,16 +20,23 @@ final class SnippetsStore {
     var onSnapshot: ((SnippetRepository.Snapshot) -> Void)?
 
     private var repository: SnippetRepository
+    private let waitBeforeReload: @MainActor (Duration) async throws -> Void
     @ObservationIgnored private var directoryWatcher: DispatchSourceFileSystemObject?
     @ObservationIgnored private var fileWatchers: [String: DispatchSourceFileSystemObject] = [:]
-    @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var reloadTask: Task<Void, Never>?
     @ObservationIgnored private var watcherRetryTask: Task<Void, Never>?
     private var generation = 0
     private var watcherGeneration = 0
     private var isStarted = false
 
-    init(repository: SnippetRepository = SnippetRepository()) {
+    init(
+        repository: SnippetRepository = SnippetRepository(),
+        waitBeforeReload: @escaping @MainActor (Duration) async throws -> Void = {
+            try await Task.sleep(for: $0)
+        }
+    ) {
         self.repository = repository
+        self.waitBeforeReload = waitBeforeReload
         snippetsDirectory = repository.snippetsDirectory
     }
 
@@ -269,10 +276,10 @@ final class SnippetsStore {
     private func scheduleReload(after delay: Duration, showLoadingState: Bool = false) {
         guard isStarted else { return }
         reloadTask?.cancel()
-        reloadTask = Task { [weak self] in
+        reloadTask = Task { [weak self, waitBeforeReload] in
             if delay != .zero {
                 do {
-                    try await Task.sleep(for: delay)
+                    try await waitBeforeReload(delay)
                 } catch {
                     return
                 }

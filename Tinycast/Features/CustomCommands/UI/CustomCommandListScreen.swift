@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CustomCommandListScreen: PaletteScreen {
     let store: CustomCommandStore
-    let coordinator: CustomCommandCoordinator
+    let coordinator: any CustomCommandHandling
     let vm: PaletteState
     let metrics: InterfaceMetrics
     let openActions: () -> Void
@@ -14,7 +14,7 @@ struct CustomCommandListScreen: PaletteScreen {
     let actsWithoutRows = true
 
     init(
-        store: CustomCommandStore, coordinator: CustomCommandCoordinator,
+        store: CustomCommandStore, coordinator: any CustomCommandHandling,
         vm: PaletteState, metrics: InterfaceMetrics, openActions: @escaping () -> Void
     ) {
         self.store = store
@@ -27,6 +27,11 @@ struct CustomCommandListScreen: PaletteScreen {
 
     private func command(at selection: Int) -> CustomCommand? {
         return rows.indices.contains(selection) ? rows[selection] : nil
+    }
+
+    var emptyText: String {
+        store.commands.contains(where: \.isEnabled)
+            ? String(localized: "No matching commands") : String(localized: "No custom commands yet")
     }
 
     var landingSelection: Int {
@@ -104,9 +109,7 @@ struct CustomCommandListScreen: PaletteScreen {
     @ViewBuilder
     private func content(selection: Int, scroll: ScrollIntent) -> some View {
         if rows.isEmpty {
-            EmptyResults(
-                text: store.commands.contains(where: \.isEnabled)
-                    ? String(localized: "No matching commands") : String(localized: "No custom commands yet"))
+            EmptyResults(text: emptyText)
         } else {
             let selected = command(at: selection)
             HStack(spacing: 0) {
@@ -132,7 +135,7 @@ struct CustomCommandListScreen: PaletteScreen {
 @MainActor
 enum CustomCommandActionsMenu {
     static func leadingItems(
-        command: CustomCommand, coordinator: CustomCommandCoordinator,
+        command: CustomCommand, coordinator: any CustomCommandHandling,
         run: @escaping () -> Void
     ) -> [PopoverMenuItem] {
         [

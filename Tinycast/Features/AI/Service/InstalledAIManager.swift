@@ -14,12 +14,9 @@ final class InstalledAIManager {
         InstalledAILaunch()
     }
 
-    /// An admin's MCP policy makes Claude reject both MCP flags; a harness points this elsewhere.
+    /// An admin's MCP policy makes Claude reject both MCP flags.
     nonisolated static var hasManagedMCPPolicy: Bool {
-        let path =
-            ProcessInfo.processInfo.environment["TC_CLAUDE_MANAGED_MCP"]
-            ?? "/Library/Application Support/ClaudeCode/managed-mcp.json"
-        return FileManager.default.fileExists(atPath: path)
+        FileManager.default.fileExists(atPath: "/Library/Application Support/ClaudeCode/managed-mcp.json")
     }
 
     /// No MCP server at all, for a Claude process that is handed none: a plain turn or a probe.
@@ -283,16 +280,26 @@ final class InstalledAIManager {
                         version: version, executable: executable)
                 )
             }
-            // A private server boots, and settles its plugins, before it answers.
-            let models = await InstalledAIProbe.run(
-                executable: executable, arguments: ["api", "GET", "/api/model", "--standalone"],
-                workspace: workspace, environment: environment, timeout: .seconds(30))
-            let catalog = InstalledAIModel.openCodeCatalog(models.output)
+            guard
+                let models = try? await OpenCodeCatalogService.models(
+                    executable: executable, workspace: workspace, environment: environment)
+            else {
+                return (
+                    kind,
+                    InstalledAIStatus(
+                        phase: .failed(
+                            String(
+                                localized: """
+                                    OpenCode could not list its models. Update OpenCode, then Check Again.
+                                    """)),
+                        version: version, executable: executable)
+                )
+            }
             return (
                 kind,
                 InstalledAIStatus(
-                    phase: models.status == 0 && !catalog.isEmpty ? .ready : .signInRequired,
-                    version: version, executable: executable, models: catalog)
+                    phase: models.isEmpty ? .signInRequired : .ready,
+                    version: version, executable: executable, models: models)
             )
         case .grok:
             let models = await InstalledAIProbe.run(

@@ -115,6 +115,10 @@ final class FileSearchCoordinator {
         AppLauncher.showInFinder(result.url)
     }
 
+    func toggleQuickLook(_ result: FileSearchResult) {
+        windowController.quickLook.toggle(result.url)
+    }
+
     /// macOS's own share sheet, anchored to the palette's trailing edge so the row stays beside it.
     func share(_ result: FileSearchResult) {
         guard let provider = NSItemProvider(contentsOf: result.url),

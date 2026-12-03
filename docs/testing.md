@@ -1,96 +1,201 @@
 # Testing and verification
 
-How to check that a change holds up. Tinycast has no XCTest target and no UI tests: the automated half
-is a set of standalone harnesses, and the manual half is the sweep at the bottom of this file.
+How to check that a change holds up. The automated half is the `TinycastTests` target, Swift Testing
+suites hosted by the Debug app; the manual half is the sweep at the bottom of this file. There are no
+UI tests.
 
 ## Definition of done
 
-The mechanical bar, in one place so it cannot drift. All five pass before a change is finished.
+The mechanical bar, in one place so it cannot drift. All four pass before a change is finished.
 
-| Check                                              | Command                                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| The harnesses                                      | `./Scripts/run-tests.sh`                                                             |
-| Lint, settings search, translations and migrations | `./Scripts/lint.sh`                                                                  |
-| Pure-layer purity                                  | `grep -rln 'import AppKit\|import SwiftUI\|import Cocoa' Tinycast/Features/*/Model/` |
-| A clean build                                      | `xcodebuild … -configuration Debug CODE_SIGNING_ALLOWED=NO`, zero **new** warnings   |
-| Docs still true                                    | any doc your change made wrong, fixed in the same commit                             |
+| Check                                                               | Command                                                                            |
+| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| The test suite                                                      | `xcodebuild test -scheme Tinycast …` (below)                                       |
+| Lint, `Model/` purity, settings search, translations and migrations | `./Scripts/lint.sh`                                                                |
+| A clean build                                                       | `xcodebuild … -configuration Debug CODE_SIGNING_ALLOWED=NO`, zero **new** warnings |
+| Docs still true                                                     | any doc your change made wrong, fixed in the same commit                           |
 
 There is no CI: every item is on you, run locally. Each is expanded below; the manual sweep at the
-end of this file is the sixth, judged by what you touched.
+end of this file is the fifth, judged by what you touched.
 
-## The harnesses
+## The test suite
 
-```sh
-./Scripts/run-tests.sh              # all of them
-./Scripts/run-tests.sh CalcTests    # just one, while iterating
-```
-
-`AppleIntelligenceTests` runs deterministic checks by default. Its real model generation is opt-in:
+The suites run with Apple's own command, on the `Tinycast` scheme, whose test action is the
+`TinycastTests` target:
 
 ```sh
-TINYCAST_TEST_APPLE_INTELLIGENCE=1 ./Scripts/run-tests.sh AppleIntelligenceTests
+# every suite
+xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" \
+    -derivedDataPath build/DerivedData -quiet
+
+# one suite, or one test: append to the same command
+    -only-testing:TinycastTests/CalcTests
+    -only-testing:'TinycastTests/CalcTests/tooDeepAnExpressionHasNoResult()'
 ```
 
-The opt-in check still skips with a reason if the Mac cannot run the on-device model.
+`-quiet` leaves the build's errors and each failed check with its values. Xcode's test navigator
+runs the same target, down to a single test (editor setup:
+[development.md](development.md#tests-in-the-editor)). There is no test script: nothing wraps
+`xcodebuild`.
 
-The suite runs four harnesses at a time by default to reduce CPU usage. `TINYCAST_TEST_JOBS` overrides
-that limit; `TINYCAST_TEST_JOBS=1` runs one at a time. Each result is numbered
-against the total and shows its run and compile time, a quiet stretch names the harnesses still running, and a harness that runs longer
-than `TINYCAST_TEST_TIMEOUT` seconds (default 300) is killed and reported as timed out. Parallelism is safe
-because each harness already roots its scratch state somewhere of its own (a UUID-suffixed
-`temporaryDirectory`, a `UserDefaults(suiteName:)`, or `NSPasteboard.withUniqueName()`), and a new
-harness must keep doing that rather than reach for a fixed path. The runner's own queue, logs and
-verdicts do live at a fixed path, so a second suite started in the same `$TMPDIR` waits for the first,
-and a run that reports fewer results than it queued fails rather than passing.
+The Test action runs the host in English so assertions on localized text use the same language
+on every Mac. The Run action uses the system language.
 
-Two consequences worth knowing. Status lines arrive in **completion order**, not the order the `run`
-lines are written; and a failing harness's compiler diagnostics or assertion output are replayed
-together at the bottom, under its name, rather than streamed where they happened. That is deliberate:
-a compiler diagnostic is far longer than `PIPE_BUF`, so eleven workers streaming at once would
-interleave into nonsense.
+The target is hosted by `Tinycast Dev.app` and reaches the app's code with `@testable import Tinycast`.
+A source only a helper compiles, such as `ClipboardTextExtractor`, is listed by path in the target's
+`project.yml` sources, so a suite reaches it while the app never links Vision, PDFKit or Core ML.
+A host launched for tests does not start the app: `TinycastLaunch` sees the test session and runs a
+bare `NSApplication`, so no hotkey, menu-bar item, monitor or preference load runs underneath a suite.
 
-A `run` line takes optional markers before the harness name. `-O` compiles that harness optimised,
-which is worth it only where the run dominates the compile: `RaycastTests` spends 47 seconds in
-scrypt at `-Onone` and one second at `-O`. `slow` dispatches it in the first wave, so the longest
-harnesses are not still running after everything else has finished.
+Swift Testing runs tests in parallel, within a suite and across suites. That is safe because each test
+roots its scratch state somewhere of its own (see [Isolation](#isolation)). `.serialized` is for a suite
+whose tests share something none of them can own alone, such as the fixed callback port of `MCPOAuthTests`' listener tests, and
+carries a one-line comment naming it.
 
-The script is the **only** place the harness set is written down. Nothing runs it for you, so run it
-before you open a PR. Adding a harness means adding one `run` line.
+Suites test the **shipped sources**, never a copy. The pure layer's boundary is held by
+`./Scripts/lint.sh`, which fails when a `Model/` file imports AppKit, SwiftUI or Cocoa, and by the
+injected environment: a `Model/` type handed its clock, filesystem and rates is one a suite can test
+deterministically. A `Model/` type a suite cannot build without the running app is the signal that an
+effect leaked into a decision.
 
-A harness is `Tests/<Subject>Tests.swift`, and its `@main` type has the same name, which is also what
-`run` and `./Scripts/run-tests.sh` call it. A benchmark is `<Subject>PerformanceTests`, stubs shared
-by harnesses are `<Subject>Fixtures`, and a file that extends another harness is `<Harness>+<Topic>`.
+### Opt-in checks
 
-Each harness compiles the **shipped sources** it guards rather than a copy of them, which is what makes
-the pure-layer boundary real: a harness that stops _compiling_ means AppKit or SwiftUI has leaked into a
-`Model/` folder, or an effect has leaked into a decision. That is a more common failure than a broken
-assertion, and it is the more important one.
+A check that needs something a machine may not have stays off unless its `TINYCAST_TEST_*` variable is
+set. In a suite that is `.enabled(if:)` on the variable. `xcodebuild` hands a test process only the
+variables prefixed `TEST_RUNNER_`, with the prefix removed, so set it under that prefix:
 
-A harness also runs in your own login session against the real system, with no sandbox and no fixture
-world, so it must never mutate state the machine shares with the apps you use. `NSPasteboard.general`
-is the trap: a running Tinycast records every write to it as a genuine copy, so a fixture left there
-lands in clipboard history looking like something the user copied. `NotesEditorTests` seeded one on
-every run from #232 onward by calling the native `copy:`/`cut:`/`paste:` actions; it now drives the
-`writeSelection(to:types:)` and `readSelection(from:)` primitives those actions delegate to, against
-`NSPasteboard.withUniqueName()`. Same AppKit path, no shared side effect. `PasteboardTests` is the
-second case, and it is why `ClipboardManager.fileURLs(on:volatileRoots:)` and `Paster.write(_:store:to:)`
-each take the thing they act on as a parameter: a seam that exists so the harness never has to reach
-for the shared board. Its scratch tree lives under `temporaryDirectory`, which is itself a volatile
-root, so the cases about _reading_ files inject an empty root list and the one case about durability
-is the one that runs against the shipped roots. File URL boards also cover the capture cap, exact
-ordering, rejected prefixes, duplicates and symlinks using private fixtures. The reader cases add
-the limit boundaries and the predicate call counts.
+```sh
+TEST_RUNNER_TINYCAST_TEST_APPLE_INTELLIGENCE=1 xcodebuild test -project Tinycast.xcodeproj \
+    -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/DerivedData -quiet \
+    -only-testing:TinycastTests/AppleIntelligenceTests
+```
 
-Never join a compile to its run with `&&` in a `set -e` script. `set -e` is specified to ignore a
-failing command in a non-final AND-OR list member, so `swiftc … && /tmp/x` swallows a compile error and
-the script sails on. CI reported success over a harness that had not compiled for twenty-five phases
-because of exactly this; `run-tests.sh` keeps the two steps separate and records both kinds of failure.
+`AppleIntelligenceTests`' real generation still skips with a reason when the Mac cannot run the
+on-device model.
+
+### Writing a suite
+
+```swift
+import Foundation
+import Testing
+
+@testable import Tinycast
+
+struct CalcTests {
+    @Test(arguments: [("2+2", "4"), ("2^3^2", "512"), ("5!", "120")])
+    func display(_ query: String, _ expected: String) throws {
+        let display = try #require(Self.display(of: query))
+        #expect(display == expected)
+    }
+
+    @Test func tooDeepAnExpressionHasNoResult() {
+        #expect(Self.display(of: String(repeating: "1+", count: 128) + "1") == nil)
+    }
+
+    private static func display(of query: String) -> String? { … }
+}
+```
+
+- **Where.** `Tests/TinycastTests/<Area>/<Subject>Tests.swift`. `<Area>` is the feature folder of what
+  it guards (`Calculator`, `Clipboard`, …) or its top-level folder (`App`, `Platform`, `Palette`,
+  `DesignSystem`, `Windows`). The type has the file's name. A file extending a suite is
+  `<Suite>+<Topic>.swift`; helpers shared by suites live in `Support/`, fixture files in `Fixtures/`,
+  which the bundle carries as a folder and `Fixture.url("MCP/mcp-stub.js")` reads. The target takes
+  the whole folder, so a new file needs only `xcodegen generate`.
+- **Shape.** A `struct` of `@Test` functions is a suite; write `@Suite` only to attach a trait. Make it
+  `@MainActor` when what it tests is. Per-test setup goes in `init`; a suite that must clean up is a
+  `final class` with a `deinit`, or holds a helper from `Support/` that cleans up after itself.
+- **Names.** A test's name says the behaviour it pins: `tooDeepAnExpressionHasNoResult`. Add a
+  display string only when a name cannot carry it.
+- **Tables.** A list of cases is `@Test(arguments:)`, one argument per case, so a failure names its
+  input. Two parallel lists go through `zip`.
+- **Checks.** `#expect` for every check; `#require` where the rest of the test cannot run without it,
+  such as unwrapping. `#expect(throws:)` for errors.
+- **Waiting.** An `async` test awaits its subject. A callback is awaited with `confirmation`, and a
+  state change on an `@Observable` subject with `for await … in Observations { … }` under a
+  `.timeLimit`. A bounded wait is for a subject that itself has a deadline; never `sleep` until
+  something is probably done. A fake standing in for a blocking system call may hold its caller's
+  thread on a `Pipe` read the test writes to, as `CommandEscapeTapTests`' `Gate` does; the test awaits.
+- **Traits, not code paths.** An environment gate is `.enabled(if:)` and a hang guard `.timeLimit`.
+  A test body never reads `ProcessInfo` to decide whether to run. Fix or delete a failing test; one that
+  must wait is `.disabled("reason")` or `withKnownIssue("reason")`, with `.bug` where one is filed.
+- **Crashes.** Code meant to stop the process is an exit test, `#expect(processExitsWith:)`.
+
+#### What a suite never does
+
+A suite is written for Swift Testing, never as a script of checks that a `main()` runs in order.
+
+- **One test per behaviour.** Tests are independent and run in parallel, so the order they are
+  written in means nothing. Never one `@Test` that runs everything.
+- **The check sits in the test.** A helper builds an input or reads a result, such as `display(of:)`
+  above. One that must check takes `sourceLocation: SourceLocation = #_sourceLocation` and passes it to
+  `#expect`, so a failure still points at the test's own line.
+- **Helpers throw.** An error in a fixture reaches the test; `try?` with a default would hide it.
+- **No mutable `static` state.** Shared, immutable fixtures are `static let`. Anything a test changes is
+  its own, created in `init`; a value scoped to one test is a `@TaskLocal`.
+- **No hand-rolled waiting.** A test waits with `async`/`await` or `confirmation`, never a
+  semaphore, a `RunLoop` spin or a sleep.
+- **`Issue.record`** only where no expression can state the check.
+
+SwiftLint enforces what the compiler cannot with custom rules in `.swiftlint.yml`, scoped to
+`Tests/TinycastTests/`:
+
+- stopping the host outside an exit test: `exit`, `fatalError`, `precondition`, `assert` and their
+  `…Failure` forms;
+- shared mutable state: a stored `static var`, or a `var` at file scope, attributes such as
+  `@MainActor` included, `@TaskLocal` aside;
+- blocking waits: `DispatchSemaphore`, a `RunLoop` or `CFRunLoop` spin,
+  `Thread.sleep`, `sleep`, `usleep`;
+- shared system state: `UserDefaults.standard`, `UserDefaults()`, the general pasteboard;
+- a skip without a reason: `.disabled()`, a bare `withKnownIssue`;
+- `XCTest`.
+
+A test that passed before a change passes after it. There is no "I'll fix it next commit". If a change genuinely invalidates a check, the check is rewritten in the same commit
+with the reason in the message.
+
+### Isolation
+
+The suites run inside a real app process, in your own login session, against the real system: no
+sandbox and no fixture world. `Bundle.main` is `Tinycast Dev.app`, so anything keyed by it is the dev
+channel's real state. A test must never mutate state the machine shares with the apps you use:
+
+- **Preferences:** a `UserDefaults(suiteName:)` unique to the test, removed afterwards: a
+  `ScratchDefaults` from `Support/`, held for as long as the test uses it. Never `UserDefaults.standard`.
+- **Files:** a UUID-named directory under `temporaryDirectory`, removed afterwards: a
+  `ScratchDirectory` from `Support/`, held for as long as the test uses it. Never the real `AppPaths`
+  or Application Support.
+- **Process environment:** never `setenv`. Suites run in parallel in one process, so a variable a test
+  needs travels in what it launches, as `MCPStdioTests` passes its stub's mode. The host inherits
+  `xcodebuild`'s environment, not your shell's, so it has no shell `PATH`: a `NodeScript` from
+  `Support/` installs a Node stub with the shell's `node` linked beside it.
+- **Peers:** a suite never relaunches the host to play the other side of a pipe. A stub script in
+  `Fixtures/` stands in, as `DictationWorkerTests`' worker and `AIProviderTests`' Codex app-server do.
+- **Pasteboard:** `NSPasteboard.withUniqueName()`. Never `NSPasteboard.general`.
+- **Keychain:** a scope unique to the run, removed on completion.
+
+`NotesEditorTests` exercises native editing with `writeSelection(to:types:)` and
+`readSelection(from:)` on `NSPasteboard.withUniqueName()`. Native Copy and Cut write to the general
+pasteboard, where a running Tinycast would record test data as a genuine copy. `PasteboardTests`
+also uses a private pasteboard. `ClipboardManager.fileURLs(on:volatileRoots:)` and
+`Paster.write(_:store:to:)` each take the thing they act on as a parameter: a seam that exists so the
+test never has to reach for the shared board. Its scratch tree lives under `temporaryDirectory`, which
+is itself a volatile root, so the cases about _reading_ files inject an empty root list and the
+durability cases run against the shipped roots, with a staged file in `/private/tmp` (a
+`ScratchDirectory(_:in:)`) and one in `temporaryDirectory`. File URL boards also cover the capture
+cap, exact ordering, rejected prefixes, duplicates and symlinks using private fixtures. The reader cases
+add the limit boundaries and the predicate call counts. `Paster.copy(_:store:to:)` and
+`copyPlainText(_:to:)` take a board the same way, and `ClipboardEditRunner(pasteboard:)` passes its
+own, so `ClipboardCoordinatorTests` reads Edit Entry's copy off a private board.
+
+When a test needs to control an effect (a quit, a Trash move, a Carbon registration), the type under
+test takes that effect as an injected dependency. A test never redeclares an app type to stand in for
+it, and app code never branches on whether it is under test.
 
 ### What to run when
 
-If a change touches anything in the right column, the harness on the left is mandatory.
+If a change touches anything in the right column, the suite on the left is mandatory.
 
-| Harness                     | Guards                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Suite                       | Guards                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `FuzzTests`                 | `Launcher/Model/LauncherMatch.swift`, `LauncherOrder.swift`, `LauncherSuggestions.swift`, `EntryNaming.swift`, `ScriptRomanization.swift`, `SearchRelevance.swift`, `LauncherRankingStore.swift`: **a new ranking complaint is a new case in its `denseIndex`**                                                                                                                                                                                                                                                                                                                              |
 | `FileSearchTests`           | `FileSearch/Model/`: folding, masks, scoring, ignore rules, priors, scopes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -98,14 +203,12 @@ If a change touches anything in the right column, the harness on the left is man
 | `FileSearchSessionTests`    | serialized query execution, coalescing, cancellation and refresh                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `MenuSearchTests`           | `MenuSearch/Model/` decisions, `MenuSearch/Service/` session filtering, the shared `FuzzyMatch` scorer                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `ActionMenuSearchTests`     | Action-menu query normalization and shared fuzzy matching                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `AppInstallationTests`      | Multiple app copies and app-wide preferences; file-favorite persistence, mixed ordering, hidden slots and restoration through the existing favorite key list                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `AppInstallationTests`      | Multiple app copies, app-wide preferences and system-language names and search terms; file-favorite persistence, mixed ordering, hidden slots and restoration through the existing favorite key list                                                                                                                                                                                                                                                                                                                                                                                         |
 | `RankingTests`              | `Launcher/Model/LauncherRankingStore.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `ScopesTests`               | `Launcher/Model/SearchScopes.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `AppNameTests`              | `Platform/AppDisplayName.swift`: every path that names a scanned bundle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `LanguageTests`             | `AppLanguage` and both string catalogs: compile every language, load privacy prompts, and select plural forms and independent counts at runtime                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `RaycastExtensionsMigrationTests` | `Migrations/RaycastExtensionsMigration.swift`: retired defaults, hotkeys and files go while every other key and file stays, native extension commands' hotkeys and bound index included, `settings.json` loses only the old runtime's `extensions.showInLauncher` key and keeps native extensions' switch, a second run changes nothing, and only `extension:` launcher keys and synced shortcuts, `extensions.` records and the Show in launcher setting record are retired, never an `extension-command:` key                                                                                                                                                                                                                                                                                                                                 |
+| `LanguageTests`             | `AppLanguage` and both string catalogs: every language's compiled tables, privacy prompts, and plural forms and independent counts selected at runtime                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `LocalizedResourceTests`    | `Platform/LocalizedResource.swift`: `resolved()` matches `String(localized:)` in every language, for plain, contextual, interpolated, plural and missing keys                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `RelaunchTests`             | The shipped app delegate and relaunch helper: asynchronous cleanup, repeated quit requests, and a responsive replacement process                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `CalcTests`                 | all of `Calculator/Model/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `CalendarTests`             | all of `Calendar/Model/` plus `EventEditorSession`: links, join window, day buckets, draft and form focus                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `ClipboardSearchTests`      | Ordinary and OCR result ordering, opt-in lifecycle, cancellation, pins and type filters                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -113,101 +216,109 @@ If a change touches anything in the right column, the harness on the left is man
 | `PasteSequenceTests`        | `Clipboard/Model/PasteSequence.swift`: the walk's order, its end, and what starts it over                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `ClipboardTests`            | `Clipboard/Model/ClipboardStore.swift`, `ClipboardFilter.swift`, `ClipboardFileKind.swift`, the colour trio                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `ClipboardSyncTests`        | `Clipboard/Service/ClipboardSyncSource.swift` between two real stores: text keyed by content, owned images with their blob, files kept home, deletions of every duplicate, paused while off or closed                                                                                                                                                                                                                                                                                                                                                                                        |
-| `ClipboardCoordinatorTests` | Edit Entry selection across query/type changes and pins, failed writes, deletion during editing and cancellation; isolated database and recorded clipboard effects                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `ClipboardCoordinatorTests` | Edit Entry selection across query/type changes and pins, failed writes, deletion during editing and cancellation; `ClipboardEditRunner` on an isolated database and a private pasteboard                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `ClipboardThumbnailTests`   | `Platform/Images/ImageThumbnail.swift` copies against the real store: a remove or clear mid-copy leaves none, same-named JPEG/PNG copies stay apart, a timeout or cancel frees the queue, and a failed or unreadable copy falls back to the original; a stand-in script plays the helper                                                                                                                                                                                                                                                                                                     |
 | `PasteboardTests`           | `Clipboard/Service/ClipboardManager.swift` capture and `Paster.write`: what a Finder copy reads as, and what a file or image entry writes back                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `EmojiTests`                | `Emoji/Model/EmojiCatalog.swift`, `EmojiGridGeometry.swift`, the generated data and keyword packs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `EmojiSearchTests`          | `Emoji/Service/EmojiIndex.swift`, `FrequentEmojiStore.swift`, `Scripts/gen-emoji.js`'s keyword format, multilingual search                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `CommandEscapeTapTests`     | `Palette/CommandEscapeTap.swift`: dedicated run-loop dispatch while main is blocked, timeout recovery, stale actions, installation cancellation and teardown; private ports and unposted events only                                                                                                                                                                                                                                                                                                                                                                                         |
+| `CommandEscapeTapTests`     | `Palette/CommandEscapeTap.swift`: worker run-loop dispatch that never waits for main, timeout recovery, stale actions, installation cancellation and teardown; an injected `Installer` hands out private ports, and no event is posted                                                                                                                                                                                                                                                                                                                                                       |
 | `PaletteNavigationTests`    | `Palette/PaletteState.swift`'s screen motions (`prepare`, `replace`, `push`, `pop`) and hover arming, pointer drift, scroll disarming and highlight tokens                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `CompactBarTests`           | Compact shortcut order, selection boundaries, zero-to-four slots, identifiers, isolated preferences and invalid settings-file rejection                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `PaletteEscapeTests`        | `Palette/PaletteEscapeAction.swift`, `CommandEscapeTap.isChord`: what each Escape press undoes, under both Escape preferences and the compact root                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `PaletteFilterTests`        | `Palette/PaletteFilterAction.swift`: which header menu ⌘P opens on each screen, collapsed or not                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `PaletteShortcutTests`      | `Palette/PaletteShortcut.swift`: every row chord, which need the expanded palette and which close an open menu                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `PaletteTabTests`           | `Palette/PaletteTabAction.swift`: the Tab ring, with chat or the clipboard turned off, and sub-screens exiting it                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `ASCIILayoutTests`          | `Platform/ASCIIKeyboardLayout.swift`: named keys keep SwiftUI's key; letters recover from an ASCII layout                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `PaletteSelectionTests`     | `Features/PaletteRowIndex.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `InterfaceSizeTests`        | `DesignSystem/InterfaceMetrics.swift`, `Features/Settings/InterfaceSize.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `InterfaceSizeTests`        | `DesignSystem/InterfaceMetrics.swift`, `Features/Settings/InterfaceSize.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `AppearanceTests`           | `DesignSystem/Theme.swift`'s colours, `Settings/AppAppearance.swift`, `Platform/Images/SystemIconTheme.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `FormInputTests`            | Native field/textarea sizing, editing alignment, placeholders, Tab, Unicode selection, undo and code fonts                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `PalettePlacementTests`     | `DesignSystem/Theme.swift`, `Palette/PalettePlacement.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `PaletteMenuClickTests`     | `Palette/PalettePanel.swift`: complete click-away presses and subsequent control activation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `ScrollRevealTests`         | `DesignSystem/Scrolling/SelectionReveal.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `RedactionTests`            | `DesignSystem/RedactedPlaceholder.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `KeyboardFocusTests`        | `DesignSystem/Interaction/KeyboardFocus.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `PaletteMenuClickTests`     | `Palette/PalettePanel.swift`: complete click-away presses and subsequent control activation, scroll dismissal on native forms, the cursor policy and header-field boundary arrows                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `HyperKeyEngineTests`       | Hyper chord transitions for every physical key, device-bit holds, own-bit and other-Shift residue, released modifiers, the Quick Press rule, repeats and interruption recovery                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `HotKeyTests`               | `HotKeys/Model/DoubleTapModifier.swift`, `DoubleTapDetector.swift`, `ModifierKey.swift`, `ModifierKeyDetector.swift`, `HotKeyBinding.swift`, `HotKeySpelling.swift`, `HyperKey.swift`, `HIDKeyMapping.swift`, `HotKeyAction.swift`, `Service/KeyShortcut.swift`, and the command→action mapping in `Launcher/Model/CommandID.swift`                                                                                                                                                                                                                                                          |
-| `HyperKeyTests`             | `HotKeys/Model/HIDKeyMapping.swift`, `HyperKeyConflictPolicy.swift`, `Service/KeyboardRemapper.swift`, `RemapInstanceLock.swift`: mapping ownership, refused writes, crash recovery, device reconnection, conflict severities, Modifier Keys and Karabiner parsing, another app taking over Caps Lock, one process per Hyper Key                                                                                                                                                                                                                                                             |
-| `HotKeyDispatchTests`       | `HotKeys/Service/HotKeyManager.swift`: Secure Input side isolation, shared Control registrations, press/release routing, recording and cancellation; a loaded manager registers nothing, and a bound reload and a Settings recording reach the main app; isolated preferences and simulated Carbon registration                                                                                                                                                                                                                                                                              |
-| `DeepLinkTests`             | `DeepLinks/Model/`, `HotKeys/Model/HotKeyAction+EntryID.swift`, `Settings/SettingsTab.swift`: every bindable command, window command and system action round-trips through its link and its entry ID, stored rows by UUID, snippet paths through percent-encoding, case folding, the channel's scheme, input decoding, encoding and its refusals (bytes, not characters), batches, field filling, consent classes and keys, the quicklink loop rule, note, chat and window-size links, and every Settings tab slug                                                                           |
+| `HyperKeyTests`             | `HotKeys/Model/HIDKeyMapping.swift`, `HyperKeyConflictPolicy.swift`, `Service/KeyboardRemapper.swift`, `RemapInstanceLock.swift`: mapping ownership, refused writes, crash recovery, device reconnection, conflict severities, Modifier Keys and Karabiner parsing, another app taking over Caps Lock, one process per Hyper Key; fake keyboards behind `KeyboardMappingSystem`                                                                                                                                                                                                              |
+| `HotKeyDispatchTests`       | `HotKeys/Service/HotKeyManager.swift`, `ModifierTapMonitor.swift`. Secure Input side isolation, shared Control registrations, press and release routing, action allowance, binding reload, Settings recording and onboarding conflicts. Uses scratch preferences, fake Carbon registrations and a private Mach port.                                                                                                                                                                                                                                                                         |
+| `DeepLinkTests`             | `DeepLinks/Model/`, `HotKeys/Model/HotKeyAction+EntryID.swift`, `Settings/SettingsTab.swift`: every bindable command, window command and system action round-trips through its link and its entry ID, stored rows by UUID, snippet paths through percent-encoding, case folding, the channel's scheme, input decoding, encoding and its refusals (bytes, not characters), batches, field filling, consent classes and keys, the quicklink loop rule, note, chat and window-size links, and every Settings tab slug |
 | `DictationTests`            | `Dictation/Model/DictationModel.swift`, `DictationTextFormatter.swift`: model paths and text formatting                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `DictationFieldTests`       | Composer rebinding and teardown, field-scoped dictation cancellation, and queued insertion validity; synthetic capture and real AppKit editors                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `DictationFieldTests`       | Composer rebinding and teardown, cancellation, queued and failed live insertion, cue order and Bluetooth delay using real editors and synthetic audio                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `DictationCueTests`         | System dictation sound paths, stop-before-play ordering and missing resources, without playing audio                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `DictationVolumeTests`      | Volume recovery across fade steps, user changes, output switching, failed writes and cancellation; injected audio controls only                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `DictationInferenceTests`   | Dictation byte BPE, Fourier/mel features and non-overlapping audio chunks; no downloaded models                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `DictationWorkerTests`      | Dictation's framed channel, worker reuse/switching, removal, cancellation and broken pipes with a fixture helper                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `PipeFramingTests`          | `Platform/PipeFraming.swift`, `ProcessLink.swift`, `LaunchedExecutable.swift`: a frame round-trips, both size bounds hold, a clean end of stream reads nil, a real child link delivers large frames in order and closes once, an oversized message to a stalled peer closes it, a second child inherits no pipe of the first, a child's stderr reaches the pipe it was given, a link's own frame maximum holds, `terminate` ends a stopped child, and a replaced executable is never spawned                                                                                                                                                                                                                                                                   |
-| `ExtensionModelTests`       | `Extensions/Model/`: the Store index decisions (install, update, pinned, needs a newer Tinycast, revoked) and their precedence, Update All's set, an unreadable index entry dropped and read as needing a newer Tinycast, `ExtensionAPIVersion.canRun` and numeric version order, command entry IDs, and the screen's rows for each tree |
-| `ExtensionSessionTests`     | `Extensions/Service/ExtensionSession.swift` and `ExtensionSignatureService.swift` against the packed `hello`: start → render → event → render → stop, a no-view request, `finish` once and the stop after it, the idle stop and none while shown; against this harness as a stand-in: a stale render dropped, a request after `stop` answered, a process that ignores `stop` killed, a failed spawn ending once; the signature gate refusing an ad-hoc bundle, a quoting id and a missing team ID |
+| `DictationWorkerTests`      | Dictation's framed channel, worker reuse/switching, removal, cancellation and broken pipes against a Node stub worker; downloads through a URLProtocol fixture, with `lockf` as the competing process                                                                                                                                                                                                                                                                                                                                                                                        |
+| `PipeFramingTests`          | `Platform/PipeFraming.swift`, `ProcessLink.swift`, `LaunchedExecutable.swift`: a frame round-trips, both size bounds hold, a clean end of stream reads nil, a link to a Node peer (`Fixtures/Platform/process-link-peer.js`) delivers large frames in order and closes once, an oversized message to a stalled peer closes it, and an executable rewritten or swapped is replaced                                                                                                                                                                                                            |
 | `SharedStateMirrorTests`    | `App/SharedStateMirror.swift`: Settings' defaults edits keep pending input, merge dictionary entries, converge in the main app's order and never echo                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `FallbackTests`             | `Launcher/Model/Fallback.swift`, plus the `CommandID` and `Quicklink` ids it is built from                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `DictionaryTests`           | `Dictionary/Model/DictionaryEntry.swift`, `DictionaryMarkup.swift`: a real XHTML record and the plain-text fallback, read into page blocks                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `CalloutTests`              | `DesignSystem/Theme.swift`, `HotKeys/UI/CalloutPlacement.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `CalloutTests`              | `DesignSystem/Theme.swift`, `HotKeys/UI/CalloutPlacement.swift`, the recorder instructions in `Localizable.xcstrings`                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `SystemActionTests`         | `SystemActions/Model/SystemAction.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `MicrophoneMuteTests`       | Native input mute, delayed confirmation, device switches and failures; injected CoreAudio calls only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `MicrophoneMuteTests`       | Native input mute, delayed confirmation, device switches and failures; `SystemActionRunner.AudioProperties` stands in for CoreAudio                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `VolumeTests`               | `SystemActions/Model/VolumeLevel.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `WindowCommandTests`        | `WindowManagement/WindowCommand.swift`, `WindowPlacementEngine.swift`, `WindowActionMemory.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `WindowCommandTests`        | `WindowManagement/Model/WindowCommand.swift`, `WindowPlacementEngine.swift`, `WindowActionMemory.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `WindowPresetTests`         | `WindowManagement/Model/WindowShortcutPreset.swift`: the preset tables, the apply plan and `matching`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `SpaceGestureTests`         | `WindowManagement/Model/SpaceGesture.swift`: the Dock-swipe field tables, the 16.16 encoding and the payload bytes                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `WindowLayoutTests`         | `WindowManagement/Model/WindowLayout*.swift` and `CustomWindowSize*.swift`: the layout record, its geometry and its inverse, the plan and the store, reloads included; custom sizes' units, frames and store                                                                                                                                                                                                                                                                                                                                                                                 |
 | `WindowRoomTests`           | `WindowManagement/Model/Room*.swift`: every room layout and its minimum sizes, the grid, arrangement reading, window matching, parking, the plan, Tab's choices, going back and the three stores                                                                                                                                                                                                                                                                                                                                                                                             |
 | `CustomCommandTests`        | Command storage and execution, a reload of another writer's library, editor drafts, argument identities and dynamic keyboard focus                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `CustomCommandListTests`    | Browser result snapshots, observation, row actions and empty-library messages                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `CustomCommandListTests`    | Browser result snapshots, observation, row actions and empty-library messages, over a recording `CustomCommandHandling`                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `UninstallTests`            | all five pure files in `Uninstall/Model/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `UninstallCoordinatorTests` | Confirmation and the post-confirmation quit gate; recorded quit and Trash effects only                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `UninstallCoordinatorTests` | Confirmation, the exact installation quit gate, success and refusal feedback, and busy-state release through recorded effects                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `QuicklinkTests`            | all of `Quicklinks/Model/`, plus editor drafts and placeholder selection                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `QuicklinkCoordinatorTests` | Opening and requested arguments, launcher editing, current enabled-state preservation, deletion during editing and feature gates; no platform effects or on-screen focus checks                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `QuicklinkCoordinatorTests` | Opening and cancellation, selection fallback, argument prompts and hotkeys, editor navigation and feature gates, the Settings deletion action, literal copy and Finder requests                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `AppleShortcutTests`        | all of `AppleShortcuts/Model/`: the `shortcuts list` parser and entry ids                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `SnippetsTests`             | all of `Snippets/Model/` and `Snippets/Service/`, plus editor drafts, placeholder selection and `Platform/HealthTicker.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `SnippetsTests`             | Markdown, template expansion, editor and argument drafts, repository races, file watching, keyword listener lifecycle, and private pasteboard delivery                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `NotesTests`                | all of `Notes/Model/` and `Notes/Service/`, including the Markdown parser, edit plans and reveal policy, plus the real fuzzy matcher and signposts                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `NotesEditorTests`          | the Notes editor, rendered and literal, with real TextKit 2 and AppKit editing objects: styling, reveal, layout fragments, keys, chords, clicks beside hidden syntax, checkboxes and links                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `RaycastTests`              | `Backup/Service/RaycastDecoder.swift`, `Scrypt.swift`, `Platform/Compression/Zlib.swift`, `Clipboard/Model/RaycastClipboardImport.swift` and import-time clipboard retention                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `IconCacheTests`            | `Platform/Images/IconCache.swift`: row sizing at 1×/2×, warm reuse, stamp and style invalidation, bitmap release, fitted geometry across all 256 alpha values, and that a row icon draws identically to the 96px one                                                                                                                                                                                                                                                                                                                                                                         |
 | `EntryIconTests`            | `EntryIcon`: that each case draws, caches and prints apart from the others, and that a moved `FileIconStamp` retires the bitmap decoded before it                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `QuickLookPolicyTests`      | `Platform/QuickLookPolicy.swift`: the types the system previews, the ones it draws as an icon, and a folder named like a file                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `QuickActionTests`          | `QuickActions/Model/` and `QuickActionSettingsStore`: action metadata, prompt boundaries, preview choices, per-action routes and their repair, and the custom-action store's refusal to overwrite what it could not read                                                                                                                                                                                                                                                                                                                                                                     |
 | `TextDiffTests`             | `QuickActions/Model/TextDiffEngine.swift`: exact chunks, coalescing, Unicode, ties, token-cap boundaries and fast paths                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `CloudSyncTests`            | `CloudSync/Model/` and `Settings/Model/SettingsFileKey.swift`: record names, the ledger's diff, last-write-wins, edit-beats-delete, echo-free apply and re-fetch skip, category merge, a retired source or category dropped on load, setting scope (every feature switch, folder and device stays local) and entry-key spelling                                                                                                                                                                                                                                                              |
 | `SettingsBackupTests`       | `Settings/AppSettingsKey.swift`, `Backup/Model/SettingsBackupCoverage.swift`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `SettingsFileTests`         | `Settings/Model/` and `Settings/Service/`: key paths, value tokens, the printer and parser, and the repository's import, replace, save, reload and symlink handling on a scratch folder                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `SettingsFileTests`         | Settings keys and value tokens, JSON round trips and issues, import and replace, debounced saves and flush, real file monitoring and symlinks, and per-channel paths on scratch storage                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `WindowFileTests`           | `WindowManagement/Model/WindowManagementFileFormat.swift`: command shortcuts, custom sizes, layouts and rooms as settings.json spells them, hand edits and bad records                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `LauncherSettingsFileTests` | Launcher settings application: invalid records, partial edits, deferred bundles, shortcut moves and records outside search scopes; isolated preferences and in-memory scan/Carbon effects                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `LauncherSettingsFileTests` | Launcher settings application: invalid records, partial edits, deferred bundles, shortcut moves and records outside search scopes; isolated preferences, injected installed entries and a `HotKeyManager` never activated                                                                                                                                                                                                                                                                                                                                                                    |
 | `BackupArchiveTests`        | all of `Backup/Model/`, plus `Backup/Service/BackupStaging.swift`: the bundle, the archive, and every `SettingsBackup` field in exactly one slice that a crafted file cannot widen                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `SettingsHistoryTests`      | Settings Back and Forward, sidebar and search identities, result ranking, section reveal requests and highlights                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `UpdatesTests`              | `Updates/Model/`: version precedence, channel filtering, install route, readiness                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `UpdateCheckTests`          | `UpdateCheckStore`: stopping, in-flight cancellation, cached offer suppression, restart and independent manual checking                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `UpdateCheckTests`          | Update pump startup and request cancellation, cache freshness and offer suppression on restart, independent manual checks and one-shot install reports                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `SupportTests`              | `Support/Model/`: when the support reminder comes due, a clock moved backwards, giving week                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `AIProviderTests`           | `AI/Model/` and `AISettingsStore`: instruction composition, provider requests and streams, route settings, protocol framing, CLI launch encodings and queued Codex writes across cancellation, timeout and Stop                                                                                                                                                                                                                                                                                                                                                                              |
+| `AIProviderTests`           | `AI/Model/` and `AISettingsStore`: instruction composition, provider requests and streams, route settings, protocol framing, CLI launch encodings and queued Codex writes across cancellation, timeout and Stop against a Node stub app-server                                                                                                                                                                                                                                                                                                                                               |
+| `AIResponsesTests`          | OpenAI Responses routing, request parts, stream decoding, tool continuation, turn budgets and cancellation                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `PlanUsageTests`            | Claude and Codex limits and reset credits, window pace, pinning, alerts, display text and overlapping monitor reads                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `OpenCodeCatalogTests`      | Reading OpenCode's models from a private server: the wait for plugins, signed out against failed, timeout, cancellation and shutdown                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `OpenCodeMCPTests`          | OpenCode's per-turn MCP bridge and installed CLI launch, authentication, scoped catalog, consent dispatch, serial calls, result budgets and cancellation                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `AppleIntelligenceTests`    | On-device status, snapshot deltas, transcript assembly and error mapping; real generation is opt-in                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `SyntaxHighlightTests`      | `AI/Model/SyntaxGrammar.swift`, `SyntaxHighlighter.swift`, `SyntaxStructuredLexers.swift`: every grammar's tokens, language aliases, the size limit and streaming prefixes                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `AIChatTests`               | `ChatSession` requests and budgets, attachments, `ChatHistoryStore` saves, repair, retention, renames and pins, Markdown blocks and math, choices, citations, find, the tool loop and the chat surfaces                                                                                                                                                                                                                                                                                                                                                                                      |
+| `ChatMarkdownTests`         | Selectable Markdown rendering, find highlights, link filtering and display and inline math                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `MCPTests`                  | `MCP/Model/` and `MCPSettingsStore`: JSON-RPC framing, handles, tool names, output flattening, trust, `@server` addressing, the shape a vendor CLI is handed, and which servers Tinycast leaves to that CLI                                                                                                                                                                                                                                                                                                                                                                                  |
 | `MCPStdioTests`             | `MCP/Service/` against a stub server: handshake, listing, calling, and every way one can go away                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `MCPOAuthTests`             | OAuth parsing, RFC 7636 PKCE, discovery and resource binding, loopback callback validation/cancellation, dynamic registration, supplied client credentials and their token-endpoint authentication, Keychain token rotation, concurrent refresh, the wider margin for a token lent to a CLI, redirects and one-retry 401 handling                                                                                                                                                                                                                                                            |
 
-`ExtensionSessionTests` runs the packed `hello` from `TINYCAST_HELLO_BUNDLE`, by default
-`../tinycast-extensions/extensions/hello/.build/hello.tcext` beside this checkout, made by
-`swift run tinycast pack hello` there. Without it the `hello` cases print why they skipped and the
-stand-in cases still run. The stand-in is the harness itself, picked by `TINYCAST_SESSION_PEER`.
-
-`MCPStdioTests` copies `Tests/ai-fixtures/mcp-stub.js` into a scratch directory. The stub
-reads fd 0 synchronously and writes replies with `fs.writeSync`, so a reply reaches the pipe before
+`MCPStdioTests` copies `Fixtures/MCP/mcp-stub.js` into a scratch directory, links the `node` the
+login shell finds beside it (the locator puts a server's own folder first on its `PATH`), and launches
+it by absolute path with its mode in the connection's environment. One test names it bare and hands
+the connection a search `PATH` of that folder, so a name like `npx` is still proven to be looked up. The stub reads fd 0 synchronously and writes replies with `fs.writeSync`, so a reply reaches the pipe before
 an exit mode finishes.
 
 Completion checks use bounded state waits; exclusion windows and intentional timeout cases keep their
 observation delays.
 
-`MCPOAuthTests` starts `Tests/ai-fixtures/mcp-oauth-stub.js` on `127.0.0.1:4963` and tests the
-single-use callback on `127.0.0.1:4962`. Both ports must be free; the harness never chooses another
-port. Its Keychain scope is unique to each run and removed on completion.
-
-A harness that passed before a change passes after it. There is no "I'll fix it next commit" and no
-commenting out a case. If a change genuinely invalidates an assertion, the assertion is rewritten in the
-same commit with the reason in the message.
+`MCPOAuthTests` runs `Fixtures/MCP/mcp-oauth-stub.js` with `node`, one stub per test on a loopback
+port the stub picks and announces, so those tests run in parallel. Its `CallbackListener` tests share
+the single-use callback on `127.0.0.1:4962`, which must be free, and run serialized, each closing
+its listener before the next. Each stub owns a Keychain scope of its own, removed with the stub.
 
 ### Purity checks
 
-The layering rule reduces to one grep, and it must return nothing:
-
-```sh
-grep -rln 'import AppKit\|import SwiftUI\|import Cocoa' Tinycast/Features/*/Model/
-```
+The layering rule is a SwiftLint custom rule in `.swiftlint.yml`: an `import AppKit`, `SwiftUI` or
+`Cocoa` in any `Tinycast/Features/*/Model/` file is a lint error.
 
 Beyond the imports, the injected-environment half is not mechanically checkable, so it is worth an eye
 when touching a pure file:
@@ -217,7 +328,6 @@ when touching a pure file:
 - `Uninstall/Model/`'s deciding half still receives directory **names** and a `PathFacts`, never URLs
 - `HotKeys/Model/DoubleTap*` still take the clock as a parameter
 - `WindowManagement/Model/` still touches no `NSScreen` and makes no AX call, layouts included
-- `Features/PaletteRowIndex.swift` still imports Foundation alone, despite living under `Features/`
 - `Quicklinks/Model/` is still handed the home directory rather than reading it
 - `FileSearch/Model/` is still handed the home directory rather than reading it
 
@@ -251,6 +361,12 @@ SwiftLint owns the rules that catch defects, including the two checkable comment
 formatter, deliberately; the configuration and the measurements behind that are in
 [development.md](development.md#formatting).
 
+Its custom rules guard the architecture: a `Model/` file (and `Features/PaletteRowIndex.swift`) may
+not import AppKit, SwiftUI or Cocoa in any spelling ([Purity checks](#purity-checks)), and a suite
+may not touch shared state, block or stop the host ([What a suite never does](#what-a-suite-never-does)).
+Where a rule is wrong, switch it off for that line and say why:
+`// swiftlint:disable:next <rule> - <reason>`. A disable left open for the rest of a file is an error.
+
 The script then runs `Scripts/check-settings-search.js`, one check SwiftLint can't: every
 `SettingsAnchor` must be claimed by a section, and every row in `SettingsSearchCatalog` must be
 marked by a `SettingsRowTitle`. Either gap compiles and reads fine, and fails only at runtime as a
@@ -266,119 +382,12 @@ cue to delete it. See [migrations.md](migrations.md).
 `UninstallScanner.measure`, `Notes.search` and `FileIndexer.update`. Open the Time Profiler or
 `os_signpost` instrument in Instruments and filter to that subsystem; nothing needs recompiling.
 
-None of the benchmarks below join the suite, so each is registered in `run-tests.sh` as `run index`
-instead: `--index` hands it editor flags without queueing it, and without that entry nothing in the
-file resolves. Keep the entry's source list matching the command beside it.
-
-Run the file-index benchmark separately from the deterministic harnesses. With no arguments it crawls
-`/System /Applications /Library /usr`, which never raise a privacy prompt; pass other roots to measure
-them:
-
-```sh
-swiftc -O -wmo -swift-version 6 Tinycast/Features/FileSearch/Model/*.swift \
-    Tinycast/Features/FileSearch/Service/FileIndex.swift \
-    Tinycast/Features/FileSearch/Service/FileIndexSnapshot.swift \
-    Tinycast/Features/FileSearch/Service/FileIndexCrawler.swift \
-    Tests/FileSearchPerformanceTests.swift -o /tmp/FileSearchPerformanceTests
-/tmp/FileSearchPerformanceTests
-```
-
-It prints the crawl and write times, the index size, and first and median latency per query.
-
-The calculator benchmark is deterministic (an injected clock, calendar and rate table), so it is a
-timing harness rather than an assertion one, and stays out of `run-tests.sh` for that reason:
-
-```sh
-swiftc -O -swift-version 6 Tinycast/Features/Calculator/Model/*.swift \
-    Tests/CalcPerformanceTests.swift -o /tmp/CalcPerformanceTests
-/tmp/CalcPerformanceTests          # µs per query, by grammar
-/tmp/CalcPerformanceTests --probe  # every answer as JSON, to diff two builds
-/tmp/CalcPerformanceTests --cold "10kg to lb"   # first query, including catalog decode
-```
-
-`Tests/TextDiffPerformanceTests.swift` is the same shape for `TextDiffEngine`: build it with `-O`
-against the engine, pass a token count, a workload (`dense`, `sparse`, `equal`, `empty`) and an
-iteration count for timings, or `--probe` to diff every chunk between two builds.
-
-`Tests/ClipboardFilePerformanceTests.swift` measures file capture with private pasteboards and temporary
-fixtures. It reports wall and process CPU time as JSON, including 32/1,000/10,000 durable files,
-rejected-input controls and an uncapped-reader control that guards the attachment path against the
-bounded reader it now delegates to. Compare three fresh processes
-per build with identical `-O` settings:
-
-```sh
-swiftc -O -swift-version 6 Tinycast/Platform/PasteboardFiles.swift \
-    Tinycast/Features/Clipboard/Model/{ClipboardStore,ClipboardFilter,ClipboardFileKind,ColorValue,ColorFormat,ColorSpaces}.swift \
-    Tinycast/Features/Clipboard/Service/ClipboardManager.swift \
-    Tests/ClipboardFilePerformanceTests.swift -o /tmp/ClipboardFilePerformanceTests
-/tmp/ClipboardFilePerformanceTests
-```
-
-`Tests/ClipboardThumbnailPerformanceTests.swift` draws 10 image rows at once, then 10 previews one by one,
-as Clipboard History does, and prints the times with the footprint and its peak as JSON. `--fixtures`
-writes 10 seeded synthetic Display P3 screenshots up to 3456 × 2234, so no real clipboard is needed.
-`--original` decodes the blobs as before the copies existed; `--copies` makes and reads the
-`ImageDerivative` copies, so its first run measures a first view and later runs every other one. The
-helper must sit at `Contents/Helpers` beside the benchmark:
-
-```sh
-D=/tmp/ClipboardThumbnailPerformanceTests; mkdir -p $D/Contents/Helpers
-swiftc -O -swift-version 6 -parse-as-library \
-    Tinycast/Features/Clipboard/Service/{ClipboardTextExtractor,ClipboardTextHelper}.swift \
-    -o $D/Contents/Helpers/ClipboardTextHelper
-swiftc -O -swift-version 6 Tinycast/Platform/ProcessExit.swift \
-    Tinycast/Platform/Images/{ImageThumbnail,ImageDerivative,ThumbnailCache}.swift \
-    Tests/ClipboardThumbnailPerformanceTests.swift -o $D/ClipboardThumbnailPerformanceTests
-$D/ClipboardThumbnailPerformanceTests /tmp/ctp --fixtures
-$D/ClipboardThumbnailPerformanceTests /tmp/ctp --original
-$D/ClipboardThumbnailPerformanceTests /tmp/ctp --copies
-```
-
-`Tests/EmojiSearchPerformanceTests.swift` times uncached queries, typing prefixes and memo hits against
-the loaded catalog, with process RSS and footprint as JSON; `--names` also lists every catalog name
-missing from its own top five results, and `--languages fr,ja` loads those keyword packs first (run it
-from the repo root):
-
-```sh
-swiftc -O -swift-version 6 Tinycast/Features/Emoji/Model/{EmojiCatalog,EmojiData.generated}.swift \
-    Tinycast/Features/Emoji/Service/{EmojiIndex,FrequentEmojiStore}.swift \
-    Tinycast/Features/Launcher/Model/SearchRelevance.swift Tinycast/Platform/{AppPaths,Memo}.swift \
-    Tests/EmojiSearchPerformanceTests.swift -o /tmp/EmojiSearchPerformanceTests
-/tmp/EmojiSearchPerformanceTests --names
-/tmp/EmojiSearchPerformanceTests --languages fr,ja
-```
-
-`Tests/NotesEditorPerformanceTests.swift` installs a 100,000-character note in a real rendered editor and
-prints, as JSON, the median over 30 runs of the install with its full restyle, one typed character at
-the end, middle and start, the window fit's height read after an install and after each of those
-characters, and a caret move between distant lines. The budget is 150 ms, 8 ms (end and middle) and
-4 ms, and the fit's read gets 10 ms after an install and 1 ms after a character. The read after a
-character runs once the edit has laid out the caret's screen, so it is the fit's cost on top of the
-keystroke. Inside `didChange`, near the top of the note, the read does that layout itself, in about
-2 ms:
-
-```sh
-N=Tinycast/Features/Notes
-swiftc -O -swift-version 6 Tinycast/Platform/{Signposts,Appearance,NotificationToken}.swift \
-    Tinycast/DesignSystem/{Theme,InterfaceMetrics}.swift \
-    Tinycast/Features/TextInjection/Service/InjectableTextView.swift \
-    $N/Model/{NoteDocument,NoteMarkdown,NoteMarkdownParser,NoteInlineScanner}.swift \
-    $N/Model/{NoteEditPlan,NoteEditAction,NoteFormatting,NoteMarkdownEditing,NoteRevealPolicy}.swift \
-    $N/UI/{NoteMarkdownTypography,NoteBlockDecoration,NoteMarkdownStyler,NoteMarkdownRenderer}.swift \
-    $N/UI/{NoteCheckboxGeometry,NoteBlockLayoutFragment,NoteLayoutFragmentProvider}.swift \
-    $N/UI/{NoteTextViewEditing,NoteTextView,NoteEditorView}.swift \
-    Tests/NotesEditorPerformanceTests.swift -o /tmp/NotesEditorPerformanceTests
-/tmp/NotesEditorPerformanceTests
-```
+There are no benchmark tools in the repository. Measure a change with Instruments and these signposts,
+on the build that ships it.
 
 `Signposts.interval` owns an explicit `defer` around the wrapped work on purpose. The obvious spelling
 leaks the interval when the work throws, because the `.end` emit is skipped on the throw path and the
 instrument then shows an interval that never closes.
-
-`./Scripts/benchmark-dictation.sh AUDIO` measures all four installed dictation models with fresh and
-reused helpers, reporting load time, transcription time, sampled helper footprint and recognized text.
-It uses only the supplied audio and already downloaded models, outside the app and deterministic suite.
-See [Dictation validation](features/dictation.md#validation) for comparison limits and optional arguments.
 
 Measure before optimising, and measure the same way twice. For cold launch: quit fully, relaunch, time
 it three times, take the median.
@@ -394,12 +403,15 @@ Measured at the end of the 2026 refactor, on `main`. Useful as orders of magnitu
 | `SettingsPaneScanner` warm scan           | 0.014 ms (16.5 ms cold), 52 panes                                                                                                                                    |
 | Largest view / owner                      | `RootPaletteView` 662 lines, `AppCore` 284 lines                                                                                                                     |
 | Comment density                           | 1,653 of 27,289 source lines (6.1%)                                                                                                                                  |
-| The harness suite                         | ~15 s wall clock, 11-way parallel (~98 s serial, ~140 s before either)                                                                                               |
-| `PaletteSelectionTests`                   | 111,684 assertions (a tripwire: a change in this count means the row-order model moved)                                                                              |
+| The old harness suite                     | ~15 s wall clock, 11-way parallel (~98 s serial, ~140 s before either)                                                                                               |
+| `PaletteSelectionTests`                   | 4,902 cases in 39 tests (a tripwire: a change in this count means a modelled screen shape moved)                                                                     |
 | `SnippetKeywordPolicy` match              | 7 µs/keystroke at 50 keywords, 59 µs at 1,000; the `lowercased()` is 0.09 µs of it                                                                                   |
 | `ClipboardStore.pinnedItems`              | 27–127 µs per uncached search, 1,000-row window; no cache earns its invalidation yet                                                                                 |
 | Rendered Notes editor, 100,000 characters | 30 ms install and full restyle; 7.5, 5.9 and 3.3 ms per character typed at the end, middle and start (5.2, 3.1 and 0.6 ms with rendering off); 0.6 ms per caret move |
 | `count items of trash`                    | 5,000 ms against a cold Finder on an _empty_ Trash, 110 ms warm: why AppleScript is detached                                                                         |
+
+The `PaletteSelectionTests` count was taken after the Swift Testing migration, from the result bundle:
+`xcrun xcresulttool get test-results tests --path <bundle>` lists each argument case.
 
 Launch time, allocation counts and RSS have never been captured as numbers. The signposts are in place,
 so any of them can be taken from `main` whenever a change makes it worth knowing.
@@ -515,6 +527,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Copying something else while "Reading text…" shows leaves that copy on the pasteboard, and the
   pill says **Clipboard changed, text not copied**
 - A tall phone screenshot and a full-width Retina screenshot copy each line once, whole, in order
+- ⌘Y and ⌘K → Quick Look open a captured image, titled **Image**, and a copied PDF; a text entry, a ZIP and a
+  folder have no row and ⌘Y does nothing; Escape and ⌘Y close it onto the same row, and holding ⌘Y keeps it open
+- With Quick Look open, deleting the entry from its right-click menu closes the panel
 - A copy from an excluded app (Settings ▸ Clipboard ▸ Excluded Applications) is **not** recorded
 - Password-manager copies are still not recorded
 - Off (Settings ▸ Clipboard ▸ Enable Clipboard History): nothing new is recorded, the launcher rows
@@ -536,6 +551,13 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Learned ranking still surfaces your habitual result for a short query
 - An application row drags onto the Dock and into a Finder window as a copy, never a move, and a
   landed drop hides the palette; a click still launches; no other kind of row drags
+- With two copies of one app indexed (same bundle ID, different folders), ↵ on each opens that
+  copy, even while the other runs, and only the copy that runs shows the dot. ↵ on a running copy
+  reopens it rather than starting a second process. A Window Layout that includes the app reuses
+  whichever copy already runs instead of opening the other
+- Quit, Restart and Force Quit act on the selected copy and leave its sibling running. Restart
+  waits for an app that takes a moment to exit, then reopens that copy; an app that refuses to quit
+  (a save sheet left standing) stays open, and Restart relaunches nothing
 
 ### Hotkeys
 
@@ -634,6 +656,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Creating, renaming and deleting a file in `~/Desktop` shows in results within a second
 - **Rebuild Index** rebuilds while the old index keeps answering
 - Return opens, Command-Return reveals in Finder, and Copy Path keeps the palette open with a HUD
+- ⌘Y and ⌘K → Quick Look open an image, PDF, text file and movie, and the movie plays; a `.yml`, `.zip` or
+  folder has no row and ⌘Y does nothing
+- Escape, Space and ⌘Y close Quick Look onto the same row, and typing reaches the search field
+- With Quick Look open, clicking another app closes it and the palette; it also opens over a full-screen app
 - A file and a folder drag into Finder as copies and into a browser's upload field; a cancelled drag
   flies back and leaves the palette up, a landed one hides it
 - Replacing a query quickly never lets an older result list overwrite the current query
@@ -783,6 +809,11 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - A `{selection}` snippet inserted from Search Snippets or its shortcut wraps text selected in an app
   Accessibility can't read, and the clipboard is restored afterwards
 - Editing a snippet file externally reloads it
+- In the snippet editor's text area (the same field as the quicklink and custom command editors), type
+  a word, then insert a placeholder from its menu: ⌘Z removes only the placeholder, and the snippet
+  keeps the typed word. Insert one again after clicking the menu away from the field: ⌘Z still
+  removes just it. `FormInputTests` can't check this, because the test host doesn't reproduce
+  AppKit's per-event undo grouping
 
 ### Calculator and currency
 
@@ -971,6 +1002,10 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
   pane. Repeat after saving a shortcut and verify the shortcut is still bound.
 - Rebuild the Debug app while it runs, then open Settings: a relaunch dialog appears instead, and
   Relaunch brings back a Tinycast whose Settings opens
+- Quit Tinycast from the app menu with dictation running and a note edited a moment before: it exits
+  within a few seconds with the note saved, and a second ⌘Q during that wait changes nothing.
+  Relaunch from the update pill or the rebuild dialog brings back one responsive Tinycast after the
+  old one has gone, and the relaunch opens the palette; opening it again from Finder shows it too
 - While a shortcut records in Settings, the main app's shortcuts stay silent (⌃Space opens nothing and
   the recorder reports the conflict); `kill -9` the Settings process mid-recording and they work again
 - A palette editor opened from Settings (custom command, quicklink, snippet, room) saves, and the
@@ -1033,10 +1068,10 @@ tccutil reset Accessibility com.abueammar.tinycast.dev 2>/dev/null || true
   part of the window that fades. The logo stays visible throughout. The menu bar and the desktop
   brighten together, and the native shadow becomes visible as the dimming clears. With Reduce
   Motion or Tinycast animations disabled, the wizard appears directly with its shadow
-- Welcome leads straight to the pasting step. Without Accessibility there is no Skip: Grant Access is
-  the only way forward, and Return opens System Settings. Once access is granted, the button becomes
-  Next and continues to import. Each short page is centered between the top of the window and the
-  footer. Next and Back slide the pages in opposite directions.
+- Welcome leads straight to the pasting step. Without Accessibility, Skip continues to import, and
+  Grant Access or Return opens System Settings. Once access is granted, Skip goes away and the button
+  becomes Next. Each short page is centered between the top of the window and the footer. Next and
+  Back slide the pages in opposite directions.
   Escape leaves the wizard open on every step. Closing the wizard opens the launcher, as Get
   Started does, and onboarding does not return on relaunch. Quit Tinycast partway, during the intro
   or on any step: the next launch shows onboarding again from the intro. Settings › General ›
@@ -1054,8 +1089,10 @@ tccutil reset Accessibility com.abueammar.tinycast.dev 2>/dev/null || true
 - On the last step, check Launch at login reflects the current setting after importing or skipping.
   Without clicking anything, hold modifiers: the keys follow them. Type a shortcut: it is saved at
   once and survives Back and Next. Type one Tinycast already uses: the card names its owner. A lone
-  modifier tap records nothing; a double tap does. Press the saved shortcut and verify the keys
-  respond before the palette opens, ready for typing. Onboarding has no Dock entry.
+  modifier tap records nothing; a double tap does. Without Accessibility, a double tap shows the
+  Grant Access notice and pressing it again does not finish onboarding; granting clears the notice.
+  Press the saved shortcut and verify the keys respond before the palette opens, ready for typing.
+  Onboarding has no Dock entry.
   With no binding, check that ⌘ Space is offered when available. With Spotlight on ⌘ Space, Replace
   Spotlight binds ⌘ Space and unticks Spotlight in System Settings › Keyboard › Keyboard Shortcuts;
   it stays off after logging out and back in. Undo ticks it again and clears the binding. With

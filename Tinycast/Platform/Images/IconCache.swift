@@ -22,14 +22,20 @@ struct IconCacheGeneration {
 final class IconStyleSignal {
     private(set) var generation = 0
     var tilesFollowSystem = true
-    private var systemTheme = SystemIconTheme.current
+    @ObservationIgnored private let defaults: UserDefaults
+    private var systemTheme: SystemIconTheme
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        systemTheme = SystemIconTheme(defaults: defaults)
+    }
 
     var tileTheme: SystemIconTheme { tilesFollowSystem ? systemTheme : .standard }
 
-    /// Re-read with the bitmaps, so a tile changes style on the frame its neighbouring app icons do.
-    fileprivate func bump() {
+    /// Only `IconCache.invalidateStyled()` calls this, so a tile restyles on the frame app icons do.
+    func bump() {
         generation &+= 1
-        let theme = SystemIconTheme.current
+        let theme = SystemIconTheme(defaults: defaults)
         if theme != systemTheme { systemTheme = theme }
     }
 }

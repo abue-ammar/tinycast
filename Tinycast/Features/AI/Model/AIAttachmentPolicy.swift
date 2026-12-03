@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the composer may do with a pasted file. Pure, so a harness pins it rather than a chat.
+/// What the composer may do with a pasted file. Pure, so a suite pins it rather than a chat.
 enum AIAttachmentPolicy {
     /// The verdict: how a file goes out, or that it cannot.
     enum Kind: Equatable, Sendable {

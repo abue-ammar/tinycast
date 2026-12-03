@@ -27,6 +27,8 @@ final class MCPOAuthManager {
     @ObservationIgnored private var revisions: [UUID: UUID] = [:]
     @ObservationIgnored private var refreshes: [UUID: Task<String, Error>] = [:]
     @ObservationIgnored private var listener: MCPOAuthListener?
+    /// The last sign-in's listener: cancelled, but it can still hold the fixed port for a moment.
+    @ObservationIgnored private var releasingListener: MCPOAuthListener?
     @ObservationIgnored private var signingIn: UUID?
 
     init(secrets: MCPSecretStore = MCPSecretStore()) { self.secrets = secrets }
@@ -49,8 +51,10 @@ final class MCPOAuthManager {
         statuses[server.id] = .signingIn
         let callback = MCPOAuthListener()
         listener = callback
+        let previous = releasingListener
         defer {
             callback.cancel()
+            releasingListener = callback
             listener = nil
             signingIn = nil
         }
@@ -61,6 +65,7 @@ final class MCPOAuthManager {
                 for: discovery, credentials: credentials)
             let pair = try MCPOAuthService.pkce()
             let state = MCPOAuth.base64URL(try MCPOAuthService.random())
+            await previous?.close()
             try await callback.start(
                 state: state, issuer: registration.issuer,
                 requiresIssuer: discovery.metadata.authorization_response_iss_parameter_supported == true)

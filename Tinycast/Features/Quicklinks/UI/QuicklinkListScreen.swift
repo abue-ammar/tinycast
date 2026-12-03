@@ -42,7 +42,7 @@ struct QuicklinkListScreen: PaletteScreen {
         at selection: Int, focus: FocusState<String?>.Binding
     ) -> PaletteHeaderAccessory? {
         QuicklinkArgumentsAccessory.make(
-            quicklink: quicklink(at: selection), core: core, vm: vm, focus: focus,
+            quicklink: quicklink(at: selection), vm: vm, metrics: metrics, focus: focus,
             placement: .besideSearchField, onOpenOptions: openArgumentOptions,
             onSubmit: { activate(at: selection) })
     }

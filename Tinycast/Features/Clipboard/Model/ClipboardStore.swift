@@ -36,6 +36,11 @@ struct ClipboardItem: Identifiable, Hashable, Sendable {
         }
     }
 
+    var offersQuickLook: Bool {
+        guard let path = imagePath ?? filePath else { return false }
+        return QuickLookPolicy.supports(URL(filePath: path, directoryHint: .inferFromPath))
+    }
+
     init(text: String, sourceBundleID: String?) {
         self.init(
             id: UUID(), kind: .text, text: text, imagePath: nil, createdAt: Date(),
@@ -192,7 +197,7 @@ final class ClipboardStore {
     private var searchRevision = 0
     @ObservationIgnored private(set) var textSearchEnabled = false
     @ObservationIgnored private var textSearchActive = true
-    @ObservationIgnored private var textSearchTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var textSearchTask: Task<Void, Never>?
     @ObservationIgnored private var textSearchNeedsRefresh = false
     @ObservationIgnored private var textSearchQuery: String?
     @ObservationIgnored private var textSearchFilter: ClipboardFilter?
@@ -296,7 +301,7 @@ final class ClipboardStore {
     @ObservationIgnored private var staleImagesStmt: OpaquePointer?
     @ObservationIgnored private var deleteStaleStmt: OpaquePointer?
 
-    /// `directory` defaults to the per-channel store; the harness passes a throwaway one.
+    /// `directory` defaults to the per-channel store; a suite passes a throwaway one.
     init(directory: URL? = nil, opensDatabase: Bool = true) {
         let base = directory ?? Self.defaultDirectory
         imagesDir = base.appendingPathComponent("images", isDirectory: true)

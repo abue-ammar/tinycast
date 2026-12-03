@@ -350,19 +350,19 @@ file was removed, loading chooses a remaining note, or the empty state when none
 
 ## Verification
 
-`Tests/NotesTests.swift` compiles the shipped Notes model and service sources with the real fuzzy
-matcher. It covers repository safety, unique-name claiming, derived titles, search, selection,
+`NotesTests` exercises the shipped Notes model and services with the real fuzzy matcher.
+It covers repository safety, unique-name claiming, derived titles, search, selection,
 autosave, external reloads, draft preservation, empty collections, switcher interaction, and
 cancellation, plus the Markdown parser, every edit plan, the formatting each selection reports, the
 reveal policy and the word count.
 
-`Tests/NotesEditorTests.swift` uses real TextKit 2 and AppKit undo objects. It runs the native
-Cut/Copy/Paste, the native find bar, Unicode and marked-text cases with rendering off and on, and covers
+`NotesEditorTests` uses real TextKit 2, AppKit undo objects and private pasteboards. With rendering
+off and on, it checks native Cut/Copy/Paste, the find bar, Unicode and marked text. It also covers
 undo isolation, undo and redo shortcut routing, source publication and character count, linear history,
 exact source after styling, hidden and revealed markers, restyling after edits and after undo, block
 decorations and layout fragments, list keys, chords, the task rule, checkbox toggles, link schemes,
 pasting a URL, and the formatting reports and `format(_:)` the formatting bar uses.
-`Tests/NotesEditorPerformanceTests.swift` times install, typing, the window fit's height read and caret
-moves on a 100,000-character note; its budget is in `docs/testing.md`. Window chrome is not automated:
-the Notes manual sweep in `docs/testing.md` covers commands, shortcuts, switcher, focus restoration,
-Finder, Trash recovery, and accessibility.
+
+Historical timings for a 100,000-character note are in the [recorded baselines](../testing.md#recorded-baselines).
+The Notes manual sweep covers window chrome, commands, shortcuts, the switcher, focus restoration,
+Finder, Trash recovery, and accessibility. [Manual regression sweep](../testing.md#manual-regression-sweep)

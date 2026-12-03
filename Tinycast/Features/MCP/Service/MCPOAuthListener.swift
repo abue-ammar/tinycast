@@ -60,6 +60,12 @@ final class MCPOAuthListener {
 
     func cancel() { finish(.failure(CancellationError())) }
 
+    /// Cancels, then returns once the listener has let go of its fixed port.
+    func close() async {
+        cancel()
+        await task?.value
+    }
+
     private func finish(_ result: Result<String, Error>) {
         guard self.result == nil else { return }
         self.result = result
@@ -68,7 +74,6 @@ final class MCPOAuthListener {
         reply?.resume(with: result)
         reply = nil
         task?.cancel()
-        task = nil
     }
 
     private func run(

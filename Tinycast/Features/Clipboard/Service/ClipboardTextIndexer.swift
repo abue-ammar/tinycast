@@ -6,25 +6,27 @@ final class ClipboardTextIndexer {
     private let store: ClipboardStore
     private let canRun: () -> Bool
     private let extract: @Sendable (ClipboardItem) async throws -> String
+    private let wait: @MainActor (Duration) async throws -> Void
     private let retryDelay: TimeInterval
-    private let delay: Duration
     private var task: Task<Void, Never>?
     private var isEnabled = false
     private var waitingForRetry = false
     /// Recognition only starts in a lull, and a busy Mac is rechecked no sooner than the same lull.
     private static let idleWindow: TimeInterval = 2
+    private static let delay = Duration.milliseconds(250)
     private static let logger = Logger(subsystem: "com.tinycast", category: "ClipboardText")
 
     init(
-        store: ClipboardStore, delay: Duration = .milliseconds(250), retryDelay: TimeInterval = 30,
+        store: ClipboardStore, retryDelay: TimeInterval = 30,
         canRun: @escaping () -> Bool,
-        extract: @escaping @Sendable (ClipboardItem) async throws -> String = ClipboardTextWorker.extract
+        extract: @escaping @Sendable (ClipboardItem) async throws -> String = ClipboardTextWorker.extract,
+        wait: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         self.store = store
-        self.delay = delay
         self.retryDelay = retryDelay
         self.canRun = canRun
         self.extract = extract
+        self.wait = wait
     }
 
     isolated deinit {
@@ -56,7 +58,7 @@ final class ClipboardTextIndexer {
             return
         }
         guard task == nil else { return }
-        let delay = delay
+        let wait = wait
         task = Task(priority: .background) { [weak self] in
             defer {
                 self?.task = nil
@@ -64,19 +66,19 @@ final class ClipboardTextIndexer {
                 if Task.isCancelled, self?.isEnabled == true { self?.schedule() }
             }
             while !Task.isCancelled {
-                do { try await Task.sleep(for: delay) } catch { return }
+                do { try await wait(Self.delay) } catch { return }
                 guard let self, self.isEnabled else { return }
                 guard let item = self.store.nextExtractionItem() else {
                     guard let retry = self.store.nextExtractionRetry else { return }
                     self.waitingForRetry = true
-                    do { try await Task.sleep(for: .seconds(max(0, retry.timeIntervalSinceNow))) } catch {
+                    do { try await wait(.seconds(max(0, retry.timeIntervalSinceNow))) } catch {
                         return
                     }
                     self.waitingForRetry = false
                     continue
                 }
                 guard self.canRun() else {
-                    do { try await Task.sleep(for: .seconds(Self.idleWindow)) } catch { return }
+                    do { try await wait(.seconds(Self.idleWindow)) } catch { return }
                     continue
                 }
                 let generation = self.store.extractionGeneration

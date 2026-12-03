@@ -15,9 +15,9 @@ another app.
   `snippetsEnabled` is excluded from settings backups, and Accessibility (the only permission it needs,
   since the listen-only tap needs nothing more) may be requested **only** from that explicit Settings
   gesture, never from startup, callbacks, watchers or health checks.
-- **All of `Model/` and `Service/` compiles into `SnippetsTests`** (it globs both), so the model, Markdown
-  serializer, template engine, repository and keyword policies stay Foundation-only, and the AppKit files
-  there keep their dependencies to what the harness can stub.
+- **Snippet models stay Foundation-only.** The model, Markdown codec, template engine, repository
+  and keyword policies take their environment as input. `SnippetsTests` exercises them through the
+  hosted app module.
 - **Expansion goes where the caret is, which is not the frontmost application.** Our panels are
   non-activating, so a key window of ours receives the keystrokes while `frontmostApplication` still
   names the app behind it. `InjectionTarget.current()` resolves the destination from
@@ -42,8 +42,7 @@ points the library at another folder, absolute or under `~/`, as it is: nothing 
 a place on this Mac.
 
 Debug (`com.abueammar.tinycast.dev`), beta, and stable therefore never share snippet files. The storage
-root and bundle identifier are injectable in the standalone harness so tests cannot touch a real
-library.
+root and bundle identifier are injectable, so `SnippetsTests` uses its own temporary libraries.
 
 A stored snippet's identity is the standardized path of its Markdown file. Changing `name` or other
 frontmatter keeps the same identity. Renaming a file outside Tinycast appears as deletion of the old
@@ -117,7 +116,7 @@ The template engine is **shared with [Quicklinks](quicklinks.md#placeholders)**,
 string rather than a snippet record and asks for automatic percent-encoding. It is Foundation-only and
 receives one captured expansion context: clipboard
 history, selected text, clock, calendar, locale, time zone, and a UUID source. Everything the engine
-needs is injected, so the whole placeholder surface is covered by the standalone harness. If arguments
+needs is injected, so the whole placeholder surface is covered by `SnippetsTests`. If arguments
 require a prompt, the same context is reused afterward, so nothing can drift while the prompt is open.
 
 The token set covers what an imported snippet uses, so it keeps working.
@@ -438,19 +437,19 @@ between revalidation and mutation, so Tinycast does not claim that impossible gu
 An editor open over a file that changed underneath it does not reconcile silently: the save is
 rejected with the conflict above, and reopening the snippet shows what is now on disk.
 
-## Standalone harness
+## Tests
 
-Run the real model, codec, template engine, repository, keyword listener with a fake tap adapter, and
-main-actor watcher against temporary roots:
+The suite covers the model, codec, template engine, repository and file watcher. It drives the
+keyword listener with a fake tap adapter and the text injector with a private pasteboard.
 
 ```sh
-./Scripts/run-tests.sh SnippetsTests
+xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" \
+    -derivedDataPath build/DerivedData -quiet -only-testing:TinycastTests/SnippetsTests
 ```
 
-The delivery contract's two judgements, `keywordState` and `confirmsReplacement`, are pure, so the
-harness drives renderer lag, a genuine mismatch, an empty editor snapshot, a false-success setter and
-a write that landed elsewhere without an editor in the room. The tiers themselves are not: which rule
-a given app takes is a manual check.
+The suite exercises renderer lag, mismatches, empty editor snapshots, false-success setters and
+writes that land elsewhere through `keywordState` and `confirmsReplacement`. The manual sweep
+checks which delivery tier a given app takes.
 
 ### Manual sweep
 

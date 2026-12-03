@@ -37,10 +37,10 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) too. It covers notifications, spa
 - **A linked issue marked `approved`.** Put `Closes #<number>` in the PR description. Anyone may
   open the PR, not only the issue's author. Docs-only changes (`*.md`, `docs/`, `website/`) need no
   approved issue.
-- The whole bar in [`docs/testing.md`](docs/testing.md#definition-of-done) passes: harnesses, lint,
+- The whole bar in [`docs/testing.md`](docs/testing.md#definition-of-done) passes: tests, lint,
   purity, a clean build. Engine changes come with new cases. There is no CI, so **run
-  `./Scripts/run-tests.sh`, `./Scripts/lint.sh` and a build locally**.
-- Leak-tested and memory-measured. Numbers in the PR.
+  the tests (`xcodebuild test`), `./Scripts/lint.sh` and a build locally**.
+- Leak-tested and memory-measured when the change can hold memory. Numbers in the PR.
 - You actually used the app, on your path and the ones next to it.
 - Rebased on `main`, squashed into logical commits.
 - Anything in [`docs/`](docs/) your change makes wrong is fixed.
@@ -59,8 +59,11 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) too. It covers notifications, spa
 - **Visual change → side-by-side before/after video. Mandatory.** Same window size, same actions.
   An "after"-only clip doesn't count; stills don't substitute.
 - Non-visual → say what you tested.
-- Include the memory numbers, idle and peak.
+- Include the memory numbers, idle and peak, or say why the change does not need them.
 - Flag anything surprising, and any tradeoff you made on purpose.
+- **One change per PR.** An unrelated change goes in its own PR. The one exception: files that
+  `./Scripts/format.sh` changed with no change in behaviour. List them under "Formatting-only
+  changes".
 
 ## Code style
 

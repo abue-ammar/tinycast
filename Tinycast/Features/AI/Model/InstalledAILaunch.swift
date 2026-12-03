@@ -15,7 +15,7 @@ struct InstalledAIVariable: Equatable, Sendable {
     var value: String
 }
 
-/// Where the variables' values are kept, behind closures so a harness needs no Keychain.
+/// Where the variables' values are kept, behind closures so a test needs no Keychain.
 struct InstalledAIEnvironmentStore: Sendable {
     /// Throws when the values cannot be read, so an editor never takes that for none being set.
     var values: @Sendable (InstalledAIKind) throws -> [String: String]
@@ -36,11 +36,6 @@ struct InstalledAILaunch: Equatable, Sendable {
 
     var commandPath = ""
     var environment: [String: String] = [:]
-
-    init(commandPath: String = "", environment: [String: String] = [:]) {
-        self.commandPath = commandPath
-        self.environment = environment
-    }
 
     /// The set path wins or fails: falling back would hide the mistake the path was set to fix.
     func command(

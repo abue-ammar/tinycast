@@ -39,8 +39,8 @@ that matter.
 AI tools are welcome. Unchecked AI output is not. The problem is never the tool, it's sending work
 that a human did not understand, check or stand behind.
 
-- **Say when you used AI.** In a pull request, name the tool and how much of the work it did: wrote
-  the code, wrote the tests, helped debug, or only autocomplete. "None" is a valid answer.
+- **Say when you used AI.** In a pull request, name the tool, the model and how much of the work it
+  did: wrote the code, wrote the tests, helped debug, or only autocomplete. "None" is a valid answer.
 - **You must understand your code.** You must be able to explain every change, and how it fits the
   rest of the app, without help from AI. If you can't, don't send it.
 - **Posts are written in your own words.** Issues, discussions, reviews and comments may use AI for

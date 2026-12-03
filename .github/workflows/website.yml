@@ -11,6 +11,9 @@ on:
     paths:
       - "website/**"
       - ".github/workflows/website.yml"
+  # The star count and version are baked in at build time, so a quiet week leaves them stale.
+  schedule:
+    - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
@@ -62,7 +65,7 @@ jobs:
   # to tinycast.dev/* at its own edge — no HTML, no meta refresh. Independent of the Cloudflare
   # job on purpose: a failed deploy there must not take the forwarder down with it.
   redirect:
-    if: github.repository == 'abue-ammar/tinycast'
+    if: github.repository == 'abue-ammar/tinycast' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

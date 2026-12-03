@@ -28,7 +28,7 @@ enum QuicklinkDestination: Hashable, Sendable {
 
     private static let networkSchemes: Set<String> = ["smb", "afp", "nfs", "ftp", "sftp", "ftps"]
 
-    /// `homeDirectory` is injected rather than read, so a harness run can't depend on the machine.
+    /// `homeDirectory` is injected rather than read, so a test can't depend on the machine.
     static func detect(_ link: String, homeDirectory: String = NSHomeDirectory()) -> Self? {
         let trimmed = link.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }

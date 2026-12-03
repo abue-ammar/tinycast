@@ -186,7 +186,7 @@ struct MCPServerEditor: View {
                         .labelsHidden()
                     }
                     HStack(spacing: Theme.Spacing.lg) {
-                        Button("Test Connection", action: test)
+                        Button("Test Connection", action: checkConnection)
                             .disabled(operation != nil)
                         probeLabel
                     }
@@ -369,7 +369,7 @@ struct MCPServerEditor: View {
     }
 
     /// A real handshake, so a typo is caught here rather than in the middle of a conversation.
-    private func test() {
+    private func checkConnection() {
         guard validate() == nil else {
             error = validate()
             return

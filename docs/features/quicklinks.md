@@ -38,7 +38,7 @@ its form is open makes Save report the missing item without recreating it or dis
 ## Destinations
 
 `QuicklinkDestination.detect` decides what a link is from its shape alone (no filesystem or Launch
-Services read), which is what keeps it pure and covered by `Tests/QuicklinkTests.swift`. In order:
+Services read), which is what keeps it pure and covered by `QuicklinkTests`. In order:
 
 | Shape                                                  | Result                                                            |
 | ------------------------------------------------------ | ----------------------------------------------------------------- |
@@ -252,7 +252,7 @@ prepared statements, an `isolated deinit`):
 - **A database that won't open is never deleted.** `ClipboardStore` discards and recreates a corrupt
   file because a history is captured rather than authored; doing that here would destroy the user's
   library. The store publishes `isAvailable == false`, every mutation refuses with
-  `QuicklinkError.storageUnavailable`, and the pane says so. `Tests/QuicklinkTests.swift` asserts the
+  `QuicklinkError.storageUnavailable`, and the pane says so. `QuicklinkTests` asserts the
   file survives byte-for-byte.
 
 The table stores `is_enabled` last, after `created_at`, so the prepared statements **name their
@@ -295,8 +295,14 @@ path through `openWithPlatforms` when the field is a platform id. Invalid entrie
 entries merge into the existing library the same way **Import Quicklinks** does. Importing at least
 one turns the feature on; the switch grants no permission class.
 
-## Standalone harness
+## Tests
 
 ```sh
-./Scripts/run-tests.sh QuicklinkTests
+xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" \
+    -derivedDataPath build/DerivedData -quiet \
+    -only-testing:TinycastTests/QuicklinkTests -only-testing:TinycastTests/QuicklinkCoordinatorTests
 ```
+
+`QuicklinkCoordinatorTests` uses a scratch library and isolated preferences. It checks opening,
+selection fallback, cancellation, argument prompts, editing, the Settings deletion action, literal
+copy, and Finder requests with effects supplied by the test. Copy success is checked on a private pasteboard.

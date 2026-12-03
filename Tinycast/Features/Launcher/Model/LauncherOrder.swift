@@ -1,6 +1,6 @@
 import Foundation
 
-/// The launcher's two orderings, kept pure so a harness ranks the shipped code.
+/// The launcher's two orderings, kept pure so a suite ranks the shipped code.
 enum LauncherOrder {
     /// Folded once per pass, in both forms the fields compare against.
     struct Query: Sendable {

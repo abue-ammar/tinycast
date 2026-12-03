@@ -26,8 +26,9 @@ final class ProcessLink<Outgoing: Encodable & Sendable, Incoming: Decodable & Se
         self.reading = reading
         self.child = child
         self.maximumFrameBytes = maximumFrameBytes
-        channel = DispatchIO(type: .stream, fileDescriptor: writing.fileDescriptor, queue: writer) {
-            @Sendable _ in
+        channel = DispatchIO(
+            type: .stream, fileDescriptor: writing.fileDescriptor, queue: writer
+        ) { @Sendable _ in
             try? writing.close()
         }
     }

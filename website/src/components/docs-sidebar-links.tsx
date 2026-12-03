@@ -6,6 +6,7 @@ import { starCount } from "../lib/version";
 import { DiscordLogo, GitHubLogo, SupportIcon } from "./ui/icon";
 import { iconButtonClass } from "./ui/icon-button";
 import { Link } from "./ui/link";
+import { StarCount } from "./ui/star-count";
 import { SiteBrand } from "./ui/site-brand";
 
 const tileClass =
@@ -26,16 +27,14 @@ export async function DocsSidebarLinks() {
           href={site.repo}
           target="_blank"
           rel="noreferrer"
-          aria-label={
-            stars ? `${stars} stars on GitHub` : "View source on GitHub"
-          }
+          aria-label={stars ? undefined : "View source on GitHub"}
           className={tileClass}
         >
           <GitHubLogo size={15} />
           {stars ? (
             <span className="inline-flex items-center gap-1 font-mono text-caption">
               <Star size={12} aria-hidden="true" />
-              {stars}
+              <StarCount initial={stars} />
             </span>
           ) : (
             "GitHub"

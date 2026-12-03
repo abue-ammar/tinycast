@@ -6,15 +6,14 @@ enum QuicklinkArgumentsAccessory {
     /// Nil when the selected quicklink asks for nothing, which is every link without a placeholder.
     static func make(
         quicklink: Quicklink?,
-        core: AppCore,
         vm: PaletteState,
+        metrics: InterfaceMetrics,
         focus: FocusState<String?>.Binding,
         placement: PaletteHeaderAccessory.Placement,
         onOpenOptions: @escaping (String) -> Void,
         onSubmit: @escaping () -> Void
     ) -> PaletteHeaderAccessory? {
         guard let quicklink else { return nil }
-        let metrics = core.settings.interfaceSize.metrics
         let arguments = SnippetTemplateEngine.declaredArguments(in: quicklink.link).map {
             InlineArgument(
                 id: $0.name, title: $0.name, options: $0.options, isOptional: $0.isOptional)

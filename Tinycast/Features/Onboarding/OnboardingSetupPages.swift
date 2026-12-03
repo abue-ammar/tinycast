@@ -29,7 +29,7 @@ enum OnboardingSetupPages {
                     .background(Theme.Colors.cardFill, in: Capsule())
                     .accessibilityElement(children: .combine)
                     if !trusted {
-                        Text("Required to finish setting up Tinycast.")
+                        Text("Optional — you can grant access later in Settings › Permissions.")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                 }
