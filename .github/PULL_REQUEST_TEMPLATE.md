@@ -44,15 +44,28 @@ Closes #
 
 ## Drawbacks
 
-<!-- What gets worse. Write each drawback in this format:
-     - What: <what gets worse, in one sentence>.
-     - Code: `<File.swift>`, `<function>()`. Before: <how it worked>. Now: <how it works>.
-     - Why: <why you chose this anyway, and what the other way would cost>.
-     - Users: Before: <what users saw>. Now: <what users see>. <Any regression they will feel>.
-       Write "No change" if users notice nothing.
+<!-- Only real problems this PR adds that someone should fix or accept before merging.
 
-     If the layout or the steps a user takes change, draw a small before/after sketch in a code block.
-     Skip it when words explain the change more clearly. Format:
+     List a drawback only when all three are true:
+     - It happens in normal use, not in a rare setup or an unlikely chain of steps.
+     - It costs someone something: a user loses something, waits longer or gets a wrong result,
+       or the code becomes harder to maintain.
+     - You confirmed it by running it or reading the code. Anything unchecked goes under "Not tested".
+
+     If a small change fixes it, fix it in this PR instead of listing it.
+     Leave out rare cases, old bugs this PR does not make worse, and choices that cost nobody anything.
+     A changed behaviour counts when people rely on the old one.
+
+     Write each drawback as one numbered item. Use full sentences a user would understand.
+     No "What / Code / Why / Users" labels and no list of file names. Name code only when the
+     problem is in the code itself. Write "None" when nothing meets these rules. Format:
+
+     1. **<What gets worse, in one sentence.>**
+        <When it happens, what the user sees now, and what they saw before.>
+        <Why this PR does not fix it.>
+        **To fix it:** <the change it needs, and whether that is a follow-up PR, or why to accept it>.
+
+     When a changed screen is hard to explain in words, add a small sketch in a code block. Format:
 
      Before                           After
      +-----------------------------+  +-----------------------------+
@@ -62,12 +75,7 @@ Closes #
      |   <Row>                     |  |   <New row>                 |
      +-----------------------------+  +-----------------------------+
      | <Footer action>             |  | <Footer action>  <New one>  |
-     +-----------------------------+  +-----------------------------+
-
-     A behaviour change users may not expect is a drawback, even when it is better.
-     Someone may rely on the old way.
-     "None" is valid when no drawbacks are known. Write "Unknown: <what you did not check>" when you
-     did not verify the impact. An untested guess is not proof of no regression. -->
+     +-----------------------------+  +-----------------------------+ -->
 
 ## Demo
 
