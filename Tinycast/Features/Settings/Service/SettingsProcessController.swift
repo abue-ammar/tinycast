@@ -281,7 +281,7 @@ final class SettingsProcessController {
     private func performExtensions(_ call: ExtensionCall) throws -> SettingsWire.Reply {
         switch call {
         case .save(let id, let record, let secrets):
-            try core.installedExtensions.save(record, secrets: secrets, for: id)
+            try core.extensionCoordinator.saveSettings(record, secrets: secrets, for: id)
         case .uninstall(let id):
             try core.extensionCoordinator.uninstall(id)
         }

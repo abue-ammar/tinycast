@@ -77,11 +77,16 @@ for (let message = receive(); message; message = receive()) {
         break;
     case "stop":
         if (mode === "farewell") render(2, "after stop");
+        if (mode === "invalidated") {
+            render(2, "late private title");
+            request(7, { type: "invalidate-menu-bar", command: "meetings" });
+            break;
+        }
         if (mode === "late") request(7, { type: "copy", text: message.reason });
         else if (mode !== "stubborn") process.exit(0);
         break;
     case "reply":
-        if (mode === "late" && message.id === 7) process.exit(0);
+        if ((mode === "late" || mode === "invalidated") && message.id === 7) process.exit(0);
         break;
     }
 }

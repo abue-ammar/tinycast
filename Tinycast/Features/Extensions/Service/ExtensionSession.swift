@@ -47,6 +47,7 @@ final class ExtensionSession {
     @ObservationIgnored private var idleTimer: Task<Void, Never>?
     @ObservationIgnored private var limitTimer: Task<Void, Never>?
     @ObservationIgnored private var killTimer: Task<Void, Never>?
+    @ObservationIgnored private var isInvalidated = false
 
     private nonisolated static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
@@ -125,13 +126,18 @@ final class ExtensionSession {
         }
     }
 
+    func invalidate() {
+        isInvalidated = true
+        stop(.anotherCommand)
+    }
+
     private func receive(_ message: ExtensionWire.ToMainApp) {
         lastActivity = .now
         switch message {
         case .request(let request):
             reply(to: request)
         case .render(let render):
-            guard state != .gone, render.revision > revision else { return }
+            guard !isInvalidated, state != .gone, render.revision > revision else { return }
             let previous = ui
             revision = render.revision
             ui = render.ui
@@ -145,7 +151,8 @@ final class ExtensionSession {
 
     /// A text reply can pass the frame limit, and sent as is it would close the link instead.
     private func reply(to request: ExtensionWire.Request) {
-        var result = perform(request.call)
+        var result =
+            isInvalidated ? .failure(.failure(message: "This run was invalidated.")) : perform(request.call)
         if case .success(let text?) = result,
             (try? PipeFraming.encode(text, maximum: ExtensionWire.maximumFrameBytes - 1024)) == nil
         {

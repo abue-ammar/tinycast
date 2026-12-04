@@ -5,7 +5,7 @@ import os
 @MainActor
 final class ExtensionSnapshotStore {
     /// Keyed by `ExtensionCommandID.path`, so the file reads as plain JSON objects.
-    private struct Snapshots: Codable {
+    private nonisolated struct Snapshots: Codable, Sendable {
         var menuBars: [String: ExtensionUI.MenuBar] = [:]
         var subtitles: [String: String] = [:]
         var refreshes: [String: Date] = [:]
@@ -15,21 +15,30 @@ final class ExtensionSnapshotStore {
         subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
 
     private var snapshots: Snapshots
+    private var memoryMenuBars: [String: ExtensionUI.MenuBar] = [:]
     private let fileURL: URL
+    private let readOnly: Bool
     private let writer = DispatchQueue(label: "com.abueammar.tinycast.extension-snapshots")
 
     init(
         fileURL: URL = AppPaths.caches()
-            .appending(path: "extension-snapshots.json", directoryHint: .notDirectory)
+            .appending(path: "extension-snapshots.json", directoryHint: .notDirectory),
+        readOnly: Bool = false
     ) {
         self.fileURL = fileURL
+        self.readOnly = readOnly
         snapshots =
             (try? Data(contentsOf: fileURL))
             .flatMap { try? JSONDecoder().decode(Snapshots.self, from: $0) } ?? Snapshots()
+        let count = snapshots.menuBars.count
+        snapshots.menuBars = snapshots.menuBars.filter {
+            $0.value.persistence == .disk && !$0.value.isLoading
+        }
+        if snapshots.menuBars.count != count { save() }
     }
 
     func menuBar(for id: ExtensionCommandID) -> ExtensionUI.MenuBar? {
-        snapshots.menuBars[id.path]
+        memoryMenuBars[id.path] ?? snapshots.menuBars[id.path]
     }
 
     func subtitle(for id: ExtensionCommandID) -> String? {
@@ -40,9 +49,35 @@ final class ExtensionSnapshotStore {
         snapshots.refreshes[id.path]
     }
 
-    func setMenuBar(_ menuBar: ExtensionUI.MenuBar, for id: ExtensionCommandID) {
-        guard snapshots.menuBars[id.path] != menuBar else { return }
-        snapshots.menuBars[id.path] = menuBar
+    @discardableResult
+    func setMenuBar(_ menuBar: ExtensionUI.MenuBar, for id: ExtensionCommandID) -> ExtensionUI.MenuBar {
+        let persists = menuBar.persistence == .disk
+        if menuBar.isLoading, !menuBar.isHidden, let previous = self.menuBar(for: id),
+            (previous.persistence == .disk) == persists
+        {
+            return previous
+        }
+        memoryMenuBars[id.path] = !menuBar.isLoading && !persists ? menuBar : nil
+        setDiskMenuBar(!menuBar.isLoading && persists ? menuBar : nil, for: id.path)
+        return menuBar
+    }
+
+    func discardMemoryMenuBar(for id: ExtensionCommandID) {
+        memoryMenuBars[id.path] = nil
+    }
+
+    func invalidateMenuBar(for id: ExtensionCommandID) {
+        discardMemoryMenuBar(for: id)
+        setDiskMenuBar(nil, for: id.path)
+    }
+
+    func invalidateMenuBars(for extensionID: String) {
+        if removeMenuBars(withPrefix: extensionID + "/") { save() }
+    }
+
+    private func setDiskMenuBar(_ menuBar: ExtensionUI.MenuBar?, for path: String) {
+        guard snapshots.menuBars[path] != menuBar else { return }
+        snapshots.menuBars[path] = menuBar
         save()
     }
 
@@ -59,23 +94,24 @@ final class ExtensionSnapshotStore {
 
     func remove(extensionID: String) {
         let prefix = extensionID + "/"
-        snapshots.menuBars = snapshots.menuBars.filter { !$0.key.hasPrefix(prefix) }
+        _ = removeMenuBars(withPrefix: prefix)
         snapshots.subtitles = snapshots.subtitles.filter { !$0.key.hasPrefix(prefix) }
         snapshots.refreshes = snapshots.refreshes.filter { !$0.key.hasPrefix(prefix) }
         save()
     }
 
-    /// Written in order off the main actor; a lost write only costs a redraw at the next launch.
+    private func removeMenuBars(withPrefix prefix: String) -> Bool {
+        let count = snapshots.menuBars.count
+        snapshots.menuBars = snapshots.menuBars.filter { !$0.key.hasPrefix(prefix) }
+        memoryMenuBars = memoryMenuBars.filter { !$0.key.hasPrefix(prefix) }
+        return snapshots.menuBars.count != count
+    }
+
     private func save() {
-        let data: Data
-        do {
-            data = try JSONEncoder().encode(snapshots)
-        } catch {
-            return Self.logger.error("Extension snapshots didn't encode: \(error, privacy: .public)")
-        }
-        writer.async { [fileURL] in
+        guard !readOnly else { return }
+        writer.async { [fileURL, snapshots] in
             do {
-                try data.write(to: fileURL, options: .atomic)
+                try JSONEncoder().encode(snapshots).write(to: fileURL, options: .atomic)
             } catch {
                 Self.logger.error("Extension snapshots weren't saved: \(error, privacy: .public)")
             }

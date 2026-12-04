@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 
 @testable import Tinycast
@@ -71,6 +71,17 @@ struct ExtensionSessionTests {
         await renders(2, in: session)
         #expect(session.ui == .detail(ExtensionUI.Detail(markdown: "after stop")))
         await ends(session)
+    }
+
+    @Test func invalidationRejectsLateRendersAndHostCalls() async throws {
+        var calls: [ExtensionWire.HostCall] = []
+        let session = try await stub("invalidated", stopTimeout: .seconds(600)) { calls.append($0) }
+        try session.launch()
+        await renders(1, in: session)
+        session.invalidate()
+        await ends(session)
+        #expect(session.revision == 1)
+        #expect(calls.isEmpty)
     }
 
     @Test func aShownRunHasNoTimeLimit() async throws {
@@ -252,6 +263,48 @@ struct ExtensionSessionTests {
         #expect(actions == ["copy"])
         #expect(items.contains { if case .submenu = $0.kind { $0.title == "Format" } else { false } })
         await ends(session)
+    }
+
+    @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
+    func choosingTheAlternateAfterCloseStartsAFreshUserRun() async throws {
+        let bundle = try ExtensionBundle.load(at: HelloBundle.url(), origin: .store)
+        let id = ExtensionCommandID(extensionID: bundle.id, command: "clock")
+        let snapshots = ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json"))
+        let status = NSStatusItem()
+        var runs: [ExtensionSession] = []
+        var calls: [ExtensionWire.HostCall] = []
+        let item = ExtensionStatusItemController(
+            id: id, title: "Clock", bundle: bundle, snapshots: snapshots, status: status
+        ) { reason, _, _ in
+            let run = session(running: bundle.executableURL, command: id.command, reason: reason) {
+                calls.append($0)
+            }
+            do {
+                try run.launch()
+            } catch {
+                Issue.record("The packed clock failed to launch: \(error)")
+                return nil
+            }
+            runs.append(run)
+            return run
+        }
+        defer { item.remove() }
+        let menu = try #require(status.menu)
+        item.menuWillOpen(menu)
+        let initial = try #require(runs.last)
+        await renders(1, in: initial)
+        item.menuDidClose(menu)
+        await ends(initial)
+        item.menuNeedsUpdate(menu)
+        let alternateIndex = menu.items.firstIndex(where: \.isAlternate)
+        let alternate = try #require(alternateIndex)
+        #expect(menu.items[alternate].keyEquivalentModifierMask == [.command, .option])
+        menu.performActionForItem(at: alternate)
+        let fresh = try #require(runs.last)
+        #expect(fresh !== initial)
+        #expect(fresh.start.reason == .user)
+        await ends(fresh)
+        #expect(calls == [.copy(text: Date.now.formatted(date: .long, time: .omitted))])
     }
 
     // MARK: Helpers

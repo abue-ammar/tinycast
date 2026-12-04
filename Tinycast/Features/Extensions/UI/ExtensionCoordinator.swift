@@ -281,6 +281,38 @@ final class ExtensionCoordinator {
 
     // MARK: - Menu bar and background
 
+    func saveSettings(_ record: ExtensionRecord, secrets: [String: String], for id: String) throws {
+        let installed = core.installedExtensions
+        let changed =
+            if let bundle = bundles[id], installed.record(for: id).preferences == record.preferences {
+                try installed.secrets(for: bundle.manifest) != secrets.filter { !$0.value.isEmpty }
+            } else {
+                true
+            }
+        if changed {
+            core.extensions.invalidate(id)
+            core.extensionSnapshots.invalidateMenuBars(for: id)
+            for (command, item) in statusItems where command.extensionID == id {
+                item.clearSnapshot()
+            }
+        }
+        try installed.save(record, secrets: secrets, for: id)
+        if changed {
+            applyBackground()
+            for (command, item) in statusItems where command.extensionID == id {
+                item.refresh(.launch)
+            }
+        }
+    }
+
+    func invalidateMenuBarSnapshot(_ id: ExtensionCommandID) -> Bool {
+        guard command(for: id)?.mode == .menuBar else { return false }
+        core.extensions.invalidate(id.extensionID, command: id.command)
+        core.extensionSnapshots.invalidateMenuBar(for: id)
+        statusItems[id]?.clearSnapshot()
+        return true
+    }
+
     /// Items and schedules follow the listed bundles and their switches; off leaves none.
     func applyBackground(skippingInitialRunOf userCommand: ExtensionCommandID? = nil) {
         var shown: [ExtensionCommandID: (bundle: ExtensionBundle, title: String)] = [:]
@@ -300,6 +332,7 @@ final class ExtensionCoordinator {
         for (id, item) in statusItems where shown[id]?.bundle != item.bundle {
             item.remove()
             statusItems[id] = nil
+            core.extensions.invalidate(id.extensionID, command: id.command)
         }
         for (id, found) in shown where statusItems[id] == nil {
             let item = ExtensionStatusItemController(

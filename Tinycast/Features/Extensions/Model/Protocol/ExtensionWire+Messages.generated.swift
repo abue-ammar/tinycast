@@ -27,6 +27,7 @@ nonisolated extension ExtensionWire {
         public let arguments: [String: String]?
         /// JSON the command that launched this one passed along.
         public let launchContext: String?
+        public let menuBarLastSuccess: Date?
 
         public init(
             api: ExtensionAPIVersion,
@@ -37,7 +38,8 @@ nonisolated extension ExtensionWire {
             locale: String,
             appearance: Appearance,
             arguments: [String: String]? = nil,
-            launchContext: String? = nil
+            launchContext: String? = nil,
+            menuBarLastSuccess: Date? = nil
         ) {
             self.api = api
             self.command = command
@@ -48,6 +50,7 @@ nonisolated extension ExtensionWire {
             self.appearance = appearance
             self.arguments = arguments
             self.launchContext = launchContext
+            self.menuBarLastSuccess = menuBarLastSuccess
         }
     }
 

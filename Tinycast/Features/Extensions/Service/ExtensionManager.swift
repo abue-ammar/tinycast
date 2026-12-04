@@ -23,17 +23,20 @@ final class ExtensionManager {
     private var waiting: [String: [Run]] = [:]
     private let signatures: ExtensionSignatureService
     private let installed: InstalledExtensionStore
+    private let snapshots: ExtensionSnapshotStore
     private let hostCalls: ExtensionHostCallRunner
     private let openSettings: (_ extensionID: String) -> Void
     private let showMessage: (String, DialogTone) -> Void
 
     init(
-        installed: InstalledExtensionStore, hostCalls: ExtensionHostCallRunner,
+        installed: InstalledExtensionStore, snapshots: ExtensionSnapshotStore,
+        hostCalls: ExtensionHostCallRunner,
         openSettings: @escaping (_ extensionID: String) -> Void,
         showMessage: @escaping (String, DialogTone) -> Void,
         signatures: ExtensionSignatureService = ExtensionSignatureService()
     ) {
         self.installed = installed
+        self.snapshots = snapshots
         self.hostCalls = hostCalls
         self.openSettings = openSettings
         self.showMessage = showMessage
@@ -44,14 +47,14 @@ final class ExtensionManager {
     func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
         isEnabled = enabled
-        if !enabled { stopRuns(.extensionsOff) { _ in true } }
+        if !enabled { stopRuns(where: { _ in true }) { $0.stop(.extensionsOff) } }
     }
 
     #if DEBUG
         func setDeveloperMode(_ on: Bool) {
             guard on != isDeveloperModeOn else { return }
             isDeveloperModeOn = on
-            if !on { stopRuns(.closed) { $0.bundle.origin == .developer } }
+            if !on { stopRuns(where: { $0.bundle.origin == .developer }) { $0.stop(.closed) } }
         }
     #endif
 
@@ -72,7 +75,7 @@ final class ExtensionManager {
             let preferences = preferences(for: bundle, isUserRun: reason == .user)
         else { return nil }
         let session = makeSession(
-            bundle, command: command, reason: reason, preferences: preferences,
+            bundle, command: declaration, reason: reason, preferences: preferences,
             arguments: declaration.suppliedArguments(in: arguments), launchContext: launchContext)
         let run = Run(bundle: bundle, session: session)
         guard let current = running[bundle.id] else {
@@ -91,12 +94,24 @@ final class ExtensionManager {
     }
 
     private func isPending(_ command: String, of extensionID: String) -> Bool {
-        if running[extensionID]?.session.start.command == command { return true }
+        if let current = running[extensionID]?.session, current.start.command == command,
+            current.state != .stopping
+        {
+            return true
+        }
         return waiting[extensionID]?.contains { $0.session.start.command == command } ?? false
     }
 
     func stop(_ extensionID: String) {
-        stopRuns(.closed) { $0.bundle.id == extensionID }
+        stopRuns(where: { $0.bundle.id == extensionID }) { $0.stop(.closed) }
+    }
+
+    func invalidate(_ extensionID: String, command: String? = nil) {
+        stopRuns(where: {
+            $0.bundle.id == extensionID && (command == nil || $0.session.start.command == command)
+        }) {
+            $0.invalidate()
+        }
     }
 
     /// Nil while a required one is unset, which the user's own run answers with its settings.
@@ -119,16 +134,20 @@ final class ExtensionManager {
     }
 
     private func makeSession(
-        _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason,
+        _ bundle: ExtensionBundle, command: ExtensionManifest.Command, reason: ExtensionWire.Start.Reason,
         preferences: [String: ExtensionWire.Value], arguments: [String: String], launchContext: String?
     ) -> ExtensionSession {
+        let id = ExtensionCommandID(extensionID: bundle.id, command: command.name)
+        let lastSuccess =
+            command.mode == .menuBar && arguments.isEmpty && launchContext == nil
+            ? snapshots.menuBar(for: id)?.lastSuccess : nil
         let start = ExtensionWire.Start(
-            api: .current, command: command, reason: reason, preferences: preferences,
+            api: .current, command: command.name, reason: reason, preferences: preferences,
             dataFolder: bundle.dataFolder,
             locale: Locale.current.identifier(.bcp47),
             appearance: NSApp.effectiveAppearance.isDark ? .dark : .light,
-            arguments: arguments.isEmpty ? nil : arguments, launchContext: launchContext)
-        let id = ExtensionCommandID(extensionID: bundle.id, command: command)
+            arguments: arguments.isEmpty ? nil : arguments, launchContext: launchContext,
+            menuBarLastSuccess: lastSuccess)
         let showsUI = !Self.isBackground(reason)
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
@@ -194,15 +213,15 @@ final class ExtensionManager {
         launch(next)
     }
 
-    private func stopRuns(_ reason: ExtensionWire.Stop.Reason, where matches: (Run) -> Bool) {
+    private func stopRuns(where matches: (Run) -> Bool, stop: (ExtensionSession) -> Void) {
         var dropped: [Run] = []
         for (id, queue) in waiting {
             dropped += queue.filter(matches)
             let kept = queue.filter { !matches($0) }
             waiting[id] = kept.isEmpty ? nil : kept
         }
-        for run in dropped { run.session.stop(reason) }
-        for run in running.values where matches(run) { run.session.stop(reason) }
+        for run in dropped { stop(run.session) }
+        for run in running.values where matches(run) { stop(run.session) }
     }
 
     private func report(_ error: Error, for bundle: ExtensionBundle) {

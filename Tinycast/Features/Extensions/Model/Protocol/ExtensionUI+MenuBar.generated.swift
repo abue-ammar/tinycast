@@ -4,6 +4,11 @@ import Foundation
 nonisolated extension ExtensionUI {
     /// The item's snapshot; a run stops once its menu is closed and it isn't loading.
     public struct MenuBar: Codable, Sendable, Equatable {
+        public enum Persistence: String, Codable, Sendable, Equatable {
+            case memoryOnly = "memory-only"
+            case disk
+        }
+
         public static let hidden = MenuBar(isHidden: true, sections: [])
 
         public let title: String?
@@ -12,6 +17,8 @@ nonisolated extension ExtensionUI {
         public let isLoading: Bool
         /// Takes the item out of the menu bar until a render shows it again.
         public let isHidden: Bool
+        public let persistence: Persistence?
+        public let lastSuccess: Date?
         public let sections: [Section]
 
         public init(
@@ -20,6 +27,8 @@ nonisolated extension ExtensionUI {
             tooltip: String? = nil,
             isLoading: Bool = false,
             isHidden: Bool = false,
+            persistence: Persistence? = nil,
+            lastSuccess: Date? = nil,
             sections: [Section]
         ) {
             self.title = title
@@ -27,6 +36,8 @@ nonisolated extension ExtensionUI {
             self.tooltip = tooltip
             self.isLoading = isLoading
             self.isHidden = isHidden
+            self.persistence = persistence
+            self.lastSuccess = lastSuccess
             self.sections = sections
         }
     }
