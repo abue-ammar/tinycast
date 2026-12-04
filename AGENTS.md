@@ -103,7 +103,7 @@ feature's doc, under its own `## Invariants`.
   `Resources/EmojiKeywords/` come from `node Scripts/gen-emoji.js`, `CurrencyData.generated.swift` from `node Scripts/gen-currencies.js`,
   `CountryZoneData.generated.swift` from `node Scripts/gen-countries.js`, and
   `Features/Extensions/Model/Protocol/*.generated.swift` from
-  `./Scripts/sync-extension-protocol.sh <tag or commit>`, which vendors `TinycastProtocol` from it.
+  `./Scripts/sync-extension-protocol.sh <tag>`, which vendors `TinycastProtocol` at that tag.
 - **`DesignSystem/Scrolling/EdgeDissolve.swift` and `ThinScrollbar.swift` are off-limits.** Both are
   tuned by eye against the palette's floating bars, so any edit is a visual regression. Needing to touch
   one to fix a scroll bug means the real fix belongs elsewhere.

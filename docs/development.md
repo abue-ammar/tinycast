@@ -218,10 +218,8 @@ node Scripts/gen-countries.js        # -> Tinycast/Features/Calculator/Model/Cou
 ```
 
 `sync-extension-protocol.sh` copies `Sources/TinycastProtocol/` from `tinycast-extensions` at the tag
-or commit it is given, one `.generated.swift` per file with a header naming it. Until Tinycast's first
-public release the 1.0 contract changes in place, so a commit on `main` is the usual choice. That repo
-is private, so the script clones it over SSH. Run `xcodegen generate` after it when the set of files
-changed.
+it is given, one `.generated.swift` per file with a header naming the tag. That repo is private, so
+the script clones it over SSH. Run `xcodegen generate` after it when the set of files changed.
 
 `gen-emoji.js` also writes one CLDR keyword pack per language in its `KEYWORD_LOCALES`; adding a
 language is one line there. Pass a directory to keep the downloads between runs:

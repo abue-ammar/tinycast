@@ -27,8 +27,7 @@ to its own `main`.
 
 A menu bar command can now do what a status menu does, and refreshes as often as every 10 seconds
 without holding a process. The full suite passes with the `hello` cases on, the Debug build adds no
-warnings, and `./Scripts/lint.sh` is clean. The app vendors the contract at `tinycast-extensions`
-`eac1316`.
+warnings, and `./Scripts/lint.sh` is clean. The app vendors the contract at `v1.0.0`, moved to it.
 
 **Built**
 
@@ -46,7 +45,6 @@ warnings, and `./Scripts/lint.sh` is clean. The app vendors the contract at `tin
 - `ExtensionSnapshotStore` keeps each item's last snapshot and each command's subtitle in Caches, so
   an item draws at once after a relaunch.
 - `ExtensionHostCallRunner` knows which command calls; a background launch is a `command` run.
-- `sync-extension-protocol.sh` takes a commit as well as a tag.
 - `hello` 1.4.0: Clock refreshes every minute and has a Format submenu with checkmarks and a ⌥
   alternate; Log Run sets its subtitle and refreshes Clock in the background.
 
@@ -61,14 +59,14 @@ warnings, and `./Scripts/lint.sh` is clean. The app vendors the contract at `tin
 
 **Decided**
 
-- Nothing has shipped, so the 1.0 contract changes in place until Tinycast's first public release;
-  the extensions repo's rule says so now.
+- Nothing has shipped, so the 1.0 contract changes in place until Tinycast's first public release, and
+  the private `v1.0.0` tag moves with it; the extensions repo's rule says so now.
 - An extension's menu image is content, so it uses `preferredImageVisibility = .visible` on macOS 27,
   which otherwise hides menu images.
 - A run stops once its menu is closed and its last render isn't loading, rather than on the idle delay.
 
-**Next:** push `tinycast-extensions`, so `./Scripts/sync-extension-protocol.sh eac1316` reproduces the
-vendored files; then Phase 7 or Phase 8.
+**Next:** push `tinycast-extensions` with the moved `v1.0.0` tag, so
+`./Scripts/sync-extension-protocol.sh v1.0.0` reproduces the vendored files; then Phase 7 or Phase 8.
 
 ### 2026-12-04 · Phase 6, part 1: menu bar and background refresh
 
