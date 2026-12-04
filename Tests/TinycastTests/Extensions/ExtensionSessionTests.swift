@@ -27,7 +27,7 @@ struct ExtensionSessionTests {
         let (calls, call) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let session = try await stub("stale") { call.yield($0) }
         var shown: [Int] = []
-        session.onUIChange = { [unowned session] in shown.append(session.revision) }
+        session.onUIChange = { [unowned session] _ in shown.append(session.revision) }
         try session.launch()
         var iterator = calls.makeAsyncIterator()
         let request = await iterator.next()
@@ -72,7 +72,7 @@ struct ExtensionSessionTests {
     @Test func aSessionsEndIsItsLastUIChange() async throws {
         let session = try await stub("idle")
         var states: [ExtensionSession.State] = []
-        session.onUIChange = { [unowned session] in states.append(session.state) }
+        session.onUIChange = { [unowned session] _ in states.append(session.state) }
         try session.launch()
         await renders(1, in: session)
         session.stop(.closed)

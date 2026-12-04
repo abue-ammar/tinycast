@@ -37,7 +37,10 @@ unchanged at `v1.0.0`.
   `ExtensionImageView`. `ExtensionScreenView` picks one for the tree. `PopoverMenuIcon.image` draws an
   action's own picture.
 - `ExtensionFormSession`: what the user entered. A render keeps it unless the extension changed that
-  field's value. Any action in a Form sends `submit` with every value.
+  field's value; the first render after an action starts the Form over. Any action in a Form sends
+  `submit` with every value.
+- TinycastKit answers every submit that doesn't throw with a render, even an unchanged one. It skipped a
+  tree equal to the last one, so a Form shown again could not tell the main app to start over.
 - `PaletteState.showsForm`: a native editor or an extension's Form. The palette used the mode alone
   before, and an extension switches between List and Form inside one mode.
 - The Markdown view is the AI feature's old `MarkdownView` and its three helpers, which nothing there
@@ -52,14 +55,22 @@ unchanged at `v1.0.0`.
 - The highlight stayed on its row when a render reversed the list, and when one added a row above it.
 - Form: Tab, Space on the dropdown and the checkbox, ⌘K from a text field, ⌘↵, Backspace, Escape.
 - A killed process showed "This command stopped." on a List and on a Form.
+- A grid with an empty section, a Form shown again after a submit, ⌘↵ with a menu open, actions that
+  change under an open ⌘K menu, a list that replaces a filtered one, a search cleared behind a Form, a
+  list that renders 25 times a second, and Escape in a Form under both Escape settings.
 - Filtering 1,000 rows takes about 3 ms in Debug, and the palette reads its rows many times per key
   press, so `ExtensionCoordinator.ui(matching:)` keeps the last result.
 
 **Decided**
 
 - A process that ends under its screen shows a Detail the main app draws, with no action.
-- While an extension handles search, the highlight doesn't follow a moved row, so new results start at
-  the top.
+- The highlight moves in `ExtensionCoordinator` as the render arrives, so a key press in the same update
+  is never undone. While an extension handles search, a highlight on the first row stays there.
+- A tree that shares no row with the last one opens at the top, and a search is cleared if an action led
+  there. The protocol has no navigation yet, so this is how a list that replaces another is told apart.
+- An extension that shows a Form again with an error must send the values it wants kept.
+- A picture that changes at the same path can show its old bitmap until Tinycast restarts. Only a
+  developer can meet it until Phase 8 updates extensions in place, so Phase 8 fixes it.
 - A Detail isn't searched, so its search field shows the command's title as its placeholder.
 - A Grid draws one to eight columns, whatever the tree asks for.
 - A MenuBar tree from a view command draws nothing.

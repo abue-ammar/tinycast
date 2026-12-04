@@ -43,6 +43,15 @@ struct ExtensionFormSessionTests {
         #expect(session.text(of: "name") == "Alan")
     }
 
+    @Test func aResetDropsWhatTheUserEntered() {
+        let session = ExtensionFormSession(Self.form(Self.name, Self.isPublic))
+        session.set(.text("Grace"), for: "name")
+        session.advanceFocus(backwards: false)
+        session.reset(to: Self.form(Self.name, Self.isPublic))
+        #expect(session.values == ["name": .text("Ada"), "public": .bool(true)])
+        #expect(session.focusedField == "name")
+    }
+
     @Test func aRenderAddsAndDropsFields() {
         let session = ExtensionFormSession(Self.form(Self.name, Self.isPublic))
         session.update(to: Self.form(Self.name, Self.tone))

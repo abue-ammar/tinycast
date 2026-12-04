@@ -130,6 +130,7 @@ struct RootPaletteView: View {
             return ExtensionScreen(
                 coordinator: core.extensionCoordinator, vm: vm, openMenuCorner: menuCorner,
                 openInputMenu: openInputOptions, openActions: openActions,
+                refreshActions: { refreshMenu(.actions) },
                 scrollToFollow: { scroll = ScrollIntent(kind: .follow) })
         case .calculatorHistory:
             return CalculatorHistoryScreen(
@@ -388,7 +389,7 @@ struct RootPaletteView: View {
     private func emojiGridChanged() {
         guard vm.mode == .emoji else { return }
         scroll = ScrollIntent(kind: .follow)
-        refreshActionsMenu()
+        refreshMenu(.actions)
     }
 
     /// Split from `body` for the same reason `keyHandlers` is: one chain cannot carry them all.
@@ -697,7 +698,7 @@ struct RootPaletteView: View {
                 Task { @MainActor in focusPendingArgument() }
             }
             .onChange(of: argumentFocused) { _, field in vm.noteEditingField(field != nil) }
-            .onChange(of: quickAI.pendingAttachments.map(\.id)) { refreshAttachmentsMenu() }
+            .onChange(of: quickAI.pendingAttachments.map(\.id)) { refreshMenu(.aiAttachments) }
     }
 
     private var compactCommands: [CommandID] {
@@ -1197,6 +1198,7 @@ struct RootPaletteView: View {
         if vm.showsForm,
             (hostWindow as? PalettePanel)?.onCommandShortcut?(event) == true
         {
+            closeMenus()
             return true
         }
         switch event.specialKey {
@@ -1272,19 +1274,9 @@ struct RootPaletteView: View {
         }
     }
 
-    /// An action can remove the last visible pin; never leave an invisible menu owning input.
-    private func refreshActionsMenu() {
-        guard openMenu == .actions else { return }
-        guard menuContent != nil else {
-            closeMenus()
-            return
-        }
-        syncMenuPanel(presenting: false)
-    }
-
-    /// A row is addressed by index, so a file staged or dropped under the open menu re-lays it.
-    private func refreshAttachmentsMenu() {
-        guard openMenu == .aiAttachments else { return }
+    /// Rows are addressed by index, so a menu whose rows change under it is laid again or closed.
+    private func refreshMenu(_ menu: OpenMenu) {
+        guard openMenu == menu else { return }
         guard let content = menuContent else {
             closeMenus()
             return

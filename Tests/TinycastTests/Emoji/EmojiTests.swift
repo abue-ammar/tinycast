@@ -150,6 +150,16 @@ struct EmojiTests {
         #expect(grid.down(from: 2) == 2)
     }
 
+    @Test(arguments: [([3, 0, 2], 0, 3), ([3, 0, 2], 2, 4), ([0, 3], 1, 1)])
+    func downStepsOverAnEmptySection(_ counts: [Int], _ index: Int, _ expected: Int) {
+        #expect(PaletteGridGeometry(counts: counts, columns: 3).down(from: index) == expected)
+    }
+
+    @Test(arguments: [([3, 0, 2], 3, 0), ([3, 0, 2], 4, 1), ([0, 3], 2, 2)])
+    func upStepsOverAnEmptySection(_ counts: [Int], _ index: Int, _ expected: Int) {
+        #expect(PaletteGridGeometry(counts: counts, columns: 3).up(from: index) == expected)
+    }
+
     @Test func anEmptyGridKeepsTheSelectionSafe() {
         #expect(PaletteGridGeometry(counts: [], columns: 8).down(from: 0) == 0)
     }

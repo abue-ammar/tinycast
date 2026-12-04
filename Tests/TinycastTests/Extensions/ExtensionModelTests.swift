@@ -191,6 +191,53 @@ struct ExtensionModelTests {
         #expect(ExtensionUI.Grid(sections: [], columns: columns).columnCount == drawn)
     }
 
+    // MARK: A render after another
+
+    private static func list(_ ids: String...) -> ExtensionUI {
+        .list(
+            ExtensionUI.List(sections: [
+                ExtensionUI.List.Section(items: ids.map { ExtensionUI.List.Item(id: $0, title: $0) })
+            ]))
+    }
+
+    private static func grid(_ ids: String...) -> ExtensionUI {
+        .grid(
+            ExtensionUI.Grid(
+                sections: [
+                    ExtensionUI.Grid.Section(
+                        items: ids.map { ExtensionUI.Grid.Item(id: $0, image: .symbol("star")) })
+                ], columns: 3))
+    }
+
+    private static let detail = ExtensionUI.detail(ExtensionUI.Detail(markdown: "# Hi"))
+    private static let emptyForm = ExtensionUI.form(ExtensionUI.Form(fields: [], actions: []))
+
+    @Test(arguments: [
+        (list("a", "b"), list("c", "d")), (list("a"), grid("b")), (list("a"), detail),
+        (list("a"), emptyForm), (emptyForm, list("a")), (detail, list("a"))
+    ])
+    func aTreeThatSharesNothingIsAnotherScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {
+        #expect(next.isAnotherScreen(than: previous))
+    }
+
+    @Test(arguments: [
+        (list("a", "b"), list("b", "c")), (list("a"), grid("a")), (list(), list("a")),
+        (list("a"), list()), (detail, detail), (emptyForm, emptyForm)
+    ])
+    func aTreeThatCarriesOnIsTheSameScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {
+        #expect(!next.isAnotherScreen(than: previous))
+    }
+
+    @Test(arguments: [
+        (1, list("a", "b"), list("new", "a", "b"), 2), (2, list("a", "b", "c"), list("c", "b", "a"), 0),
+        (1, list("a", "b", "c"), list("a", "c"), 1), (0, list(), list("a", "b"), 0)
+    ])
+    func theHighlightStaysOnItsRowOrItsPlace(
+        _ index: Int, _ previous: ExtensionUI, _ next: ExtensionUI, _ expected: Int
+    ) {
+        #expect(ExtensionUI.highlight(index, from: previous.rows, to: next.rows) == expected)
+    }
+
     // MARK: Search
 
     private static let cities = ExtensionUI.List(sections: [

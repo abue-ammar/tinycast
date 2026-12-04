@@ -2,18 +2,6 @@ import SwiftUI
 
 /// Draws the running command's tree, and tells the command what is searched and selected.
 struct ExtensionScreenView: View {
-    /// Which session answers searches; a change hands it text typed before it could.
-    private struct SearchTarget: Equatable {
-        let session: ObjectIdentifier?
-        let handlesSearch: Bool
-    }
-
-    private struct Highlight: Equatable {
-        let revision: Int
-        let query: String
-        let row: String?
-    }
-
     let coordinator: ExtensionCoordinator
     let vm: PaletteState
     /// Already narrowed by the query; nil until the first render.
@@ -24,43 +12,22 @@ struct ExtensionScreenView: View {
     let openInputMenu: (PopoverMenuContent, MenuPanelCorner, Int) -> Void
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
+    /// What ⌘K lists for the highlighted row.
+    let actions: [ExtensionUI.Action]
+    let onActionsChange: () -> Void
     let scrollToFollow: () -> Void
 
-    private var session: ExtensionSession? { coordinator.shown?.session }
-    private var handlesSearch: Bool { ui?.handlesSearch == true }
-
-    private var searchTarget: SearchTarget {
-        SearchTarget(session: session.map(ObjectIdentifier.init), handlesSearch: handlesSearch)
-    }
-
-    private var highlight: Highlight {
+    private var selectedRow: String? {
         let rows = ui?.rows ?? []
-        return Highlight(
-            revision: session?.revision ?? 0, query: vm.query,
-            row: rows.indices.contains(selection) ? rows[selection].id : nil)
+        return rows.indices.contains(selection) ? rows[selection].id : nil
     }
 
     var body: some View {
         content
-            .onChange(of: vm.query) { coordinator.search(vm.query) }
-            .onChange(of: searchTarget) { _, target in
-                guard target.handlesSearch, !vm.query.isEmpty else { return }
-                coordinator.search(vm.query)
-            }
-            .onChange(of: highlight) { old, new in highlightChanged(from: old, to: new) }
-    }
-
-    /// A render that moves the highlighted row takes the highlight along, so ↵ still means that row.
-    private func highlightChanged(from old: Highlight, to new: Highlight) {
-        guard old.row != new.row else { return }
-        if old.revision != new.revision, old.query == new.query, !handlesSearch, let row = old.row,
-            let index = ui?.rows.firstIndex(where: { $0.id == row })
-        {
-            vm.selection = index
-            scrollToFollow()
-            return
-        }
-        coordinator.select(new.row)
+            .onChange(of: vm.query) { coordinator.queryChanged(to: vm.query) }
+            .onChange(of: selectedRow) { coordinator.select(selectedRow) }
+            .onChange(of: actions) { onActionsChange() }
+            .onChange(of: vm.followToken) { scrollToFollow() }
     }
 
     @ViewBuilder

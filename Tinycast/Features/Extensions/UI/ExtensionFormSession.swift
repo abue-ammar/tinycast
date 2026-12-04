@@ -10,24 +10,26 @@ final class ExtensionFormSession {
 
     init(_ form: ExtensionUI.Form) {
         fields = form.fields
-        values = Dictionary(
-            form.fields.map { ($0.id, $0.kind.initialValue) }, uniquingKeysWith: { first, _ in first })
+        values = form.fields.initialValues
+        focusedField = form.fields.first?.id
+    }
+
+    /// Starts over, as after a submit.
+    func reset(to form: ExtensionUI.Form) {
+        fields = form.fields
+        values = form.fields.initialValues
         focusedField = form.fields.first?.id
     }
 
     /// A render keeps what the user entered, unless the extension changed that field itself.
     func update(to form: ExtensionUI.Form) {
         guard form.fields != fields else { return }
-        let previous = Dictionary(
-            fields.map { ($0.id, $0.kind.initialValue) }, uniquingKeysWith: { first, _ in first })
-        values = Dictionary(
-            form.fields.map { field in
-                let initial = field.kind.initialValue
-                guard previous[field.id] == initial, let entered = values[field.id],
-                    field.kind.accepts(entered)
-                else { return (field.id, initial) }
-                return (field.id, entered)
-            }, uniquingKeysWith: { first, _ in first })
+        let previous = fields.initialValues
+        var merged = form.fields.initialValues
+        for field in form.fields where previous[field.id] == merged[field.id] {
+            if let entered = values[field.id], field.kind.accepts(entered) { merged[field.id] = entered }
+        }
+        values = merged
         fields = form.fields
         if !fields.contains(where: { $0.id == focusedField }) { focusedField = fields.first?.id }
     }
@@ -47,6 +49,12 @@ final class ExtensionFormSession {
         guard !fields.isEmpty else { return }
         let index = fields.firstIndex { $0.id == focusedField } ?? 0
         focusedField = fields[(index + (backwards ? fields.count - 1 : 1)) % fields.count].id
+    }
+}
+
+private extension [ExtensionUI.Form.Field] {
+    var initialValues: [String: ExtensionWire.Value] {
+        Dictionary(map { ($0.id, $0.kind.initialValue) }, uniquingKeysWith: { first, _ in first })
     }
 }
 

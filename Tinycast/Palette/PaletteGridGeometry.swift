@@ -5,11 +5,11 @@ struct PaletteGridGeometry {
     private let starts: [Int]
 
     init(counts: [Int], columns: Int = 8) {
-        self.counts = counts
+        self.counts = counts.filter { $0 > 0 }
         self.columns = columns
         var starts: [Int] = []
         var running = 0
-        for count in counts {
+        for count in self.counts {
             starts.append(running)
             running += count
         }

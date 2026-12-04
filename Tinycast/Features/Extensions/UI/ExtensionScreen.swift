@@ -7,6 +7,7 @@ struct ExtensionScreen: PaletteScreen {
     let openMenuCorner: MenuPanelCorner?
     let openInputMenu: (PopoverMenuContent, MenuPanelCorner, Int) -> Void
     let openActions: () -> Void
+    let refreshActions: () -> Void
     let scrollToFollow: () -> Void
 
     /// Narrowed by the query, so the rows and what is drawn are one list.
@@ -85,7 +86,8 @@ struct ExtensionScreen: PaletteScreen {
             ExtensionScreenView(
                 coordinator: coordinator, vm: vm, ui: ui, selection: selection, scroll: scroll,
                 openMenuCorner: openMenuCorner, openInputMenu: openInputMenu, onActivate: activate(at:),
-                onActions: showActions(at:), scrollToFollow: scrollToFollow))
+                onActions: showActions(at:), actions: actionList(at: selection),
+                onActionsChange: refreshActions, scrollToFollow: scrollToFollow))
     }
 
     private func showActions(at selection: Int) {

@@ -653,10 +653,15 @@ sends `stop(closed)`, and a hidden palette keeps it until Pop to Root Search cha
   filters a List or Grid itself unless the tree handles search; then the query goes to the extension.
 - **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
   field's value.
-- **A render keeps what the user entered in a Form** unless it changed that field's value;
-  `ExtensionFormSession` merges the two.
-- **The highlight follows its row by ID** when a render moves it, except while the extension handles
-  search, whose results always start at the top.
+- **A render keeps what the user entered in a Form** unless it changed that field's value. The first
+  render after an action starts the Form over.
+- **The highlight moves as the render arrives**, in `ExtensionCoordinator`, never in a view's `onChange`,
+  which can pair a render with a key press. It follows its row by ID, and stays at the top while the
+  extension handles search and the user hasn't left the first row.
+- **A tree that shares no row with the last one is another screen** (`isAnotherScreen(than:)`): it opens at
+  the top, and a search is cleared if an action led there.
+- **The extension hears a search only when the text changed**, so one cleared behind a Form still reaches
+  it, and it hears `select` only when the highlighted row changed.
 - **A process that ends under its screen** leaves a Detail that says so, drawn by Tinycast.
 
 ## Custom commands
