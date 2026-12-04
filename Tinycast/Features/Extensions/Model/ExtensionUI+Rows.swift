@@ -39,16 +39,19 @@ nonisolated extension ExtensionUI {
         }
     }
 
-    /// The wire name, as the extension sent it.
-    var typeName: String {
+    var isLoading: Bool {
         switch self {
-        case .list: "list"
-        case .grid: "grid"
-        case .detail: "detail"
-        case .form: "form"
-        case .menuBar: "menu-bar"
+        case .list(let list): list.isLoading
+        case .grid(let grid): grid.isLoading
+        case .detail(let detail): detail.isLoading
+        case .form, .menuBar: false
         }
     }
 
     private static let detailRowID = "detail"
+}
+
+nonisolated extension ExtensionUI.Grid {
+    /// Fewer than one column draws nothing, and past eight a cell is too small to read.
+    var columnCount: Int { min(max(columns, 1), 8) }
 }

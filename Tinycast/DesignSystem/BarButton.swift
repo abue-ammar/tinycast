@@ -113,6 +113,9 @@ struct HeaderMenuButton: View {
                         .frame(width: metrics.size.barBrandIcon, height: metrics.size.barBrandIcon)
                 case .file(let path):
                     MenuFileIcon(path: path)
+                case .image(let path, let stamp):
+                    EntryIconView(source: .image(path: path, stamp: stamp))
+                        .frame(width: metrics.size.menuIcon, height: metrics.size.menuIcon)
                 case .thumbnail(let id, let data):
                     MenuThumbnail(id: id, data: data)
                 }

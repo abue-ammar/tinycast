@@ -1,0 +1,140 @@
+import SwiftUI
+
+struct ExtensionListView: View {
+    @Environment(\.metrics) private var metrics
+    let list: ExtensionUI.List
+    let assets: URL?
+    let selection: Int
+    let scroll: ScrollIntent
+    let onSelect: (Int) -> Void
+    let onActivate: (Int) -> Void
+    let onActions: (Int) -> Void
+
+    private enum Row: Identifiable {
+        case header(section: Int, title: String)
+        case item(ExtensionUI.List.Item, index: Int)
+
+        var id: String {
+            switch self {
+            case .header(let section, _): "header-\(section)"
+            case .item(let item, _): "item-" + item.id
+            }
+        }
+    }
+
+    private var rows: [Row] {
+        var rows: [Row] = []
+        var index = 0
+        for (section, content) in list.sections.enumerated() {
+            if let title = content.title { rows.append(.header(section: section, title: title)) }
+            for item in content.items {
+                rows.append(.item(item, index: index))
+                index += 1
+            }
+        }
+        return rows
+    }
+
+    /// One icon keeps the slot on every row, so the titles start at the same place.
+    private var showsImages: Bool {
+        list.sections.contains { $0.items.contains { $0.image != nil } }
+    }
+
+    var body: some View {
+        let rows = rows
+        let showsImages = showsImages
+        let selectedID = rows.first {
+            if case .item(_, selection) = $0 { true } else { false }
+        }?.id
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(rows) { row in
+                        switch row {
+                        case .header(_, let title):
+                            SectionHeader(title: title, isFirst: row.id == rows.first?.id)
+                        case .item(let item, let index):
+                            ExtensionListRow(
+                                item: item, assets: assets, showsImage: showsImages,
+                                selected: index == selection
+                            )
+                            .selectionFrame(index == selection)
+                            .contentShape(Rectangle())
+                            .onTapGesture { onSelect(index) }
+                            .simultaneousGesture(
+                                TapGesture(count: 2).onEnded {
+                                    onSelect(index)
+                                    onActivate(index)
+                                }
+                            )
+                            .onRightClick { onActions(index) }
+                        }
+                    }
+                }
+                .padding(.horizontal, metrics.spacing.md)
+                .padding(.top, metrics.spacing.xs)
+                .padding(.bottom, metrics.spacing.md)
+                .hideNativeScrollers()
+                .scrollOriginAnchor()
+            }
+            .edgeDissolve()
+            .thinScrollbar()
+            .scrollFollowsSelection(scroll, row: selectedID, atOrigin: selection == 0, proxy: proxy)
+        }
+    }
+}
+
+private struct ExtensionListRow: View {
+    @Environment(\.metrics) private var metrics
+    let item: ExtensionUI.List.Item
+    let assets: URL?
+    let showsImage: Bool
+    let selected: Bool
+    @State private var hovered = false
+
+    private var fill: Color {
+        if selected { return Theme.Colors.selection }
+        if hovered { return Theme.Colors.rowHover }
+        return .clear
+    }
+
+    var body: some View {
+        HStack(spacing: metrics.spacing.lg) {
+            if showsImage { icon }
+            Text(item.title)
+                .font(metrics.typography.rowTitle)
+                .lineLimit(1)
+                .layoutPriority(1)
+            if let subtitle = item.subtitle {
+                Text(subtitle)
+                    .font(metrics.typography.rowTrailing)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: metrics.spacing.lg)
+            if let accessory = item.accessory {
+                Text(accessory)
+                    .font(metrics.typography.rowTrailing)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+        }
+        .frame(minHeight: metrics.size.resultRowIcon)
+        .padding(.horizontal, metrics.spacing.md)
+        .padding(.vertical, metrics.spacing.sm)
+        .background(
+            RoundedRectangle(cornerRadius: metrics.radius.row, style: .continuous).fill(fill)
+        )
+        .armedHover($hovered)
+    }
+
+    @ViewBuilder
+    private var icon: some View {
+        let side = metrics.size.resultRowIcon
+        if let image = item.image {
+            ExtensionImageView(image: image, assets: assets, side: side, symbolStyle: .tile)
+        } else {
+            Color.clear.frame(width: side, height: side)
+        }
+    }
+}

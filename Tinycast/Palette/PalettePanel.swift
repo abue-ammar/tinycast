@@ -148,7 +148,7 @@ final class PalettePanel: NSPanel, AnimatedPanel {
 
     func cursor(at point: NSPoint) -> NSCursor {
         if let contentView, isEditableText(in: contentView, at: point) { return .iBeam }
-        guard paletteState?.mode.isNativeEditor != true else { return .arrow }
+        guard paletteState?.showsForm != true else { return .arrow }
         // Outset: the field editor AppKit installs is a point taller than the field it serves.
         let text = searchFieldRect.insetBy(dx: -Self.fieldEditorSlack, dy: -Self.fieldEditorSlack)
         return text.contains(point) ? .iBeam : .arrow
@@ -178,7 +178,7 @@ final class PalettePanel: NSPanel, AnimatedPanel {
 
     override func sendEvent(_ event: NSEvent) {
         if consumeMenuDismissal(event) { return }
-        if event.type == .scrollWheel, paletteState?.mode.isNativeEditor == true {
+        if event.type == .scrollWheel, paletteState?.showsForm == true {
             onDismissMenu?()
         }
         switch event.type {

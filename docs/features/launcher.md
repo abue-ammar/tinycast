@@ -638,6 +638,27 @@ the palette first, and its HUD shows only because the user started it. A menu-ba
 way for now: no item draws its snapshot yet, so it exits after the idle delay. Leaving the screen any way
 sends `stop(closed)`, and a hidden palette keeps it until Pop to Root Search changes the mode.
 
+### The extension screen
+
+`ExtensionScreenView` draws the last render's tree:
+
+| Tree   | Drawn by              | Keys                                                              |
+| ------ | --------------------- | ----------------------------------------------------------------- |
+| List   | `ExtensionListView`   | ↑/↓ by row                                                        |
+| Grid   | `ExtensionGridView`   | Arrows by cell, through `PaletteGridGeometry`; one to eight columns |
+| Detail | `ExtensionDetailView` | None; it scrolls, and its links open only when they are `https`   |
+| Form   | `ExtensionFormView`   | Tab between fields, ⌘↵ for the first action, Escape to leave      |
+
+- **The rows and the drawing come from one filtered tree**, `ExtensionCoordinator.ui(matching:)`. Tinycast
+  filters a List or Grid itself unless the tree handles search; then the query goes to the extension.
+- **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
+  field's value.
+- **A render keeps what the user entered in a Form** unless it changed that field's value;
+  `ExtensionFormSession` merges the two.
+- **The highlight follows its row by ID** when a render moves it, except while the extension handles
+  search, whose results always start at the top.
+- **A process that ends under its screen** leaves a Detail that says so, drawn by Tinycast.
+
 ## Custom commands
 
 `CustomCommandStore` supplies user-authored entries to `AppIndex` without joining the off-main

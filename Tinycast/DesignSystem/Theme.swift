@@ -155,6 +155,8 @@ enum Theme {
         static let clipboardListWidth: CGFloat = 290
         /// Symmetric clearance between the emoji grid and both panel edges.
         static let emojiGridInset: CGFloat = 16
+        /// An extension's one- and two-column grids would otherwise draw cells taller than the panel.
+        static let extensionGridCellMaxHeight: CGFloat = 150
         static let emojiCell: CGFloat = 56
         static let menuWidth: CGFloat = 276
         static let formMenuMinimumWidth: CGFloat = 200

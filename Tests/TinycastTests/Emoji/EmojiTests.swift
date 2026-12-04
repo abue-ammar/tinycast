@@ -136,27 +136,27 @@ struct EmojiTests {
         (0, 8), (8, 16), (15, 23), (20, 25), (16, 24), (25, 27), (28, 28)
     ])
     func downPreservesTheColumnAcrossSectionsAndClampsToPartialRows(_ index: Int, _ expected: Int) {
-        #expect(EmojiGridGeometry(counts: [16, 10, 3], columns: 8).down(from: index) == expected)
+        #expect(PaletteGridGeometry(counts: [16, 10, 3], columns: 8).down(from: index) == expected)
     }
 
     @Test(arguments: [(8, 0), (26, 24), (28, 25), (3, 3), (18, 10), (23, 15)])
     func upPreservesTheColumnAcrossSectionsAndClampsToPartialRows(_ index: Int, _ expected: Int) {
-        #expect(EmojiGridGeometry(counts: [16, 10, 3], columns: 8).up(from: index) == expected)
+        #expect(PaletteGridGeometry(counts: [16, 10, 3], columns: 8).up(from: index) == expected)
     }
 
     @Test func singleRowCannotMoveVertically() {
-        let grid = EmojiGridGeometry(counts: [5], columns: 8)
+        let grid = PaletteGridGeometry(counts: [5], columns: 8)
         #expect(grid.up(from: 2) == 2)
         #expect(grid.down(from: 2) == 2)
     }
 
     @Test func anEmptyGridKeepsTheSelectionSafe() {
-        #expect(EmojiGridGeometry(counts: [], columns: 8).down(from: 0) == 0)
+        #expect(PaletteGridGeometry(counts: [], columns: 8).down(from: 0) == 0)
     }
 
     @Test(arguments: [([12, 8], 6, 2, 8), ([20], 10, 7, 17)])
     func downUsesTheConfiguredDensity(_ counts: [Int], _ columns: Int, _ index: Int, _ expected: Int) {
-        #expect(EmojiGridGeometry(counts: counts, columns: columns).down(from: index) == expected)
+        #expect(PaletteGridGeometry(counts: counts, columns: columns).down(from: index) == expected)
     }
 
     @Test(arguments: [(1, 3, 1), (2, 2, 1), (0, 0, 0)])

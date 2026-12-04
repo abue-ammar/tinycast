@@ -16,7 +16,7 @@ A palette sub-screen (reached like Clipboard / Calculator History) presenting a 
 | Path                                                | Role                                        |
 | --------------------------------------------------- | ------------------------------------------- |
 | `Model/EmojiCatalog.swift`                          | The catalog model: groups, names, keywords  |
-| `Model/EmojiGridGeometry.swift`                     | Pure grid math: columns, item sizing        |
+| `Model/EmojiGridGeometry.swift`                     | The selection after pins or history move    |
 | `Model/EmojiData.generated.swift`                   | The dataset                                 |
 | `Resources/EmojiKeywords/<language>.txt`            | CLDR keyword packs, `glyph\|terms` per line |
 | `Service/EmojiIndex.swift`                          | Search index over the catalog               |
@@ -57,7 +57,7 @@ Two structural decisions in `EmojiGridView` are load-bearing, and both are about
 grid can realize.
 
 **Interaction lives on the row, never the cell.** Tap, double-tap, right-click and hover are attached
-once per `EmojiGridRowView`. A fast scroll realizes every cell, and per-cell interaction
+once per `EmojiGridRowView`, through `gridRowInteraction`, which the extension grid shares. A fast scroll realizes every cell, and per-cell interaction
 machinery (notably the `NSView`-backed right-click catcher) costs roughly **100 MB** at that scale,
 which lazy containers never release. Per-row keeps it bounded to the handful of visible rows, so the
 cell view stays pure content: no gestures, no overlays, no hover tracking. Hover is resolved by

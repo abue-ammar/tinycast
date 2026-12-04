@@ -183,6 +183,85 @@ struct ExtensionModelTests {
     @Test func aFormHasNoRows() {
         let form = ExtensionUI.form(ExtensionUI.Form(fields: [], actions: [Self.wave]))
         #expect(form.rows.isEmpty)
-        #expect(form.typeName == "form")
+        #expect(!form.isLoading)
+    }
+
+    @Test(arguments: [(0, 1), (-3, 1), (4, 4), (8, 8), (40, 8)])
+    func aGridDrawsOneToEightColumns(_ columns: Int, _ drawn: Int) {
+        #expect(ExtensionUI.Grid(sections: [], columns: columns).columnCount == drawn)
+    }
+
+    // MARK: Search
+
+    private static let cities = ExtensionUI.List(sections: [
+        ExtensionUI.List.Section(
+            title: "Europe",
+            items: [
+                ExtensionUI.List.Item(id: "lyon", title: "Lyon", subtitle: "France"),
+                ExtensionUI.List.Item(id: "paris", title: "Paris", subtitle: "France"),
+                ExtensionUI.List.Item(id: "rome", title: "Rome", subtitle: "Italy")
+            ]),
+        ExtensionUI.List.Section(
+            title: "Americas", items: [ExtensionUI.List.Item(id: "lima", title: "Lima", subtitle: "Peru")])
+    ])
+
+    @Test(arguments: [("paris", ["paris"]), ("PARÍS", ["paris"]), ("  rome ", ["rome"]), ("zzz", [])])
+    func aListKeepsTheItemsWhoseTitleMatches(_ query: String, _ ids: [String]) {
+        #expect(ExtensionUI.list(Self.cities).filtered(by: query).rows.map(\.id) == ids)
+    }
+
+    @Test func aSubtitleMatchesToo() {
+        #expect(ExtensionUI.list(Self.cities).filtered(by: "france").rows.map(\.id) == ["lyon", "paris"])
+    }
+
+    @Test func aSectionLeftEmptyIsDropped() {
+        guard case .list(let list) = ExtensionUI.list(Self.cities).filtered(by: "lima") else {
+            Issue.record("filtering changed the tree's type")
+            return
+        }
+        #expect(list.sections.map(\.title) == ["Americas"])
+    }
+
+    @Test func theBestMatchLeadsItsSection() {
+        let list = ExtensionUI.list(
+            ExtensionUI.List(sections: [
+                ExtensionUI.List.Section(items: [
+                    ExtensionUI.List.Item(id: "middle", title: "Local calendar"),
+                    ExtensionUI.List.Item(id: "start", title: "Calendar")
+                ])
+            ]))
+        #expect(list.filtered(by: "cal").rows.map(\.id) == ["start", "middle"])
+    }
+
+    @Test(arguments: ["", "   "])
+    func aBlankQueryChangesNothing(_ query: String) {
+        #expect(ExtensionUI.list(Self.cities).filtered(by: query) == .list(Self.cities))
+    }
+
+    @Test func aTreeThatHandlesSearchIsNotFiltered() {
+        let list = ExtensionUI.list(ExtensionUI.List(sections: Self.cities.sections, handlesSearch: true))
+        #expect(list.filtered(by: "paris") == list)
+    }
+
+    @Test func aGridKeepsTheItemsThatMatchAndItsColumns() {
+        let grid = ExtensionUI.grid(
+            ExtensionUI.Grid(
+                sections: [
+                    ExtensionUI.Grid.Section(items: [
+                        ExtensionUI.Grid.Item(id: "star", image: .symbol("star"), title: "Star"),
+                        ExtensionUI.Grid.Item(id: "untitled", image: .symbol("moon"))
+                    ])
+                ], columns: 3))
+        guard case .grid(let filtered) = grid.filtered(by: "star") else {
+            Issue.record("filtering changed the tree's type")
+            return
+        }
+        #expect(filtered.sections.flatMap(\.items).map(\.id) == ["star"])
+        #expect(filtered.columns == 3)
+    }
+
+    @Test func aDetailIsNotFiltered() {
+        let detail = ExtensionUI.detail(ExtensionUI.Detail(markdown: "# Hi"))
+        #expect(detail.filtered(by: "zzz") == detail)
     }
 }

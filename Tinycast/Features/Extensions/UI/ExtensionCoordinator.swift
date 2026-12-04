@@ -7,18 +7,25 @@ final class ExtensionCoordinator {
     /// The view command on the extension screen, until the screen closes.
     struct Shown {
         let id: ExtensionCommandID
+        let bundle: ExtensionBundle
         let session: ExtensionSession
     }
 
     /// One row per command of every bundle that may run, read from manifests alone.
     private(set) var entries: [AppEntry] = []
     private(set) var shown: Shown?
+    /// What the user has entered, while the last render is a Form.
+    private(set) var form: ExtensionFormSession? {
+        didSet { palette.showsExtensionForm = form != nil }
+    }
 
     private let settings: AppSettings
     private let appIndex: AppIndex
     private let palette: PaletteState
     private let paletteCoordinator: PaletteCoordinator
     private unowned let core: AppCore
+    /// The last `ui(matching:)`, dropped whenever the tree changes.
+    @ObservationIgnored private var narrowed: (query: String, ui: ExtensionUI)?
     @ObservationIgnored private var bundles: [String: ExtensionBundle] = [:]
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
@@ -130,7 +137,11 @@ final class ExtensionCoordinator {
             session.state != .gone
         else { return }
         session.isShown = true
-        shown = Shown(id: id, session: session)
+        session.onUIChange = { [weak self, weak session] in
+            guard let self, let session else { return }
+            uiChanged(in: session)
+        }
+        shown = Shown(id: id, bundle: bundle, session: session)
         paletteCoordinator.showPalette(mode: .extensionCommand)
     }
 
@@ -138,6 +149,8 @@ final class ExtensionCoordinator {
     func closeScreen() {
         shown?.session.stop(.closed)
         shown = nil
+        form = nil
+        narrowed = nil
     }
 
     private func leaveScreen() {
@@ -145,17 +158,70 @@ final class ExtensionCoordinator {
         closeScreen()
     }
 
+    // MARK: - The screen
+
+    /// The last render, or the main app's own Detail once no process is left to render.
+    var ui: ExtensionUI? {
+        guard let session = shown?.session, session.state != .gone else { return Self.stopped }
+        return session.ui
+    }
+
+    private static var stopped: ExtensionUI {
+        let title = String(localized: "This command stopped.")
+        let advice = String(localized: "Run it again to reopen it.")
+        return .detail(ExtensionUI.Detail(markdown: "## \(title)\n\n\(advice)"))
+    }
+
+    /// A Detail isn't searched, so its field names the command instead.
+    var searchPrompt: String? {
+        if case .detail? = ui { return shown.flatMap { name(of: $0.id) } }
+        return ui?.searchPlaceholder
+    }
+
+    /// Filtered once per query, because the palette reads its rows many times per key press.
+    func ui(matching query: String) -> ExtensionUI? {
+        guard let ui else { return nil }
+        if let narrowed, narrowed.query == query { return narrowed.ui }
+        let result = ui.filtered(by: query)
+        narrowed = (query, result)
+        return result
+    }
+
+    private func uiChanged(in session: ExtensionSession) {
+        guard shown?.session === session else { return }
+        narrowed = nil
+        guard session.state != .gone, case .form(let tree)? = session.ui else { return form = nil }
+        if let form { form.update(to: tree) } else { form = ExtensionFormSession(tree) }
+    }
+
     func search(_ text: String) {
-        guard let session = shown?.session, session.ui?.handlesSearch == true else { return }
-        session.send(.search(text: text))
+        guard ui?.handlesSearch == true else { return }
+        send(.search(text: text))
     }
 
     func select(_ row: String?) {
-        shown?.session.send(.select(item: row))
+        send(.select(item: row))
     }
 
+    /// A Form's action carries every field's value.
     func perform(_ action: String) {
-        shown?.session.send(.action(action))
+        guard let form else { return send(.action(action)) }
+        send(.submit(action: action, values: form.values))
+    }
+
+    /// ⌘↵ in a Form, which its focused field would otherwise take.
+    func submitForm() {
+        guard case .form(let tree)? = ui, let action = tree.actions.first else { return }
+        perform(action.id)
+    }
+
+    /// Escape in a Form, for the same reason; leaving the screen ends the command.
+    func leaveForm() {
+        if !palette.pop() { paletteCoordinator.hidePalette() }
+    }
+
+    private func send(_ input: ExtensionWire.Input) {
+        shown?.session.send(input)
     }
 
     private func lookUp(

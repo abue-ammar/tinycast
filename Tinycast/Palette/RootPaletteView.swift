@@ -128,7 +128,9 @@ struct RootPaletteView: View {
             return DictionaryScreen(session: dictionary, core: core, vm: vm)
         case .extensionCommand:
             return ExtensionScreen(
-                coordinator: core.extensionCoordinator, query: vm.query, selection: vm.selection)
+                coordinator: core.extensionCoordinator, vm: vm, openMenuCorner: menuCorner,
+                openInputMenu: openInputOptions, openActions: openActions,
+                scrollToFollow: { scroll = ScrollIntent(kind: .follow) })
         case .calculatorHistory:
             return CalculatorHistoryScreen(
                 history: calcHistory, currencyRates: currencyRates, core: core, vm: vm,
@@ -555,7 +557,7 @@ struct RootPaletteView: View {
                     activateCompactSelection()
                     return .handled
                 }
-                if vm.mode.isNativeEditor { return .ignored }
+                if vm.showsForm { return .ignored }
                 let screen = screen
                 guard command || option else {
                     guard !vm.isComposing else { return .ignored }
@@ -808,6 +810,10 @@ struct RootPaletteView: View {
                         action: toggleAIReasoning)
                 }
             }
+            if vm.mode == .extensionCommand, core.extensionCoordinator.ui?.isLoading == true {
+                headerGutter(width: metrics.spacing.md)
+                ProgressView().controlSize(.small)
+            }
             if isCollapsed { UpdatePill() }
             // The slack above and below, so the pill stays concentric with the capsule.
             headerGutter(width: isCollapsed ? metrics.size.headerPadding : metrics.spacing.md * 2)
@@ -890,10 +896,8 @@ struct RootPaletteView: View {
     private var searchPrompt: String {
         // Squeezed to the caret, the field has no room for a prompt; beside one it keeps it.
         if headerAccessory?.placement == .afterQuery, vm.mode != .ai { return "" }
-        if vm.mode == .extensionCommand,
-            let placeholder = core.extensionCoordinator.shown?.session.ui?.searchPlaceholder
-        {
-            return placeholder
+        if vm.mode == .extensionCommand, let prompt = core.extensionCoordinator.searchPrompt {
+            return prompt
         }
         return vm.mode.placeholder
     }
@@ -1190,7 +1194,7 @@ struct RootPaletteView: View {
             escapeMenu()
             return true
         }
-        if vm.mode.isNativeEditor,
+        if vm.showsForm,
             (hostWindow as? PalettePanel)?.onCommandShortcut?(event) == true
         {
             return true
@@ -1380,7 +1384,7 @@ struct RootPaletteView: View {
         // Close first: an action opening a window must find the palette key, or nothing hides it.
         closeMenus()
         // A mouse click on a row takes the caret with it; menus close back into the field.
-        if argumentFocused == nil, !vm.mode.isNativeEditor { searchFocused = true }
+        if argumentFocused == nil, !vm.showsForm { searchFocused = true }
         content.activate(index)
     }
 

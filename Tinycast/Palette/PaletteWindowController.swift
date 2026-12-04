@@ -441,12 +441,18 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                 core.snippetCoordinator.cancelSnippetEditing()
                 return true
             }
+            if core.palette.mode == .extensionCommand, core.palette.showsForm,
+                !core.palette.isComposing
+            {
+                core.extensionCoordinator.leaveForm()
+                return true
+            }
             return false
         }
         // Handled at the panel: the field editor or a missing main menu eats these first.
         panel.onCommandShortcut = { [weak self] event in
             guard let self else { return false }
-            if core.palette.mode.isNativeEditor,
+            if core.palette.showsForm,
                 event.keyCode == kVK_Return || event.keyCode == kVK_ANSI_KeypadEnter,
                 event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
                 !core.palette.isComposing
@@ -460,6 +466,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                     core.calendarCoordinator.saveEvent()
                 case .customCommandEditor:
                     core.customCommandCoordinator.saveCustomCommand()
+                case .extensionCommand:
+                    core.extensionCoordinator.submitForm()
                 default: break
                 }
                 return true

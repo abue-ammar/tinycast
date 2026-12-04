@@ -23,6 +23,8 @@ final class ExtensionSession {
     @ObservationIgnored var isShown = false {
         didSet { lastActivity = .now }
     }
+    /// A render replaced the last one, or the session ended and renders no more.
+    @ObservationIgnored var onUIChange: (() -> Void)?
     @ObservationIgnored var onFinish: ((_ hud: String?) -> Void)?
     /// Once, whichever way the session ends.
     @ObservationIgnored var onGone: (() -> Void)?
@@ -113,6 +115,7 @@ final class ExtensionSession {
             guard state == .running, render.revision > revision else { return }
             revision = render.revision
             ui = render.ui
+            onUIChange?()
         case .finish(let finish):
             guard state == .running else { return }
             onFinish?(finish.hud)
@@ -136,6 +139,7 @@ final class ExtensionSession {
         state = .gone
         idleTimer?.cancel()
         killTimer?.cancel()
+        onUIChange?()
         onGone?()
     }
 

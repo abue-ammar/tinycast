@@ -109,11 +109,16 @@ every screen but two: the clipboard lands past its pins
 | `.extensionCommand`    | `ExtensionScreen`           | `ExtensionScreenView` (see [launcher.md](launcher.md#extension-commands))                                |
 
 **Tab rings the three surfaces a reader opens directly: launcher → AI chat → clipboard → launcher**,
-unless the screen claims it through `tab(at:backwards:)` (native editors walk their own fields), or
+unless the screen claims it through `tab(at:backwards:)` (native editors and an extension's Form walk
+their own fields), or
 the selected row declares arguments, in which case it walks those fields first (see
 below); every other mode stays off the ring, and is reached by a command or a global hotkey, with
 Uninstall only from a launcher app's Actions menu, scoped to that app. Chat is skipped whole when
 `aiEnabled` is off, which leaves the launcher ↔ clipboard flip the ring replaced.
+
+**`PaletteState.showsForm` says a form owns the keyboard.** A native editor is a mode of its own, but an
+extension draws a List and a Form inside one mode, so `ExtensionCoordinator` sets `showsExtensionForm`
+whenever the tree becomes a Form or stops being one.
 
 ### Navigation
 
