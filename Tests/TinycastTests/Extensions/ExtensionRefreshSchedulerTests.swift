@@ -54,6 +54,25 @@ struct ExtensionRefreshSchedulerTests {
         #expect(snapshots.lastRefresh(of: Self.clock) == Self.now)
     }
 
+    @Test func overdueSchedulesEachFireOnceAndWaitTheirFullInterval() async {
+        let forecast = ExtensionCommandID(extensionID: "weather", command: "forecast")
+        let overdue = Self.now.addingTimeInterval(-86_400)
+        snapshots.setLastRefresh(overdue, of: Self.clock)
+        snapshots.setLastRefresh(overdue, of: forecast)
+        let scheduler = ExtensionRefreshScheduler(
+            snapshots: snapshots, now: { Self.now },
+            wait: { [recorder] duration, _ in
+                recorder.waits.append(duration)
+                try await Task.sleep(for: duration)
+            },
+            fire: { [recorder] in recorder.fired.append($0) })
+        scheduler.schedule([Self.clock: .minimum, forecast: Self.hourly])
+        await until { recorder.waits.count >= 4 }
+        scheduler.schedule([:])
+        #expect(recorder.fired.sorted { $0.path < $1.path } == [Self.clock, forecast])
+        #expect(recorder.waits.sorted() == [.zero, .zero, .seconds(10), .seconds(3_600)])
+    }
+
     @Test func aRemovedScheduleNeverFiresAgain() async throws {
         let scheduler = scheduler(waitingFor: .milliseconds(1))
         scheduler.schedule([Self.clock: .minimum])

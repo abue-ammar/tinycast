@@ -292,6 +292,7 @@ final class AppCore {
     /// Main app only: Settings' process reads the switches but never runs an extension.
     @ObservationIgnored private(set) lazy var extensions = ExtensionManager(
         installed: installedExtensions,
+        snapshots: extensionSnapshots,
         hostCalls: ExtensionHostCallRunner(
             closePalette: { [unowned self] in paletteCoordinator.hidePalette() },
             openPermissionSettings: { [unowned self] in
@@ -301,13 +302,15 @@ final class AppCore {
             openSettings: { [unowned self] in openExtensionSettings($0) },
             launch: { [unowned self] in extensionCoordinator.launch($0, context: $1, inBackground: $2) },
             setSubtitle: { [unowned self] in extensionCoordinator.setSubtitle($1, for: $0) },
+            invalidateMenuBar: { [unowned self] in extensionCoordinator.invalidateMenuBarSnapshot($0) },
             showMessage: { [unowned self] in showMessage($0) },
             paste: { [unowned self] in extensionCoordinator.paste($0) },
             selectedText: { [unowned self] in extensionCoordinator.selectedText }),
         openSettings: { [unowned self] in openExtensionSettings($0) },
         showMessage: { [unowned self] in showMessage($0, tone: $1) })
     /// Both processes read the launcher subtitles; only the main app writes.
-    @ObservationIgnored private(set) lazy var extensionSnapshots = ExtensionSnapshotStore()
+    @ObservationIgnored private(set) lazy var extensionSnapshots = ExtensionSnapshotStore(
+        readOnly: ProcessRole.current == .settings)
     /// Both processes: Settings lists the commands, and only the main app runs them.
     @ObservationIgnored private(set) lazy var extensionCoordinator = ExtensionCoordinator(
         settings: settings, appIndex: appIndex, palette: palette,

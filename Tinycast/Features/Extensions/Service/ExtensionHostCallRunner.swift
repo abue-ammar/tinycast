@@ -9,6 +9,7 @@ struct ExtensionHostCallRunner {
     /// False when no run started, such as for a command it lacks or a menu bar item it hides.
     let launch: (_ command: ExtensionCommandID, _ context: String?, _ inBackground: Bool) -> Bool
     let setSubtitle: (_ command: ExtensionCommandID, _ subtitle: String?) -> Void
+    let invalidateMenuBar: (_ command: ExtensionCommandID) -> Bool
     let showMessage: (String) -> Void
     let paste: (String) -> Void
     let selectedText: () -> String?
@@ -53,6 +54,13 @@ struct ExtensionHostCallRunner {
         case .setSubtitle(let subtitle):
             setSubtitle(command, subtitle)
             return .success(nil)
+        case .invalidateMenuBar(let name):
+            let target = ExtensionCommandID(
+                extensionID: command.extensionID, command: name ?? command.command)
+            guard invalidateMenuBar(target) else {
+                return failure("\(target.command) has no menu bar snapshot.")
+            }
+            return .success(nil)
         case .paste(let text):
             paste(text)
             return .success(nil)
@@ -65,7 +73,7 @@ struct ExtensionHostCallRunner {
         switch call {
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings: true
         case .launch(_, _, let inBackground): !inBackground
-        case .copy, .readClipboard, .selectedText, .setSubtitle: false
+        case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar: false
         }
     }
 
@@ -73,7 +81,7 @@ struct ExtensionHostCallRunner {
         switch call {
         case .paste, .selectedText: true
         case .copy, .readClipboard, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
-            .launch, .setSubtitle:
+            .launch, .setSubtitle, .invalidateMenuBar:
             false
         }
     }

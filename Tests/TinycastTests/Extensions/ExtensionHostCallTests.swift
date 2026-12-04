@@ -12,6 +12,7 @@ struct ExtensionHostCallTests {
         var settingsOpened: [String] = []
         var launches: [(command: ExtensionCommandID, context: String?, inBackground: Bool)] = []
         var subtitles: [ExtensionCommandID: String?] = [:]
+        var invalidated: [ExtensionCommandID] = []
     }
 
     private static let caller = ExtensionCommandID(extensionID: "hello", command: "log-run")
@@ -29,6 +30,10 @@ struct ExtensionHostCallTests {
                 return launches
             },
             setSubtitle: { [effects] in effects.subtitles[$0] = $1 },
+            invalidateMenuBar: { [effects] in
+                effects.invalidated.append($0)
+                return $0.command == "clock"
+            },
             showMessage: { _ in },
             paste: { [effects] in effects.pasted.append($0) },
             selectedText: { [effects] in
@@ -116,5 +121,20 @@ struct ExtensionHostCallTests {
         let result = runner(trusted: false).perform(.setSubtitle(subtitle), from: Self.caller, showsUI: false)
         #expect(result == .success(nil))
         #expect(effects.subtitles == [Self.caller: subtitle])
+    }
+
+    @Test(arguments: [nil, "clock"] as [String?])
+    func invalidationTargetsTheCallersOwnExtension(_ name: String?) {
+        let result = runner(trusted: false).perform(
+            .invalidateMenuBar(command: name), from: Self.caller, showsUI: false)
+        #expect(
+            effects.invalidated == [
+                .init(extensionID: Self.caller.extensionID, command: name ?? Self.caller.command)
+            ])
+        if name == "clock" {
+            #expect(result == .success(nil))
+        } else {
+            #expect(result == .failure(.failure(message: "log-run has no menu bar snapshot.")))
+        }
     }
 }

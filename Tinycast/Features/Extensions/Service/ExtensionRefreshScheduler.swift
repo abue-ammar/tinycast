@@ -18,7 +18,7 @@ final class ExtensionRefreshScheduler {
 
     init(
         snapshots: ExtensionSnapshotStore, now: @escaping () -> Date = Date.init,
-        wait: @escaping Wait = { try await Task.sleep(for: $0, tolerance: $1) },
+        wait: @escaping Wait = { try await Task.sleep(for: $0, tolerance: $1, clock: .continuous) },
         fire: @escaping (ExtensionCommandID) -> Void
     ) {
         self.snapshots = snapshots

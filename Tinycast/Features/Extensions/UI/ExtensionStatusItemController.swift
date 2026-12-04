@@ -9,26 +9,36 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
 
     private static let imageSide: CGFloat = 16
 
+    private struct Action {
+        let id: String
+        let generation: UUID
+        let run: ObjectIdentifier?
+    }
+
     private let id: ExtensionCommandID
     private let title: String
     let bundle: ExtensionBundle
     private let snapshots: ExtensionSnapshotStore
     private let run: Run
-    private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let status: NSStatusItem
     private let menu = NSMenu()
     private var snapshot: ExtensionUI.MenuBar?
+    private var snapshotRun: ObjectIdentifier?
+    private var actionGeneration = UUID()
     /// Until its run ends.
     private var session: ExtensionSession?
     private var isOpen = false
 
     init(
         id: ExtensionCommandID, title: String, bundle: ExtensionBundle, snapshots: ExtensionSnapshotStore,
+        status: NSStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength),
         run: @escaping Run
     ) {
         self.id = id
         self.title = title
         self.bundle = bundle
         self.snapshots = snapshots
+        self.status = status
         self.run = run
         snapshot = snapshots.menuBar(for: id)
         super.init()
@@ -40,8 +50,20 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     }
 
     func remove() {
+        session = nil
+        actionGeneration = UUID()
+        snapshots.discardMemoryMenuBar(for: id)
         menu.cancelTracking()
-        NSStatusBar.system.removeStatusItem(status)
+        status.statusBar?.removeStatusItem(status)
+    }
+
+    func clearSnapshot() {
+        session = nil
+        actionGeneration = UUID()
+        menu.cancelTracking()
+        isOpen = false
+        menu.removeAllItems()
+        restoreSnapshot()
     }
 
     /// False when the manager refuses the run, which leaves the current one in place.
@@ -49,40 +71,45 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     func refresh(
         _ reason: ExtensionWire.Start.Reason, arguments: [String: String] = [:], launchContext: String? = nil
     ) -> Bool {
-        guard let started = run(reason, arguments, launchContext) else { return false }
+        guard let started = run(reason, arguments, launchContext), started.state != .gone else {
+            return false
+        }
         follow(started)
         return true
     }
 
     /// Its renders draw the item, and it stops once its menu is closed and it isn't loading.
     private func follow(_ started: ExtensionSession) {
-        if session?.start.arguments != nil { restoreSnapshot() }
+        if snapshotRun != nil { restoreSnapshot() }
         session = started
         started.isShown = isOpen
         started.onUIChange = { [weak self, weak started] _ in
             guard let self, let started, session === started else { return }
-            let persists = started.start.arguments == nil
             if started.state == .gone {
                 session = nil
-                if !persists { restoreSnapshot() }
+                if snapshotRun != nil { restoreSnapshot() }
                 return
             }
             guard case .menuBar(let snapshot)? = started.ui else { return }
-            show(snapshot, persists: persists)
+            let transient = started.start.arguments != nil || started.start.launchContext != nil
+            show(snapshot, transientRun: transient ? ObjectIdentifier(started) : nil)
             if !isOpen, !snapshot.isLoading { started.stop(.closed) }
         }
     }
 
     /// Drawn again even when equal, since a data file it names may have changed.
-    private func show(_ snapshot: ExtensionUI.MenuBar, persists: Bool) {
-        self.snapshot = snapshot
-        if persists { snapshots.setMenuBar(snapshot, for: id) }
+    private func show(_ incoming: ExtensionUI.MenuBar, transientRun: ObjectIdentifier?) {
+        let visible = transientRun == nil ? snapshots.setMenuBar(incoming, for: id) : incoming
+        if incoming.isLoading, visible == snapshot, transientRun == snapshotRun { return }
+        snapshot = visible
+        snapshotRun = transientRun
         drawButton()
         if isOpen { rebuildMenu() }
     }
 
     private func restoreSnapshot() {
         snapshot = snapshots.menuBar(for: id)
+        snapshotRun = nil
         drawButton()
         if isOpen { rebuildMenu() }
     }
@@ -95,7 +122,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         isOpen = true
-        if session == nil { refresh(.menuOpened) }
+        if session?.state != .running, session?.state != .spawning { refresh(.menuOpened) }
         session?.isShown = true
     }
 
@@ -109,13 +136,18 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
 
     /// AppKit sends it after the menu has closed, when a run that had loaded is already stopping.
     @objc private func choose(_ item: NSMenuItem) {
-        guard let action = item.representedObject as? String else { return }
+        guard let action = item.representedObject as? Action, action.generation == actionGeneration else {
+            return
+        }
         let isRightClick = NSApp.currentEvent?.type == .rightMouseUp
-        let input: ExtensionWire.Input = isRightClick ? .rightClick(action: action) : .action(action)
-        if let session, session.state == .spawning || session.state == .running {
+        let input: ExtensionWire.Input = isRightClick ? .rightClick(action: action.id) : .action(action.id)
+        if let session, session.state == .spawning || session.state == .running,
+            session.start.reason == .user || session.start.reason == .menuOpened,
+            action.run == nil || action.run == ObjectIdentifier(session)
+        {
             return session.send(input)
         }
-        guard let started = run(.user, [:], nil) else { return }
+        guard action.run == nil, let started = run(.user, [:], nil), started.state != .gone else { return }
         follow(started)
         started.send(input)
     }
@@ -188,7 +220,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private func choosing(_ menuItem: NSMenuItem, sends action: String, shortcut: ExtensionUI.Shortcut?) {
         menuItem.target = self
         menuItem.action = #selector(choose(_:))
-        menuItem.representedObject = action
+        menuItem.representedObject = Action(id: action, generation: actionGeneration, run: snapshotRun)
         guard let shortcut, let key = shortcut.keyEquivalent else { return }
         menuItem.keyEquivalent = key
         menuItem.keyEquivalentModifierMask = shortcut.modifierMask

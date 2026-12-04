@@ -30,6 +30,7 @@ nonisolated extension ExtensionWire {
         case launch(command: String, context: String?, inBackground: Bool)
         /// Shown under the calling command's name in the launcher; nil restores the default.
         case setSubtitle(String?)
+        case invalidateMenuBar(command: String?)
 
         private enum CodingKeys: String, CodingKey {
             case type, text, url, command, context, background
@@ -47,6 +48,7 @@ nonisolated extension ExtensionWire {
             case openSettings = "open-settings"
             case launch
             case setSubtitle = "set-subtitle"
+            case invalidateMenuBar = "invalidate-menu-bar"
         }
 
         public init(from decoder: any Decoder) throws {
@@ -67,6 +69,9 @@ nonisolated extension ExtensionWire {
                     context: try container.decodeIfPresent(String.self, forKey: .context),
                     inBackground: try container.decode(Bool.self, forKey: .background))
             case .setSubtitle: self = .setSubtitle(try container.decodeIfPresent(String.self, forKey: .text))
+            case .invalidateMenuBar:
+                self = .invalidateMenuBar(
+                    command: try container.decodeIfPresent(String.self, forKey: .command))
             }
         }
 
@@ -103,6 +108,9 @@ nonisolated extension ExtensionWire {
             case .setSubtitle(let subtitle):
                 try container.encode(Tag.setSubtitle, forKey: .type)
                 try container.encodeIfPresent(subtitle, forKey: .text)
+            case .invalidateMenuBar(let command):
+                try container.encode(Tag.invalidateMenuBar, forKey: .type)
+                try container.encodeIfPresent(command, forKey: .command)
             }
         }
     }
