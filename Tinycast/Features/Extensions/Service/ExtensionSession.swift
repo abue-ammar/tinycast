@@ -33,10 +33,13 @@ final class ExtensionSession {
     @ObservationIgnored private let perform: Perform
     @ObservationIgnored private let idleDelay: Duration
     @ObservationIgnored private let stopTimeout: Duration
+    /// However busy it is, a run with a limit stops when the limit passes.
+    @ObservationIgnored private let timeLimit: Duration?
     @ObservationIgnored private let standardErrorLimit: Int
     @ObservationIgnored private var link: Link?
     @ObservationIgnored private var lastActivity = ContinuousClock.now
     @ObservationIgnored private var idleTimer: Task<Void, Never>?
+    @ObservationIgnored private var limitTimer: Task<Void, Never>?
     @ObservationIgnored private var killTimer: Task<Void, Never>?
 
     private nonisolated static let logger = Logger(
@@ -45,13 +48,14 @@ final class ExtensionSession {
     init(
         extensionID: String, executable: URL, start: ExtensionWire.Start,
         idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(5),
-        standardErrorLimit: Int = 16 << 10, perform: @escaping Perform
+        timeLimit: Duration? = nil, standardErrorLimit: Int = 16 << 10, perform: @escaping Perform
     ) {
         self.extensionID = extensionID
         self.executable = executable
         self.start = start
         self.idleDelay = idleDelay
         self.stopTimeout = stopTimeout
+        self.timeLimit = timeLimit
         self.standardErrorLimit = standardErrorLimit
         self.perform = perform
     }
@@ -78,6 +82,7 @@ final class ExtensionSession {
         link.send(.start(start))
         lastActivity = .now
         startIdleTimer()
+        startLimitTimer()
     }
 
     /// Carries the revision of the render the user saw when they acted.
@@ -139,6 +144,7 @@ final class ExtensionSession {
         guard state != .gone else { return }
         state = .gone
         idleTimer?.cancel()
+        limitTimer?.cancel()
         killTimer?.cancel()
         onUIChange?(ui)
         onGone?()
@@ -158,6 +164,15 @@ final class ExtensionSession {
     private var idleDeadline: ContinuousClock.Instant? {
         guard state == .running else { return nil }
         return isShown ? .now + idleDelay : lastActivity + idleDelay
+    }
+
+    private func startLimitTimer() {
+        guard let timeLimit else { return }
+        limitTimer = Task { [weak self] in
+            try? await Task.sleep(for: timeLimit)
+            guard !Task.isCancelled else { return }
+            self?.stop(.timeLimit)
+        }
     }
 
     /// Read all the time, or a full pipe blocks the extension; only the end is kept for the log.

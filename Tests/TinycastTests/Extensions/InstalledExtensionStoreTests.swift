@@ -58,6 +58,14 @@ final class InstalledExtensionStoreTests {
         #expect(try store.secrets(for: manifest(.text)).isEmpty)
     }
 
+    @Test func aRecordSavedAloneKeepsTheSecret() throws {
+        let store = makeStore()
+        try store.save(ExtensionRecord(), secrets: ["key": "hunter2"], for: "weather")
+        try store.save(record, for: "weather")
+        #expect(try store.secrets(for: manifest(.secret)) == ["key": "hunter2"])
+        #expect(makeStore().records == ["weather": record])
+    }
+
     @Test func clearingASecretRemovesItsItem() throws {
         let store = makeStore()
         try store.save(record, secrets: ["key": "hunter2"], for: "weather")

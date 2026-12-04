@@ -312,8 +312,9 @@ by default; CI passes `--identity` to sign with Developer ID.
 - **Background refresh** is a per-command switch for every command with an `interval`. It is on by
   default for menu bar commands, which need it to stay current, and off for `no-view` commands, which
   act without being asked.
-- **A background run** has a 30-second limit, shows no UI except its menu bar item, and gives way to a
-  command the user starts. It runs again at its next interval.
+- **A background run** has a 30-second limit and shows no UI except its menu bar item. It waits for
+  the extension's current run, since an extension runs one process at a time, and gives way to a
+  command the user starts, running again at its next interval.
 
 ### Updates
 
@@ -459,9 +460,10 @@ permission is on, and the About page lists the extension's permissions.
 
 19. **`ExtensionStatusItemController`**: one `NSStatusItem` per shown menu bar command, drawn from its
     last MenuBar snapshot, with the refresh rules in the Menu bar and background contract.
-20. **`ExtensionRefreshScheduler`**: one `NSBackgroundActivityScheduler` per command whose background
-    refresh is on, the 30-second limit, and giving way to a command the user starts. Add a `Scheduler`
-    row to the naming table in `standards.md`.
+20. **`ExtensionRefreshScheduler`**: one repeating in-app timer per command whose background refresh
+    is on, with a tenth of the interval as tolerance so macOS can coalesce the wake; the 30-second
+    limit; and giving way to a command the user starts. Add a `Scheduler` row to the naming table in
+    `standards.md`.
 21. **Off means off**: turning extensions off removes every menu bar item and cancels every schedule.
 
 _Done when_ `hello`'s menu bar command shows, refreshes on its interval and when opened, with no process

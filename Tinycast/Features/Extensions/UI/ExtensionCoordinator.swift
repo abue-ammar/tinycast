@@ -1,6 +1,6 @@
 import Foundation
 
-/// Extension commands in the launcher: their rows, the one run funnel and the extension screen.
+/// Extension commands: launcher rows, the run funnel, the screen, menu bar items and schedules.
 @MainActor
 @Observable
 final class ExtensionCoordinator {
@@ -32,6 +32,10 @@ final class ExtensionCoordinator {
     /// The user ran an action and no render has come since.
     @ObservationIgnored private var awaitsActionRender = false
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var statusItems: [ExtensionCommandID: ExtensionStatusItemController] = [:]
+    @ObservationIgnored private lazy var scheduler = ExtensionRefreshScheduler { [weak self] in
+        self?.runScheduled($0)
+    }
 
     init(
         settings: AppSettings, appIndex: AppIndex, palette: PaletteState,
@@ -151,10 +155,22 @@ final class ExtensionCoordinator {
         case .noView:
             runWithoutView(id, bundle: bundle)
         case .menuBar:
-            // It renders a snapshot no item draws yet, then idles out.
-            if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
-            core.extensions.run(bundle, command: id.command, reason: .user)
+            runMenuBarCommand(id)
         }
+    }
+
+    /// Running it from the palette shows it in the menu bar, and this run fills the item.
+    private func runMenuBarCommand(_ id: ExtensionCommandID) {
+        if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
+        if let item = statusItems[id] { return item.refresh(.user) }
+        var record = core.installedExtensions.record(for: id.extensionID)
+        record[showsInMenuBar: id.command] = true
+        do {
+            try core.installedExtensions.save(record, for: id.extensionID)
+        } catch {
+            return core.showMessage(String(localized: "The settings couldn't be saved."), tone: .danger)
+        }
+        applyBackground(filling: .user)
     }
 
     /// It renders only to say that a permission is off, and that opens the screen.
@@ -206,6 +222,52 @@ final class ExtensionCoordinator {
     private func leaveScreen() {
         if palette.mode == .extensionCommand { palette.prepare(mode: .launcher) }
         closeScreen()
+    }
+
+    // MARK: - Menu bar and background
+
+    /// Items and schedules follow the listed bundles and their switches; off leaves none.
+    func applyBackground(filling reason: ExtensionWire.Start.Reason = .launch) {
+        var shown: [ExtensionCommandID: (bundle: ExtensionBundle, title: String)] = [:]
+        var refreshed: [ExtensionCommandID: ExtensionManifest.Interval] = [:]
+        if settings.extensionsEnabled {
+            for bundle in bundles.values {
+                let record = core.installedExtensions.record(for: bundle.id)
+                for command in record.shownMenuBarCommands(of: bundle.manifest) {
+                    shown[ExtensionCommandID(extensionID: bundle.id, command: command.name)] =
+                        (bundle, command.title)
+                }
+                for (command, interval) in record.refreshIntervals(of: bundle.manifest) {
+                    refreshed[ExtensionCommandID(extensionID: bundle.id, command: command)] = interval
+                }
+            }
+        }
+        for (id, item) in statusItems where shown[id] == nil {
+            item.remove()
+            statusItems[id] = nil
+        }
+        for (id, found) in shown where statusItems[id] == nil {
+            let item = ExtensionStatusItemController(
+                id: id, title: found.title, assets: found.bundle.assetsURL
+            ) { [weak self] in self?.runWithoutScreen(id, reason: $0) }
+            statusItems[id] = item
+            item.refresh(reason)
+        }
+        scheduler.schedule(refreshed)
+    }
+
+    private func runScheduled(_ id: ExtensionCommandID) {
+        if let item = statusItems[id] { return item.refresh(.schedule) }
+        runWithoutScreen(id, reason: .schedule)
+    }
+
+    /// Whatever it renders is a menu bar item's to draw, or nobody's.
+    @discardableResult
+    private func runWithoutScreen(
+        _ id: ExtensionCommandID, reason: ExtensionWire.Start.Reason
+    ) -> ExtensionSession? {
+        guard let bundle = bundles[id.extensionID] else { return nil }
+        return core.extensions.run(bundle, command: id.command, reason: reason)
     }
 
     // MARK: - The screen

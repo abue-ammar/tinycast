@@ -19,8 +19,8 @@ final class ExtensionManager {
     #endif
     /// Launched, by extension id, until its process is gone.
     private var running: [String: Run] = [:]
-    /// The next run of an extension whose previous process is still stopping.
-    private var waiting: [String: Run] = [:]
+    /// The runs of an extension still to come, in order, while its current process runs or stops.
+    private var waiting: [String: [Run]] = [:]
     private let signatures: ExtensionSignatureService
     private let installed: InstalledExtensionStore
     private let hostCalls: ExtensionHostCallRunner
@@ -55,7 +55,7 @@ final class ExtensionManager {
         }
     #endif
 
-    /// A run the user starts stops the extension's current one; any other run gives way to it.
+    /// The user's run stops the extension's other runs; any other run queues, once per command.
     @discardableResult
     func run(
         _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason
@@ -64,21 +64,30 @@ final class ExtensionManager {
         #if DEBUG
             if bundle.origin == .developer, !isDeveloperModeOn { return nil }
         #endif
-        let current = running[bundle.id]
-        guard reason == .user || current == nil,
+        guard reason == .user || !isPending(command, of: bundle.id),
             let preferences = preferences(for: bundle, isUserRun: reason == .user)
         else { return nil }
         let run = Run(
             bundle: bundle,
             session: makeSession(bundle, command: command, reason: reason, preferences: preferences))
-        if let current {
-            waiting[bundle.id]?.session.stop(.anotherCommand)
-            waiting[bundle.id] = run
-            current.session.stop(.anotherCommand)
-        } else {
+        guard let current = running[bundle.id] else {
             launch(run)
+            return run.session
         }
+        guard reason == .user else {
+            waiting[bundle.id, default: []].append(run)
+            return run.session
+        }
+        let dropped = waiting[bundle.id] ?? []
+        waiting[bundle.id] = [run]
+        for queued in dropped { queued.session.stop(.anotherCommand) }
+        current.session.stop(.anotherCommand)
         return run.session
+    }
+
+    private func isPending(_ command: String, of extensionID: String) -> Bool {
+        if running[extensionID]?.session.start.command == command { return true }
+        return waiting[extensionID]?.contains { $0.session.start.command == command } ?? false
     }
 
     func stop(_ extensionID: String) {
@@ -113,9 +122,10 @@ final class ExtensionManager {
             dataFolder: bundle.dataFolder,
             locale: Locale.current.identifier(.bcp47),
             appearance: NSApp.effectiveAppearance.isDark ? .dark : .light)
-        let showsUI = reason == .user
+        let showsUI = !Self.isBackground(reason)
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
+            timeLimit: showsUI ? nil : Self.backgroundTimeLimit,
             perform: { [hostCalls] in hostCalls.perform($0, showsUI: showsUI) })
         session.onFinish = { [weak self] hud in
             guard showsUI, let hud else { return }
@@ -126,6 +136,13 @@ final class ExtensionManager {
             ended(session)
         }
         return session
+    }
+
+    private static let backgroundTimeLimit = Duration.seconds(30)
+
+    /// Nobody watches these; a menu the user opened is theirs, so its actions may touch the screen.
+    private static func isBackground(_ reason: ExtensionWire.Start.Reason) -> Bool {
+        reason == .launch || reason == .schedule
     }
 
     private func launch(_ run: Run) {
@@ -160,14 +177,20 @@ final class ExtensionManager {
         let id = session.extensionID
         guard running[id]?.session === session else { return }
         running[id] = nil
-        guard let next = waiting.removeValue(forKey: id) else { return }
+        guard var queue = waiting.removeValue(forKey: id), !queue.isEmpty else { return }
+        let next = queue.removeFirst()
+        if !queue.isEmpty { waiting[id] = queue }
         launch(next)
     }
 
     private func stopRuns(_ reason: ExtensionWire.Stop.Reason, where matches: (Run) -> Bool) {
-        let dropped = waiting.filter { matches($0.value) }
-        for id in dropped.keys { waiting[id] = nil }
-        for run in dropped.values { run.session.stop(reason) }
+        var dropped: [Run] = []
+        for (id, queue) in waiting {
+            dropped += queue.filter(matches)
+            let kept = queue.filter { !matches($0) }
+            waiting[id] = kept.isEmpty ? nil : kept
+        }
+        for run in dropped { run.session.stop(reason) }
         for run in running.values where matches(run) { run.session.stop(reason) }
     }
 

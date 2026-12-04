@@ -83,6 +83,7 @@ fit the table.
 | `Monitor`     | Watches an external stream and reports changes; owns no policy                |
 | `Scanner`     | Reads the filesystem or system state to produce candidates                    |
 | `Runner`      | Performs one effectful operation on request                                   |
+| `Scheduler`   | Repeats work on a timer whose tolerance lets macOS coalesce the wake          |
 | `Launcher`    | An `NSWorkspace.open` wrapper specifically                                    |
 | `Center`      | The Carbon registration layer specifically                                    |
 | `Access`      | One surface's raw platform reads, shared so its walkers cannot disagree       |

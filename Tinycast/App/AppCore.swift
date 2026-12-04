@@ -946,6 +946,12 @@ final class AppCore {
                     _ = $0.extensionDeveloperMode
                 #endif
             }, reproject: { $0.applyExtensions() })
+        track(
+            installedExtensions, { _ = $0.records },
+            reproject: { $0.extensionCoordinator.applyBackground() })
+        track(
+            extensionCoordinator, { _ = $0.bundles },
+            reproject: { $0.extensionCoordinator.applyBackground() })
         trackChatRoute()
     }
 
@@ -956,6 +962,7 @@ final class AppCore {
             extensions.setDeveloperMode(settings.extensionDeveloperMode)
         #endif
         extensionCoordinator.applyPresence()
+        extensionCoordinator.applyBackground()
     }
 
     /// `.system` resolves to `nil`, so AppKit follows macOS with nothing polling.

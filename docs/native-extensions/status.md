@@ -12,8 +12,8 @@ file records what is done, what was decided on the way, and what comes next.
 | 2     | SDK, CLI and a first extension         | extensions             | Done             | `main`                      | 2026-11-28 |
 | 3     | The host                               | app                    | Done             | `ext/3-host`                | 2026-11-28 |
 | 4     | Host-drawn UI                          | app                    | Done             | `ext/4-ui`                  | 2026-12-04 |
-| 5     | Permissions                            | app                    | Done, not merged | `ext/5-permissions`         | 2026-12-04 |
-| 6     | Menu bar and background refresh        | app                    | Not started      | `ext/6-menu-bar-background` |            |
+| 5     | Permissions                            | app                    | Done             | `ext/5-permissions` (#2047) | 2026-12-04 |
+| 6     | Menu bar and background refresh        | app                    | Done, not merged | `ext/6-menu-bar-background` | 2026-12-04 |
 | 7     | Publishing pipeline and install counts | extensions, Cloudflare | Not started      |                             |            |
 | 8     | Installer, updates and Store           | app                    | Not started      | `ext/8-installer-store`     |            |
 | 9     | Docs, skills and launch                | both                   | Not started      | `ext/9-docs`                |            |
@@ -22,6 +22,62 @@ App step branches come off `native-extensions` and merge back into it. The exten
 to its own `main`.
 
 ## Log
+
+### 2026-12-04 · Phase 6: menu bar and background refresh
+
+A shown menu bar command draws in the menu bar, a command whose background refresh is on runs on a
+timer, and turning extensions off leaves no item, timer or process. The full suite passes with the
+`hello` cases on, the Debug build adds no warnings, and `./Scripts/lint.sh` is clean. The protocol is
+unchanged at `v1.0.0`.
+
+**Built**
+
+- `ExtensionStatusItemController`: one `NSStatusItem` per shown command, drawn from its last MenuBar
+  snapshot, and the command's title until the first one. Opening the menu starts a `menu-opened` run
+  unless one is current; choosing an action sends it, then `stop`.
+- `ExtensionRefreshScheduler`: one repeating `Task.sleep(for:tolerance:)` timer per command, with a
+  tenth of the interval as tolerance. An unchanged schedule keeps its timer.
+- `ExtensionCoordinator.applyBackground()` builds the items and timers from the listed bundles and
+  their records. `AppCore` runs it in the main app only, when the records, the bundles or the
+  extensions switch change.
+- `ExtensionRecord` decides which commands show and which refresh. A hidden menu bar command never
+  refreshes, and its page disables that switch.
+- `ExtensionSession` takes a time limit: a `launch` or `schedule` run gets 30 seconds and no UI.
+- `ExtensionManager` queues a run the user didn't start behind the extension's current one, once per
+  command, instead of refusing it. The user's run still stops the others.
+- Running a menu bar command from the palette turns its item on, saved without touching secrets.
+- The extension page's switches no longer share an identity, which showed a menu bar command's Show
+  switch twice and hid its Refresh one.
+- `hello` 1.3.0: Log Run, a no-view command with a 10-minute interval that logs each run's time and
+  reason in its data folder.
+
+**Checked in Tinycast Dev**
+
+- Clock run from the palette: the item shows the time and its switch is saved on. The run exits on the
+  idle delay and the snapshot stays drawn, with no `hello` process.
+- At launch the item fills itself with a `launch` run, which exits within 30 seconds.
+- Opening the menu refreshes the title. Copy Time copies, and the run exits at once. A menu closed
+  without a choice leaves its run to the 30-second idle delay.
+- Log Run with its switch off never ran; switched on in Settings, it ran on its timer.
+- Both 10-minute timers fired exactly 10 minutes after launch. Log Run ran first; Clock's run waited
+  for it, then drew the new time and exited at its 30-second limit.
+- Extensions off: the item went, no `hello` process ran, and no timer fired past its next due time.
+  On again, the item came back and filled itself.
+
+**Decided**
+
+- Refresh runs on an in-app timer, not `NSBackgroundActivityScheduler`. On battery, two activities with
+  a 10-minute interval didn't fire in 20 minutes. The main app runs anyway, and a timer with tolerance
+  still lets macOS coalesce the wake.
+- A menu the user opened makes its run the user's, so its actions may show a HUD, open a URL or paste.
+  Only `launch` and `schedule` runs are background runs.
+- Closing a menu doesn't stop its run: AppKit sends a chosen item's action after `menuDidClose` and
+  after tracking ends, so the run is left to the idle delay.
+- An item that appears fills itself once with a `launch` run. One shown from the palette uses that
+  `user` run, so a missing required preference still opens the page.
+
+**Next:** Phase 7 in `tinycast-extensions` and on Cloudflare, or Phase 8. Don't Update still waits for
+Phase 8.
 
 ### 2026-12-04 · Phase 5: permissions
 
