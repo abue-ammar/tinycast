@@ -55,8 +55,12 @@ function send(message) {
 const render = (revision, markdown) =>
     send({ type: "render", revision, ui: { type: "detail", markdown, isLoading: false, actions: [] } });
 const request = (id, call) => send({ type: "request", id, call });
+const confirmation = {
+    type: "confirm", title: "Reset?", message: "Reset the counter.", destructiveLabel: "Reset"
+};
 
 let mode;
+let revision = 1;
 for (let message = receive(); message; message = receive()) {
     switch (message.type) {
     case "start":
@@ -68,12 +72,17 @@ for (let message = receive(); message; message = receive()) {
         } else {
             render(1, "one");
         }
+        if (mode === "confirm") {
+            request(1, confirmation);
+            request(2, { type: "copy", text: "while pending" });
+        }
         break;
     case "event":
         if (mode === "echo") {
             const { revision, input } = message;
             request(1, { type: "copy", text: JSON.stringify({ revision, input }) });
         }
+        if (mode === "confirm" && message.input.action === "exit") process.exit(0);
         break;
     case "stop":
         if (mode === "farewell") render(2, "after stop");
@@ -82,10 +91,19 @@ for (let message = receive(); message; message = receive()) {
             request(7, { type: "invalidate-menu-bar", command: "meetings" });
             break;
         }
+        if (mode === "confirm") {
+            request(3, { type: "copy", text: message.reason });
+            request(4, confirmation);
+            break;
+        }
         if (mode === "late") request(7, { type: "copy", text: message.reason });
         else if (mode !== "stubborn") process.exit(0);
         break;
     case "reply":
+        if (mode === "confirm") {
+            render(++revision, `${message.id}:${message.confirmed ?? message.error?.type ?? "empty"}`);
+            if (message.id === 4) process.exit(0);
+        }
         if ((mode === "late" || mode === "invalidated") && message.id === 7) process.exit(0);
         break;
     }

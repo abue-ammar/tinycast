@@ -55,9 +55,9 @@ These are the things that quietly break the look if changed. Preserve them unles
   site checks the setting itself, and Reduce Motion keeps trimming movement where it did while
   animations are on. Activity indicators (spinners, `symbolEffect` loaders, the dictation pulse)
   keep running, because they report work rather than move between states.
-- **A dialog has three independent axes; never let one infer another.** The **icon** (`DialogRequest.symbol`, required) is always the _subject's_ own glyph: a command being confirmed uses its `SystemAction.sfSymbol`, so the Restart dialog shows the same icon as the Restart row. Tone never picks an icon. The **tone** (`DialogTone`: `.neutral` / `.success` / `.danger`) tints only that glyph. The **button** takes its color from `DialogAction.Role` (`.standard` white / `.destructive` red / `.cancel` secondary), so a red-glyph security warning can still carry a plain white button, as "Import executable commands?" does.
+- **A dialog has three independent axes; never let one infer another.** The **icon** (`DialogRequest.symbol`) is always the _subject's_ own glyph: a command being confirmed uses its `SystemAction.sfSymbol`, so the Restart dialog shows the same icon as the Restart row. Tone never picks an icon. The **tone** (`DialogTone`: `.neutral` / `.success` / `.danger`) tints only that glyph. The **button** takes its color from `DialogAction.Role` (`.standard` white / `.destructive` red / `.cancel` secondary), so a red-glyph security warning can still carry a plain white button, as "Import executable commands?" does.
 - **Resolve every glyph through `SymbolImage`, not `Image(systemName:)`.** Some catalog symbols are bundled assets in `Assets.xcassets` (`toggleBluetooth`), and `Image(systemName:)` silently renders nothing for those.
-- **↵ runs the primary action, Escape cancels, and Cancel always renders leading** (the left button), matching macOS convention. A button never prints its key cap; a deliberate hover reveals its outlined `KeyCapChip` in a `Tooltip`.
+- **↵ runs the default action, Escape cancels, and Cancel leads a horizontal pair.** A button never prints its key cap; a deliberate hover reveals its outlined `KeyCapChip` in a `Tooltip`.
   Native launcher forms save with **⌘↵**; a textarea keeps Return for line breaks.
 - **In the palette, a hover label is Tinycast's `tooltip`, never `.help()`**: an AppKit tooltip never appears while the app sits inactive behind the non-activating panel. A Settings window activates the app, so `.help()` shows there and stays the label to use. The tooltip hangs above its control by default; a control in the palette header passes `edge: .bottom`, since above it is off the window, and a label may run to several lines: the chat's attachment pill lists every staged name.
   Native form controls opt into `dismissOnPress` to hide the label until the next hover.
@@ -543,7 +543,7 @@ alike.
 - **Three independent axes.** The **icon** says _what_, the **tone** says _how serious_, the **button
   role** says _what happens if you click_. None of them derives another; that separation is the
   whole point of the design, and collapsing any two of them back together is a regression.
-- **Icon.** `DialogRequest.symbol` is required and is always the subject's own glyph: a system
+- **Icon.** `DialogRequest.symbol` is the subject's own glyph when present. A system
   command passes its `SystemAction.sfSymbol`, so the Restart dialog shows `arrow.clockwise` and
   Empty Trash shows `trash.slash`, the same glyph as the launcher row the user just activated.
   Custom commands use `terminal`, the backup flows `square.and.arrow.up` / `.down`. Symbols render
@@ -593,7 +593,7 @@ alike.
   print a key cap; after `tooltipDelay` of deliberate hover, `.tooltip(keyCaps:)` fades in the shared
   `Tooltip` tile holding one outlined `KeyCapChip` per key the panel actually handles (`↵`, `esc`,
   or `⌘` `↵`). Only those keys are ever advertised, so a shown cap cannot drift from dialog behavior.
-  **↵ runs the dialog's primary action; Escape cancels**, on every dialog including destructive ones.
+  **↵ runs the default action and Escape cancels.** Extension confirmations default to Cancel.
   Arrow keys walk the volume slider along the same 5% grid the volume commands use (`DialogPanel`
   reports `.increment` / `.decrement` and `DialogController` applies `VolumeLevel.stepped`, so the
   panel never learns what a volume step is); click-away resolves as a dismissal. A snippet's
@@ -601,13 +601,12 @@ alike.
   and ↑/↓ move the focused options list's choice. ↵ that commits an input method's marked text never
   confirms, and a multi-line accessory takes ↵ as a line break, so its dialog confirms on ⌘↵ and its
   default button advertises that instead.
-- **Async, not modal.** Presentation is `async` (`withCheckedContinuation`), so there is no nested run
-  loop. A held hotkey can't stack dialogs: while one is up, a second request resolves immediately as a
-  dismissal, which is why the old `isConfirmingCommand` re-entrancy flag is gone.
+- **Presentation.** One dialog can be open at a time. Built-in callers await their choice. Extension
+  confirmations report a typed failure if the presenter is busy and dismiss when their session stops.
 - **Entrance and exit.** `DialogPanel` is an `AnimatedPanel` on `.documentWindow`, so a dialog opens
   and closes with the same native bounce as Settings and the launcher. AppKit scales the whole window,
   shadow included; a SwiftUI scale of the content inside the full-size shadow produced a transient rim.
-  The continuation resumes **before** `orderOut`, so confirming Restart is never held up by animation.
+  The controller orders the panel out before delivering the choice.
   Other borderless surfaces retain the shared `Duration.enter` / `Duration.exit` timings and
   `PanelTransition` behavior.
 - **Non-activating**, like the palette: the dialog takes key focus for its own keys without pulling app

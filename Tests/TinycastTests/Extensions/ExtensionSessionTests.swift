@@ -49,6 +49,74 @@ struct ExtensionSessionTests {
         #expect(calls == [.copy(text: "closed")])
     }
 
+    @Test func stoppingRetiresTheConfirmationAndKeepsDrainingOrdinaryCalls() async throws {
+        let executable = try await stubExecutable()
+        let (choices, presented) = AsyncStream.makeStream(of: (@MainActor (Bool) -> Void).self)
+        var callbacks = choices.makeAsyncIterator()
+        var copies: [String] = []
+        var dismissals = 0
+        let perform: ExtensionSession.Perform = { call in
+            if case .copy(let text) = call { copies.append(text) }
+            guard case .confirm = call else { return .reply(.success(nil)) }
+            return .confirmation { choose in
+                presented.yield(choose)
+                return {
+                    dismissals += 1
+                    choose(false)
+                }
+            }
+        }
+        let first = session(
+            running: executable, command: "confirm", stopTimeout: .seconds(90), perform: perform)
+        var firstReplies: [String] = []
+        first.onUIChange = { [weak first] _ in
+            guard let first, first.state != .gone, first.revision > 1,
+                case .detail(let detail)? = first.ui
+            else { return }
+            firstReplies.append(detail.markdown)
+        }
+        try first.launch()
+        let oldChoice = try #require(await callbacks.next())
+        await renders(2, in: first)
+        #expect(firstReplies == ["2:empty"])
+        first.stop(.extensionsOff)
+        #expect(dismissals == 1)
+        await ends(first)
+        #expect(firstReplies == ["2:empty", "1:false", "3:empty", "4:false"])
+
+        let second = session(
+            running: executable, command: "confirm", stopTimeout: .seconds(90), perform: perform)
+        try second.launch()
+        let newChoice = try #require(await callbacks.next())
+        await renders(2, in: second)
+        oldChoice(false)
+        newChoice(true)
+        newChoice(false)
+        await renders(3, in: second)
+        #expect(second.ui == .detail(.init(markdown: "1:true")))
+        second.stop(.closed)
+        await ends(second)
+        #expect(second.revision == 5)
+        #expect(copies == ["while pending", "extensions-off", "while pending", "closed"])
+        #expect(dismissals == 1)
+    }
+
+    @Test func aWorkerExitDismissesItsConfirmation() async throws {
+        let executable = try await stubExecutable()
+        var dismissals = 0
+        let run = session(
+            running: executable, command: "confirm",
+            perform: { call in
+                guard case .confirm = call else { return .reply(.success(nil)) }
+                return .confirmation { _ in { dismissals += 1 } }
+            })
+        try run.launch()
+        await renders(2, in: run)
+        run.send(.action("exit"))
+        await ends(run)
+        #expect(dismissals == 1)
+    }
+
     @Test func anInputSentBeforeLaunchFollowsStart() async throws {
         let (calls, call) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let session = try await stub("echo") { call.yield($0) }
@@ -234,9 +302,8 @@ struct ExtensionSessionTests {
     func aNoViewCommandFinishesOnceAndExits() async throws {
         var calls: [ExtensionWire.HostCall] = []
         var huds: [String?] = []
-        let session = session(running: try HelloBundle.executable(), command: "copy-greeting") {
-            calls.append($0)
-        }
+        let session = session(
+            running: try HelloBundle.executable(), command: "copy-greeting", record: { calls.append($0) })
         session.onFinish = { huds.append($0) }
         try session.launch()
         await ends(session)
@@ -276,9 +343,9 @@ struct ExtensionSessionTests {
         let item = ExtensionStatusItemController(
             id: id, title: "Clock", bundle: bundle, snapshots: snapshots, status: status
         ) { reason, _, _ in
-            let run = session(running: bundle.executableURL, command: id.command, reason: reason) {
-                calls.append($0)
-            }
+            let run = session(
+                running: bundle.executableURL, command: id.command, reason: reason,
+                record: { calls.append($0) })
             do {
                 try run.launch()
             } catch {
@@ -312,6 +379,7 @@ struct ExtensionSessionTests {
     private func session(
         running executable: URL, command: String, reason: ExtensionWire.Start.Reason = .user,
         idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(5), timeLimit: Duration? = nil,
+        perform: ExtensionSession.Perform? = nil,
         record: @escaping (ExtensionWire.HostCall) -> Void = { _ in }
     ) -> ExtensionSession {
         let start = ExtensionWire.Start(
@@ -320,25 +388,29 @@ struct ExtensionSessionTests {
         return ExtensionSession(
             extensionID: "hello", executable: executable, start: start, idleDelay: idleDelay,
             stopTimeout: stopTimeout, timeLimit: timeLimit,
-            perform: { call in
+            perform: perform ?? { call in
                 record(call)
-                return .success(nil)
+                return .reply(.success(nil))
             })
     }
 
-    /// A session runs its executable with no arguments, so a launcher names the stub to `node`.
     private func stub(
         _ mode: String, idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(5),
         timeLimit: Duration? = nil, record: @escaping (ExtensionWire.HostCall) -> Void = { _ in }
     ) async throws -> ExtensionSession {
+        try await session(
+            running: stubExecutable(), command: mode, idleDelay: idleDelay, stopTimeout: stopTimeout,
+            timeLimit: timeLimit, record: record)
+    }
+
+    /// A session runs its executable with no arguments, so a launcher names the stub to `node`.
+    private func stubExecutable() async throws -> URL {
         let stub = try await NodeScript(
             "Extensions/extension-session-stub.js", in: scratch, named: "extension-session-stub")
         let launcher = scratch.url.appending(path: "extension")
         try Data("#!/bin/sh\nexec '\(stub.node.path)' '\(stub.executable.path)'\n".utf8).write(to: launcher)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcher.path)
-        return session(
-            running: launcher, command: mode, idleDelay: idleDelay, stopTimeout: stopTimeout,
-            timeLimit: timeLimit, record: record)
+        return launcher
     }
 
     private func renders(_ revision: Int, in session: ExtensionSession) async {
