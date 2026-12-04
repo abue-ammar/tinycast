@@ -12,6 +12,8 @@ struct ExtensionBundle: Sendable, Equatable {
     }
 
     let url: URL
+    /// Where its folder lists it, which for a developer bundle can be a link to `url`.
+    let location: URL
     let manifest: ExtensionManifest
     let origin: Origin
     /// Moves when the icon file does, so a repack or an update retires the cached bitmap.
@@ -20,6 +22,10 @@ struct ExtensionBundle: Sendable, Equatable {
     var id: String { manifest.id }
     var executableURL: URL { url.appending(path: "Contents/MacOS/\(id)", directoryHint: .notDirectory) }
     var iconURL: URL { Self.iconURL(of: manifest, in: url) }
+    var icon: EntryIcon { .image(path: iconURL.path, stamp: iconStamp) }
+    var dataFolder: URL {
+        AppPaths.applicationSupport().appending(path: "ExtensionData/\(id)", directoryHint: .isDirectory)
+    }
     /// Where a tree's image paths start.
     var assetsURL: URL { url.appending(path: "Contents/Resources/assets", directoryHint: .isDirectory) }
 
@@ -45,7 +51,8 @@ struct ExtensionBundle: Sendable, Equatable {
     private static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
 
-    static func load(at url: URL, origin: Origin) throws -> ExtensionBundle {
+    static func load(at location: URL, origin: Origin) throws -> ExtensionBundle {
+        let url = location.resolvingSymlinksInPath()
         let manifestURL = url.appending(
             path: "Contents/Resources/extension.json", directoryHint: .notDirectory)
         let manifest = try JSONDecoder().decode(ExtensionManifest.self, from: Data(contentsOf: manifestURL))
@@ -56,7 +63,7 @@ struct ExtensionBundle: Sendable, Equatable {
         let modified = try? iconURL(of: manifest, in: url)
             .resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         return ExtensionBundle(
-            url: url, manifest: manifest, origin: origin,
+            url: url, location: location, manifest: manifest, origin: origin,
             iconStamp: modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
     }
 
@@ -73,7 +80,7 @@ struct ExtensionBundle: Sendable, Equatable {
             (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return urls.filter { $0.pathExtension == "tcext" }.compactMap { url in
             do {
-                return try load(at: url.resolvingSymlinksInPath(), origin: origin)
+                return try load(at: url, origin: origin)
             } catch {
                 logger.error("Skipped \(url.lastPathComponent, privacy: .public): \(error, privacy: .public)")
                 return nil

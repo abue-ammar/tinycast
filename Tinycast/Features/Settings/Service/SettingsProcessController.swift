@@ -241,6 +241,7 @@ final class SettingsProcessController {
                 switch call {
                 case .mcp(let call): reply = try await performMCP(call)
                 case .backup(let call): reply = try await performBackup(call, id: id)
+                case .extensions(let call): reply = try performExtensions(call)
                 }
             } catch is CancellationError {
                 reply = .cancelled
@@ -250,7 +251,10 @@ final class SettingsProcessController {
             calls[id] = nil
             guard self.link === link, !isClosing else { return }
             mirror?.flush()
-            if case .mcp = call { send(makeStatus()) }
+            switch call {
+            case .mcp, .extensions: send(makeStatus())
+            case .backup: break
+            }
             link.send(.reply(id, reply))
         }
     }
@@ -272,6 +276,16 @@ final class SettingsProcessController {
             try coordinator.remove(id)
         }
         return .mcp(nil)
+    }
+
+    private func performExtensions(_ call: ExtensionCall) throws -> SettingsWire.Reply {
+        switch call {
+        case .save(let id, let record, let secrets):
+            try core.installedExtensions.save(record, secrets: secrets, for: id)
+        case .uninstall(let id):
+            try core.extensionCoordinator.uninstall(id)
+        }
+        return .extensions
     }
 
     private func performBackup(_ call: BackupSettingsCall, id: UUID) async throws -> SettingsWire.Reply {
@@ -373,7 +387,8 @@ final class SettingsProcessController {
             mcpAuthentication: core.mcpOAuth.statuses,
             updates: MainAppStatus.Updates(
                 updatesItself: updates.updatesItself, isChecking: updates.isChecking,
-                lastCheckedAt: updates.lastCheckedAt, availableVersion: updates.availableVersion?.description)
+                lastCheckedAt: updates.lastCheckedAt, availableVersion: updates.availableVersion?.description),
+            extensions: core.installedExtensions.records
         )
     }
 }

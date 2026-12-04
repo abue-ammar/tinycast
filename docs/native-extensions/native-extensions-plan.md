@@ -112,22 +112,29 @@ tinycast-extensions/
 Tinycast/Features/Extensions/
 ├── Model/
 │   ├── Protocol/*.generated.swift       vendored by Scripts/sync-extension-protocol.sh <tag>
+│   ├── ExtensionRecord.swift            one extension's preferences, pin and switches
+│   ├── ExtensionCall.swift              what Settings asks the main app to change
 │   └── ExtensionIndex.swift             the Store index: search, update, pin and revoke decisions
 ├── Service/
 │   ├── ExtensionManager.swift           processes: spawn, idle stop, one per extension, off means off
 │   ├── ExtensionSession.swift           one running extension: link, revisions, pending requests
 │   ├── ExtensionBundle.swift            one packed .tcext: its manifest, executable and origin
-│   ├── ExtensionHostCallRunner.swift    the host calls that need no macOS permission
+│   ├── ExtensionHostCallRunner.swift    the host calls, and the permission check before each
 │   ├── ExtensionSignatureService.swift  Developer ID and team check: at install, before every run
 │   ├── ExtensionStatusItemController.swift  one menu bar item: its last snapshot and its menu
 │   ├── ExtensionRefreshScheduler.swift  background runs on each command's interval
 │   ├── ExtensionIndexStore.swift        the cached signed index: daily and on-demand refresh
 │   ├── ExtensionInstaller.swift         download, verify, unpack, swap, update, uninstall
+│   ├── ExtensionUninstallRunner.swift   moves a bundle and its data to the Trash
 │   └── InstalledExtensionStore.swift    installed set, preferences, pins, per-command switches
 ├── UI/                                  host-drawn List, Grid, Detail, Form, Actions, Markdown
 └── Settings/                            Extensions pane, per-extension page, Store, ExtensionLibrary
 Tests/TinycastTests/Extensions/
 ├── ExtensionModelTests.swift            index decisions, version rules
+├── ExtensionRecordTests.swift           what a run is sent, required preferences, switch defaults
+├── InstalledExtensionStoreTests.swift   records in the file, secrets in the Keychain
+├── ExtensionHostCallTests.swift         paste and selected text, permission on and off
+├── ExtensionUninstallTests.swift        what uninstalling moves, and what it leaves
 ├── ExtensionSessionTests.swift          the session against the packed hello and a stub
 └── ExtensionSignatureTests.swift        what the signature check refuses
 ```

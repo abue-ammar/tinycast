@@ -17,6 +17,7 @@ struct ExtensionsSettingsView: View {
             .settingsAnchor(.extensionsExtensions)
 
             if settings.extensionsEnabled {
+                InstalledExtensionsSection()
                 Section {
                     LauncherItemsList(entries: coordinator.entries, query: "", isEnabled: true)
                 } header: {

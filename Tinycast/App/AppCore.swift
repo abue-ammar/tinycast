@@ -86,6 +86,8 @@ final class AppCore {
 
     /// Set when a layout editor should open with Settings; the pane consumes it.
     var pendingWindowLayoutEdit: WindowLayoutEditRequest?
+    /// The extension whose page should open with Settings; the pane consumes it.
+    var pendingExtensionEdit: String?
 
     @ObservationIgnored private(set) lazy var snippetCoordinator = SnippetCoordinator(
         store: snippetsStore, listener: snippetListener, injector: textInjector,
@@ -285,15 +287,24 @@ final class AppCore {
         paletteCoordinator: paletteCoordinator, settingsCoordinator: settingsCoordinator,
         core: self)
 
+    /// Main app only: Settings reads the records through `MainAppStatus`.
+    @ObservationIgnored private(set) lazy var installedExtensions = InstalledExtensionStore()
     /// Main app only: Settings' process reads the switches but never runs an extension.
     @ObservationIgnored private(set) lazy var extensions = ExtensionManager(
+        installed: installedExtensions,
         hostCalls: ExtensionHostCallRunner(
             closePalette: { [unowned self] in paletteCoordinator.hidePalette() },
             openPermissionSettings: { [unowned self] in
                 paletteCoordinator.hidePalette(restoreFocus: false)
                 settingsCoordinator.showSettings(tab: .permissions)
             },
-            showMessage: { [unowned self] in showMessage($0) }),
+            showMessage: { [unowned self] in showMessage($0) },
+            paste: { [unowned self] in extensionCoordinator.paste($0) },
+            selectedText: { [unowned self] in extensionCoordinator.selectedText }),
+        openSettings: { [unowned self] in
+            paletteCoordinator.hidePalette(restoreFocus: false)
+            settingsCoordinator.showSettings(tab: .extensions, handoff: .editExtension(id: $0))
+        },
         showMessage: { [unowned self] in showMessage($0, tone: $1) })
     /// Both processes: Settings lists the commands, and only the main app runs them.
     @ObservationIgnored private(set) lazy var extensionCoordinator = ExtensionCoordinator(

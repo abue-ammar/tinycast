@@ -425,7 +425,7 @@ struct AIConnectionEditorPanel: View {
             apiKey = enteredKey
         } else if storedKeyMatchesTarget {
             do {
-                apiKey = try KeychainSecretStore.aiAPIKeys.secret(for: connection.id) ?? ""
+                apiKey = try KeychainSecretStore.aiAPIKeys.secret(for: connection.id.uuidString) ?? ""
             } catch {
                 discovery = .failed(
                     String(localized: "The saved key could not be read from Keychain."),

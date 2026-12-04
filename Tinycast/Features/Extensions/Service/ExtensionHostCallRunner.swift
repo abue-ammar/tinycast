@@ -1,11 +1,14 @@
 import AppKit
 
-/// What an extension asks the main app to do, for calls that need no macOS permission.
+/// What an extension asks the main app to do, checked against Tinycast's permissions each time.
 @MainActor
 struct ExtensionHostCallRunner {
     let closePalette: () -> Void
     let openPermissionSettings: () -> Void
     let showMessage: (String) -> Void
+    let paste: (String) -> Void
+    let selectedText: () -> String?
+    var isAccessibilityTrusted: () -> Bool = Permissions.isAccessibilityTrusted
 
     /// `showsUI` is false for a run the user didn't start, which may not touch the screen.
     func perform(
@@ -13,6 +16,9 @@ struct ExtensionHostCallRunner {
     ) -> Result<String?, ExtensionWire.HostCallError> {
         guard showsUI || !Self.touchesScreen(call) else {
             return failure("A run the user didn't start shows no UI.")
+        }
+        guard !Self.needsAccessibility(call) || isAccessibilityTrusted() else {
+            return .failure(.permissionOff)
         }
         switch call {
         case .copy(let text):
@@ -31,15 +37,25 @@ struct ExtensionHostCallRunner {
         case .openPermissionSettings:
             openPermissionSettings()
             return .success(nil)
-        case .paste, .selectedText:
-            return failure("This Tinycast can't paste or read selected text for an extension yet.")
+        case .paste(let text):
+            paste(text)
+            return .success(nil)
+        case .selectedText:
+            return .success(selectedText())
         }
     }
 
     private static func touchesScreen(_ call: ExtensionWire.HostCall) -> Bool {
         switch call {
-        case .showHUD, .open, .closePalette, .openPermissionSettings: true
-        case .copy, .readClipboard, .paste, .selectedText: false
+        case .paste, .showHUD, .open, .closePalette, .openPermissionSettings: true
+        case .copy, .readClipboard, .selectedText: false
+        }
+    }
+
+    private static func needsAccessibility(_ call: ExtensionWire.HostCall) -> Bool {
+        switch call {
+        case .paste, .selectedText: true
+        case .copy, .readClipboard, .showHUD, .open, .closePalette, .openPermissionSettings: false
         }
     }
 

@@ -63,6 +63,12 @@ final class MainAppLink {
         return status
     }
 
+    func callExtensions(_ call: ExtensionCall) async throws {
+        guard case .extensions = try await request(.extensions(call)) else {
+            throw CocoaError(.coderReadCorrupt)
+        }
+    }
+
     func prepareBackup(at url: URL) async throws -> BackupPreview {
         guard case .backupPreview(let preview) = try await request(.backup(.prepare(url))) else {
             throw CocoaError(.coderReadCorrupt)

@@ -22,6 +22,7 @@ final class SettingsWindowController {
     func show(_ request: SettingsRequest) {
         switch request.handoff {
         case .editWindowLayout(let edit): core.pendingWindowLayoutEdit = edit
+        case .editExtension(let id): core.pendingExtensionEdit = id
         case nil: break
         }
         if window.focus() {
