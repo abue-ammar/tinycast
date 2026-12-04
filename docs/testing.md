@@ -463,7 +463,8 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   it Off in the list and lists it under Off in both menus
 - Compact mode: Left/Right traverses Search and the visible buttons without wrapping; Down expands
   Search or opens a selected shortcut, Return opens only a shortcut, and typing/pasting starts Search
-- Compact mode: Escape at expanded root clears text, then collapses, then closes under both preferences
+- Compact mode: Escape at expanded root clears text and collapses in one press, then closes, under
+  both preferences
 - Compact mode: a round button per enabled configured shortcut; the
   capsule fills the rest, the whole width with none on. Each summon and each cleared query buds them out
   of the capsule's end, the last one never clipped at the window's edge; with Show animations off they

@@ -593,11 +593,11 @@ struct RootPaletteView: View {
                 case .leaveArgumentField:
                     returnFocusToSearchField()
                 case .clearQuery:
-                    if settings.compactMode, vm.mode == .launcher { vm.forceExpanded = true }
                     vm.query = ""
                 case .goBack:
                     goBack()
                 case .collapsePalette:
+                    vm.query = ""
                     vm.forceExpanded = false
                     resetCompactSelection()
                 case .hidePalette:

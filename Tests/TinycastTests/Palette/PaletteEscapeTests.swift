@@ -35,8 +35,9 @@ struct PaletteEscapeTests {
     static let compactRoot = EscapeKeyBehavior.allCases.flatMap { behavior in
         [
             Press(
-                testDescription: "\(behavior): text clears before the root collapses",
-                query: "notes", behavior: behavior, compactRootExpanded: true, expected: .clearQuery),
+                testDescription: "\(behavior): typed text collapses back to the bar in one press",
+                query: "notes", behavior: behavior, compactRootExpanded: true,
+                expected: .collapsePalette),
             Press(
                 testDescription: "\(behavior): an empty expanded root collapses",
                 behavior: behavior, compactRootExpanded: true, expected: .collapsePalette),
