@@ -8,7 +8,7 @@ extension PaletteSelectionTests {
         let counts: [Int]
         var columns = 8
 
-        var geometry: EmojiGridGeometry { EmojiGridGeometry(counts: counts, columns: columns) }
+        var geometry: PaletteGridGeometry { PaletteGridGeometry(counts: counts, columns: columns) }
         var index: PaletteRowIndex { PaletteRowIndex(sectionCounts: counts) }
         var lastRow: Int { counts.reduce(0) { $0 + rows(in: $1) } - 1 }
 
@@ -49,7 +49,7 @@ extension PaletteSelectionTests {
         }
 
     @Test func verticalMovesCrossSectionsByColumn() {
-        let grid = EmojiGridGeometry(counts: [8, 20, 5], columns: 8)
+        let grid = PaletteGridGeometry(counts: [8, 20, 5], columns: 8)
         #expect(grid.down(from: 3) == 8 + 3, "from a section's last row into the same column of the next")
         #expect(grid.up(from: 8 + 3) == 3, "from a section's first row into the same column of the previous")
         #expect(grid.down(from: 8 + 16 + 3) == 28 + 3, "the third section is entered by column")

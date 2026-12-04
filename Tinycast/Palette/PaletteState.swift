@@ -58,6 +58,12 @@ final class PaletteState {
     @ObservationIgnored private var commandHoldTask: Task<Void, Never>?
     /// Set by a chord: the numbering stays hidden until ⌘ is let go.
     @ObservationIgnored private var commandChorded = false
+    /// Set by the extension screen, whose one mode draws a Form as well as everything else.
+    var showsExtensionForm = false
+    /// True while a form fills the screen: the search field is hidden and the fields own the keys.
+    var showsForm: Bool {
+        mode.isNativeEditor || (mode == .extensionCommand && showsExtensionForm)
+    }
     /// True while a form field owns the keyboard, so the palette's own text keys stay out of it.
     private(set) var isEditingField = false
     /// True only once the pointer has moved of its own accord; untracked, so it never re-renders.

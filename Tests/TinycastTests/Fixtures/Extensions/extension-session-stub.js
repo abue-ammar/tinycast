@@ -3,6 +3,7 @@
 //   stale     sends an older render after a newer one, then a request
 //   late      sends a request after `stop` and exits on its reply
 //   stubborn  ignores `stop`
+//   echo      copies each event it receives, as JSON
 // Any other command renders once and exits on `stop`.
 
 import fs from "node:fs";
@@ -65,6 +66,12 @@ for (let message = receive(); message; message = receive()) {
             request(1, { type: "read-clipboard" });
         } else {
             render(1, "one");
+        }
+        break;
+    case "event":
+        if (mode === "echo") {
+            const { revision, input } = message;
+            request(1, { type: "copy", text: JSON.stringify({ revision, input }) });
         }
         break;
     case "stop":

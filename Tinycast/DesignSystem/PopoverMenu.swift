@@ -4,6 +4,8 @@ enum PopoverMenuIcon: Equatable {
     case symbol(String)
     case asset(String)
     case file(path: String)
+    /// A picture file drawn as the icon itself; the stamp retires a bitmap the file has outgrown.
+    case image(path: String, stamp: Int)
     /// A picture's own preview, decoded once per id: a staged file's row shows what it removes.
     case thumbnail(id: UUID, data: Data)
     /// No glyph and no slot: a run of rows under one repeated icon says more without it.
@@ -379,6 +381,10 @@ private struct PopoverMenuRow: View {
                             .frame(width: metrics.size.menuIcon, height: metrics.size.menuIcon)
                     case .file(let path):
                         MenuFileIcon(path: path).id(path)
+                    case .image(let path, let stamp):
+                        EntryIconView(source: .image(path: path, stamp: stamp))
+                            .id(path)
+                            .frame(width: metrics.size.menuIcon, height: metrics.size.menuIcon)
                     case .thumbnail(let id, let data):
                         MenuThumbnail(id: id, data: data)
                     }

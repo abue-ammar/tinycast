@@ -222,7 +222,6 @@ private struct EmojiGridRowView: View {
     let onActivate: () -> Void
     let onActions: (Int) -> Void
 
-    @Environment(PaletteState.self) private var palette
     @State private var hoveredColumn: Int?
 
     private var spacing: CGFloat { metrics.spacing.md }
@@ -251,42 +250,10 @@ private struct EmojiGridRowView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        // Single tap selects; the double-tap paste rides along as a simultaneous gesture.
-        .gesture(
-            SpatialTapGesture().onEnded { value in
-                if let column = column(at: value.location) { onSelect(row.start + column) }
-            }
-        )
-        .simultaneousGesture(
-            SpatialTapGesture(count: 2).onEnded { value in
-                guard let column = column(at: value.location) else { return }
-                onSelect(row.start + column)
-                onActivate()
-            }
-        )
-        .onRightClick { point in
-            if let column = column(at: point) { onActions(row.start + column) }
-        }
-        .onContinuousHover(coordinateSpace: .local) { phase in
-            switch phase {
-            case .active(let point):
-                hoveredColumn = palette.hoverHighlightArmed ? column(at: point) : nil
-            case .ended:
-                hoveredColumn = nil
-            }
-        }
-        .onChange(of: palette.hoverDisarmToken) { hoveredColumn = nil }
-    }
-
-    /// Point → column, rejecting the gap between cells and empty slots in a partial row.
-    private func column(at point: CGPoint) -> Int? {
-        guard point.x >= 0 else { return nil }
-        let pitch = cellSize + spacing
-        let column = Int(point.x / pitch)
-        let positionInCell = point.x - CGFloat(column) * pitch
-        guard column < row.entries.count, positionInCell <= cellSize else { return nil }
-        return column
+        .gridRowInteraction(
+            cells: row.entries.count, cellWidth: cellSize, spacing: spacing, hovered: $hoveredColumn,
+            onSelect: { onSelect(row.start + $0) }, onActivate: { _ in onActivate() },
+            onActions: { onActions(row.start + $0) })
     }
 }
 

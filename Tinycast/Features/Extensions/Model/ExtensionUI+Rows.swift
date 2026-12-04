@@ -39,16 +39,39 @@ nonisolated extension ExtensionUI {
         }
     }
 
-    /// The wire name, as the extension sent it.
-    var typeName: String {
+    var isLoading: Bool {
         switch self {
-        case .list: "list"
-        case .grid: "grid"
-        case .detail: "detail"
-        case .form: "form"
-        case .menuBar: "menu-bar"
+        case .list(let list): list.isLoading
+        case .grid(let grid): grid.isLoading
+        case .detail(let detail): detail.isLoading
+        case .form, .menuBar: false
         }
     }
 
+    /// Nothing carries over from `previous`: another kind of tree, or rows it shared none of.
+    func isAnotherScreen(than previous: ExtensionUI) -> Bool {
+        switch (self, previous) {
+        case (.list, .list), (.list, .grid), (.grid, .list), (.grid, .grid):
+            let ids = Set(previous.rows.map(\.id))
+            let rows = rows
+            return !ids.isEmpty && !rows.isEmpty && !rows.contains { ids.contains($0.id) }
+        case (.detail, .detail), (.form, .form), (.menuBar, .menuBar):
+            return false
+        default:
+            return true
+        }
+    }
+
+    /// The highlighted row's new index, or the same index once that row is gone.
+    static func highlight(_ index: Int, from previous: [Row], to rows: [Row]) -> Int {
+        guard previous.indices.contains(index) else { return index }
+        return rows.firstIndex { $0.id == previous[index].id } ?? index
+    }
+
     private static let detailRowID = "detail"
+}
+
+nonisolated extension ExtensionUI.Grid {
+    /// Fewer than one column draws nothing, and past eight a cell is too small to read.
+    var columnCount: Int { min(max(columns, 1), 8) }
 }

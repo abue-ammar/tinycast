@@ -190,6 +190,15 @@ struct PaletteNavigationTests {
         #expect(!mode.isNativeEditor)
     }
 
+    @Test(arguments: PaletteMode.allCases)
+    func aFormIsShownByANativeEditorOrAnExtensionsForm(_ mode: PaletteMode) {
+        let state = PaletteState()
+        state.mode = mode
+        #expect(state.showsForm == mode.isNativeEditor)
+        state.showsExtensionForm = true
+        #expect(state.showsForm == (mode.isNativeEditor || mode == .extensionCommand))
+    }
+
     @Test func leavingAnEventEditorRestoresTheLauncherQueryAndRow() {
         let state = Self.searchingLauncher()
         state.query = "Create Event"

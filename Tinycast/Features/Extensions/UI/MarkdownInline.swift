@@ -4,6 +4,10 @@ import SwiftUI
 enum MarkdownInline {
     static func attributed(_ source: String, _ metrics: InterfaceMetrics) -> AttributedString {
         var text = MarkdownBlock.inline(source)
+        let formulas = text.runs.compactMap { run in run[MathFormula.Attribute.self].map { ($0, run.range) } }
+        for (formula, range) in formulas.reversed() {
+            text.replaceSubrange(range, with: AttributedString(formula.source))
+        }
         let intents = text.runs.compactMap { run in run.inlinePresentationIntent.map { ($0, run.range) } }
         for (intent, range) in intents {
             if intent.contains(.code) {

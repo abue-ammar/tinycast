@@ -17,7 +17,8 @@ test suites and the purity check in `./Scripts/lint.sh` are what hold them apart
 │ SearchRelevance · LauncherMatch · EntryNaming · ScriptRomanization ·       │
 │ LauncherOrder · LauncherSuggestions · LauncherRankingStore · SearchScopes · │
 │ FileSearch{Query,Result,Scope} ·                                           │
-│ Calculator/* · EmojiCatalog · EmojiGridGeometry · SystemAction ·            │
+│ Calculator/* · EmojiCatalog · EmojiGridGeometry · PaletteGridGeometry ·     │
+│ SystemAction ·                                                             │
 │ VolumeLevel ·                                                              │
 │ WindowCommand · WindowPlacementEngine · WindowActionMemory · WindowLayout/* ·      │
 │ CustomWindowSize{,Store} · Room/* ·                                        │

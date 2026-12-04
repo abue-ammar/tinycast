@@ -103,6 +103,9 @@ struct InterfaceSizeTests {
         Length("size.clipboardPreviewPixel", \.size.clipboardPreviewPixel, Theme.Size.clipboardPreviewPixel),
         Length("size.emojiCell", \.size.emojiCell, Theme.Size.emojiCell),
         Length("size.emojiGridInset", \.size.emojiGridInset, Theme.Size.emojiGridInset),
+        Length(
+            "size.extensionGridCellMaxHeight", \.size.extensionGridCellMaxHeight,
+            Theme.Size.extensionGridCellMaxHeight),
         Length("size.markdownListMarker", \.size.markdownListMarker, Theme.Size.markdownListMarker),
         Length("size.markdownQuoteBar", \.size.markdownQuoteBar, Theme.Size.markdownQuoteBar),
         Length("size.chatMessageAction", \.size.chatMessageAction, Theme.Size.chatMessageAction),

@@ -3,34 +3,55 @@ import SwiftUI
 /// The running view command's screen: its rows, what ↵ and ⌘K send, and the tree it last rendered.
 struct ExtensionScreen: PaletteScreen {
     let coordinator: ExtensionCoordinator
-    let query: String
-    /// The palette's raw selection, clamped as the palette clamps it, for the one title it can't pass.
-    let selection: Int
+    let vm: PaletteState
+    let openMenuCorner: MenuPanelCorner?
+    let openInputMenu: (PopoverMenuContent, MenuPanelCorner, Int) -> Void
+    let openActions: () -> Void
+    let refreshActions: () -> Void
+    let scrollToFollow: () -> Void
 
-    private var session: ExtensionSession? { coordinator.shown?.session }
+    /// Narrowed by the query, so the rows and what is drawn are one list.
+    private var ui: ExtensionUI? { coordinator.ui(matching: vm.query) }
 
-    var rows: [ExtensionUI.Row] { session?.ui?.rows ?? [] }
+    private var isForm: Bool { coordinator.form != nil }
+
+    var rows: [ExtensionUI.Row] { ui?.rows ?? [] }
+
+    var hidesSearchField: Bool { isForm }
+    var actsWithoutRows: Bool { isForm }
 
     var primaryActionTitle: String {
-        guard !rows.isEmpty else { return "" }
-        return rows[min(max(selection, 0), rows.count - 1)].actions.first?.title ?? ""
+        let last = max(rows.count - 1, 0)
+        return actionList(at: min(max(vm.selection, 0), last)).first?.title ?? ""
     }
 
-    private func row(at selection: Int) -> ExtensionUI.Row? {
-        rows.indices.contains(selection) ? rows[selection] : nil
+    private func actionList(at selection: Int) -> [ExtensionUI.Action] {
+        if case .form(let form)? = coordinator.ui { return form.actions }
+        let rows = rows
+        return rows.indices.contains(selection) ? rows[selection].actions : []
     }
 
-    func hasPrimaryAction(at selection: Int) -> Bool { row(at: selection)?.actions.isEmpty == false }
+    func hasPrimaryAction(at selection: Int) -> Bool { !actionList(at: selection).isEmpty }
 
     func hasActions(at selection: Int) -> Bool { hasPrimaryAction(at: selection) }
 
+    func ownsVerticalKeys(at selection: Int) -> Bool { isForm }
+
+    func tab(at selection: Int, backwards: Bool) -> Bool {
+        guard let form = coordinator.form else { return false }
+        form.advanceFocus(backwards: backwards)
+        return true
+    }
+
     func actions(at selection: Int) -> PopoverMenuContent? {
-        guard let row = row(at: selection), !row.actions.isEmpty else { return nil }
+        let actions = actionList(at: selection)
+        guard !actions.isEmpty else { return nil }
+        let primaryShortcut = isForm ? "⌘↵" : "↵"
         return PopoverMenuContent(
-            items: row.actions.enumerated().map { index, action in
+            items: actions.enumerated().map { index, action in
                 PopoverMenuItem(
-                    title: action.title, icon: Self.icon(for: action.image),
-                    shortcut: index == 0 ? "↵" : nil
+                    title: action.title, icon: icon(for: action.image),
+                    shortcut: index == 0 ? primaryShortcut : nil
                 ) {
                     coordinator.perform(action.id)
                 }
@@ -38,22 +59,49 @@ struct ExtensionScreen: PaletteScreen {
     }
 
     func activate(at selection: Int) {
-        guard let action = row(at: selection)?.actions.first else { return }
+        guard let action = actionList(at: selection).first else { return }
         coordinator.perform(action.id)
     }
 
     func secondary(at selection: Int) -> Bool { false }
 
+    /// A Grid moves by visual row and by cell; everything else by the palette's own step.
+    func move(_ delta: Int, axis: PaletteAxis, from selection: Int) -> Int? {
+        guard case .grid(let grid)? = ui else { return nil }
+        let counts = grid.sections.map(\.items.count)
+        let count = counts.reduce(0, +)
+        switch axis {
+        case .vertical:
+            guard count > 0 else { return selection }
+            let geometry = PaletteGridGeometry(counts: counts, columns: grid.columnCount)
+            return delta > 0 ? geometry.down(from: selection) : geometry.up(from: selection)
+        case .horizontal:
+            guard count > 1 else { return nil }
+            return min(max(selection + delta, 0), count - 1)
+        }
+    }
+
     func body(selection: Int, scroll: ScrollIntent) -> AnyView {
         AnyView(
             ExtensionScreenView(
-                coordinator: coordinator, session: session, query: query, selectedRow: row(at: selection)?.id)
-        )
+                coordinator: coordinator, vm: vm, ui: ui, selection: selection, scroll: scroll,
+                openMenuCorner: openMenuCorner, openInputMenu: openInputMenu, onActivate: activate(at:),
+                onActions: showActions(at:), actions: actionList(at: selection),
+                onActionsChange: refreshActions, scrollToFollow: scrollToFollow))
     }
 
-    /// An asset path lives in the bundle, which a menu row can't resolve, so it draws no glyph.
-    private static func icon(for image: ExtensionUI.Image?) -> PopoverMenuIcon {
-        guard case .symbol(let name)? = image else { return .blank }
-        return .symbol(name)
+    private func showActions(at selection: Int) {
+        vm.selection = selection
+        if hasActions(at: selection) { openActions() }
+    }
+
+    private func icon(for image: ExtensionUI.Image?) -> PopoverMenuIcon {
+        switch image {
+        case .symbol(let name): return .symbol(name)
+        case .asset(let path):
+            guard let bundle = coordinator.shown?.bundle else { return .blank }
+            return .image(path: bundle.assetsURL.appending(path: path).path, stamp: bundle.iconStamp)
+        case nil: return .blank
+        }
     }
 }

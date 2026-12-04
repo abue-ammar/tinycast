@@ -20,6 +20,8 @@ struct ExtensionBundle: Sendable, Equatable {
     var id: String { manifest.id }
     var executableURL: URL { url.appending(path: "Contents/MacOS/\(id)", directoryHint: .notDirectory) }
     var iconURL: URL { Self.iconURL(of: manifest, in: url) }
+    /// Where a tree's image paths start.
+    var assetsURL: URL { url.appending(path: "Contents/Resources/assets", directoryHint: .isDirectory) }
 
     private static func iconURL(of manifest: ExtensionManifest, in url: URL) -> URL {
         url.appending(path: "Contents/Resources/\(manifest.icon)", directoryHint: .notDirectory)

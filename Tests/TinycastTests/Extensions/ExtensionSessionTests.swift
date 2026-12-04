@@ -26,10 +26,13 @@ struct ExtensionSessionTests {
     @Test func aRenderOlderThanTheLastOneIsDropped() async throws {
         let (calls, call) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let session = try await stub("stale") { call.yield($0) }
+        var shown: [Int] = []
+        session.onUIChange = { [unowned session] _ in shown.append(session.revision) }
         try session.launch()
         var iterator = calls.makeAsyncIterator()
         let request = await iterator.next()
         #expect(request == .readClipboard)
+        #expect(shown == [2])
         #expect(session.revision == 2)
         #expect(session.ui == .detail(ExtensionUI.Detail(markdown: "two")))
     }
@@ -44,6 +47,37 @@ struct ExtensionSessionTests {
         await ends(session)
         #expect(session.state == .gone)
         #expect(calls == [.copy(text: "after stop")])
+    }
+
+    @Test(arguments: [
+        ExtensionWire.Input.search(text: "pa"), .select(item: "paris"), .select(item: nil),
+        .action("open"),
+        .submit(action: "save", values: ["name": .text("Ada"), "isPublic": .bool(true)])
+    ])
+    func anInputArrivesWithTheRevisionTheUserSaw(_ input: ExtensionWire.Input) async throws {
+        let (calls, call) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let session = try await stub("echo") { call.yield($0) }
+        try session.launch()
+        await renders(1, in: session)
+        session.send(input)
+        var iterator = calls.makeAsyncIterator()
+        guard case .copy(let text)? = await iterator.next() else {
+            Issue.record("the stub copied nothing")
+            return
+        }
+        let event = try JSONDecoder().decode(ExtensionWire.Event.self, from: Data(text.utf8))
+        #expect(event == ExtensionWire.Event(revision: 1, input: input))
+    }
+
+    @Test func aSessionsEndIsItsLastUIChange() async throws {
+        let session = try await stub("idle")
+        var states: [ExtensionSession.State] = []
+        session.onUIChange = { [unowned session] _ in states.append(session.state) }
+        try session.launch()
+        await renders(1, in: session)
+        session.stop(.closed)
+        await ends(session)
+        #expect(states == [.running, .gone])
     }
 
     @Test func aProcessThatIgnoresStopIsKilled() async throws {
@@ -88,6 +122,48 @@ struct ExtensionSessionTests {
         session.stop(.closed)
         await ends(session)
         #expect(session.state == .gone)
+    }
+
+    @Test(
+        .enabled(if: HelloBundle.isAvailable, HelloBundle.requirement),
+        arguments: [("greet", "list"), ("symbols", "grid"), ("about", "detail"), ("compose", "form")])
+    func helloShowsEveryType(_ command: String, _ type: String) async throws {
+        let session = session(running: try HelloBundle.executable(), command: command)
+        try session.launch()
+        await renders(1, in: session)
+        #expect(try text(of: session.ui).contains("\"type\":\"\(type)\""))
+        session.stop(.closed)
+        await ends(session)
+    }
+
+    @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
+    func aSearchTheExtensionHandlesRendersItsResults() async throws {
+        let session = session(running: try HelloBundle.executable(), command: "symbols")
+        try session.launch()
+        await renders(1, in: session)
+        session.send(.search(text: "moon"))
+        await renders(2, in: session)
+        #expect(session.ui?.rows.map(\.id) == ["moon"])
+        session.stop(.closed)
+        await ends(session)
+    }
+
+    @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
+    func aSubmittedFormRendersWhatWasEntered() async throws {
+        let session = session(running: try HelloBundle.executable(), command: "compose")
+        try session.launch()
+        await renders(1, in: session)
+        guard case .form(let tree)? = session.ui else {
+            Issue.record("compose rendered no form")
+            return
+        }
+        let form = ExtensionFormSession(tree)
+        form.set(.text("Ada"), for: "name")
+        session.send(.submit(action: "write", values: form.values))
+        await renders(2, in: session)
+        #expect(try text(of: session.ui).contains("Ada"))
+        session.stop(.closed)
+        await ends(session)
     }
 
     @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))

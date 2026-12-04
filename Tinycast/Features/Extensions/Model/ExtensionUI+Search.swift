@@ -1,0 +1,53 @@
+import Foundation
+
+nonisolated extension ExtensionUI {
+    /// Best match first within a section; a tree that handles search itself is left as it is.
+    func filtered(by text: String) -> ExtensionUI {
+        let query = FuzzyMatch.Query(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !query.isEmpty, !handlesSearch else { return self }
+        switch self {
+        case .list(let list): return .list(list.filtered(by: query))
+        case .grid(let grid): return .grid(grid.filtered(by: query))
+        case .detail, .form, .menuBar: return self
+        }
+    }
+
+    fileprivate static func matches<Item>(
+        _ items: [Item], _ query: FuzzyMatch.Query, title: (Item) -> String?, subtitle: (Item) -> String?
+    ) -> [Item] {
+        items.enumerated()
+            .compactMap { position, item -> (item: Item, quality: Int, position: Int)? in
+                let fields = SearchFields(
+                    [title(item).map(SearchAlias.name), subtitle(item).map(SearchAlias.owner)]
+                        .compactMap(\.self))
+                guard let quality = SearchRelevance.quality(query, fields: fields) else { return nil }
+                return (item, quality, position)
+            }
+            .sorted { $0.quality != $1.quality ? $0.quality > $1.quality : $0.position < $1.position }
+            .map(\.item)
+    }
+}
+
+nonisolated private extension ExtensionUI.List {
+    func filtered(by query: FuzzyMatch.Query) -> Self {
+        let sections = sections.compactMap { section -> Section? in
+            let items = ExtensionUI.matches(section.items, query, title: \.title, subtitle: \.subtitle)
+            return items.isEmpty ? nil : Section(title: section.title, items: items)
+        }
+        return Self(
+            sections: sections, isLoading: isLoading, handlesSearch: handlesSearch,
+            searchPlaceholder: searchPlaceholder)
+    }
+}
+
+nonisolated private extension ExtensionUI.Grid {
+    func filtered(by query: FuzzyMatch.Query) -> Self {
+        let sections = sections.compactMap { section -> Section? in
+            let items = ExtensionUI.matches(section.items, query, title: \.title, subtitle: \.subtitle)
+            return items.isEmpty ? nil : Section(title: section.title, items: items)
+        }
+        return Self(
+            sections: sections, columns: columns, isLoading: isLoading, handlesSearch: handlesSearch,
+            searchPlaceholder: searchPlaceholder)
+    }
+}

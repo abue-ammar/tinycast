@@ -810,7 +810,7 @@ private struct MenuIconImage: View {
             } else {
                 Image(systemName: "sparkles")
             }
-        case .file, .thumbnail, .blank:
+        case .file, .image, .thumbnail, .blank:
             Image(systemName: "sparkles")
         }
     }
