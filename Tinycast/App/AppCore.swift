@@ -304,6 +304,10 @@ final class AppCore {
             setSubtitle: { [unowned self] in extensionCoordinator.setSubtitle($1, for: $0) },
             invalidateMenuBar: { [unowned self] in extensionCoordinator.invalidateMenuBarSnapshot($0) },
             showMessage: { [unowned self] in showMessage($0) },
+            presentConfirmation: { [unowned self] title, message, destructiveLabel, onChoice in
+                dialogs.presentDestructiveConfirmation(
+                    title: title, message: message, destructiveLabel: destructiveLabel, onChoice: onChoice)
+            },
             paste: { [unowned self] in extensionCoordinator.paste($0) },
             selectedText: { [unowned self] in extensionCoordinator.selectedText }),
         openSettings: { [unowned self] in openExtensionSettings($0) },

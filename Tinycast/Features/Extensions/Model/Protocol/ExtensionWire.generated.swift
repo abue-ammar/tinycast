@@ -87,7 +87,7 @@ nonisolated public enum ExtensionWire {
         }
     }
 
-    /// A preference or form value, coded as a bare JSON string or bool.
+    /// A preference, form or host reply value, coded as a bare JSON string or bool.
     public enum Value: Codable, Sendable, Equatable {
         case text(String)
         case bool(Bool)

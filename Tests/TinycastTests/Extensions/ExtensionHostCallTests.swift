@@ -1,4 +1,5 @@
-import Foundation
+import AppKit
+import Carbon.HIToolbox
 import Testing
 
 @testable import Tinycast
@@ -7,6 +8,7 @@ import Testing
 struct ExtensionHostCallTests {
     private final class Effects {
         var pasted: [String] = []
+        var messages: [String] = []
         var selectionReads = 0
         var permissionSettingsOpened = 0
         var settingsOpened: [String] = []
@@ -19,7 +21,8 @@ struct ExtensionHostCallTests {
     private let effects = Effects()
 
     private func runner(
-        trusted: Bool, selection: String? = nil, launches: Bool = true
+        trusted: Bool, selection: String? = nil, launches: Bool = true,
+        presentConfirmation: @escaping ExtensionHostCallRunner.ConfirmationPresenter = { _, _, _, _ in nil }
     ) -> ExtensionHostCallRunner {
         ExtensionHostCallRunner(
             closePalette: {},
@@ -34,7 +37,8 @@ struct ExtensionHostCallTests {
                 effects.invalidated.append($0)
                 return $0.command == "clock"
             },
-            showMessage: { _ in },
+            showMessage: { [effects] in effects.messages.append($0) },
+            presentConfirmation: presentConfirmation,
             paste: { [effects] in effects.pasted.append($0) },
             selectedText: { [effects] in
                 effects.selectionReads += 1
@@ -45,7 +49,7 @@ struct ExtensionHostCallTests {
 
     @Test(arguments: [ExtensionWire.HostCall.paste(text: "hi"), .selectedText])
     func aCallWhosePermissionIsOffSaysSoAndDoesNothing(_ call: ExtensionWire.HostCall) {
-        let result = runner(trusted: false, selection: "text").perform(call, from: Self.caller, showsUI: true)
+        let result = reply(to: call, trusted: false, selection: "text")
         #expect(result == .failure(.permissionOff))
         #expect(effects.pasted.isEmpty)
         #expect(effects.selectionReads == 0)
@@ -54,22 +58,21 @@ struct ExtensionHostCallTests {
     @Test func theSameCallWorksOnceThePermissionIsOn() {
         let call = ExtensionWire.HostCall.paste(text: "hi")
         #expect(
-            runner(trusted: false).perform(call, from: Self.caller, showsUI: true) == .failure(.permissionOff)
+            reply(to: call, trusted: false) == .failure(.permissionOff)
         )
-        #expect(runner(trusted: true).perform(call, from: Self.caller, showsUI: true) == .success(nil))
+        #expect(reply(to: call, trusted: true) == .success(nil))
         #expect(effects.pasted == ["hi"])
     }
 
     @Test(arguments: ["text", nil])
     func selectedTextRepliesWithTheSelection(_ selection: String?) {
-        let result = runner(trusted: true, selection: selection).perform(
-            .selectedText, from: Self.caller, showsUI: true)
-        #expect(result == .success(selection))
+        let result = reply(to: .selectedText, trusted: true, selection: selection)
+        #expect(result == .success(selection.map(ExtensionWire.Value.text)))
     }
 
     @Test func aRunTheUserDidNotStartNeverPastes() {
-        let result = runner(trusted: true).perform(.paste(text: "hi"), from: Self.caller, showsUI: false)
-        guard case .failure(.failure) = result else {
+        let result = reply(to: .paste(text: "hi"), trusted: true, showsUI: false)
+        guard case .failure(.failure)? = result else {
             Issue.record("Expected a failure, got \(result)")
             return
         }
@@ -78,20 +81,20 @@ struct ExtensionHostCallTests {
 
     @Test func permissionSettingsOpenWithoutThePermission() {
         #expect(
-            runner(trusted: false).perform(.openPermissionSettings, from: Self.caller, showsUI: true)
+            reply(to: .openPermissionSettings, trusted: false)
                 == .success(nil))
         #expect(effects.permissionSettingsOpened == 1)
     }
 
     @Test func settingsOpenOnTheCallersPage() {
         #expect(
-            runner(trusted: false).perform(.openSettings, from: Self.caller, showsUI: true) == .success(nil))
+            reply(to: .openSettings, trusted: false) == .success(nil))
         #expect(effects.settingsOpened == ["hello"])
     }
 
     @Test func aLaunchNamesACommandOfTheCallersExtension() {
         let call = ExtensionWire.HostCall.launch(command: "clock", context: "{}", inBackground: true)
-        #expect(runner(trusted: false).perform(call, from: Self.caller, showsUI: false) == .success(nil))
+        #expect(reply(to: call, trusted: false, showsUI: false) == .success(nil))
         #expect(
             effects.launches.map(\.command) == [ExtensionCommandID(extensionID: "hello", command: "clock")])
         #expect(effects.launches.map(\.context) == ["{}"])
@@ -99,8 +102,8 @@ struct ExtensionHostCallTests {
 
     @Test func aRunTheUserDidNotStartLaunchesOnlyInTheBackground() {
         let call = ExtensionWire.HostCall.launch(command: "greet", context: nil, inBackground: false)
-        let result = runner(trusted: false).perform(call, from: Self.caller, showsUI: false)
-        guard case .failure(.failure) = result else {
+        let result = reply(to: call, trusted: false, showsUI: false)
+        guard case .failure(.failure)? = result else {
             Issue.record("Expected a failure, got \(result)")
             return
         }
@@ -109,8 +112,8 @@ struct ExtensionHostCallTests {
 
     @Test func aLaunchThatCannotRunFails() {
         let call = ExtensionWire.HostCall.launch(command: "missing", context: nil, inBackground: true)
-        let result = runner(trusted: false, launches: false).perform(call, from: Self.caller, showsUI: true)
-        guard case .failure(.failure) = result else {
+        let result = reply(to: call, trusted: false, launches: false)
+        guard case .failure(.failure)? = result else {
             Issue.record("Expected a failure, got \(result)")
             return
         }
@@ -118,15 +121,14 @@ struct ExtensionHostCallTests {
 
     @Test(arguments: ["Runs: 3", nil])
     func aSubtitleIsTheCallersOwn(_ subtitle: String?) {
-        let result = runner(trusted: false).perform(.setSubtitle(subtitle), from: Self.caller, showsUI: false)
+        let result = reply(to: .setSubtitle(subtitle), trusted: false, showsUI: false)
         #expect(result == .success(nil))
         #expect(effects.subtitles == [Self.caller: subtitle])
     }
 
     @Test(arguments: [nil, "clock"] as [String?])
     func invalidationTargetsTheCallersOwnExtension(_ name: String?) {
-        let result = runner(trusted: false).perform(
-            .invalidateMenuBar(command: name), from: Self.caller, showsUI: false)
+        let result = reply(to: .invalidateMenuBar(command: name), trusted: false, showsUI: false)
         #expect(
             effects.invalidated == [
                 .init(extensionID: Self.caller.extensionID, command: name ?? Self.caller.command)
@@ -136,5 +138,72 @@ struct ExtensionHostCallTests {
         } else {
             #expect(result == .failure(.failure(message: "log-run has no menu bar snapshot.")))
         }
+    }
+
+    @Test func showingAHUDStillRepliesImmediately() {
+        #expect(reply(to: .showHUD("Copied"), trusted: false) == .success(nil))
+        #expect(effects.messages == ["Copied"])
+    }
+
+    @Test func confirmationIsDeniedInTheBackground() {
+        let call = ExtensionWire.HostCall.confirm(
+            title: "Reset?", message: "Reset the counter.", destructiveLabel: "Reset")
+        #expect(reply(to: call, trusted: false, showsUI: false) == .failure(.foregroundRequired))
+    }
+
+    @Test(arguments: [kVK_Escape, kVK_Return])
+    func confirmationUsesTheNativeCancelPath(_ keyCode: Int) throws {
+        let preferences = try ScratchDefaults("extension-dialog")
+        var panel: DialogPanel?
+        var visibility: [Bool] = []
+        let dialogs = DialogController(
+            settings: AppSettings(defaults: preferences.defaults, domain: preferences.name),
+            onPresentationChanged: { visibility.append($0) },
+            orderPanel: { panel = $0 })
+        let runner = runner(trusted: false, presentConfirmation: dialogs.presentDestructiveConfirmation)
+        let call = ExtensionWire.HostCall.confirm(
+            title: "Reset?", message: "Reset the counter.", destructiveLabel: "Reset")
+        guard case .confirmation(let present) = runner.perform(call, from: Self.caller, showsUI: true) else {
+            Issue.record("Expected a confirmation")
+            return
+        }
+
+        var choices: [Bool] = []
+        let firstDismiss = try #require(present { choices.append($0) })
+        #expect(present { _ in Issue.record("The dialog was already busy") } == nil)
+        let first = try #require(panel)
+        let oldKeyHandler = first.onKey
+        let characters = keyCode == kVK_Escape ? "\u{1B}" : "\r"
+        let event = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [],
+                timestamp: 0, windowNumber: first.windowNumber, context: nil,
+                characters: characters, charactersIgnoringModifiers: characters,
+                isARepeat: false, keyCode: UInt16(keyCode)))
+        first.sendEvent(event)
+        #expect(choices == [false])
+        #expect(first.onKey == nil)
+
+        let secondDismiss = try #require(present { choices.append($0) })
+        oldKeyHandler?(.cancel)
+        firstDismiss()
+        #expect(choices == [false])
+        #expect(visibility == [true, false, true])
+        secondDismiss()
+        #expect(choices == [false, false])
+        #expect(visibility == [true, false, true, false])
+    }
+
+    private func reply(
+        to call: ExtensionWire.HostCall, trusted: Bool, showsUI: Bool = true,
+        selection: String? = nil, launches: Bool = true
+    ) -> ExtensionHostCallRunner.Reply? {
+        let outcome = runner(trusted: trusted, selection: selection, launches: launches)
+            .perform(call, from: Self.caller, showsUI: showsUI)
+        guard case .reply(let result) = outcome else {
+            Issue.record("Expected an immediate reply for \(call)")
+            return nil
+        }
+        return result
     }
 }

@@ -11,8 +11,14 @@ final class ExtensionSession {
         case spawning, running, stopping, gone
     }
 
-    typealias Perform = @MainActor (ExtensionWire.HostCall) -> Result<String?, ExtensionWire.HostCallError>
+    typealias Perform = @MainActor (ExtensionWire.HostCall) -> ExtensionHostCallRunner.Outcome
     private typealias Link = ProcessLink<ExtensionWire.ToExtension, ExtensionWire.ToMainApp>
+
+    private struct PendingConfirmation {
+        let requestID: Int
+        let token = UUID()
+        var dismiss: ExtensionHostCallRunner.Dismiss?
+    }
 
     let extensionID: String
     let start: ExtensionWire.Start
@@ -24,7 +30,7 @@ final class ExtensionSession {
         didSet {
             lastActivity = .now
             guard isShown != oldValue else { return }
-            if isShown { limitTimer?.cancel() } else { startLimitTimer() }
+            startLimitTimer()
         }
     }
     /// A render replaced the last one, or the session ended and renders no more.
@@ -48,6 +54,7 @@ final class ExtensionSession {
     @ObservationIgnored private var limitTimer: Task<Void, Never>?
     @ObservationIgnored private var killTimer: Task<Void, Never>?
     @ObservationIgnored private var isInvalidated = false
+    @ObservationIgnored private var pendingConfirmation: PendingConfirmation?
 
     private nonisolated static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
@@ -65,6 +72,10 @@ final class ExtensionSession {
         self.timeLimit = timeLimit
         self.standardErrorLimit = standardErrorLimit
         self.perform = perform
+    }
+
+    isolated deinit {
+        pendingConfirmation?.dismiss?()
     }
 
     /// Spawns the process and sends `start`; a failure ends the session before it throws.
@@ -115,6 +126,7 @@ final class ExtensionSession {
             state = .stopping
             idleTimer?.cancel()
             link?.send(.stop(ExtensionWire.Stop(reason: reason)))
+            cancelConfirmation()
             killTimer = Task { [weak self, stopTimeout] in
                 try? await Task.sleep(for: stopTimeout)
                 guard !Task.isCancelled, let self, state == .stopping else { return }
@@ -149,21 +161,70 @@ final class ExtensionSession {
         }
     }
 
-    /// A text reply can pass the frame limit, and sent as is it would close the link instead.
     private func reply(to request: ExtensionWire.Request) {
-        var result =
-            isInvalidated ? .failure(.failure(message: "This run was invalidated.")) : perform(request.call)
-        if case .success(let text?) = result,
+        guard !isInvalidated else {
+            return sendReply(.failure(.failure(message: "This run was invalidated.")), to: request.id)
+        }
+        switch perform(request.call) {
+        case .reply(let result): sendReply(result, to: request.id)
+        case .confirmation(let present): beginConfirmation(for: request.id, present: present)
+        }
+    }
+
+    private func beginConfirmation(for requestID: Int, present: ExtensionHostCallRunner.PresentConfirmation) {
+        guard state == .running else { return sendReply(.success(.bool(false)), to: requestID) }
+        guard pendingConfirmation?.requestID != requestID else { return }
+        guard pendingConfirmation == nil else {
+            return sendReply(
+                .failure(.failure(message: "This run already has a confirmation.")), to: requestID)
+        }
+        let pending = PendingConfirmation(requestID: requestID)
+        pendingConfirmation = pending
+        startLimitTimer()
+        let token = pending.token
+        let dismiss = present { [weak self] confirmed in
+            self?.finishConfirmation(token, with: .success(.bool(confirmed)))
+        }
+        guard pendingConfirmation?.token == token else {
+            dismiss?()
+            return
+        }
+        pendingConfirmation?.dismiss = dismiss
+        if dismiss == nil {
+            finishConfirmation(token, with: .failure(.failure(message: "Another dialog is already open.")))
+        }
+    }
+
+    private func finishConfirmation(_ token: UUID, with result: ExtensionHostCallRunner.Reply) {
+        guard let pending = pendingConfirmation, pending.token == token else { return }
+        pendingConfirmation = nil
+        lastActivity = .now
+        startLimitTimer()
+        sendReply(result, to: pending.requestID)
+    }
+
+    private func cancelConfirmation() {
+        guard let pending = pendingConfirmation else { return }
+        pendingConfirmation = nil
+        pending.dismiss?()
+        if state == .stopping { sendReply(.success(.bool(false)), to: pending.requestID) }
+    }
+
+    /// A text reply can pass the frame limit, and sent as is it would close the link instead.
+    private func sendReply(_ result: ExtensionHostCallRunner.Reply, to requestID: Int) {
+        var result = result
+        if case .success(.text(let text)) = result,
             (try? PipeFraming.encode(text, maximum: ExtensionWire.maximumFrameBytes - 1024)) == nil
         {
             result = .failure(.failure(message: "The reply is larger than one frame."))
         }
-        link?.send(.reply(ExtensionWire.Reply(id: request.id, result: result)))
+        link?.send(.reply(ExtensionWire.Reply(id: requestID, result: result)))
     }
 
     private func end() {
         guard state != .gone else { return }
         state = .gone
+        cancelConfirmation()
         idleTimer?.cancel()
         limitTimer?.cancel()
         killTimer?.cancel()
@@ -177,19 +238,21 @@ final class ExtensionSession {
             while let wake = self?.idleDeadline {
                 try? await Task.sleep(until: wake, clock: .continuous)
                 guard !Task.isCancelled, let self else { return }
-                if !isShown, ContinuousClock.now >= lastActivity + idleDelay { return stop(.idle) }
+                if !hasVisibleSurface, ContinuousClock.now >= lastActivity + idleDelay { return stop(.idle) }
             }
         }
     }
 
     private var idleDeadline: ContinuousClock.Instant? {
         guard state == .running else { return nil }
-        return isShown ? .now + idleDelay : lastActivity + idleDelay
+        return hasVisibleSurface ? .now + idleDelay : lastActivity + idleDelay
     }
+
+    private var hasVisibleSurface: Bool { isShown || pendingConfirmation != nil }
 
     private func startLimitTimer() {
         limitTimer?.cancel()
-        guard let timeLimit, state == .running, !isShown else { return }
+        guard let timeLimit, state == .running, !hasVisibleSurface else { return }
         limitTimer = Task { [weak self] in
             try? await Task.sleep(for: timeLimit)
             guard !Task.isCancelled else { return }

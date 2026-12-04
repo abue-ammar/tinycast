@@ -13,12 +13,12 @@ nonisolated extension ExtensionWire {
         }
     }
 
-    /// `readClipboard` and `selectedText` reply with text; every other call replies empty.
     public enum HostCall: Codable, Sendable, Equatable {
         case copy(text: String)
         case readClipboard
         case paste(text: String)
         case showHUD(String)
+        case confirm(title: String, message: String, destructiveLabel: String)
         case open(URL)
         case closePalette
         case selectedText
@@ -33,7 +33,7 @@ nonisolated extension ExtensionWire {
         case invalidateMenuBar(command: String?)
 
         private enum CodingKeys: String, CodingKey {
-            case type, text, url, command, context, background
+            case type, text, title, message, destructiveLabel, url, command, context, background
         }
 
         private enum Tag: String, Codable {
@@ -41,6 +41,7 @@ nonisolated extension ExtensionWire {
             case readClipboard = "read-clipboard"
             case paste
             case hud
+            case confirm
             case open
             case closePalette = "close-palette"
             case selectedText = "selected-text"
@@ -58,6 +59,11 @@ nonisolated extension ExtensionWire {
             case .readClipboard: self = .readClipboard
             case .paste: self = .paste(text: try container.decode(String.self, forKey: .text))
             case .hud: self = .showHUD(try container.decode(String.self, forKey: .text))
+            case .confirm:
+                self = .confirm(
+                    title: try container.decode(String.self, forKey: .title),
+                    message: try container.decode(String.self, forKey: .message),
+                    destructiveLabel: try container.decode(String.self, forKey: .destructiveLabel))
             case .open: self = .open(try container.decode(URL.self, forKey: .url))
             case .closePalette: self = .closePalette
             case .selectedText: self = .selectedText
@@ -89,6 +95,11 @@ nonisolated extension ExtensionWire {
             case .showHUD(let text):
                 try container.encode(Tag.hud, forKey: .type)
                 try container.encode(text, forKey: .text)
+            case .confirm(let title, let message, let destructiveLabel):
+                try container.encode(Tag.confirm, forKey: .type)
+                try container.encode(title, forKey: .title)
+                try container.encode(message, forKey: .message)
+                try container.encode(destructiveLabel, forKey: .destructiveLabel)
             case .open(let url):
                 try container.encode(Tag.open, forKey: .type)
                 try container.encode(url, forKey: .url)
@@ -117,15 +128,15 @@ nonisolated extension ExtensionWire {
 
     public struct Reply: Codable, Sendable, Equatable {
         public let id: Int
-        public let result: Result<String?, HostCallError>
+        public let result: Result<Value?, HostCallError>
 
-        public init(id: Int, result: Result<String?, HostCallError>) {
+        public init(id: Int, result: Result<Value?, HostCallError>) {
             self.id = id
             self.result = result
         }
 
         private enum CodingKeys: String, CodingKey {
-            case id, text, error
+            case id, text, confirmed, error
         }
 
         public init(from decoder: any Decoder) throws {
@@ -133,8 +144,10 @@ nonisolated extension ExtensionWire {
             id = try container.decode(Int.self, forKey: .id)
             if let error = try container.decodeIfPresent(HostCallError.self, forKey: .error) {
                 result = .failure(error)
+            } else if let confirmed = try container.decodeIfPresent(Bool.self, forKey: .confirmed) {
+                result = .success(.bool(confirmed))
             } else {
-                result = .success(try container.decodeIfPresent(String.self, forKey: .text))
+                result = .success(try container.decodeIfPresent(String.self, forKey: .text).map(Value.text))
             }
         }
 
@@ -142,7 +155,9 @@ nonisolated extension ExtensionWire {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(id, forKey: .id)
             switch result {
-            case .success(let text): try container.encodeIfPresent(text, forKey: .text)
+            case .success(nil): break
+            case .success(.text(let text)): try container.encode(text, forKey: .text)
+            case .success(.bool(let confirmed)): try container.encode(confirmed, forKey: .confirmed)
             case .failure(let error): try container.encode(error, forKey: .error)
             }
         }
@@ -151,6 +166,7 @@ nonisolated extension ExtensionWire {
     /// `permissionOff`: Tinycast lacks the macOS permission the call needs, checked at request time.
     public enum HostCallError: Error, Codable, Sendable, Equatable {
         case permissionOff
+        case foregroundRequired
         case failure(message: String)
 
         private enum CodingKeys: String, CodingKey {
@@ -159,6 +175,7 @@ nonisolated extension ExtensionWire {
 
         private enum Tag: String, Codable {
             case permissionOff = "permission-off"
+            case foregroundRequired = "foreground-required"
             case failure
         }
 
@@ -166,6 +183,7 @@ nonisolated extension ExtensionWire {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             switch try container.decode(Tag.self, forKey: .type) {
             case .permissionOff: self = .permissionOff
+            case .foregroundRequired: self = .foregroundRequired
             case .failure: self = .failure(message: try container.decode(String.self, forKey: .message))
             }
         }
@@ -175,6 +193,8 @@ nonisolated extension ExtensionWire {
             switch self {
             case .permissionOff:
                 try container.encode(Tag.permissionOff, forKey: .type)
+            case .foregroundRequired:
+                try container.encode(Tag.foregroundRequired, forKey: .type)
             case .failure(let message):
                 try container.encode(Tag.failure, forKey: .type)
                 try container.encode(message, forKey: .message)
