@@ -19,6 +19,8 @@ nonisolated extension ExtensionManifest {
         case noCommands
         case intervalOnViewCommand(command: String)
         case intervalTooShort(command: String)
+        case tooManyArguments(command: String)
+        case duplicateArgumentName(command: String, name: String)
     }
 
     public struct ValidationError: Error, Sendable, Equatable {
@@ -86,6 +88,17 @@ nonisolated extension ExtensionManifest {
         var issues = Self.nameIssues(commands.map(\.name))
         for (index, command) in commands.enumerated() {
             if command.title.isEmpty { issues.append(.empty(field: "commands[\(index)].title")) }
+            if let arguments = command.arguments, !arguments.isEmpty {
+                if arguments.count > Command.maximumArguments {
+                    issues.append(.tooManyArguments(command: command.name))
+                }
+                issues += Self.nameIssues(arguments.map(\.name)) {
+                    .duplicateArgumentName(command: command.name, name: $0)
+                }
+                for (argumentIndex, argument) in arguments.enumerated() where argument.title.isEmpty {
+                    issues.append(.empty(field: "commands[\(index)].arguments[\(argumentIndex)].title"))
+                }
+            }
             guard let interval = command.interval else { continue }
             if command.mode == .view {
                 issues.append(.intervalOnViewCommand(command: command.name))
@@ -96,11 +109,13 @@ nonisolated extension ExtensionManifest {
         return issues
     }
 
-    private static func nameIssues(_ names: [String]) -> [Issue] {
+    private static func nameIssues(
+        _ names: [String], duplicate: (String) -> Issue = Issue.duplicateName
+    ) -> [Issue] {
         var seen: Set<String> = []
         return names.compactMap { name in
             guard isKebabCase(name) else { return .invalidName(name) }
-            return seen.insert(name).inserted ? nil : .duplicateName(name)
+            return seen.insert(name).inserted ? nil : duplicate(name)
         }
     }
 

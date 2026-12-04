@@ -23,6 +23,24 @@ struct PaletteNavigationTests {
         #expect(!Self.searchingLauncher().canGoBack)
     }
 
+    @Test func closingTheLauncherDiscardsExtensionInputEvenWhenTheQueryIsPreserved() {
+        let state = Self.searchingLauncher()
+        let id = ExtensionCommandID(extensionID: "fixture", command: "search").entryID
+        state.noteVisible(true)
+        state.argumentEntryID = id
+        state.pendingArgumentEntryID = id
+        state.extensionArgumentDraft = .init(entryID: id, values: ["query": "private"], launchContext: "{}")
+
+        #expect(state.extensionDraft(for: id)?.values == ["query": "private"])
+        #expect(state.extensionDraft(for: "other-command") == nil)
+        state.noteVisible(false)
+
+        #expect(state.extensionArgumentDraft == nil)
+        #expect(state.argumentEntryID == nil)
+        #expect(state.pendingArgumentEntryID == nil)
+        #expect(state.query == "clipboard")
+    }
+
     @Test func aPushedScreenOpensAsFreshAsAPreparedOne() {
         let state = Self.searchingLauncher()
         state.push(mode: .clipboard)

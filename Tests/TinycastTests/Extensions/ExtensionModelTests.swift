@@ -143,6 +143,35 @@ struct ExtensionModelTests {
         #expect(ExtensionCommandID(entryID: entryID) == nil)
     }
 
+    @Test(arguments: [nil, "", " \t\n\u{3000}"] as [String?])
+    func aRequiredArgumentWithNoTextIsMissing(_ value: String?) {
+        let command = ExtensionManifest.Command(
+            name: "search", title: "Search", mode: .view,
+            arguments: [
+                .init(name: "language", title: "Language"),
+                .init(name: "query", title: "Query", isRequired: true)
+            ])
+        let input = value.map { ["query": $0] } ?? [:]
+        #expect(command.missingArgument(in: input)?.name == "query")
+    }
+
+    @Test func launchValuesKeepTheExactTextAndOnlyIncludeFilledDeclaredFields() {
+        let command = ExtensionManifest.Command(
+            name: "search", title: "Search", mode: .view,
+            arguments: [
+                .init(name: "query", title: "Query", isRequired: true),
+                .init(name: "language", title: "Language")
+            ])
+        let query = #" "a&b" 🌦️ "#
+        let input = ["query": query, "language": "  ", "unlisted": "ignored"]
+        #expect(command.missingArgument(in: input) == nil)
+        #expect(command.suppliedArguments(in: input) == ["query": query])
+        #expect(
+            command.suppliedArguments(in: ["query": query, "language": "en"]) == [
+                "query": query, "language": "en"
+            ])
+    }
+
     // MARK: Screen rows
 
     private static let wave = ExtensionUI.Action(id: "wave", title: "Wave")

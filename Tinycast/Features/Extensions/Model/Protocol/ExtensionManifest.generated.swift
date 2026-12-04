@@ -60,16 +60,51 @@ nonisolated extension ExtensionManifest {
             case menuBar = "menu-bar"
         }
 
+        public struct Argument: Codable, Sendable, Equatable {
+            public let name: String
+            public let title: String
+            public let isRequired: Bool
+
+            public init(name: String, title: String, isRequired: Bool = false) {
+                self.name = name
+                self.title = title
+                self.isRequired = isRequired
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case name, title
+                case isRequired = "required"
+            }
+
+            public init(from decoder: any Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                name = try container.decode(String.self, forKey: .name)
+                title = try container.decode(String.self, forKey: .title)
+                isRequired =
+                    if container.contains(.isRequired) {
+                        try container.decode(Bool.self, forKey: .isRequired)
+                    } else {
+                        false
+                    }
+            }
+        }
+
+        public static let maximumArguments = 3
+
         public let name: String
         public let title: String
         public let mode: Mode
         public let interval: Interval?
+        public let arguments: [Argument]?
 
-        public init(name: String, title: String, mode: Mode, interval: Interval? = nil) {
+        public init(
+            name: String, title: String, mode: Mode, interval: Interval? = nil, arguments: [Argument]? = nil
+        ) {
             self.name = name
             self.title = title
             self.mode = mode
             self.interval = interval
+            self.arguments = arguments
         }
     }
 

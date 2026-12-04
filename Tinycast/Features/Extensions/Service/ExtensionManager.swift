@@ -59,9 +59,12 @@ final class ExtensionManager {
     @discardableResult
     func run(
         _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason,
-        launchContext: String? = nil
+        arguments: [String: String] = [:], launchContext: String? = nil
     ) -> ExtensionSession? {
-        guard isEnabled, bundle.manifest.commands.contains(where: { $0.name == command }) else { return nil }
+        guard isEnabled,
+            let declaration = bundle.manifest.commands.first(where: { $0.name == command }),
+            declaration.missingArgument(in: arguments) == nil
+        else { return nil }
         #if DEBUG
             if bundle.origin == .developer, !isDeveloperModeOn { return nil }
         #endif
@@ -69,7 +72,8 @@ final class ExtensionManager {
             let preferences = preferences(for: bundle, isUserRun: reason == .user)
         else { return nil }
         let session = makeSession(
-            bundle, command: command, reason: reason, preferences: preferences, launchContext: launchContext)
+            bundle, command: command, reason: reason, preferences: preferences,
+            arguments: declaration.suppliedArguments(in: arguments), launchContext: launchContext)
         let run = Run(bundle: bundle, session: session)
         guard let current = running[bundle.id] else {
             launch(run)
@@ -116,13 +120,14 @@ final class ExtensionManager {
 
     private func makeSession(
         _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason,
-        preferences: [String: ExtensionWire.Value], launchContext: String?
+        preferences: [String: ExtensionWire.Value], arguments: [String: String], launchContext: String?
     ) -> ExtensionSession {
         let start = ExtensionWire.Start(
             api: .current, command: command, reason: reason, preferences: preferences,
             dataFolder: bundle.dataFolder,
             locale: Locale.current.identifier(.bcp47),
-            appearance: NSApp.effectiveAppearance.isDark ? .dark : .light, launchContext: launchContext)
+            appearance: NSApp.effectiveAppearance.isDark ? .dark : .light,
+            arguments: arguments.isEmpty ? nil : arguments, launchContext: launchContext)
         let id = ExtensionCommandID(extensionID: bundle.id, command: command)
         let showsUI = !Self.isBackground(reason)
         let session = ExtensionSession(

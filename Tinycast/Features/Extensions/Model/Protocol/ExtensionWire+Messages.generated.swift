@@ -24,6 +24,7 @@ nonisolated extension ExtensionWire {
         /// A BCP 47 language tag, such as `en-US`.
         public let locale: String
         public let appearance: Appearance
+        public let arguments: [String: String]?
         /// JSON the command that launched this one passed along.
         public let launchContext: String?
 
@@ -35,6 +36,7 @@ nonisolated extension ExtensionWire {
             dataFolder: URL,
             locale: String,
             appearance: Appearance,
+            arguments: [String: String]? = nil,
             launchContext: String? = nil
         ) {
             self.api = api
@@ -44,6 +46,7 @@ nonisolated extension ExtensionWire {
             self.dataFolder = dataFolder
             self.locale = locale
             self.appearance = appearance
+            self.arguments = arguments
             self.launchContext = launchContext
         }
     }

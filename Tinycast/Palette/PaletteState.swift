@@ -10,10 +10,26 @@ struct PaletteFrame: Equatable {
 @MainActor
 @Observable
 final class PaletteState {
-    var mode: PaletteMode = .launcher { didSet { restoredSelection = nil } }
+    struct ExtensionArgumentDraft {
+        let entryID: String
+        var values: [String: String] = [:]
+        let launchContext: String?
+    }
+
+    var mode: PaletteMode = .launcher {
+        didSet {
+            restoredSelection = nil
+            if oldValue != mode { clearExtensionArguments() }
+        }
+    }
     /// The screens below `mode`, innermost last: a summon starts a new one, navigating pushes on.
     private(set) var backStack: [PaletteFrame] = []
-    var query: String = "" { didSet { restoredSelection = nil } }
+    var query: String = "" {
+        didSet {
+            restoredSelection = nil
+            if oldValue != query { clearExtensionArguments() }
+        }
+    }
     @ObservationIgnored private(set) var restoredSelection: Int?
     var selection: Int = 0
     /// True while an IME holds marked text, which leaves `query` empty. The panel publishes it.
@@ -48,6 +64,7 @@ final class PaletteState {
     var pasteTarget: PasteTarget?
     /// Values typed into a row's inline argument fields, keyed by `argumentKey`.
     var commandArguments: [String: String] = [:]
+    var extensionArgumentDraft: ExtensionArgumentDraft?
     /// Set when the palette opens to fill one row's fields; the header focuses the first empty one.
     var pendingArgumentEntryID: String?
     /// The row a shortcut opened root search onto, listed alone while the query is its name.
@@ -84,6 +101,21 @@ final class PaletteState {
 
     func noteVisible(_ visible: Bool) {
         isVisible = visible
+        if !visible { clearExtensionArguments() }
+    }
+
+    func extensionDraft(for entryID: String) -> ExtensionArgumentDraft? {
+        guard extensionArgumentDraft?.entryID == entryID else { return nil }
+        return extensionArgumentDraft
+    }
+
+    func clearExtensionArguments() {
+        guard let draft = extensionArgumentDraft else { return }
+        extensionArgumentDraft = nil
+        if argumentEntryID == draft.entryID {
+            argumentEntryID = nil
+            pendingArgumentEntryID = nil
+        }
     }
 
     var canGoBack: Bool { !backStack.isEmpty }
@@ -142,6 +174,7 @@ final class PaletteState {
         isComposing = false
         isEditingField = false
         commandArguments = [:]
+        extensionArgumentDraft = nil
         pendingArgumentEntryID = nil
         argumentEntryID = nil
         clipboardFilter = .all
