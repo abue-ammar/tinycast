@@ -43,6 +43,20 @@ nonisolated struct ExtensionRecord: Codable, Sendable, Equatable {
         set { backgroundRefresh[command] = newValue }
     }
 
+    func shownMenuBarCommands(of manifest: ExtensionManifest) -> [ExtensionManifest.Command] {
+        manifest.commands.filter { $0.mode == .menuBar && self[showsInMenuBar: $0.name] }
+    }
+
+    /// A hidden menu bar command never refreshes: nothing would draw what it renders.
+    func refreshIntervals(of manifest: ExtensionManifest) -> [String: ExtensionManifest.Interval] {
+        manifest.commands.reduce(into: [:]) { intervals, command in
+            guard let interval = command.interval, self[refreshes: command.name, mode: command.mode],
+                command.mode != .menuBar || self[showsInMenuBar: command.name]
+            else { return }
+            intervals[command.name] = interval
+        }
+    }
+
     /// What `start` carries: the declared preferences whose value their kind still accepts.
     func values(
         for preferences: [ExtensionManifest.Preference], secrets: [String: String]

@@ -31,6 +31,11 @@ final class InstalledExtensionStore {
 
     func save(_ record: ExtensionRecord, secrets: [String: String], for id: String) throws {
         try keychain.setValues(secrets.filter { !$0.value.isEmpty }, for: id)
+        try save(record, for: id)
+    }
+
+    /// Leaves the secrets as they are.
+    func save(_ record: ExtensionRecord, for id: String) throws {
         try write(records.merging([id: record]) { $1 })
     }
 

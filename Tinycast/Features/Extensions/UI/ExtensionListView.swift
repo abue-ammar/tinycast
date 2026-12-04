@@ -3,7 +3,7 @@ import SwiftUI
 struct ExtensionListView: View {
     @Environment(\.metrics) private var metrics
     let list: ExtensionUI.List
-    let assets: URL?
+    let bundle: ExtensionBundle?
     let selection: Int
     let scroll: ScrollIntent
     let onSelect: (Int) -> Void
@@ -55,7 +55,7 @@ struct ExtensionListView: View {
                             SectionHeader(title: title, isFirst: row.id == rows.first?.id)
                         case .item(let item, let index):
                             ExtensionListRow(
-                                item: item, assets: assets, showsImage: showsImages,
+                                item: item, bundle: bundle, showsImage: showsImages,
                                 selected: index == selection
                             )
                             .selectionFrame(index == selection)
@@ -87,7 +87,7 @@ struct ExtensionListView: View {
 private struct ExtensionListRow: View {
     @Environment(\.metrics) private var metrics
     let item: ExtensionUI.List.Item
-    let assets: URL?
+    let bundle: ExtensionBundle?
     let showsImage: Bool
     let selected: Bool
     @State private var hovered = false
@@ -132,7 +132,7 @@ private struct ExtensionListRow: View {
     private var icon: some View {
         let side = metrics.size.resultRowIcon
         if let image = item.image {
-            ExtensionImageView(image: image, assets: assets, side: side, symbolStyle: .tile)
+            ExtensionImageView(image: image, bundle: bundle, side: side, symbolStyle: .tile)
         } else {
             Color.clear.frame(width: side, height: side)
         }

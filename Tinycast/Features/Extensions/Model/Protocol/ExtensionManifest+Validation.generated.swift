@@ -89,7 +89,7 @@ nonisolated extension ExtensionManifest {
             guard let interval = command.interval else { continue }
             if command.mode == .view {
                 issues.append(.intervalOnViewCommand(command: command.name))
-            } else if interval.minutes < Interval.minimum.minutes {
+            } else if interval.seconds < Interval.minimum.seconds {
                 issues.append(.intervalTooShort(command: command.name))
             }
         }

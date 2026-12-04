@@ -3,7 +3,7 @@ import SwiftUI
 struct ExtensionGridView: View {
     @Environment(\.metrics) private var metrics
     let grid: ExtensionUI.Grid
-    let assets: URL?
+    let bundle: ExtensionBundle?
     let selection: Int
     let scroll: ScrollIntent
     let onSelect: (Int) -> Void
@@ -55,7 +55,7 @@ struct ExtensionGridView: View {
                                 .padding(.horizontal, -metrics.spacing.md)
                         case .row(_, let start, let items):
                             ExtensionGridRow(
-                                items: items, columns: grid.columnCount, assets: assets,
+                                items: items, columns: grid.columnCount, bundle: bundle,
                                 selected: holdsSelection(element) ? selection - start : nil,
                                 onSelect: { onSelect(start + $0) },
                                 onActivate: { onActivate(start + $0) },
@@ -85,7 +85,7 @@ private struct ExtensionGridRow: View {
     @Environment(\.metrics) private var metrics
     let items: [ExtensionUI.Grid.Item]
     let columns: Int
-    let assets: URL?
+    let bundle: ExtensionBundle?
     let selected: Int?
     let onSelect: (Int) -> Void
     let onActivate: (Int) -> Void
@@ -105,7 +105,7 @@ private struct ExtensionGridRow: View {
         HStack(alignment: .top, spacing: spacing) {
             ForEach(Array(items.enumerated()), id: \.element.id) { column, item in
                 ExtensionGridCell(
-                    item: item, assets: assets, width: cellWidth, selected: column == selected,
+                    item: item, bundle: bundle, width: cellWidth, selected: column == selected,
                     hovered: column == hovered)
             }
         }
@@ -120,7 +120,7 @@ private struct ExtensionGridRow: View {
 private struct ExtensionGridCell: View {
     @Environment(\.metrics) private var metrics
     let item: ExtensionUI.Grid.Item
-    let assets: URL?
+    let bundle: ExtensionBundle?
     let width: CGFloat
     let selected: Bool
     let hovered: Bool
@@ -134,16 +134,16 @@ private struct ExtensionGridCell: View {
     private var height: CGFloat { min(width, metrics.size.extensionGridCellMaxHeight) }
 
     private var imageSide: CGFloat {
-        switch item.image {
+        switch item.image.source {
         case .symbol: height * 0.4
-        case .asset: height - metrics.spacing.lg * 2
+        case .asset, .dataFile, .fileIcon: height - metrics.spacing.lg * 2
         }
     }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: metrics.radius.emojiCell, style: .continuous)
         VStack(spacing: metrics.spacing.xxs) {
-            ExtensionImageView(image: item.image, assets: assets, side: imageSide, symbolStyle: .glyph)
+            ExtensionImageView(image: item.image, bundle: bundle, side: imageSide, symbolStyle: .glyph)
                 .frame(width: width, height: height)
                 .background(fill, in: shape)
                 .overlay {

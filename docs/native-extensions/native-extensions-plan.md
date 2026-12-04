@@ -45,10 +45,10 @@ uploads a binary.
   folder, which the main app passes in `start`. The prefix and an `id` never change, or the check fails
   and the extension's saved data is stranded.
 - **Menu bar items hold no process.** The main app owns each item and keeps the last snapshot the
-  extension rendered. The extension runs only to refresh it: when its menu opens, on its interval, or at
-  launch.
-- **Background refresh is scheduled by macOS.** `NSBackgroundActivityScheduler` runs each command with
-  an interval, so macOS batches wake-ups to save energy. Every run has a time limit.
+  extension rendered, across launches too. The extension runs only to refresh it: when its menu opens,
+  on its interval, at launch, or when another of its commands asks, and stops once it has loaded.
+- **Background refresh runs on the main app's timers.** One repeating timer per command, with a tenth
+  of the interval as tolerance, so macOS batches wake-ups to save energy. Every run has a time limit.
 - **Updates install on their own by default.** A Settings toggle turns that off, and a per-extension
   switch pins one. Check for Updates, Update All and a per-extension Update button work either way. A
   revoked version stops whatever the toggle or pin says.
@@ -207,7 +207,8 @@ change needs no version bump, and the Store checks each file against its name.
 ```
 
 - `mode` is `view`, `no-view` or `menu-bar`.
-- `interval` is optional on `no-view` and `menu-bar` commands, at least `10m`.
+- `interval` is optional on `no-view` and `menu-bar` commands: `<n>s`, `<n>m`, `<n>h` or `<n>d`, at
+  least `10s`.
 - Authors never write `api`: `tinycast pack` stamps the SDK's protocol version into the packaged copy.
 
 ### Store text and screenshots
@@ -271,25 +272,27 @@ standard view: the permission is off, with a link to Tinycast's Permissions sett
 adds a permission installs without asking; the PR is where a new permission is reviewed.
 
 Needing no entry: its data folder, the preferences and secrets it declares, copying, HUDs, opening
-`https` URLs, opening Tinycast's Permissions settings and closing the palette.
+`https` URLs, opening Tinycast's Permissions settings or its own settings page, closing the palette,
+launching its own commands and setting a command's launcher subtitle.
 
 Every extension is signed with Developer ID and the hardened runtime, and carries no entitlements.
 
 ### Protocol (v1)
 
-| Direction  | Message   | Carries                                                                                                                                              |
-| ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| main → ext | `start`   | api version, command, why it started (user, menu opened, schedule, launch), preferences, its data folder, locale, appearance                         |
-| ext → main | `render`  | a revision and one tree (List, Grid, Detail, Form or MenuBar) with its actions; images are SF Symbols or files in `assets/`; Detail text is Markdown |
-| main → ext | `event`   | the revision it answers, and search text, a selection, an action ID or form values                                                                   |
-| ext → main | `request` | a request ID and one host call: clipboard, paste, HUD, open URL, open Tinycast's Permissions settings, close palette, accessibility                  |
-| main → ext | `reply`   | the request ID and a result or a typed error: `permissionOff` or a failure                                                                           |
-| ext → main | `finish`  | the command is done, with an optional HUD, shown only when the user started it                                                                       |
-| main → ext | `stop`    | the view or menu closed, the idle delay or time limit passed, the user started another command, or extensions were turned off; the process exits     |
+| Direction  | Message   | Carries                                                                                                                                                                                                                            |
+| ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| main → ext | `start`   | api version, command, why it started (user, menu opened, schedule, launch, another command), preferences, its data folder, locale, appearance, the launching command's context                                                     |
+| ext → main | `render`  | a revision and one tree (List, Grid, Detail, Form or MenuBar) with its actions; images are SF Symbols, files in `assets/` or the data folder, or a file's icon, optionally tinted and masked; Detail text is Markdown              |
+| main → ext | `event`   | the revision it answers, and search text, a selection, an action ID, a right-clicked menu action or form values                                                                                                                    |
+| ext → main | `request` | a request ID and one host call: clipboard, paste, HUD, open URL, open Tinycast's Permissions settings or the extension's own page, close palette, accessibility, launch another of its commands, set a command's launcher subtitle |
+| main → ext | `reply`   | the request ID and a result or a typed error: `permissionOff` or a failure                                                                                                                                                         |
+| ext → main | `finish`  | the command is done, with an optional HUD, shown only when the user started it                                                                                                                                                     |
+| main → ext | `stop`    | the view or menu closed, a menu bar run has loaded, the idle delay or time limit passed, the user started another command, or extensions were turned off; the process exits                                                        |
 
 Messages are `Codable` JSON framed by `PipeFraming`, the same as every other link, each at most
-`ExtensionWire.maximumFrameBytes`. After `stop`, the main app answers requests until the process
-exits, so an action chosen as a menu closes still completes.
+`ExtensionWire.maximumFrameBytes`. After `stop`, the main app answers requests and takes renders until
+the process exits, so an action received before `stop` completes and its change is drawn. The 1.0
+contract ships with Tinycast's first public release and changes in place until then.
 
 ### Packaged extension
 
@@ -307,13 +310,23 @@ by default; CI passes `--identity` to sign with Developer ID.
 
 - **Showing a menu bar command** is a per-command switch on the extension's page, off by default.
   Running the command from the palette turns it on.
-- **A shown item** draws from the last MenuBar snapshot. Opening its menu shows that snapshot at once
-  and starts the extension to refresh it. Each shown item also runs once at launch to fill itself.
+- **A shown item** draws from the last MenuBar snapshot, kept across launches. Opening its menu shows
+  that snapshot at once and starts the extension to refresh it. Each shown item also runs once at
+  launch to fill itself.
+- **A MenuBar tree** has a title, image, tooltip and `isLoading`, and can hide its item. Its items are
+  actions, dimmed labels and submenus; an action can have a subtitle, tooltip, shortcut, ⌥ alternate and
+  checkmark, and a right click is its own input. Item images show even where macOS hides menu images.
+- **A menu bar run stops once its menu is closed and it isn't loading.** An action AppKit sends after
+  the menu closes goes to the run if it is still loading, or to a new run the user started.
+- **A command can launch another** of its extension, passing a context: in the background a menu bar
+  command redraws its item and a `no-view` one runs without UI; otherwise it runs as if the user had
+  started it. It can also set its own subtitle under its launcher row.
 - **Background refresh** is a per-command switch for every command with an `interval`. It is on by
   default for menu bar commands, which need it to stay current, and off for `no-view` commands, which
   act without being asked.
-- **A background run** has a 30-second limit, shows no UI except its menu bar item, and gives way to a
-  command the user starts. It runs again at its next interval.
+- **A background run** has a 30-second limit, counted only while its menu is closed, and shows no UI
+  except its menu bar item. It waits for the extension's current run, since an extension runs one
+  process at a time, and gives way to a command the user starts, running again at its next interval.
 
 ### Updates
 
@@ -399,7 +412,7 @@ can run in parallel.
 6. **The `tinycast` CLI**:
    - `new <id>`: scaffolds `extensions/<id>/` from the template, after checking the id is free.
    - `validate`: the schema, id equals folder, no dependency but the SDK, intervals of at least 10
-     minutes, icon size, the Store text and screenshot rules, a version greater than the published one
+     seconds, icon size, the Store text and screenshot rules, a version greater than the published one
      with a CHANGELOG section when `Sources/` changed, linked frameworks within Foundation, CryptoKit
      and the Swift runtime, no `dlopen`.
    - `build`: release, `--arch arm64 --arch x86_64`.
@@ -459,9 +472,10 @@ permission is on, and the About page lists the extension's permissions.
 
 19. **`ExtensionStatusItemController`**: one `NSStatusItem` per shown menu bar command, drawn from its
     last MenuBar snapshot, with the refresh rules in the Menu bar and background contract.
-20. **`ExtensionRefreshScheduler`**: one `NSBackgroundActivityScheduler` per command whose background
-    refresh is on, the 30-second limit, and giving way to a command the user starts. Add a `Scheduler`
-    row to the naming table in `standards.md`.
+20. **`ExtensionRefreshScheduler`**: one repeating in-app timer per command whose background refresh
+    is on, with a tenth of the interval as tolerance so macOS can coalesce the wake; the 30-second
+    limit; and giving way to a command the user starts. Add a `Scheduler` row to the naming table in
+    `standards.md`.
 21. **Off means off**: turning extensions off removes every menu bar item and cancels every schedule.
 
 _Done when_ `hello`'s menu bar command shows, refreshes on its interval and when opened, with no process

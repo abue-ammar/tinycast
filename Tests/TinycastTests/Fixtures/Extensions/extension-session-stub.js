@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // An extension that misbehaves as the command it is started with says:
 //   stale     sends an older render after a newer one, then a request
-//   late      sends a request after `stop` and exits on its reply
+//   late      copies the reason of `stop` after it, and exits on the reply
 //   stubborn  ignores `stop`
 //   echo      copies each event it receives, as JSON
+//   farewell  renders once more after `stop`, then exits
 // Any other command renders once and exits on `stop`.
 
 import fs from "node:fs";
@@ -75,7 +76,8 @@ for (let message = receive(); message; message = receive()) {
         }
         break;
     case "stop":
-        if (mode === "late") request(7, { type: "copy", text: "after stop" });
+        if (mode === "farewell") render(2, "after stop");
+        if (mode === "late") request(7, { type: "copy", text: message.reason });
         else if (mode !== "stubborn") process.exit(0);
         break;
     case "reply":

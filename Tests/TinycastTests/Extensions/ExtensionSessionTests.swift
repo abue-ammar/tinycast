@@ -46,7 +46,60 @@ struct ExtensionSessionTests {
         session.stop(.closed)
         await ends(session)
         #expect(session.state == .gone)
-        #expect(calls == [.copy(text: "after stop")])
+        #expect(calls == [.copy(text: "closed")])
+    }
+
+    @Test func anInputSentBeforeLaunchFollowsStart() async throws {
+        let (calls, call) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let session = try await stub("echo") { call.yield($0) }
+        session.send(.rightClick(action: "early"))
+        try session.launch()
+        var iterator = calls.makeAsyncIterator()
+        guard case .copy(let text)? = await iterator.next() else {
+            Issue.record("the stub copied nothing")
+            return
+        }
+        let event = try JSONDecoder().decode(ExtensionWire.Event.self, from: Data(text.utf8))
+        #expect(event == ExtensionWire.Event(revision: 0, input: .rightClick(action: "early")))
+    }
+
+    @Test func aRenderAfterStopStillLands() async throws {
+        let session = try await stub("farewell")
+        try session.launch()
+        await renders(1, in: session)
+        session.stop(.closed)
+        await renders(2, in: session)
+        #expect(session.ui == .detail(ExtensionUI.Detail(markdown: "after stop")))
+        await ends(session)
+    }
+
+    @Test func aShownRunHasNoTimeLimit() async throws {
+        let session = try await stub("idle", timeLimit: .milliseconds(200))
+        session.isShown = true
+        try session.launch()
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(session.state == .running)
+        session.stop(.closed)
+        await ends(session)
+    }
+
+    @Test func aRunShownThenHiddenStopsAtItsTimeLimit() async throws {
+        var calls: [ExtensionWire.HostCall] = []
+        let session = try await stub("late", timeLimit: .milliseconds(200)) { calls.append($0) }
+        session.isShown = true
+        try session.launch()
+        await renders(1, in: session)
+        session.isShown = false
+        await ends(session)
+        #expect(calls == [.copy(text: "time-limit")])
+    }
+
+    @Test func aRunStopsAtItsTimeLimit() async throws {
+        var calls: [ExtensionWire.HostCall] = []
+        let session = try await stub("late", timeLimit: .milliseconds(200)) { calls.append($0) }
+        try session.launch()
+        await ends(session)
+        #expect(calls == [.copy(text: "time-limit")])
     }
 
     @Test(arguments: [
@@ -181,18 +234,39 @@ struct ExtensionSessionTests {
         #expect(huds == ["Copied"])
     }
 
+    @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
+    func aScheduledMenuBarRunRendersItsSnapshotAndStopsAtItsLimit() async throws {
+        let session = session(
+            running: try HelloBundle.executable(), command: "clock", reason: .schedule,
+            timeLimit: .milliseconds(500))
+        try session.launch()
+        await renders(1, in: session)
+        guard case .menuBar(let snapshot)? = session.ui else {
+            Issue.record("clock rendered no menu bar")
+            return
+        }
+        let items = snapshot.sections.flatMap(\.items)
+        let actions = items.compactMap { item in
+            if case .action(let id, _, _, _) = item.kind { id } else { nil }
+        }
+        #expect(actions == ["copy"])
+        #expect(items.contains { if case .submenu = $0.kind { $0.title == "Format" } else { false } })
+        await ends(session)
+    }
+
     // MARK: Helpers
 
     private func session(
-        running executable: URL, command: String, idleDelay: Duration = .seconds(30),
-        stopTimeout: Duration = .seconds(5), record: @escaping (ExtensionWire.HostCall) -> Void = { _ in }
+        running executable: URL, command: String, reason: ExtensionWire.Start.Reason = .user,
+        idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(5), timeLimit: Duration? = nil,
+        record: @escaping (ExtensionWire.HostCall) -> Void = { _ in }
     ) -> ExtensionSession {
         let start = ExtensionWire.Start(
-            api: .current, command: command, reason: .user, preferences: [:], dataFolder: scratch.url,
+            api: .current, command: command, reason: reason, preferences: [:], dataFolder: scratch.url,
             locale: "en-US", appearance: .dark)
         return ExtensionSession(
             extensionID: "hello", executable: executable, start: start, idleDelay: idleDelay,
-            stopTimeout: stopTimeout,
+            stopTimeout: stopTimeout, timeLimit: timeLimit,
             perform: { call in
                 record(call)
                 return .success(nil)
@@ -202,7 +276,7 @@ struct ExtensionSessionTests {
     /// A session runs its executable with no arguments, so a launcher names the stub to `node`.
     private func stub(
         _ mode: String, idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(5),
-        record: @escaping (ExtensionWire.HostCall) -> Void = { _ in }
+        timeLimit: Duration? = nil, record: @escaping (ExtensionWire.HostCall) -> Void = { _ in }
     ) async throws -> ExtensionSession {
         let stub = try await NodeScript(
             "Extensions/extension-session-stub.js", in: scratch, named: "extension-session-stub")
@@ -210,7 +284,8 @@ struct ExtensionSessionTests {
         try Data("#!/bin/sh\nexec '\(stub.node.path)' '\(stub.executable.path)'\n".utf8).write(to: launcher)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcher.path)
         return session(
-            running: launcher, command: mode, idleDelay: idleDelay, stopTimeout: stopTimeout, record: record)
+            running: launcher, command: mode, idleDelay: idleDelay, stopTimeout: stopTimeout,
+            timeLimit: timeLimit, record: record)
     }
 
     private func renders(_ revision: Int, in session: ExtensionSession) async {

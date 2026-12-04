@@ -193,13 +193,19 @@ private struct ExtensionSwitchesSection: View {
 
     var body: some View {
         Section {
-            ForEach(commands.filter { $0.mode == .menuBar }, id: \.name) { command in
-                Toggle("Show \(command.title) in the menu bar", isOn: $record[showsInMenuBar: command.name])
-            }
-            ForEach(commands.filter { $0.interval != nil }, id: \.name) { command in
-                Toggle(
-                    "Refresh \(command.title) in the background",
-                    isOn: $record[refreshes: command.name, mode: command.mode])
+            // One loop, so a menu bar command's two switches never share an identity.
+            ForEach(commands.filter { $0.mode == .menuBar || $0.interval != nil }, id: \.name) { command in
+                if command.mode == .menuBar {
+                    Toggle(
+                        "Show \(command.title) in the menu bar", isOn: $record[showsInMenuBar: command.name])
+                }
+                if command.interval != nil {
+                    Toggle(
+                        "Refresh \(command.title) in the background",
+                        isOn: $record[refreshes: command.name, mode: command.mode]
+                    )
+                    .disabled(command.mode == .menuBar && !record[showsInMenuBar: command.name])
+                }
             }
             Toggle("Don't Update", isOn: $record.isPinned)
         }

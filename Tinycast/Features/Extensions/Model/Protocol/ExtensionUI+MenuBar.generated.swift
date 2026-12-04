@@ -2,28 +2,166 @@
 import Foundation
 
 nonisolated extension ExtensionUI {
-    /// The main app keeps the last one as the item's snapshot; each menu item is an action.
+    /// The item's snapshot; a run stops once its menu is closed and it isn't loading.
     public struct MenuBar: Codable, Sendable, Equatable {
+        public static let hidden = MenuBar(isHidden: true, sections: [])
+
         public let title: String?
         public let image: Image?
+        public let tooltip: String?
+        public let isLoading: Bool
+        /// Takes the item out of the menu bar until a render shows it again.
+        public let isHidden: Bool
         public let sections: [Section]
 
-        public init(title: String? = nil, image: Image? = nil, sections: [Section]) {
+        public init(
+            title: String? = nil,
+            image: Image? = nil,
+            tooltip: String? = nil,
+            isLoading: Bool = false,
+            isHidden: Bool = false,
+            sections: [Section]
+        ) {
             self.title = title
             self.image = image
+            self.tooltip = tooltip
+            self.isLoading = isLoading
+            self.isHidden = isHidden
             self.sections = sections
         }
     }
 }
 
 nonisolated extension ExtensionUI.MenuBar {
+    /// Sections are drawn with a separator between them.
     public struct Section: Codable, Sendable, Equatable {
         public let title: String?
-        public let actions: [ExtensionUI.Action]
+        public let items: [Item]
 
-        public init(title: String? = nil, actions: [ExtensionUI.Action]) {
+        public init(title: String? = nil, items: [Item]) {
             self.title = title
-            self.actions = actions
+            self.items = items
+        }
+    }
+
+    public struct Item: Codable, Sendable, Equatable {
+        public enum Kind: Sendable, Equatable {
+            /// Choosing it sends `Input.action(id)`; a checked one shows a checkmark.
+            case action(id: String, shortcut: ExtensionUI.Shortcut?, alternate: Alternate?, isChecked: Bool)
+            /// Shown dimmed and does nothing, such as a status line.
+            case label
+            case submenu([Section])
+        }
+
+        public let title: String
+        public let subtitle: String?
+        public let image: ExtensionUI.Image?
+        public let tooltip: String?
+        public let kind: Kind
+
+        public init(
+            title: String,
+            subtitle: String? = nil,
+            image: ExtensionUI.Image? = nil,
+            tooltip: String? = nil,
+            kind: Kind
+        ) {
+            self.title = title
+            self.subtitle = subtitle
+            self.image = image
+            self.tooltip = tooltip
+            self.kind = kind
+        }
+
+        public static func action(
+            id: String,
+            title: String,
+            subtitle: String? = nil,
+            image: ExtensionUI.Image? = nil,
+            tooltip: String? = nil,
+            shortcut: ExtensionUI.Shortcut? = nil,
+            alternate: Alternate? = nil,
+            isChecked: Bool = false
+        ) -> Item {
+            Item(
+                title: title, subtitle: subtitle, image: image, tooltip: tooltip,
+                kind: .action(id: id, shortcut: shortcut, alternate: alternate, isChecked: isChecked))
+        }
+
+        public static func label(
+            _ title: String, subtitle: String? = nil, image: ExtensionUI.Image? = nil, tooltip: String? = nil
+        ) -> Item {
+            Item(title: title, subtitle: subtitle, image: image, tooltip: tooltip, kind: .label)
+        }
+
+        public static func submenu(
+            _ title: String, image: ExtensionUI.Image? = nil, sections: [Section]
+        ) -> Item {
+            Item(title: title, image: image, kind: .submenu(sections))
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case type, id, title, subtitle, image, tooltip, shortcut, alternate, checked, sections
+        }
+
+        private enum Tag: String, Codable {
+            case action, label, submenu
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            title = try container.decode(String.self, forKey: .title)
+            subtitle = try container.decodeIfPresent(String.self, forKey: .subtitle)
+            image = try container.decodeIfPresent(ExtensionUI.Image.self, forKey: .image)
+            tooltip = try container.decodeIfPresent(String.self, forKey: .tooltip)
+            switch try container.decode(Tag.self, forKey: .type) {
+            case .action:
+                kind = .action(
+                    id: try container.decode(String.self, forKey: .id),
+                    shortcut: try container.decodeIfPresent(ExtensionUI.Shortcut.self, forKey: .shortcut),
+                    alternate: try container.decodeIfPresent(Alternate.self, forKey: .alternate),
+                    isChecked: try container.decodeIfPresent(Bool.self, forKey: .checked) ?? false)
+            case .label:
+                kind = .label
+            case .submenu:
+                kind = .submenu(try container.decode([Section].self, forKey: .sections))
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(title, forKey: .title)
+            try container.encodeIfPresent(subtitle, forKey: .subtitle)
+            try container.encodeIfPresent(image, forKey: .image)
+            try container.encodeIfPresent(tooltip, forKey: .tooltip)
+            switch kind {
+            case .action(let id, let shortcut, let alternate, let isChecked):
+                try container.encode(Tag.action, forKey: .type)
+                try container.encode(id, forKey: .id)
+                try container.encodeIfPresent(shortcut, forKey: .shortcut)
+                try container.encodeIfPresent(alternate, forKey: .alternate)
+                if isChecked { try container.encode(isChecked, forKey: .checked) }
+            case .label:
+                try container.encode(Tag.label, forKey: .type)
+            case .submenu(let sections):
+                try container.encode(Tag.submenu, forKey: .type)
+                try container.encode(sections, forKey: .sections)
+            }
+        }
+    }
+
+    /// Takes its action's place while ⌥ is held, with the same shortcut plus ⌥.
+    public struct Alternate: Codable, Sendable, Equatable {
+        public let id: String
+        public let title: String
+        public let subtitle: String?
+        public let image: ExtensionUI.Image?
+
+        public init(id: String, title: String, subtitle: String? = nil, image: ExtensionUI.Image? = nil) {
+            self.id = id
+            self.title = title
+            self.subtitle = subtitle
+            self.image = image
         }
     }
 }

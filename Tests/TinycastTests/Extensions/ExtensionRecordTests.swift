@@ -92,6 +92,51 @@ struct ExtensionRecordTests {
         #expect(record[refreshes: "clock", mode: mode] == !isOn)
     }
 
+    // MARK: Menu bar and background
+
+    private static let hourly = ExtensionManifest.Interval(seconds: 3_600)
+    private static let background = ExtensionManifest(
+        id: "weather", name: "Weather", version: "1.0.0", description: "A test extension.",
+        author: ExtensionManifest.Author(name: "Test", github: "test"), categories: ["test"],
+        icon: "assets/icon.png", permissions: [], preferences: [],
+        commands: [
+            ExtensionManifest.Command(name: "open", title: "Open", mode: .view),
+            ExtensionManifest.Command(name: "now", title: "Now", mode: .menuBar, interval: .minimum),
+            ExtensionManifest.Command(name: "sync", title: "Sync", mode: .noView, interval: Self.hourly)
+        ])
+
+    @Test func nothingShowsOrRefreshesUntilSwitchedOn() {
+        let record = ExtensionRecord()
+        #expect(record.shownMenuBarCommands(of: Self.background).isEmpty)
+        #expect(record.refreshIntervals(of: Self.background).isEmpty)
+    }
+
+    @Test func aShownMenuBarCommandRefreshesOnItsInterval() {
+        let record = ExtensionRecord(menuBarCommands: ["now"])
+        #expect(record.shownMenuBarCommands(of: Self.background).map(\.name) == ["now"])
+        #expect(record.refreshIntervals(of: Self.background) == ["now": .minimum])
+    }
+
+    @Test func aShownMenuBarCommandSwitchedOffDoesNotRefresh() {
+        let record = ExtensionRecord(menuBarCommands: ["now"], backgroundRefresh: ["now": false])
+        #expect(record.refreshIntervals(of: Self.background).isEmpty)
+    }
+
+    @Test func aHiddenMenuBarCommandNeverRefreshes() {
+        let record = ExtensionRecord(backgroundRefresh: ["now": true])
+        #expect(record.refreshIntervals(of: Self.background).isEmpty)
+    }
+
+    @Test func aNoViewCommandRefreshesOnceSwitchedOn() {
+        let record = ExtensionRecord(backgroundRefresh: ["sync": true])
+        #expect(record.refreshIntervals(of: Self.background) == ["sync": Self.hourly])
+    }
+
+    @Test func onlyAMenuBarCommandShowsInTheMenuBar() {
+        let record = ExtensionRecord(menuBarCommands: ["open", "sync", "gone"])
+        #expect(record.shownMenuBarCommands(of: Self.background).isEmpty)
+    }
+
     @Test func clearingATextPreferenceUnsetsIt() {
         var record = ExtensionRecord()
         record[text: "city"] = "Dhaka"
