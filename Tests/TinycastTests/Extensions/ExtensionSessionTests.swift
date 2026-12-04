@@ -83,6 +83,17 @@ struct ExtensionSessionTests {
         await ends(session)
     }
 
+    @Test func aRunShownThenHiddenStopsAtItsTimeLimit() async throws {
+        var calls: [ExtensionWire.HostCall] = []
+        let session = try await stub("late", timeLimit: .milliseconds(200)) { calls.append($0) }
+        session.isShown = true
+        try session.launch()
+        await renders(1, in: session)
+        session.isShown = false
+        await ends(session)
+        #expect(calls == [.copy(text: "time-limit")])
+    }
+
     @Test func aRunStopsAtItsTimeLimit() async throws {
         var calls: [ExtensionWire.HostCall] = []
         let session = try await stub("late", timeLimit: .milliseconds(200)) { calls.append($0) }

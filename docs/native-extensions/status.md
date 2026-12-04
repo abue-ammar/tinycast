@@ -38,15 +38,18 @@ warnings, and `./Scripts/lint.sh` is clean. The app vendors the contract at `v1.
   another command with a context, open the extension's page and set a launcher subtitle.
 - TinycastKit renders the change an action made after `stop`; `MenuBarCommand.handle(rightClickOn:)`
   defaults to `handle(action:)`.
-- `ExtensionSession` queues input sent before launch, takes renders while stopping, lifts the time
-  limit while shown, and reads stderr with a readability handler instead of a blocked thread.
+- `ExtensionSession` queues input sent before launch, takes renders while stopping, counts its time
+  limit only while nothing shows it, and reads stderr with a readability handler instead of a blocked
+  thread.
 - `ExtensionStatusItemController` stops a run once its menu is closed and it isn't loading. An action
-  AppKit sends after the menu closed goes to the run if still loading, or to a new `user` run.
-- `ExtensionSnapshotStore` keeps each item's last snapshot and each command's subtitle in Caches, so
-  an item draws at once after a relaunch.
-- `ExtensionHostCallRunner` knows which command calls; a background launch is a `command` run.
-- `hello` 1.4.0: Clock refreshes every minute and has a Format submenu with checkmarks and a ⌥
-  alternate; Log Run sets its subtitle and refreshes Clock in the background.
+  AppKit sends after the menu closed goes to the run if still live, or to a new `user` run. Every
+  render redraws the item, and a changed bundle gets a new one.
+- `ExtensionSnapshotStore` keeps each item's last snapshot, each command's subtitle and each timer's
+  last refresh in Caches, so an item draws at once after a relaunch and its timer keeps its place.
+- `ExtensionHostCallRunner` knows which command calls; a background launch is a `command` run, and
+  fails when nothing started.
+- `hello` 1.4.1: Clock refreshes every minute and has a Format submenu with checkmarks and a ⌥
+  alternate; Log Run sets its subtitle, refreshes Clock in the background and keeps its last 20 runs.
 
 **Checked in Tinycast Dev**
 
@@ -64,9 +67,12 @@ warnings, and `./Scripts/lint.sh` is clean. The app vendors the contract at `v1.
 - An extension's menu image is content, so it uses `preferredImageVisibility = .visible` on macOS 27,
   which otherwise hides menu images.
 - A run stops once its menu is closed and its last render isn't loading, rather than on the idle delay.
+- Every run the user didn't start from the palette has the 30-second limit, counted only while nothing
+  shows it, so a menu run that outlives its menu still ends. Actions sent before `stop` get the same
+  30 seconds to finish.
+- A timer's first wait counts from its last refresh, so relaunching doesn't push a long interval back.
 
-**Next:** push `tinycast-extensions` with the moved `v1.0.0` tag, so
-`./Scripts/sync-extension-protocol.sh v1.0.0` reproduces the vendored files; then Phase 7 or Phase 8.
+**Next:** Phase 7 or Phase 8.
 
 ### 2026-12-04 · Phase 6, part 1: menu bar and background refresh
 

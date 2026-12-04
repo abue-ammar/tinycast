@@ -19,11 +19,12 @@ final class ExtensionSession {
     private(set) var state = State.spawning
     private(set) var ui: ExtensionUI?
     private(set) var revision = 0
-    /// Set while a surface shows it, which holds off the idle delay and lifts the time limit.
+    /// Set while a surface shows it; the idle delay and time limit count only while none does.
     @ObservationIgnored var isShown = false {
         didSet {
             lastActivity = .now
-            if isShown { limitTimer?.cancel() }
+            guard isShown != oldValue else { return }
+            if isShown { limitTimer?.cancel() } else { startLimitTimer() }
         }
     }
     /// A render replaced the last one, or the session ended and renders no more.
@@ -35,8 +36,9 @@ final class ExtensionSession {
     @ObservationIgnored private let executable: URL
     @ObservationIgnored private let perform: Perform
     @ObservationIgnored private let idleDelay: Duration
+    /// How long actions received before `stop` may take before the process is killed.
     @ObservationIgnored private let stopTimeout: Duration
-    /// However busy it is, a run with a limit stops when the limit passes.
+    /// However busy it is, a run with a limit stops once nothing has shown it for that long.
     @ObservationIgnored private let timeLimit: Duration?
     @ObservationIgnored private let standardErrorLimit: Int
     @ObservationIgnored private var link: Link?
@@ -51,7 +53,7 @@ final class ExtensionSession {
 
     init(
         extensionID: String, executable: URL, start: ExtensionWire.Start,
-        idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(5),
+        idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(30),
         timeLimit: Duration? = nil, standardErrorLimit: Int = 16 << 10, perform: @escaping Perform
     ) {
         self.extensionID = extensionID
@@ -179,7 +181,8 @@ final class ExtensionSession {
     }
 
     private func startLimitTimer() {
-        guard let timeLimit, !isShown else { return }
+        limitTimer?.cancel()
+        guard let timeLimit, state == .running, !isShown else { return }
         limitTimer = Task { [weak self] in
             try? await Task.sleep(for: timeLimit)
             guard !Task.isCancelled else { return }

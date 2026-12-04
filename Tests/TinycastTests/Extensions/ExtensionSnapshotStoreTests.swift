@@ -21,12 +21,15 @@ struct ExtensionSnapshotStoreTests {
 
     @Test func whatACommandShowedIsReadBackByTheNextStore() async {
         let store = ExtensionSnapshotStore(fileURL: fileURL)
+        let refreshed = Date(timeIntervalSinceReferenceDate: 800_000_000)
         store.setMenuBar(Self.menu, for: Self.clock)
         store.setSubtitle("Runs: 2", for: Self.logRun)
-        await until { ExtensionSnapshotStore(fileURL: fileURL).subtitle(for: Self.logRun) != nil }
+        store.setLastRefresh(refreshed, of: Self.logRun)
+        await until { ExtensionSnapshotStore(fileURL: fileURL).lastRefresh(of: Self.logRun) != nil }
         let next = ExtensionSnapshotStore(fileURL: fileURL)
         #expect(next.menuBar(for: Self.clock) == Self.menu)
         #expect(next.subtitle(for: Self.logRun) == "Runs: 2")
+        #expect(next.lastRefresh(of: Self.logRun) == refreshed)
     }
 
     @Test func aClearedSubtitleIsGone() {

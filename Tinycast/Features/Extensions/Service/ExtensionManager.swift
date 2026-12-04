@@ -127,7 +127,7 @@ final class ExtensionManager {
         let showsUI = !Self.isBackground(reason)
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
-            timeLimit: showsUI ? nil : Self.backgroundTimeLimit,
+            timeLimit: reason == .user ? nil : Self.unwatchedTimeLimit,
             perform: { [hostCalls] in hostCalls.perform($0, from: id, showsUI: showsUI) })
         session.onFinish = { [weak self] hud in
             guard showsUI, let hud else { return }
@@ -140,7 +140,8 @@ final class ExtensionManager {
         return session
     }
 
-    private static let backgroundTimeLimit = Duration.seconds(30)
+    /// For every run but the user's own, which may take as long as it needs.
+    private static let unwatchedTimeLimit = Duration.seconds(30)
 
     /// Nobody watches these; a menu the user opened is theirs, so its actions may touch the screen.
     private static func isBackground(_ reason: ExtensionWire.Start.Reason) -> Bool {

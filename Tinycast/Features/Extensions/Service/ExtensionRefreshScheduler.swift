@@ -1,6 +1,6 @@
 import Foundation
 
-/// One repeating timer per command that refreshes in the background, for as long as it stays wanted.
+/// One repeating timer per command that refreshes in the background, while it stays wanted.
 @MainActor
 final class ExtensionRefreshScheduler {
     typealias Wait = @MainActor (_ duration: Duration, _ tolerance: Duration) async throws -> Void
@@ -11,13 +11,18 @@ final class ExtensionRefreshScheduler {
     }
 
     private var schedules: [ExtensionCommandID: Schedule] = [:]
+    private let snapshots: ExtensionSnapshotStore
+    private let now: () -> Date
     private let wait: Wait
     private let fire: (ExtensionCommandID) -> Void
 
     init(
+        snapshots: ExtensionSnapshotStore, now: @escaping () -> Date = Date.init,
         wait: @escaping Wait = { try await Task.sleep(for: $0, tolerance: $1) },
         fire: @escaping (ExtensionCommandID) -> Void
     ) {
+        self.snapshots = snapshots
+        self.now = now
         self.wait = wait
         self.fire = fire
     }
@@ -37,21 +42,31 @@ final class ExtensionRefreshScheduler {
         }
     }
 
-    /// A tenth of the interval as tolerance, as Apple advises, lets macOS coalesce the wake.
+    /// The first wait counts from the last refresh, so a relaunch doesn't restart a long interval.
     private func repeating(
         _ id: ExtensionCommandID, every interval: ExtensionManifest.Interval
     ) -> Task<Void, Never> {
         let period = Duration.seconds(interval.seconds)
+        let elapsed = snapshots.lastRefresh(of: id).map { now().timeIntervalSince($0) } ?? 0
+        let first = period - .seconds(min(max(elapsed, 0), Double(interval.seconds)))
         return Task { [weak self, wait] in
+            var delay = first
             while !Task.isCancelled {
                 do {
-                    try await wait(period, period / 10)
+                    // Apple advises a tenth of the interval as tolerance, so macOS can batch wakes.
+                    try await wait(delay, period / 10)
                 } catch {
                     return
                 }
-                guard !Task.isCancelled else { return }
-                self?.fire(id)
+                guard !Task.isCancelled, let self else { return }
+                fired(id)
+                delay = period
             }
         }
+    }
+
+    private func fired(_ id: ExtensionCommandID) {
+        snapshots.setLastRefresh(now(), of: id)
+        fire(id)
     }
 }

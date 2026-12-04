@@ -97,7 +97,7 @@ nonisolated extension ExtensionUI {
         }
     }
 
-    /// A system colour by name, such as `red` or `secondary`, or `#RRGGBB`.
+    /// A system colour name, such as `red` or `secondary`, or `#RRGGBB`; others are ignored.
     public struct Color: Codable, Sendable, Hashable, RawRepresentable {
         public static let primary = Color(rawValue: "primary")
         public static let secondary = Color(rawValue: "secondary")

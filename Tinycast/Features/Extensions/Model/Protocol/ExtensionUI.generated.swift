@@ -67,7 +67,7 @@ nonisolated extension ExtensionUI {
 }
 
 nonisolated extension ExtensionUI {
-    /// `key` is one character, or return, tab, space, delete, escape, up, down, left or right.
+    /// `key`: a character, return, tab, space, delete, escape, up, down, left or right; else none.
     public struct Shortcut: Codable, Sendable, Equatable {
         public enum Modifier: String, Codable, Sendable {
             case command, control, option, shift

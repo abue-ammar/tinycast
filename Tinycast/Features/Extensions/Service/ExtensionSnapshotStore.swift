@@ -1,13 +1,14 @@
 import Foundation
 import os
 
-/// What each command last showed outside the palette: its menu bar item and its launcher subtitle.
+/// What each command last showed outside the palette, and when its timer last ran it.
 @MainActor
 final class ExtensionSnapshotStore {
     /// Keyed by `ExtensionCommandID.path`, so the file reads as plain JSON objects.
     private struct Snapshots: Codable {
         var menuBars: [String: ExtensionUI.MenuBar] = [:]
         var subtitles: [String: String] = [:]
+        var refreshes: [String: Date] = [:]
     }
 
     private nonisolated static let logger = Logger(
@@ -35,6 +36,10 @@ final class ExtensionSnapshotStore {
         snapshots.subtitles[id.path]
     }
 
+    func lastRefresh(of id: ExtensionCommandID) -> Date? {
+        snapshots.refreshes[id.path]
+    }
+
     func setMenuBar(_ menuBar: ExtensionUI.MenuBar, for id: ExtensionCommandID) {
         guard snapshots.menuBars[id.path] != menuBar else { return }
         snapshots.menuBars[id.path] = menuBar
@@ -47,10 +52,16 @@ final class ExtensionSnapshotStore {
         save()
     }
 
+    func setLastRefresh(_ date: Date, of id: ExtensionCommandID) {
+        snapshots.refreshes[id.path] = date
+        save()
+    }
+
     func remove(extensionID: String) {
         let prefix = extensionID + "/"
         snapshots.menuBars = snapshots.menuBars.filter { !$0.key.hasPrefix(prefix) }
         snapshots.subtitles = snapshots.subtitles.filter { !$0.key.hasPrefix(prefix) }
+        snapshots.refreshes = snapshots.refreshes.filter { !$0.key.hasPrefix(prefix) }
         save()
     }
 

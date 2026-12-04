@@ -17,7 +17,15 @@ struct ExtensionRefreshSchedulerTests {
 
     private static let clock = ExtensionCommandID(extensionID: "hello", command: "clock")
     private static let hourly = ExtensionManifest.Interval(seconds: 3_600)
+    private static let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
     private let recorder = Recorder()
+    private let scratch: ScratchDirectory
+    private let snapshots: ExtensionSnapshotStore
+
+    init() throws {
+        scratch = try ScratchDirectory("extension-refresh-scheduler")
+        snapshots = ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "extension-snapshots.json"))
+    }
 
     @Test func aScheduleFiresEachIntervalWithATenthAsTolerance() async {
         let scheduler = scheduler(waitingFor: .milliseconds(1))
@@ -26,6 +34,24 @@ struct ExtensionRefreshSchedulerTests {
         #expect(recorder.fired.allSatisfy { $0 == Self.clock })
         #expect(recorder.waits.first == .seconds(10))
         #expect(recorder.tolerances.first == .seconds(1))
+    }
+
+    @Test func theFirstWaitCountsFromTheLastRefresh() async {
+        snapshots.setLastRefresh(Self.now.addingTimeInterval(-3_000), of: Self.clock)
+        let scheduler = scheduler(waitingFor: .seconds(3600))
+        scheduler.schedule([Self.clock: Self.hourly])
+        await until { recorder.waits.count == 1 }
+        #expect(recorder.waits == [.seconds(600)])
+    }
+
+    @Test func anOverdueRefreshRunsAtOnceAndIsRecorded() async {
+        snapshots.setLastRefresh(Self.now.addingTimeInterval(-7_200), of: Self.clock)
+        let scheduler = scheduler(waitingFor: .milliseconds(1))
+        scheduler.schedule([Self.clock: Self.hourly])
+        await until { !recorder.fired.isEmpty }
+        scheduler.schedule([:])
+        #expect(recorder.waits.first == .zero)
+        #expect(snapshots.lastRefresh(of: Self.clock) == Self.now)
     }
 
     @Test func aRemovedScheduleNeverFiresAgain() async throws {
@@ -61,6 +87,7 @@ struct ExtensionRefreshSchedulerTests {
 
     private func scheduler(waitingFor delay: Duration) -> ExtensionRefreshScheduler {
         ExtensionRefreshScheduler(
+            snapshots: snapshots, now: { Self.now },
             wait: { [recorder] duration, tolerance in
                 recorder.waits.append(duration)
                 recorder.tolerances.append(tolerance)

@@ -73,7 +73,7 @@ nonisolated extension ExtensionManifest {
         }
     }
 
-    /// How often a command refreshes in the background, written as `<n>s`, `<n>m`, `<n>h` or `<n>d`.
+    /// How often a command refreshes in the background: `<n>s`, `<n>m`, `<n>h` or `<n>d`.
     public struct Interval: Codable, Sendable, Equatable {
         public static let minimum = Interval(seconds: 10)
         private static let units: [(suffix: Substring, seconds: Int)] = [
@@ -101,6 +101,11 @@ nonisolated extension ExtensionManifest {
 
         /// In the largest unit that divides it.
         public func encode(to encoder: any Encoder) throws {
+            guard seconds > 0 else {
+                let context = EncodingError.Context(
+                    codingPath: encoder.codingPath, debugDescription: "Not positive.")
+                throw EncodingError.invalidValue(seconds, context)
+            }
             var container = encoder.singleValueContainer()
             let unit = Self.units.first { seconds.isMultiple(of: $0.seconds) } ?? ("s", 1)
             try container.encode("\(seconds / unit.seconds)\(unit.suffix)")

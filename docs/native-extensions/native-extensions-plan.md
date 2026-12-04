@@ -324,9 +324,9 @@ by default; CI passes `--identity` to sign with Developer ID.
 - **Background refresh** is a per-command switch for every command with an `interval`. It is on by
   default for menu bar commands, which need it to stay current, and off for `no-view` commands, which
   act without being asked.
-- **A background run** has a 30-second limit, lifted while its menu is open, and shows no UI except
-  its menu bar item. It waits for the extension's current run, since an extension runs one process at a
-  time, and gives way to a command the user starts, running again at its next interval.
+- **A background run** has a 30-second limit, counted only while its menu is closed, and shows no UI
+  except its menu bar item. It waits for the extension's current run, since an extension runs one
+  process at a time, and gives way to a command the user starts, running again at its next interval.
 
 ### Updates
 

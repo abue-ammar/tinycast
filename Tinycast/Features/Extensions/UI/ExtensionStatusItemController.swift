@@ -9,7 +9,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
 
     private let id: ExtensionCommandID
     private let title: String
-    private let bundle: ExtensionBundle
+    let bundle: ExtensionBundle
     private let snapshots: ExtensionSnapshotStore
     private let run: Run
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -42,10 +42,12 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         NSStatusBar.system.removeStatusItem(status)
     }
 
-    /// A run the manager refuses leaves the current one in place.
-    func refresh(_ reason: ExtensionWire.Start.Reason, launchContext: String? = nil) {
-        guard let started = run(reason, launchContext) else { return }
+    /// False when the manager refuses the run, which leaves the current one in place.
+    @discardableResult
+    func refresh(_ reason: ExtensionWire.Start.Reason, launchContext: String? = nil) -> Bool {
+        guard let started = run(reason, launchContext) else { return false }
         follow(started)
+        return true
     }
 
     /// Its renders draw the item, and it stops once its menu is closed and it isn't loading.
@@ -61,10 +63,12 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         }
     }
 
+    /// Drawn again even when equal, since a data file it names may have changed.
     private func show(_ snapshot: ExtensionUI.MenuBar) {
-        guard snapshot != self.snapshot else { return }
-        self.snapshot = snapshot
-        snapshots.setMenuBar(snapshot, for: id)
+        if snapshot != self.snapshot {
+            self.snapshot = snapshot
+            snapshots.setMenuBar(snapshot, for: id)
+        }
         drawButton()
         if isOpen { rebuildMenu() }
     }

@@ -33,9 +33,9 @@ final class ExtensionCoordinator {
     @ObservationIgnored private var awaitsActionRender = false
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var statusItems: [ExtensionCommandID: ExtensionStatusItemController] = [:]
-    @ObservationIgnored private lazy var scheduler = ExtensionRefreshScheduler { [weak self] in
-        self?.runScheduled($0)
-    }
+    @ObservationIgnored private lazy var scheduler = ExtensionRefreshScheduler(
+        snapshots: core.extensionSnapshots
+    ) { [weak self] in self?.runScheduled($0) }
 
     init(
         settings: AppSettings, appIndex: AppIndex, palette: PaletteState,
@@ -124,7 +124,9 @@ final class ExtensionCoordinator {
         guard let bundle = bundles[id] else { return }
         core.extensions.stop(id)
         try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder)
-        refresh()
+        publish(bundles.values.filter { $0.id != id })
+        // Items before snapshots, so a late render from its stopping run can't save them again.
+        applyBackground()
         removeReferences(to: bundle)
         try core.installedExtensions.remove(id)
     }
@@ -151,6 +153,8 @@ final class ExtensionCoordinator {
     /// The one funnel for a launcher row, a global shortcut and a link.
     func run(_ id: ExtensionCommandID) {
         guard settings.extensionsEnabled else { return }
+        // A second press of the command's shortcut closes its screen, as in every palette mode.
+        if isShowingScreen(of: id) { return paletteCoordinator.hidePalette() }
         if let found = lookUp(id) { return start(id, bundle: found.bundle, mode: found.command.mode) }
         // A chord can name a command packed or installed since the last scan.
         guard let scan = refresh() else { return }
@@ -172,11 +176,12 @@ final class ExtensionCoordinator {
         case .view:
             return false
         case .noView:
-            core.extensions.run(found.bundle, command: id.command, reason: .command, launchContext: context)
+            return core.extensions.run(
+                found.bundle, command: id.command, reason: .command, launchContext: context)
+                != nil
         case .menuBar:
-            statusItems[id]?.refresh(.command, launchContext: context)
+            return statusItems[id]?.refresh(.command, launchContext: context) ?? false
         }
-        return true
     }
 
     private func start(
@@ -196,7 +201,10 @@ final class ExtensionCoordinator {
     /// Running it from the palette shows it in the menu bar, and this run fills the item.
     private func runMenuBarCommand(_ id: ExtensionCommandID, launchContext: String?) {
         if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
-        if let item = statusItems[id] { return item.refresh(.user, launchContext: launchContext) }
+        if let item = statusItems[id] {
+            item.refresh(.user, launchContext: launchContext)
+            return
+        }
         var record = core.installedExtensions.record(for: id.extensionID)
         record[showsInMenuBar: id.command] = true
         do {
@@ -221,14 +229,12 @@ final class ExtensionCoordinator {
         }
     }
 
-    /// A second press of the command's shortcut closes its screen, as for every palette mode.
+    private func isShowingScreen(of id: ExtensionCommandID) -> Bool {
+        guard paletteCoordinator.isShowing(.extensionCommand), let shown else { return false }
+        return shown.id == id && shown.session.state != .gone
+    }
+
     private func openScreen(_ id: ExtensionCommandID, bundle: ExtensionBundle, launchContext: String?) {
-        if paletteCoordinator.isShowing(.extensionCommand), let shown, shown.id == id,
-            shown.session.state != .gone
-        {
-            paletteCoordinator.hidePalette()
-            return
-        }
         closeScreen()
         guard
             let session = core.extensions.run(
@@ -281,7 +287,7 @@ final class ExtensionCoordinator {
                 }
             }
         }
-        for (id, item) in statusItems where shown[id] == nil {
+        for (id, item) in statusItems where shown[id]?.bundle != item.bundle {
             item.remove()
             statusItems[id] = nil
         }
@@ -296,8 +302,11 @@ final class ExtensionCoordinator {
     }
 
     private func runScheduled(_ id: ExtensionCommandID) {
-        if let item = statusItems[id] { return item.refresh(.schedule) }
-        runWithoutScreen(id, reason: .schedule)
+        if let item = statusItems[id] {
+            item.refresh(.schedule)
+        } else {
+            runWithoutScreen(id, reason: .schedule)
+        }
     }
 
     /// Whatever it renders is a menu bar item's to draw, or nobody's.

@@ -6,7 +6,7 @@ struct ExtensionHostCallRunner {
     let closePalette: () -> Void
     let openPermissionSettings: () -> Void
     let openSettings: (_ extensionID: String) -> Void
-    /// False when the extension has no such command, or none that runs that way.
+    /// False when no run started, such as for a command it lacks or a menu bar item it hides.
     let launch: (_ command: ExtensionCommandID, _ context: String?, _ inBackground: Bool) -> Bool
     let setSubtitle: (_ command: ExtensionCommandID, _ subtitle: String?) -> Void
     let showMessage: (String) -> Void
@@ -47,7 +47,7 @@ struct ExtensionHostCallRunner {
         case .launch(let name, let context, let inBackground):
             let target = ExtensionCommandID(extensionID: command.extensionID, command: name)
             guard launch(target, context, inBackground) else {
-                return failure("No command named \(name) runs that way.")
+                return failure("\(name) didn't start.")
             }
             return .success(nil)
         case .setSubtitle(let subtitle):
