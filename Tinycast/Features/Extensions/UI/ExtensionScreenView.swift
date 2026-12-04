@@ -35,11 +35,11 @@ struct ExtensionScreenView: View {
         switch ui {
         case .list(let list) where !list.sections.allSatisfy(\.items.isEmpty):
             ExtensionListView(
-                list: list, assets: assets, selection: selection, scroll: scroll,
+                list: list, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions)
         case .grid(let grid) where !grid.sections.allSatisfy(\.items.isEmpty):
             ExtensionGridView(
-                grid: grid, assets: assets, selection: selection, scroll: scroll,
+                grid: grid, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions)
         case .detail(let detail) where !detail.markdown.isEmpty:
             ExtensionDetailView(markdown: detail.markdown)
@@ -63,5 +63,5 @@ struct ExtensionScreenView: View {
             systemImage: "puzzlepiece.extension")
     }
 
-    private var assets: URL? { coordinator.shown?.bundle.assetsURL }
+    private var bundle: ExtensionBundle? { coordinator.shown?.bundle }
 }

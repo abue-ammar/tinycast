@@ -19,9 +19,12 @@ final class ExtensionSession {
     private(set) var state = State.spawning
     private(set) var ui: ExtensionUI?
     private(set) var revision = 0
-    /// Set while a surface shows it; the idle delay counts only while nothing does.
+    /// Set while a surface shows it, which holds off the idle delay and lifts the time limit.
     @ObservationIgnored var isShown = false {
-        didSet { lastActivity = .now }
+        didSet {
+            lastActivity = .now
+            if isShown { limitTimer?.cancel() }
+        }
     }
     /// A render replaced the last one, or the session ended and renders no more.
     @ObservationIgnored var onUIChange: ((_ previous: ExtensionUI?) -> Void)?
@@ -37,6 +40,7 @@ final class ExtensionSession {
     @ObservationIgnored private let timeLimit: Duration?
     @ObservationIgnored private let standardErrorLimit: Int
     @ObservationIgnored private var link: Link?
+    @ObservationIgnored private var inputsBeforeLaunch: [ExtensionWire.Input] = []
     @ObservationIgnored private var lastActivity = ContinuousClock.now
     @ObservationIgnored private var idleTimer: Task<Void, Never>?
     @ObservationIgnored private var limitTimer: Task<Void, Never>?
@@ -80,16 +84,24 @@ final class ExtensionSession {
         link.start()
         state = .running
         link.send(.start(start))
+        for input in inputsBeforeLaunch { link.send(.event(ExtensionWire.Event(revision: 0, input: input))) }
+        inputsBeforeLaunch = []
         lastActivity = .now
         startIdleTimer()
         startLimitTimer()
     }
 
-    /// Carries the revision of the render the user saw when they acted.
+    /// Carries the revision of the render the user saw; one sent before launch follows `start`.
     func send(_ input: ExtensionWire.Input) {
-        guard state == .running else { return }
-        lastActivity = .now
-        link?.send(.event(ExtensionWire.Event(revision: revision, input: input)))
+        switch state {
+        case .spawning:
+            inputsBeforeLaunch.append(input)
+        case .running:
+            lastActivity = .now
+            link?.send(.event(ExtensionWire.Event(revision: revision, input: input)))
+        case .stopping, .gone:
+            return
+        }
     }
 
     func stop(_ reason: ExtensionWire.Stop.Reason) {
@@ -117,7 +129,7 @@ final class ExtensionSession {
         case .request(let request):
             reply(to: request)
         case .render(let render):
-            guard state == .running, render.revision > revision else { return }
+            guard state != .gone, render.revision > revision else { return }
             let previous = ui
             revision = render.revision
             ui = render.ui
@@ -167,7 +179,7 @@ final class ExtensionSession {
     }
 
     private func startLimitTimer() {
-        guard let timeLimit else { return }
+        guard let timeLimit, !isShown else { return }
         limitTimer = Task { [weak self] in
             try? await Task.sleep(for: timeLimit)
             guard !Task.isCancelled else { return }
@@ -175,17 +187,22 @@ final class ExtensionSession {
         }
     }
 
-    /// Read all the time, or a full pipe blocks the extension; only the end is kept for the log.
+    /// Read as it comes, holding no thread while a helper keeps the pipe open; logs only the end.
     private nonisolated static func keepTail(of handle: FileHandle, limit: Int, extensionID: String) {
-        DispatchQueue(label: "com.tinycast.extension.stderr").async {
-            var tail = Data()
-            while let chunk = try? handle.read(upToCount: 4096), !chunk.isEmpty {
-                tail.append(chunk)
-                if tail.count > limit { tail.removeFirst(tail.count - limit) }
+        let tail = OSAllocatedUnfairLock(initialState: Data())
+        handle.readabilityHandler = { _ in
+            let chunk = handle.availableData
+            guard chunk.isEmpty else {
+                return tail.withLock { tail in
+                    tail.append(chunk)
+                    if tail.count > limit { tail.removeFirst(tail.count - limit) }
+                }
             }
+            handle.readabilityHandler = nil
+            var text = tail.withLock(\.self)
             // The cut can land inside a character; its continuation bytes go with it.
-            while let first = tail.first, first & 0xC0 == 0x80 { tail.removeFirst() }
-            guard let text = String(bytes: tail, encoding: .utf8), !text.isEmpty else { return }
+            while let first = text.first, first & 0xC0 == 0x80 { text.removeFirst() }
+            guard let text = String(bytes: text, encoding: .utf8), !text.isEmpty else { return }
             logger.debug("\(extensionID, privacy: .public) wrote: \(text, privacy: .private)")
         }
     }

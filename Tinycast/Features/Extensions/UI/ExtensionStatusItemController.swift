@@ -3,22 +3,32 @@ import AppKit
 /// One shown menu bar command: its item, drawn from the last snapshot, and the run refreshing it.
 @MainActor
 final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
-    typealias Run = (ExtensionWire.Start.Reason) -> ExtensionSession?
+    typealias Run = (_ reason: ExtensionWire.Start.Reason, _ launchContext: String?) -> ExtensionSession?
 
+    private static let imageSide: CGFloat = 16
+
+    private let id: ExtensionCommandID
     private let title: String
-    private let assets: URL
+    private let bundle: ExtensionBundle
+    private let snapshots: ExtensionSnapshotStore
     private let run: Run
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let menu = NSMenu()
     private var snapshot: ExtensionUI.MenuBar?
-    /// Until its run ends; an action goes to it.
+    /// Until its run ends.
     private var session: ExtensionSession?
     private var isOpen = false
 
-    init(id: ExtensionCommandID, title: String, assets: URL, run: @escaping Run) {
+    init(
+        id: ExtensionCommandID, title: String, bundle: ExtensionBundle, snapshots: ExtensionSnapshotStore,
+        run: @escaping Run
+    ) {
+        self.id = id
         self.title = title
-        self.assets = assets
+        self.bundle = bundle
+        self.snapshots = snapshots
         self.run = run
+        snapshot = snapshots.menuBar(for: id)
         super.init()
         status.autosaveName = id.entryID
         menu.delegate = self
@@ -33,20 +43,28 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     }
 
     /// A run the manager refuses leaves the current one in place.
-    func refresh(_ reason: ExtensionWire.Start.Reason) {
-        guard let started = run(reason) else { return }
+    func refresh(_ reason: ExtensionWire.Start.Reason, launchContext: String? = nil) {
+        guard let started = run(reason, launchContext) else { return }
+        follow(started)
+    }
+
+    /// Its renders draw the item, and it stops once its menu is closed and it isn't loading.
+    private func follow(_ started: ExtensionSession) {
         session = started
         started.isShown = isOpen
         started.onUIChange = { [weak self, weak started] _ in
             guard let self, let started, session === started else { return }
             if started.state == .gone { return session = nil }
-            if case .menuBar(let snapshot)? = started.ui { show(snapshot) }
+            guard case .menuBar(let snapshot)? = started.ui else { return }
+            show(snapshot)
+            if !isOpen, !snapshot.isLoading { started.stop(.closed) }
         }
     }
 
     private func show(_ snapshot: ExtensionUI.MenuBar) {
         guard snapshot != self.snapshot else { return }
         self.snapshot = snapshot
+        snapshots.setMenuBar(snapshot, for: id)
         drawButton()
         if isOpen { rebuildMenu() }
     }
@@ -63,20 +81,37 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         session?.isShown = true
     }
 
-    /// AppKit sends a chosen item's action after this, so the run is left to the idle delay.
+    /// A run still loading stops once it has loaded.
     func menuDidClose(_ menu: NSMenu) {
         isOpen = false
-        session?.isShown = false
+        guard let session else { return }
+        session.isShown = false
+        if case .menuBar(let shown)? = session.ui, !shown.isLoading { session.stop(.closed) }
+    }
+
+    /// AppKit sends it after the menu has closed, when a run that had loaded is already stopping.
+    @objc private func choose(_ item: NSMenuItem) {
+        guard let action = item.representedObject as? String else { return }
+        let isRightClick = NSApp.currentEvent?.type == .rightMouseUp
+        let input: ExtensionWire.Input = isRightClick ? .rightClick(action: action) : .action(action)
+        if let session, session.state == .spawning || session.state == .running {
+            return session.send(input)
+        }
+        guard let started = run(.user, nil) else { return }
+        follow(started)
+        started.send(input)
     }
 
     // MARK: - Drawing
 
     private func drawButton() {
+        status.isVisible = snapshot?.isHidden != true
         guard let button = status.button else { return }
-        let image = snapshot?.image.flatMap { nsImage($0, side: 18) }
+        let image = snapshot?.image.flatMap { bundle.nsImage($0, side: Self.imageSide) }
         button.image = image
         button.imagePosition = .imageLeading
         button.title = snapshot?.title ?? (image == nil ? title : "")
+        button.toolTip = snapshot?.tooltip
         button.setAccessibilityLabel(snapshot?.title ?? title)
     }
 
@@ -87,36 +122,57 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
             loading.isEnabled = false
             return menu.addItem(loading)
         }
-        for (index, section) in snapshot.sections.enumerated() {
+        add(snapshot.sections, to: menu)
+    }
+
+    private func add(_ sections: [ExtensionUI.MenuBar.Section], to menu: NSMenu) {
+        for (index, section) in sections.enumerated() {
             if index > 0 { menu.addItem(.separator()) }
             if let title = section.title { menu.addItem(.sectionHeader(title: title)) }
-            for action in section.actions { menu.addItem(item(for: action)) }
+            for item in section.items { add(item, to: menu) }
         }
     }
 
-    private func item(for action: ExtensionUI.Action) -> NSMenuItem {
-        let item = NSMenuItem(title: action.title, action: #selector(choose(_:)), keyEquivalent: "")
-        item.target = self
-        item.representedObject = action.id
-        item.image = action.image.flatMap { nsImage($0, side: 16) }
-        return item
-    }
-
-    private func nsImage(_ image: ExtensionUI.Image, side: CGFloat) -> NSImage? {
-        switch image {
-        case .symbol(let name):
-            return NSImage(systemSymbolName: name, accessibilityDescription: nil)
-        case .asset(let path):
-            let picture = NSImage(contentsOf: assets.appending(path: path))
-            picture?.size = NSSize(width: side, height: side)
-            return picture
+    private func add(_ item: ExtensionUI.MenuBar.Item, to menu: NSMenu) {
+        let menuItem = menuItem(item.title, subtitle: item.subtitle, image: item.image)
+        menuItem.toolTip = item.tooltip
+        menu.addItem(menuItem)
+        switch item.kind {
+        case .label:
+            menuItem.isEnabled = false
+        case .submenu(let sections):
+            let submenu = NSMenu(title: item.title)
+            submenu.autoenablesItems = false
+            add(sections, to: submenu)
+            menuItem.submenu = submenu
+        case .action(let id, let shortcut, let alternate, let isChecked):
+            choosing(menuItem, sends: id, shortcut: shortcut)
+            menuItem.state = isChecked ? .on : .off
+            guard let alternate, !menuItem.keyEquivalentModifierMask.contains(.option) else { return }
+            let alternateItem = self.menuItem(
+                alternate.title, subtitle: alternate.subtitle, image: alternate.image)
+            choosing(alternateItem, sends: alternate.id, shortcut: shortcut)
+            alternateItem.keyEquivalentModifierMask = menuItem.keyEquivalentModifierMask.union(.option)
+            alternateItem.isAlternate = true
+            menu.addItem(alternateItem)
         }
     }
 
-    /// `stop` still answers the requests the action makes, so it runs to the end.
-    @objc private func choose(_ item: NSMenuItem) {
-        guard let action = item.representedObject as? String else { return }
-        session?.send(.action(action))
-        session?.stop(.closed)
+    private func menuItem(_ title: String, subtitle: String?, image: ExtensionUI.Image?) -> NSMenuItem {
+        let menuItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        menuItem.subtitle = subtitle
+        menuItem.image = image.flatMap { bundle.nsImage($0, side: Self.imageSide) }
+        // The extension chose the image, so it shows even where macOS 27 hides menu images.
+        if #available(macOS 27, *) { menuItem.preferredImageVisibility = .visible }
+        return menuItem
+    }
+
+    private func choosing(_ menuItem: NSMenuItem, sends action: String, shortcut: ExtensionUI.Shortcut?) {
+        menuItem.target = self
+        menuItem.action = #selector(choose(_:))
+        menuItem.representedObject = action
+        guard let shortcut, let key = shortcut.keyEquivalent else { return }
+        menuItem.keyEquivalent = key
+        menuItem.keyEquivalentModifierMask = shortcut.modifierMask
     }
 }

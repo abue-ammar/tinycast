@@ -41,7 +41,7 @@ final class ExtensionRefreshScheduler {
     private func repeating(
         _ id: ExtensionCommandID, every interval: ExtensionManifest.Interval
     ) -> Task<Void, Never> {
-        let period = Duration.seconds(interval.minutes * 60)
+        let period = Duration.seconds(interval.seconds)
         return Task { [weak self, wait] in
             while !Task.isCancelled {
                 do {

@@ -298,14 +298,16 @@ final class AppCore {
                 paletteCoordinator.hidePalette(restoreFocus: false)
                 settingsCoordinator.showSettings(tab: .permissions)
             },
+            openSettings: { [unowned self] in openExtensionSettings($0) },
+            launch: { [unowned self] in extensionCoordinator.launch($0, context: $1, inBackground: $2) },
+            setSubtitle: { [unowned self] in extensionCoordinator.setSubtitle($1, for: $0) },
             showMessage: { [unowned self] in showMessage($0) },
             paste: { [unowned self] in extensionCoordinator.paste($0) },
             selectedText: { [unowned self] in extensionCoordinator.selectedText }),
-        openSettings: { [unowned self] in
-            paletteCoordinator.hidePalette(restoreFocus: false)
-            settingsCoordinator.showSettings(tab: .extensions, handoff: .editExtension(id: $0))
-        },
+        openSettings: { [unowned self] in openExtensionSettings($0) },
         showMessage: { [unowned self] in showMessage($0, tone: $1) })
+    /// Both processes read the launcher subtitles; only the main app writes.
+    @ObservationIgnored private(set) lazy var extensionSnapshots = ExtensionSnapshotStore()
     /// Both processes: Settings lists the commands, and only the main app runs them.
     @ObservationIgnored private(set) lazy var extensionCoordinator = ExtensionCoordinator(
         settings: settings, appIndex: appIndex, palette: palette,
@@ -953,6 +955,11 @@ final class AppCore {
             extensionCoordinator, { _ = $0.bundles },
             reproject: { $0.extensionCoordinator.applyBackground() })
         trackChatRoute()
+    }
+
+    private func openExtensionSettings(_ extensionID: String) {
+        paletteCoordinator.hidePalette(restoreFocus: false)
+        settingsCoordinator.showSettings(tab: .extensions, handoff: .editExtension(id: extensionID))
     }
 
     /// Processes first, so the screen the coordinator then leaves is already stopping.

@@ -23,7 +23,54 @@ to its own `main`.
 
 ## Log
 
-### 2026-12-04 · Phase 6: menu bar and background refresh
+### 2026-12-04 · Phase 6, part 2: everything a menu bar command needs
+
+A menu bar command can now do what a status menu does, and refreshes as often as every 10 seconds
+without holding a process. The full suite passes with the `hello` cases on, the Debug build adds no
+warnings, and `./Scripts/lint.sh` is clean. The app vendors the contract at `tinycast-extensions`
+`eac1316`.
+
+**Built**
+
+- The 1.0 contract, changed in place: intervals in seconds, minutes, hours or days, at least 10
+  seconds; MenuBar's tooltip, `isLoading` and `isHidden`; actions, dimmed labels and submenus, an
+  action with a subtitle, tooltip, shortcut, ⌥ alternate and checkmark; tinted and masked images from
+  `assets/`, the data folder or a file's icon; a right click as its own input; host calls that launch
+  another command with a context, open the extension's page and set a launcher subtitle.
+- TinycastKit renders the change an action made after `stop`; `MenuBarCommand.handle(rightClickOn:)`
+  defaults to `handle(action:)`.
+- `ExtensionSession` queues input sent before launch, takes renders while stopping, lifts the time
+  limit while shown, and reads stderr with a readability handler instead of a blocked thread.
+- `ExtensionStatusItemController` stops a run once its menu is closed and it isn't loading. An action
+  AppKit sends after the menu closed goes to the run if still loading, or to a new `user` run.
+- `ExtensionSnapshotStore` keeps each item's last snapshot and each command's subtitle in Caches, so
+  an item draws at once after a relaunch.
+- `ExtensionHostCallRunner` knows which command calls; a background launch is a `command` run.
+- `sync-extension-protocol.sh` takes a commit as well as a tag.
+- `hello` 1.4.0: Clock refreshes every minute and has a Format submenu with checkmarks and a ⌥
+  alternate; Log Run sets its subtitle and refreshes Clock in the background.
+
+**Checked in Tinycast Dev**
+
+- The menu shows the image, title, ⌘C, the dimmed label and the Format submenu; closing it ends the
+  run in 0.2 seconds.
+- Format › 24-Hour, chosen after the menu closed, ran in a new run, saved, and drew `19:12`.
+- Copy Date, the ⌥ alternate of Copy Time, copied the date.
+- Log Run set "Runs: 1" under its launcher row, and its background launch redrew Clock.
+- The 1-minute timer fired about every 60 seconds; each background run lived about 30 milliseconds.
+
+**Decided**
+
+- Nothing has shipped, so the 1.0 contract changes in place until Tinycast's first public release;
+  the extensions repo's rule says so now.
+- An extension's menu image is content, so it uses `preferredImageVisibility = .visible` on macOS 27,
+  which otherwise hides menu images.
+- A run stops once its menu is closed and its last render isn't loading, rather than on the idle delay.
+
+**Next:** push `tinycast-extensions`, so `./Scripts/sync-extension-protocol.sh eac1316` reproduces the
+vendored files; then Phase 7 or Phase 8.
+
+### 2026-12-04 · Phase 6, part 1: menu bar and background refresh
 
 A shown menu bar command draws in the menu bar, a command whose background refresh is on runs on a
 timer, and turning extensions off leaves no item, timer or process. The full suite passes with the

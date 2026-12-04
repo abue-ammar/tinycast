@@ -58,7 +58,8 @@ final class ExtensionManager {
     /// The user's run stops the extension's other runs; any other run queues, once per command.
     @discardableResult
     func run(
-        _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason
+        _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason,
+        launchContext: String? = nil
     ) -> ExtensionSession? {
         guard isEnabled, bundle.manifest.commands.contains(where: { $0.name == command }) else { return nil }
         #if DEBUG
@@ -67,9 +68,9 @@ final class ExtensionManager {
         guard reason == .user || !isPending(command, of: bundle.id),
             let preferences = preferences(for: bundle, isUserRun: reason == .user)
         else { return nil }
-        let run = Run(
-            bundle: bundle,
-            session: makeSession(bundle, command: command, reason: reason, preferences: preferences))
+        let session = makeSession(
+            bundle, command: command, reason: reason, preferences: preferences, launchContext: launchContext)
+        let run = Run(bundle: bundle, session: session)
         guard let current = running[bundle.id] else {
             launch(run)
             return run.session
@@ -115,18 +116,19 @@ final class ExtensionManager {
 
     private func makeSession(
         _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason,
-        preferences: [String: ExtensionWire.Value]
+        preferences: [String: ExtensionWire.Value], launchContext: String?
     ) -> ExtensionSession {
         let start = ExtensionWire.Start(
             api: .current, command: command, reason: reason, preferences: preferences,
             dataFolder: bundle.dataFolder,
             locale: Locale.current.identifier(.bcp47),
-            appearance: NSApp.effectiveAppearance.isDark ? .dark : .light)
+            appearance: NSApp.effectiveAppearance.isDark ? .dark : .light, launchContext: launchContext)
+        let id = ExtensionCommandID(extensionID: bundle.id, command: command)
         let showsUI = !Self.isBackground(reason)
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
             timeLimit: showsUI ? nil : Self.backgroundTimeLimit,
-            perform: { [hostCalls] in hostCalls.perform($0, showsUI: showsUI) })
+            perform: { [hostCalls] in hostCalls.perform($0, from: id, showsUI: showsUI) })
         session.onFinish = { [weak self] hud in
             guard showsUI, let hud else { return }
             self?.showMessage(hud, .success)
@@ -142,7 +144,10 @@ final class ExtensionManager {
 
     /// Nobody watches these; a menu the user opened is theirs, so its actions may touch the screen.
     private static func isBackground(_ reason: ExtensionWire.Start.Reason) -> Bool {
-        reason == .launch || reason == .schedule
+        switch reason {
+        case .launch, .schedule, .command: true
+        case .user, .menuOpened: false
+        }
     }
 
     private func launch(_ run: Run) {

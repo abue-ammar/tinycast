@@ -96,12 +96,19 @@ struct ExtensionScreen: PaletteScreen {
     }
 
     private func icon(for image: ExtensionUI.Image?) -> PopoverMenuIcon {
-        switch image {
-        case .symbol(let name): return .symbol(name)
+        guard let image, let bundle = coordinator.shown?.bundle else { return .blank }
+        switch image.source {
+        case .symbol(let name):
+            return .symbol(name)
         case .asset(let path):
-            guard let bundle = coordinator.shown?.bundle else { return .blank }
             return .image(path: bundle.assetsURL.appending(path: path).path, stamp: bundle.iconStamp)
-        case nil: return .blank
+        case .dataFile(let path):
+            let url = bundle.dataFolder.appending(path: path)
+            let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate
+            return .image(path: url.path, stamp: modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
+        case .fileIcon(let path):
+            return .file(path: path)
         }
     }
 }

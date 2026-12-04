@@ -94,7 +94,7 @@ struct ExtensionRecordTests {
 
     // MARK: Menu bar and background
 
-    private static let hourly = ExtensionManifest.Interval(minutes: 60)
+    private static let hourly = ExtensionManifest.Interval(seconds: 3_600)
     private static let background = ExtensionManifest(
         id: "weather", name: "Weather", version: "1.0.0", description: "A test extension.",
         author: ExtensionManifest.Author(name: "Test", github: "test"), categories: ["test"],

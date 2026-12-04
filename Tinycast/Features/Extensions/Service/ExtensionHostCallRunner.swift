@@ -5,6 +5,10 @@ import AppKit
 struct ExtensionHostCallRunner {
     let closePalette: () -> Void
     let openPermissionSettings: () -> Void
+    let openSettings: (_ extensionID: String) -> Void
+    /// False when the extension has no such command, or none that runs that way.
+    let launch: (_ command: ExtensionCommandID, _ context: String?, _ inBackground: Bool) -> Bool
+    let setSubtitle: (_ command: ExtensionCommandID, _ subtitle: String?) -> Void
     let showMessage: (String) -> Void
     let paste: (String) -> Void
     let selectedText: () -> String?
@@ -12,7 +16,7 @@ struct ExtensionHostCallRunner {
 
     /// `showsUI` is false for a run the user didn't start, which may not touch the screen.
     func perform(
-        _ call: ExtensionWire.HostCall, showsUI: Bool
+        _ call: ExtensionWire.HostCall, from command: ExtensionCommandID, showsUI: Bool
     ) -> Result<String?, ExtensionWire.HostCallError> {
         guard showsUI || !Self.touchesScreen(call) else {
             return failure("A run the user didn't start shows no UI.")
@@ -37,6 +41,18 @@ struct ExtensionHostCallRunner {
         case .openPermissionSettings:
             openPermissionSettings()
             return .success(nil)
+        case .openSettings:
+            openSettings(command.extensionID)
+            return .success(nil)
+        case .launch(let name, let context, let inBackground):
+            let target = ExtensionCommandID(extensionID: command.extensionID, command: name)
+            guard launch(target, context, inBackground) else {
+                return failure("No command named \(name) runs that way.")
+            }
+            return .success(nil)
+        case .setSubtitle(let subtitle):
+            setSubtitle(command, subtitle)
+            return .success(nil)
         case .paste(let text):
             paste(text)
             return .success(nil)
@@ -47,15 +63,18 @@ struct ExtensionHostCallRunner {
 
     private static func touchesScreen(_ call: ExtensionWire.HostCall) -> Bool {
         switch call {
-        case .paste, .showHUD, .open, .closePalette, .openPermissionSettings: true
-        case .copy, .readClipboard, .selectedText: false
+        case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings: true
+        case .launch(_, _, let inBackground): !inBackground
+        case .copy, .readClipboard, .selectedText, .setSubtitle: false
         }
     }
 
     private static func needsAccessibility(_ call: ExtensionWire.HostCall) -> Bool {
         switch call {
         case .paste, .selectedText: true
-        case .copy, .readClipboard, .showHUD, .open, .closePalette, .openPermissionSettings: false
+        case .copy, .readClipboard, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
+            .launch, .setSubtitle:
+            false
         }
     }
 

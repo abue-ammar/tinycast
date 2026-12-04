@@ -16,7 +16,7 @@ struct ExtensionRefreshSchedulerTests {
     }
 
     private static let clock = ExtensionCommandID(extensionID: "hello", command: "clock")
-    private static let hourly = ExtensionManifest.Interval(minutes: 60)
+    private static let hourly = ExtensionManifest.Interval(seconds: 3_600)
     private let recorder = Recorder()
 
     @Test func aScheduleFiresEachIntervalWithATenthAsTolerance() async {
@@ -24,8 +24,8 @@ struct ExtensionRefreshSchedulerTests {
         scheduler.schedule([Self.clock: .minimum])
         await until { recorder.fired.count >= 2 }
         #expect(recorder.fired.allSatisfy { $0 == Self.clock })
-        #expect(recorder.waits.first == .seconds(600))
-        #expect(recorder.tolerances.first == .seconds(60))
+        #expect(recorder.waits.first == .seconds(10))
+        #expect(recorder.tolerances.first == .seconds(1))
     }
 
     @Test func aRemovedScheduleNeverFiresAgain() async throws {
@@ -45,7 +45,7 @@ struct ExtensionRefreshSchedulerTests {
         scheduler.schedule([Self.clock: .minimum])
         scheduler.schedule([Self.clock: Self.hourly])
         await until { recorder.waits.count == 2 }
-        #expect(recorder.waits == [.seconds(600), .seconds(3600)])
+        #expect(recorder.waits == [.seconds(10), .seconds(3_600)])
         await until { recorder.cancelled == 1 }
     }
 
