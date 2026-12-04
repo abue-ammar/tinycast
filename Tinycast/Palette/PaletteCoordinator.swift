@@ -109,12 +109,17 @@ final class PaletteCoordinator {
     }
 
     /// Root search onto `entry` alone, for a command whose shortcut lacks values.
-    func showArguments(of entry: AppEntry, values: [String: String]) {
+    func showArguments(of entry: AppEntry, values: [String: String], launchContext: String? = nil) {
         showPalette(mode: .launcher, seeding: entry.name)
         // After the show: `prepare` runs inside it and would clear everything set beforehand.
         palette.argumentEntryID = entry.id
-        for (field, value) in values {
-            palette.commandArguments[PaletteState.argumentKey(entry.id, field)] = value
+        if entry.kind == .extensionCommand {
+            palette.extensionArgumentDraft = .init(
+                entryID: entry.id, values: values, launchContext: launchContext)
+        } else {
+            for (field, value) in values {
+                palette.commandArguments[PaletteState.argumentKey(entry.id, field)] = value
+            }
         }
         palette.pendingArgumentEntryID = entry.id
     }

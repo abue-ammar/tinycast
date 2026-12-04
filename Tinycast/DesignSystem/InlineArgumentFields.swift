@@ -16,7 +16,6 @@ struct InlineArgumentFields: View {
     /// The row's glyph, anchoring the strip to it; nil where that row is already listed.
     let symbol: String?
     let tint: IconTint
-    /// Binding factory keyed by argument id — the values live in `PaletteState.commandArguments`.
     let value: (String) -> Binding<String>
     @FocusState.Binding var focused: String?
     /// A field with options is chosen, not typed, so it hands the palette its menu instead.
@@ -129,10 +128,9 @@ private struct ArgumentField: View {
     @State private var hovered = false
 
     var body: some View {
-        TextField(
-            "", text: $text,
-            prompt: Text(argument.title).foregroundStyle(Theme.Colors.textTertiary)
-        )
+        TextField(text: $text, prompt: Text(argument.title).foregroundStyle(Theme.Colors.textTertiary)) {
+            Text(argument.title)
+        }
         .textFieldStyle(.plain)
         .font(metrics.typography.rowTrailing)
         .tint(Theme.Colors.textPrimary)

@@ -49,7 +49,11 @@ final class ExtensionCoordinator {
     }
 
     func name(of id: ExtensionCommandID) -> String? {
-        lookUp(id)?.command.title
+        command(for: id)?.title
+    }
+
+    func command(for id: ExtensionCommandID) -> ExtensionManifest.Command? {
+        lookUp(id)?.command
     }
 
     // MARK: - Feature presence
@@ -151,17 +155,23 @@ final class ExtensionCoordinator {
     // MARK: - Running
 
     /// The one funnel for a launcher row, a global shortcut and a link.
-    func run(_ id: ExtensionCommandID) {
+    func run(_ id: ExtensionCommandID, arguments: [String: String] = [:], launchContext: String? = nil) {
         guard settings.extensionsEnabled else { return }
         // A second press of the command's shortcut closes its screen, as in every palette mode.
         if isShowingScreen(of: id) { return paletteCoordinator.hidePalette() }
-        if let found = lookUp(id) { return start(id, bundle: found.bundle, mode: found.command.mode) }
+        if let found = lookUp(id) {
+            return start(
+                id, bundle: found.bundle, command: found.command, arguments: arguments,
+                launchContext: launchContext)
+        }
         // A chord can name a command packed or installed since the last scan.
         guard let scan = refresh() else { return }
         Task {
             await scan.value
-            guard settings.extensionsEnabled, let found = lookUp(id) else { return }
-            start(id, bundle: found.bundle, mode: found.command.mode)
+            guard !scan.isCancelled, settings.extensionsEnabled, let found = lookUp(id) else { return }
+            start(
+                id, bundle: found.bundle, command: found.command, arguments: arguments,
+                launchContext: launchContext)
         }
     }
 
@@ -169,7 +179,7 @@ final class ExtensionCoordinator {
     func launch(_ id: ExtensionCommandID, context: String?, inBackground: Bool) -> Bool {
         guard settings.extensionsEnabled, let found = lookUp(id) else { return false }
         guard inBackground else {
-            start(id, bundle: found.bundle, mode: found.command.mode, launchContext: context)
+            start(id, bundle: found.bundle, command: found.command, arguments: [:], launchContext: context)
             return true
         }
         switch found.command.mode {
@@ -185,24 +195,47 @@ final class ExtensionCoordinator {
     }
 
     private func start(
-        _ id: ExtensionCommandID, bundle: ExtensionBundle, mode: ExtensionManifest.Command.Mode,
-        launchContext: String? = nil
+        _ id: ExtensionCommandID, bundle: ExtensionBundle, command: ExtensionManifest.Command,
+        arguments: [String: String], launchContext: String?
     ) {
-        switch mode {
-        case .view:
-            openScreen(id, bundle: bundle, launchContext: launchContext)
-        case .noView:
-            runWithoutView(id, bundle: bundle, launchContext: launchContext)
-        case .menuBar:
-            runMenuBarCommand(id, launchContext: launchContext)
+        if command.missingArgument(in: arguments) != nil {
+            paletteCoordinator.showArguments(
+                of: AppEntry(bundle, command: command, subtitle: nil),
+                values: arguments, launchContext: launchContext)
+            return
+        }
+        palette.clearExtensionArguments()
+        if command.mode == .menuBar {
+            return runMenuBarCommand(id, arguments: arguments, launchContext: launchContext)
+        }
+        if command.mode == .view {
+            closeScreen()
+        } else if paletteCoordinator.isVisible {
+            paletteCoordinator.hidePalette()
+        }
+        guard
+            let session = core.extensions.run(
+                bundle, command: id.command, reason: .user, arguments: arguments, launchContext: launchContext
+            )
+        else { return }
+        if command.mode == .view {
+            if session.state != .gone { show(session, of: id, bundle: bundle) }
+        } else {
+            session.onUIChange = { [weak self, weak session] _ in
+                guard let self, let session, session.state == .running else { return }
+                closeScreen()
+                show(session, of: id, bundle: bundle)
+            }
         }
     }
 
     /// Running it from the palette shows it in the menu bar, and this run fills the item.
-    private func runMenuBarCommand(_ id: ExtensionCommandID, launchContext: String?) {
+    private func runMenuBarCommand(
+        _ id: ExtensionCommandID, arguments: [String: String], launchContext: String?
+    ) {
         if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
         if let item = statusItems[id] {
-            item.refresh(.user, launchContext: launchContext)
+            item.refresh(.user, arguments: arguments, launchContext: launchContext)
             return
         }
         var record = core.installedExtensions.record(for: id.extensionID)
@@ -212,36 +245,13 @@ final class ExtensionCoordinator {
         } catch {
             return core.showMessage(String(localized: "The settings couldn't be saved."), tone: .danger)
         }
-        applyBackground(filling: .user, launchContext: launchContext)
-    }
-
-    /// It renders only to say that a permission is off, and that opens the screen.
-    private func runWithoutView(_ id: ExtensionCommandID, bundle: ExtensionBundle, launchContext: String?) {
-        if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
-        guard
-            let session = core.extensions.run(
-                bundle, command: id.command, reason: .user, launchContext: launchContext)
-        else { return }
-        session.onUIChange = { [weak self, weak session] _ in
-            guard let self, let session, session.state == .running else { return }
-            closeScreen()
-            show(session, of: id, bundle: bundle)
-        }
+        applyBackground(skippingInitialRunOf: id)
+        statusItems[id]?.refresh(.user, arguments: arguments, launchContext: launchContext)
     }
 
     private func isShowingScreen(of id: ExtensionCommandID) -> Bool {
         guard paletteCoordinator.isShowing(.extensionCommand), let shown else { return false }
         return shown.id == id && shown.session.state != .gone
-    }
-
-    private func openScreen(_ id: ExtensionCommandID, bundle: ExtensionBundle, launchContext: String?) {
-        closeScreen()
-        guard
-            let session = core.extensions.run(
-                bundle, command: id.command, reason: .user, launchContext: launchContext),
-            session.state != .gone
-        else { return }
-        show(session, of: id, bundle: bundle)
     }
 
     private func show(_ session: ExtensionSession, of id: ExtensionCommandID, bundle: ExtensionBundle) {
@@ -272,7 +282,7 @@ final class ExtensionCoordinator {
     // MARK: - Menu bar and background
 
     /// Items and schedules follow the listed bundles and their switches; off leaves none.
-    func applyBackground(filling reason: ExtensionWire.Start.Reason = .launch, launchContext: String? = nil) {
+    func applyBackground(skippingInitialRunOf userCommand: ExtensionCommandID? = nil) {
         var shown: [ExtensionCommandID: (bundle: ExtensionBundle, title: String)] = [:]
         var refreshed: [ExtensionCommandID: ExtensionManifest.Interval] = [:]
         if settings.extensionsEnabled {
@@ -294,9 +304,11 @@ final class ExtensionCoordinator {
         for (id, found) in shown where statusItems[id] == nil {
             let item = ExtensionStatusItemController(
                 id: id, title: found.title, bundle: found.bundle, snapshots: core.extensionSnapshots
-            ) { [weak self] in self?.runWithoutScreen(id, reason: $0, launchContext: $1) }
+            ) { [weak self] reason, arguments, context in
+                self?.runWithoutScreen(id, reason: reason, arguments: arguments, launchContext: context)
+            }
             statusItems[id] = item
-            item.refresh(reason, launchContext: launchContext)
+            if id != userCommand { item.refresh(.launch) }
         }
         scheduler.schedule(refreshed)
     }
@@ -312,10 +324,12 @@ final class ExtensionCoordinator {
     /// Whatever it renders is a menu bar item's to draw, or nobody's.
     @discardableResult
     private func runWithoutScreen(
-        _ id: ExtensionCommandID, reason: ExtensionWire.Start.Reason, launchContext: String? = nil
+        _ id: ExtensionCommandID, reason: ExtensionWire.Start.Reason,
+        arguments: [String: String] = [:], launchContext: String? = nil
     ) -> ExtensionSession? {
         guard let bundle = bundles[id.extensionID] else { return nil }
-        return core.extensions.run(bundle, command: id.command, reason: reason, launchContext: launchContext)
+        return core.extensions.run(
+            bundle, command: id.command, reason: reason, arguments: arguments, launchContext: launchContext)
     }
 
     // MARK: - The screen

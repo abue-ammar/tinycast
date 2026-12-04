@@ -3,7 +3,9 @@ import AppKit
 /// One shown menu bar command: its item, drawn from the last snapshot, and the run refreshing it.
 @MainActor
 final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
-    typealias Run = (_ reason: ExtensionWire.Start.Reason, _ launchContext: String?) -> ExtensionSession?
+    typealias Run = (
+        _ reason: ExtensionWire.Start.Reason, _ arguments: [String: String], _ launchContext: String?
+    ) -> ExtensionSession?
 
     private static let imageSide: CGFloat = 16
 
@@ -44,31 +46,43 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
 
     /// False when the manager refuses the run, which leaves the current one in place.
     @discardableResult
-    func refresh(_ reason: ExtensionWire.Start.Reason, launchContext: String? = nil) -> Bool {
-        guard let started = run(reason, launchContext) else { return false }
+    func refresh(
+        _ reason: ExtensionWire.Start.Reason, arguments: [String: String] = [:], launchContext: String? = nil
+    ) -> Bool {
+        guard let started = run(reason, arguments, launchContext) else { return false }
         follow(started)
         return true
     }
 
     /// Its renders draw the item, and it stops once its menu is closed and it isn't loading.
     private func follow(_ started: ExtensionSession) {
+        if session?.start.arguments != nil { restoreSnapshot() }
         session = started
         started.isShown = isOpen
         started.onUIChange = { [weak self, weak started] _ in
             guard let self, let started, session === started else { return }
-            if started.state == .gone { return session = nil }
+            let persists = started.start.arguments == nil
+            if started.state == .gone {
+                session = nil
+                if !persists { restoreSnapshot() }
+                return
+            }
             guard case .menuBar(let snapshot)? = started.ui else { return }
-            show(snapshot)
+            show(snapshot, persists: persists)
             if !isOpen, !snapshot.isLoading { started.stop(.closed) }
         }
     }
 
     /// Drawn again even when equal, since a data file it names may have changed.
-    private func show(_ snapshot: ExtensionUI.MenuBar) {
-        if snapshot != self.snapshot {
-            self.snapshot = snapshot
-            snapshots.setMenuBar(snapshot, for: id)
-        }
+    private func show(_ snapshot: ExtensionUI.MenuBar, persists: Bool) {
+        self.snapshot = snapshot
+        if persists { snapshots.setMenuBar(snapshot, for: id) }
+        drawButton()
+        if isOpen { rebuildMenu() }
+    }
+
+    private func restoreSnapshot() {
+        snapshot = snapshots.menuBar(for: id)
         drawButton()
         if isOpen { rebuildMenu() }
     }
@@ -101,7 +115,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         if let session, session.state == .spawning || session.state == .running {
             return session.send(input)
         }
-        guard let started = run(.user, nil) else { return }
+        guard let started = run(.user, [:], nil) else { return }
         follow(started)
         started.send(input)
     }

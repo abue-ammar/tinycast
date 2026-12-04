@@ -140,7 +140,9 @@ final class LauncherCoordinator {
         // Before the palette hides: a view command opens its screen over this one.
         if app.kind == .extensionCommand {
             guard let id = ExtensionCommandID(entryID: app.id) else { return }
-            core.extensionCoordinator.run(id)
+            let draft = core.palette.extensionDraft(for: app.id)
+            core.extensionCoordinator.run(
+                id, arguments: draft?.values ?? [:], launchContext: draft?.launchContext)
             return
         }
         let previous = windowController.previousTarget

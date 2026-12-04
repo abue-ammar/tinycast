@@ -67,10 +67,17 @@ struct ExtensionBundle: Sendable, Equatable {
             iconStamp: modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
     }
 
-    /// Plain decoding checks shape only; a row's entry ID needs unique, kebab-case command names.
     private static func hasReadableCommands(_ manifest: ExtensionManifest) -> Bool {
-        let names = manifest.commands.map(\.name)
-        return Set(names).count == names.count
+        hasReadableNames(manifest.commands.map(\.name))
+            && manifest.commands.allSatisfy { command in
+                guard let arguments = command.arguments else { return true }
+                return arguments.count <= ExtensionManifest.Command.maximumArguments
+                    && hasReadableNames(arguments.map(\.name))
+            }
+    }
+
+    private static func hasReadableNames(_ names: [String]) -> Bool {
+        Set(names).count == names.count
             && names.allSatisfy { $0.wholeMatch(of: /[a-z0-9]+(-[a-z0-9]+)*/) != nil }
     }
 
