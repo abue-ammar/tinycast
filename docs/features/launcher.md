@@ -632,9 +632,18 @@ the commands with the same alias field, recorder and checkbox as every launcher 
 their own switch, so `VisibilityStore` gates no category for them and `allowsHotKeyAction` follows
 `extensionsEnabled`: off removes the rows, unregisters the chords and stops every process.
 
+Above the commands, the pane lists each extension with its page: the permissions it uses, its
+preferences, its switches and Uninstall. Records live in `installed-extensions.json` and secrets in the
+Keychain; only the main app writes either, through `ExtensionCall`. A command doesn't run while its
+extension lacks a required preference: the user's own run opens the page instead.
+
+Paste and selected text need Accessibility. `ExtensionHostCallRunner` checks it at each call without
+prompting, and replies `permissionOff` while it is off.
+
 `ExtensionCoordinator.run` is the one funnel for a row, a shortcut and a link. A view command opens the
 `.extensionCommand` palette screen; a second press of its shortcut closes it. A no-view command closes
-the palette first, and its HUD shows only because the user started it. A menu-bar command runs the same
+the palette first, and its HUD shows only because the user started it. It opens the screen only to
+say that a permission is off. A menu-bar command runs the same
 way for now: no item draws its snapshot yet, so it exits after the idle delay. Leaving the screen any way
 sends `stop(closed)`, and a hidden palette keeps it until Pop to Root Search changes the mode.
 

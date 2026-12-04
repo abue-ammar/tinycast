@@ -26,7 +26,7 @@ struct MCPSecretStore: Sendable {
 
     /// A read that fails reads as none: a server without its secret fails at connect, not here.
     func secrets(for serverID: UUID) -> Secrets {
-        guard let stored = try? keychain.secret(for: serverID),
+        guard let stored = try? keychain.secret(for: serverID.uuidString),
             let secrets = try? JSONDecoder().decode(Secrets.self, from: Data(stored.utf8))
         else { return Secrets() }
         return secrets
@@ -34,17 +34,17 @@ struct MCPSecretStore: Sendable {
 
     func save(_ secrets: Secrets, for serverID: UUID) throws {
         guard !secrets.isEmpty else {
-            try keychain.removeSecret(for: serverID)
+            try keychain.removeSecret(for: serverID.uuidString)
             return
         }
         let data = try JSONEncoder().encode(secrets)
         guard let encoded = String(bytes: data, encoding: .utf8) else {
             throw KeychainSecretStore.StoreError.invalidEncoding
         }
-        try keychain.setSecret(encoded, for: serverID)
+        try keychain.setSecret(encoded, for: serverID.uuidString)
     }
 
     func remove(for serverID: UUID) throws {
-        try keychain.removeSecret(for: serverID)
+        try keychain.removeSecret(for: serverID.uuidString)
     }
 }

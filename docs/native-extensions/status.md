@@ -7,12 +7,12 @@ file records what is done, what was decided on the way, and what comes next.
 
 | Phase | What                                   | Repo                   | State            | Branch / PR                 | Date       |
 | ----- | -------------------------------------- | ---------------------- | ---------------- | --------------------------- | ---------- |
-| 0     | Remove Raycast extensions              | app                    | Done, not merged | `ext/0-remove-raycast`      | 2026-11-28 |
+| 0     | Remove Raycast extensions              | app                    | Done             | `ext/0-remove-raycast`      | 2026-11-28 |
 | 1     | The contract                           | extensions             | Done             | `main`                      | 2026-11-28 |
 | 2     | SDK, CLI and a first extension         | extensions             | Done             | `main`                      | 2026-11-28 |
 | 3     | The host                               | app                    | Done             | `ext/3-host`                | 2026-11-28 |
-| 4     | Host-drawn UI                          | app                    | Done, not merged | `ext/4-ui`                  | 2026-12-04 |
-| 5     | Permissions                            | app                    | Not started      | `ext/5-permissions`         |            |
+| 4     | Host-drawn UI                          | app                    | Done             | `ext/4-ui`                  | 2026-12-04 |
+| 5     | Permissions                            | app                    | Done, not merged | `ext/5-permissions`         | 2026-12-04 |
 | 6     | Menu bar and background refresh        | app                    | Not started      | `ext/6-menu-bar-background` |            |
 | 7     | Publishing pipeline and install counts | extensions, Cloudflare | Not started      |                             |            |
 | 8     | Installer, updates and Store           | app                    | Not started      | `ext/8-installer-store`     |            |
@@ -22,6 +22,49 @@ App step branches come off `native-extensions` and merge back into it. The exten
 to its own `main`.
 
 ## Log
+
+### 2026-12-04 · Phase 5: permissions
+
+Paste and selected text work, each extension has a Settings page, and a call whose permission is off
+shows the standard view. The full suite passes with the `hello` cases on, the Debug build adds no
+warnings, and `./Scripts/lint.sh` is clean. The protocol is unchanged at `v1.0.0`.
+
+**Built**
+
+- `ExtensionRecord` (`Model/`): one extension's preferences, Don't Update and per-command switches. It
+  decides what `start` carries and whether a required preference is missing.
+- `InstalledExtensionStore`: records in `installed-extensions.json`, secrets in one Keychain item per
+  extension. Only the main app writes. `KeychainSecretStore` accounts are `String` now, not `UUID`.
+- `ExtensionHostCallRunner` checks Accessibility at each paste and selected-text call, without
+  prompting. Paste hides the palette first; selected text is read through Accessibility, never ⌘C.
+- `ExtensionCall`, `ExtensionLibrary` and the page: About with the permissions, preferences, switches,
+  Uninstall, Save and Cancel. The list marks an extension that needs Accessibility.
+- `ExtensionUninstallRunner`: the bundle and its data go to the Trash; a developer's link goes alone.
+- A no-view command the user started opens the screen when it renders, which is how it says that a
+  permission is off. Before, that render was ignored.
+- `hello` 1.2.0: Paste Greeting, Selected Text and one preference of each kind.
+
+**Checked in Tinycast Dev**
+
+- Accessibility on: paste from a no-view command and from a screen, selected text with and without a
+  selection, every kind of preference, and a secret read again after a rebuild with no Keychain prompt.
+- Accessibility off: the standard view for both commands, its button, the list mark and the page's row.
+- Accessibility on again, without a restart: both commands work and the mark is gone.
+- A required preference left unset opens the page instead, with Settings open and closed.
+- Uninstall of a linked bundle: link, data folder, record, secret and ranking go; the build stays. That
+  bundle had no shortcut, alias or favorite, so clearing those is not checked.
+
+**Decided**
+
+- A missing required preference stops every command of its extension. The user's own run opens the
+  page; any other run does nothing.
+- The page saves with Save, like the other editors, not at each change.
+- A run the user didn't start may not paste.
+- No selection replies empty, so an author handles one case.
+- Until Phase 8, the installed set is the bundles `ExtensionBundle.available` finds.
+
+**Next:** Phase 6, the menu bar and background refresh. Its switches are saved but do nothing yet, and
+Don't Update waits for Phase 8.
 
 ### 2026-12-04 · Phase 4: host-drawn UI
 

@@ -340,6 +340,9 @@ enum SettingsSearchCatalog {
         .init(pane: .extensions, keywords: ["plugins", "add-ons", "store"]),
         .init(.extensionsExtensions, "Enable Extensions", keywords: ["plugins", "add-ons"]),
         .init(
+            group: .extensionsInstalled, "Installed extensions",
+            keywords: ["preferences", "permissions", "uninstall", "menu bar", "background", "update"]),
+        .init(
             group: .extensionsCommands, "Aliases and shortcuts",
             keywords: ["alias", "hotkey", "hide"])
     ]

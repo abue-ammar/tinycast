@@ -22,14 +22,20 @@ final class ExtensionManager {
     /// The next run of an extension whose previous process is still stopping.
     private var waiting: [String: Run] = [:]
     private let signatures: ExtensionSignatureService
+    private let installed: InstalledExtensionStore
     private let hostCalls: ExtensionHostCallRunner
+    private let openSettings: (_ extensionID: String) -> Void
     private let showMessage: (String, DialogTone) -> Void
 
     init(
-        hostCalls: ExtensionHostCallRunner, showMessage: @escaping (String, DialogTone) -> Void,
+        installed: InstalledExtensionStore, hostCalls: ExtensionHostCallRunner,
+        openSettings: @escaping (_ extensionID: String) -> Void,
+        showMessage: @escaping (String, DialogTone) -> Void,
         signatures: ExtensionSignatureService = ExtensionSignatureService()
     ) {
+        self.installed = installed
         self.hostCalls = hostCalls
+        self.openSettings = openSettings
         self.showMessage = showMessage
         self.signatures = signatures
     }
@@ -59,8 +65,12 @@ final class ExtensionManager {
             if bundle.origin == .developer, !isDeveloperModeOn { return nil }
         #endif
         let current = running[bundle.id]
-        guard reason == .user || current == nil else { return nil }
-        let run = Run(bundle: bundle, session: makeSession(bundle, command: command, reason: reason))
+        guard reason == .user || current == nil,
+            let preferences = preferences(for: bundle, isUserRun: reason == .user)
+        else { return nil }
+        let run = Run(
+            bundle: bundle,
+            session: makeSession(bundle, command: command, reason: reason, preferences: preferences))
         if let current {
             waiting[bundle.id]?.session.stop(.anotherCommand)
             waiting[bundle.id] = run
@@ -71,13 +81,36 @@ final class ExtensionManager {
         return run.session
     }
 
+    func stop(_ extensionID: String) {
+        stopRuns(.closed) { $0.bundle.id == extensionID }
+    }
+
+    /// Nil while a required one is unset, which the user's own run answers with its settings.
+    private func preferences(
+        for bundle: ExtensionBundle, isUserRun: Bool
+    ) -> [String: ExtensionWire.Value]? {
+        let preferences = bundle.manifest.preferences
+        let record = installed.record(for: bundle.id)
+        do {
+            let secrets = try installed.secrets(for: bundle.manifest)
+            guard !record.lacksRequired(preferences, secrets: secrets) else {
+                if isUserRun { openSettings(bundle.id) }
+                return nil
+            }
+            return record.values(for: preferences, secrets: secrets)
+        } catch {
+            if isUserRun { report(error, for: bundle) }
+            return nil
+        }
+    }
+
     private func makeSession(
-        _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason
+        _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason,
+        preferences: [String: ExtensionWire.Value]
     ) -> ExtensionSession {
         let start = ExtensionWire.Start(
-            api: .current, command: command, reason: reason, preferences: [:],
-            dataFolder: AppPaths.applicationSupport()
-                .appending(path: "ExtensionData/\(bundle.id)", directoryHint: .isDirectory),
+            api: .current, command: command, reason: reason, preferences: preferences,
+            dataFolder: bundle.dataFolder,
             locale: Locale.current.identifier(.bcp47),
             appearance: NSApp.effectiveAppearance.isDark ? .dark : .light)
         let showsUI = reason == .user

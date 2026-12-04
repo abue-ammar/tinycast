@@ -271,7 +271,8 @@ and nothing is copied.
   is adopted.
 - **Work only the main app can do** goes as a `SettingsAction`: the palette editors, rooms, running a
   layout, iCloud Sync, the file index, dictation models, the settings file, updates and Support. MCP
-  edits, authentication and backup operations use the same request and reply lifecycle. Losing the
+  edits, authentication, backup operations and an extension's settings use the same request and reply
+  lifecycle. Losing the
   connection finishes all pending requests. What only the main app knows comes back as
   `MainAppStatus`, rebuilt under observation and sent when it changes. Panes reach both through
   `MainAppLink` in the environment.

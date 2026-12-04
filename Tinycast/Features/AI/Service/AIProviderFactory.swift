@@ -69,14 +69,14 @@ enum AIProviderFactory {
             }
             let key: String
             do {
-                key = try keyStore.secret(for: connection.id) ?? ""
+                key = try keyStore.secret(for: connection.id.uuidString) ?? ""
             } catch {
                 throw AIProviderError.unavailable(
                     String(localized: "The API key could not be read from Keychain."))
             }
             let headers: [String: String]
             do {
-                headers = try KeychainSecretStore.aiRequestHeaders.values(for: connection.id)
+                headers = try KeychainSecretStore.aiRequestHeaders.values(for: connection.id.uuidString)
             } catch {
                 throw AIProviderError.unavailable(
                     String(localized: "The request headers could not be read from Keychain."))

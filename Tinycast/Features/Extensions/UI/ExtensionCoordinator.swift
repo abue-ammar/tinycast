@@ -13,6 +13,7 @@ final class ExtensionCoordinator {
 
     /// One row per command of every bundle that may run, read from manifests alone.
     private(set) var entries: [AppEntry] = []
+    private(set) var bundles: [String: ExtensionBundle] = [:]
     private(set) var shown: Shown?
     /// What the user has entered, while the last render is a Form.
     private(set) var form: ExtensionFormSession? {
@@ -30,7 +31,6 @@ final class ExtensionCoordinator {
     @ObservationIgnored private var sentSearch = ""
     /// The user ran an action and no render has come since.
     @ObservationIgnored private var awaitsActionRender = false
-    @ObservationIgnored private var bundles: [String: ExtensionBundle] = [:]
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
     init(
@@ -92,12 +92,39 @@ final class ExtensionCoordinator {
 
     /// A screen whose extension is no longer listed is left, so it never shows a command that's gone.
     private func publish(_ found: [ExtensionBundle]) {
-        bundles = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let listed = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if listed != bundles { bundles = listed }
         if let shown, bundles[shown.id.extensionID] == nil { leaveScreen() }
         let rows = found.flatMap { bundle in bundle.manifest.commands.map { AppEntry(bundle, command: $0) } }
         guard rows != entries else { return }
         entries = rows
         appIndex.setExtensionCommands(rows)
+    }
+
+    /// Files first, so a bundle that can't be moved keeps its settings and shortcuts.
+    func uninstall(_ id: String) throws {
+        guard let bundle = bundles[id] else { return }
+        core.extensions.stop(id)
+        try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder)
+        refresh()
+        removeReferences(to: bundle)
+        try core.installedExtensions.remove(id)
+    }
+
+    private func removeReferences(to bundle: ExtensionBundle) {
+        let ids = bundle.manifest.commands.map {
+            ExtensionCommandID(extensionID: bundle.id, command: $0.name)
+        }
+        for id in ids {
+            let action = HotKeyAction.extensionCommand(id)
+            if core.hotKeys.recordingAction == action { core.hotKeys.recordingAction = nil }
+            core.hotKeys.setBinding(nil, for: action)
+            core.launcherRanking.reset(itemKey: id.entryID)
+        }
+        let entryIDs = Set(ids.map(\.entryID))
+        core.favorites.remove(keys: entryIDs)
+        core.visibility.removeItemKeys(entryIDs)
+        core.aliases.removeKeys(entryIDs)
     }
 
     // MARK: - Running
@@ -121,10 +148,23 @@ final class ExtensionCoordinator {
         switch mode {
         case .view:
             openScreen(id, bundle: bundle)
-        case .noView, .menuBar:
-            // A menu-bar command run here renders a snapshot no item draws yet; it idles out.
+        case .noView:
+            runWithoutView(id, bundle: bundle)
+        case .menuBar:
+            // It renders a snapshot no item draws yet, then idles out.
             if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
             core.extensions.run(bundle, command: id.command, reason: .user)
+        }
+    }
+
+    /// It renders only to say that a permission is off, and that opens the screen.
+    private func runWithoutView(_ id: ExtensionCommandID, bundle: ExtensionBundle) {
+        if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
+        guard let session = core.extensions.run(bundle, command: id.command, reason: .user) else { return }
+        session.onUIChange = { [weak self, weak session] _ in
+            guard let self, let session, session.state == .running else { return }
+            closeScreen()
+            show(session, of: id, bundle: bundle)
         }
     }
 
@@ -140,6 +180,10 @@ final class ExtensionCoordinator {
         guard let session = core.extensions.run(bundle, command: id.command, reason: .user),
             session.state != .gone
         else { return }
+        show(session, of: id, bundle: bundle)
+    }
+
+    private func show(_ session: ExtensionSession, of id: ExtensionCommandID, bundle: ExtensionBundle) {
         session.isShown = true
         session.onUIChange = { [weak self, weak session] previous in
             guard let self, let session else { return }
@@ -241,6 +285,23 @@ final class ExtensionCoordinator {
         send(.search(text: text))
     }
 
+    // MARK: - Host calls
+
+    /// The app is read before the palette hides, because hiding changes which one is in front.
+    func paste(_ text: String) {
+        let target = paletteCoordinator.targetApp
+        if paletteCoordinator.isVisible { paletteCoordinator.hidePalette(restoreFocus: false) }
+        Paster.pasteString(text, previousApp: target)
+    }
+
+    /// Nil for Tinycast's own window: reading it from here would wait on ourselves.
+    var selectedText: String? {
+        guard let target = paletteCoordinator.targetApp, target != .current else { return nil }
+        return AccessibilityText.selection(in: target)
+    }
+
+    // MARK: - Input
+
     func select(_ row: String?) {
         send(.select(item: row))
     }
@@ -290,6 +351,6 @@ private extension AppEntry {
             id: ExtensionCommandID(extensionID: bundle.id, command: command.name).entryID,
             name: command.title, url: bundle.url, bundleID: nil, kind: .extensionCommand,
             subtitle: bundle.manifest.name,
-            iconOverride: .image(path: bundle.iconURL.path, stamp: bundle.iconStamp))
+            iconOverride: bundle.icon)
     }
 }

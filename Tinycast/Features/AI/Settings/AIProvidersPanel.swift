@@ -820,7 +820,7 @@ struct AIProvidersPanel: View {
             editor = AIConnectionEditorTarget(
                 connection: connection,
                 hasStoredKey: keyStatuses[connection.id] == true,
-                headers: try headerStore.values(for: connection.id),
+                headers: try headerStore.values(for: connection.id.uuidString),
                 isNew: false)
         } catch {
             // An editor opened without the saved headers would erase them on Save.
@@ -836,12 +836,12 @@ struct AIProvidersPanel: View {
             hasStoredKey: keyStatuses[connection.id] == true, hasHeaders: !headers.isEmpty)
         do {
             switch outcome {
-            case .store(let key): try keyStore.setSecret(key, for: connection.id)
-            case .removeStored: try keyStore.removeSecret(for: connection.id)
+            case .store(let key): try keyStore.setSecret(key, for: connection.id.uuidString)
+            case .removeStored: try keyStore.removeSecret(for: connection.id.uuidString)
             case .keep: break
             case .reject(let message): return message
             }
-            try headerStore.setValues(headers, for: connection.id)
+            try headerStore.setValues(headers, for: connection.id.uuidString)
             settings.save(connection)
             editor = nil
             selection = .api(connection.id)
@@ -858,8 +858,8 @@ struct AIProvidersPanel: View {
 
     private func removeConnection(_ connection: AIConnection) {
         do {
-            try keyStore.removeSecret(for: connection.id)
-            try headerStore.removeSecret(for: connection.id)
+            try keyStore.removeSecret(for: connection.id.uuidString)
+            try headerStore.removeSecret(for: connection.id.uuidString)
             settings.removeConnection(id: connection.id)
             pendingRemoval = nil
             loadKeyStatuses()
@@ -878,8 +878,10 @@ struct AIProvidersPanel: View {
         var withHeaders: Set<UUID> = []
         do {
             for connection in settings.connections {
-                statuses[connection.id] = try keyStore.hasSecret(for: connection.id)
-                if try headerStore.hasSecret(for: connection.id) { withHeaders.insert(connection.id) }
+                statuses[connection.id] = try keyStore.hasSecret(for: connection.id.uuidString)
+                if try headerStore.hasSecret(for: connection.id.uuidString) {
+                    withHeaders.insert(connection.id)
+                }
             }
             keyError = false
         } catch {
