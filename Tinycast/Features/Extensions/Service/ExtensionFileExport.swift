@@ -3,16 +3,12 @@ import Foundation
 nonisolated enum ExtensionFileExport {
     @concurrent static func copy(_ stagedName: String, from root: URL, to destination: URL) async throws {
         try Task.checkCancellation()
-        let sourceDirectory = open(root.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
-        guard sourceDirectory >= 0 else { throw ExtensionFileBookmark.accessError(errno) }
-        defer { close(sourceDirectory) }
-        let source = openat(sourceDirectory, stagedName, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
-        guard source >= 0 else { throw ExtensionFileBookmark.accessError(errno) }
-        defer { close(source) }
-        var info = stat()
-        guard fstat(source, &info) == 0 else { throw ExtensionFileBookmark.accessError(errno) }
-        guard info.st_mode & S_IFMT == S_IFREG else { throw ExtensionWire.HostCallError.fileUnavailable }
+        try ExtensionStagedFile.withFile(stagedName, in: root) { source, _ in
+            try copy(source, to: destination)
+        }
+    }
 
+    private static func copy(_ source: Int32, to destination: URL) throws {
         let directory = destination.deletingLastPathComponent().resolvingSymlinksInPath()
         let folder = open(directory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
         guard folder >= 0 else { throw ExtensionFileBookmark.accessError(errno) }

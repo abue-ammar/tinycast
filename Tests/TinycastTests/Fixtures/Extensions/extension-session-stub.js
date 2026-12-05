@@ -68,6 +68,7 @@ let requestID = 20;
 let previewItems = ["a", "b", "c"];
 let oldPreview;
 let pendingSubmit;
+const imageLoads = new Map();
 const isPaged = () => mode.includes("paged-");
 const isPreview = () => mode.startsWith("preview-");
 const isFiltered = () => mode.startsWith("filtered-");
@@ -261,6 +262,21 @@ for (let message = receive(); message; message = receive()) {
             handleForm(message);
         } else if (mode === "plain-list" && (message.input.type === "load-preview" || message.input.action)) {
             report(message.input.type);
+        } else if (mode === "grid-images") {
+            const { type, id, key, action } = message.input;
+            if (type === "load-image" && key) {
+                imageLoads.set(key, id);
+                report(`load:${key}`);
+            } else if (type === "load-image") {
+                for (const [key, pending] of imageLoads) {
+                    if (pending === id) report(`cancel:${key}`);
+                }
+            } else if (action === "barrier") {
+                report(action);
+            } else if (imageLoads.has(action)) {
+                send({ type: "image", id: imageLoads.get(action), path: "retired.png" });
+                imageLoads.delete(action);
+            }
         } else if (isFiltered()) {
             handleFiltered(message);
         } else if (isPaged()) {

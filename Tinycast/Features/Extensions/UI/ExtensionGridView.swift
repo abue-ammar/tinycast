@@ -11,6 +11,7 @@ struct ExtensionGridView: View {
     let onActions: (Int) -> Void
     let noteScroll: (String?) -> Void
     let pageEnd: ExtensionPageTrigger?
+    let loadImage: (String) async -> String?
 
     private enum Element: Identifiable {
         case header(section: Int, title: String)
@@ -62,7 +63,8 @@ struct ExtensionGridView: View {
                                 selected: holdsSelection(element) ? selection - start : nil,
                                 onSelect: { onSelect(start + $0) },
                                 onActivate: { onActivate(start + $0) },
-                                onActions: { onActions(start + $0) }
+                                onActions: { onActions(start + $0) },
+                                loadImage: loadImage
                             )
                             .padding(.bottom, metrics.spacing.md)
                             .selectionFrame(holdsSelection(element))
@@ -109,6 +111,7 @@ private struct ExtensionGridRow: View {
     let onSelect: (Int) -> Void
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
+    let loadImage: (String) async -> String?
 
     @State private var hovered: Int?
 
@@ -125,7 +128,7 @@ private struct ExtensionGridRow: View {
             ForEach(Array(items.enumerated()), id: \.element.id) { column, item in
                 ExtensionGridCell(
                     item: item, bundle: bundle, width: cellWidth, selected: column == selected,
-                    hovered: column == hovered)
+                    hovered: column == hovered, loadImage: loadImage)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -143,6 +146,7 @@ private struct ExtensionGridCell: View {
     let width: CGFloat
     let selected: Bool
     let hovered: Bool
+    let loadImage: (String) async -> String?
 
     private var fill: Color {
         if selected { return Theme.Colors.selection }
@@ -155,20 +159,22 @@ private struct ExtensionGridCell: View {
     private var imageSide: CGFloat {
         switch item.image.source {
         case .symbol: height * 0.4
-        case .asset, .dataFile, .fileIcon: height - metrics.spacing.lg * 2
+        case .asset, .dataFile, .deferred, .fileIcon: height - metrics.spacing.lg * 2
         }
     }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: metrics.radius.emojiCell, style: .continuous)
         VStack(spacing: metrics.spacing.xxs) {
-            ExtensionImageView(image: item.image, bundle: bundle, side: imageSide, symbolStyle: .glyph)
-                .frame(width: width, height: height)
-                .background(fill, in: shape)
-                .overlay {
-                    if selected { shape.strokeBorder(Theme.Colors.emojiSelectionBorder, lineWidth: 2) }
-                }
-                .padding(.bottom, metrics.spacing.xxs)
+            ExtensionImageView(
+                image: item.image, bundle: bundle, side: imageSide, symbolStyle: .glyph, loadImage: loadImage
+            )
+            .frame(width: width, height: height)
+            .background(fill, in: shape)
+            .overlay {
+                if selected { shape.strokeBorder(Theme.Colors.emojiSelectionBorder, lineWidth: 2) }
+            }
+            .padding(.bottom, metrics.spacing.xxs)
             if let title = item.title {
                 Text(title).font(metrics.typography.rowTrailing)
             }

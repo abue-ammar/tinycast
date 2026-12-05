@@ -58,6 +58,7 @@ nonisolated public enum ExtensionWire {
         case render(Render)
         case page(PageReply)
         case preview(PreviewReply)
+        case image(ImageReply)
         case formSubmission(FormSubmission)
         case request(Request)
         case finish(Finish)
@@ -67,7 +68,7 @@ nonisolated public enum ExtensionWire {
         }
 
         private enum Tag: String, Codable {
-            case render, page, preview, request, finish
+            case render, page, preview, image, request, finish
             case formSubmission = "form-submission"
         }
 
@@ -77,6 +78,7 @@ nonisolated public enum ExtensionWire {
             case .render: self = .render(try Render(from: decoder))
             case .page: self = .page(try PageReply(from: decoder))
             case .preview: self = .preview(try PreviewReply(from: decoder))
+            case .image: self = .image(try ImageReply(from: decoder))
             case .formSubmission: self = .formSubmission(try FormSubmission(from: decoder))
             case .request: self = .request(try Request(from: decoder))
             case .finish: self = .finish(try Finish(from: decoder))
@@ -94,6 +96,9 @@ nonisolated public enum ExtensionWire {
                 try reply.encode(to: encoder)
             case .preview(let reply):
                 try container.encode(Tag.preview, forKey: .type)
+                try reply.encode(to: encoder)
+            case .image(let reply):
+                try container.encode(Tag.image, forKey: .type)
                 try reply.encode(to: encoder)
             case .formSubmission(let reply):
                 try container.encode(Tag.formSubmission, forKey: .type)

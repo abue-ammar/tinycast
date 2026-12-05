@@ -10,6 +10,7 @@ nonisolated extension ExtensionUI {
             case asset(String)
             /// Relative to the extension's data folder, such as a picture it downloaded.
             case dataFile(String)
+            case deferred(String)
             /// The icon Finder shows for the file, folder or app at an absolute path.
             case fileIcon(String)
         }
@@ -23,11 +24,13 @@ nonisolated extension ExtensionUI {
         /// Draws a symbol or a one-colour picture in this colour.
         public let tint: Color?
         public let mask: Mask?
+        public let revision: Int?
 
-        public init(_ source: Source, tint: Color? = nil, mask: Mask? = nil) {
+        public init(_ source: Source, tint: Color? = nil, mask: Mask? = nil, revision: Int? = nil) {
             self.source = source
             self.tint = tint
             self.mask = mask
+            self.revision = revision
         }
 
         public static func symbol(_ name: String, tint: Color? = nil) -> Image {
@@ -39,11 +42,11 @@ nonisolated extension ExtensionUI {
         }
 
         private enum CodingKeys: String, CodingKey {
-            case type, name, path, tint, mask
+            case type, name, path, key, tint, mask, revision
         }
 
         private enum Tag: String, Codable {
-            case symbol, asset
+            case symbol, asset, deferred
             case dataFile = "data-file"
             case fileIcon = "file-icon"
         }
@@ -54,6 +57,7 @@ nonisolated extension ExtensionUI {
             case .symbol: source = .symbol(try container.decode(String.self, forKey: .name))
             case .asset: source = .asset(try Self.relativePath(in: container))
             case .dataFile: source = .dataFile(try Self.relativePath(in: container))
+            case .deferred: source = .deferred(try container.decode(String.self, forKey: .key))
             case .fileIcon:
                 let path = try container.decode(String.self, forKey: .path)
                 guard path.hasPrefix("/") else {
@@ -64,6 +68,7 @@ nonisolated extension ExtensionUI {
             }
             tint = try container.decodeIfPresent(Color.self, forKey: .tint)
             mask = try container.decodeIfPresent(Mask.self, forKey: .mask)
+            revision = try container.decodeIfPresent(Int.self, forKey: .revision)
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -78,12 +83,16 @@ nonisolated extension ExtensionUI {
             case .dataFile(let path):
                 try container.encode(Tag.dataFile, forKey: .type)
                 try container.encode(path, forKey: .path)
+            case .deferred(let key):
+                try container.encode(Tag.deferred, forKey: .type)
+                try container.encode(key, forKey: .key)
             case .fileIcon(let path):
                 try container.encode(Tag.fileIcon, forKey: .type)
                 try container.encode(path, forKey: .path)
             }
             try container.encodeIfPresent(tint, forKey: .tint)
             try container.encodeIfPresent(mask, forKey: .mask)
+            try container.encodeIfPresent(revision, forKey: .revision)
         }
 
         /// A path that stays inside the folder it is relative to.

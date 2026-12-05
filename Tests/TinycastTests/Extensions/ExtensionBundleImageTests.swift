@@ -1,5 +1,7 @@
 import AppKit
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 
 @testable import Tinycast
 
@@ -35,5 +37,67 @@ struct ExtensionBundleImageTests {
 
     @Test func aMissingPictureIsNoImage() {
         #expect(Self.bundle.nsImage(.asset("missing.png"), side: 16) == nil)
+    }
+
+    @Test func dataImageDecodingRejectsInvalidBytesAndOversizedDimensions() async throws {
+        let folder = try ScratchDirectory("extension-image")
+        let url = folder.url.appending(path: "preview.png")
+        try Data("invalid image".utf8).write(to: url)
+        #expect(await ExtensionDataImage.thumbnail("preview.png", in: folder.url, maxPixel: 64) == nil)
+
+        try Self.writePNG(width: 4097, to: url)
+        #expect(await ExtensionDataImage.thumbnail("preview.png", in: folder.url, maxPixel: 64) == nil)
+    }
+
+    @Test func dataImageDecodingSeesAnAtomicReplacementAtTheSamePath() async throws {
+        let folder = try ScratchDirectory("extension-image")
+        let url = folder.url.appending(path: "preview.png")
+        try Self.writePNG(width: 8, to: url)
+        let first = try #require(
+            await ExtensionDataImage.thumbnail("preview.png", in: folder.url, maxPixel: 64))
+        #expect(first.width == 8)
+
+        try Self.writePNG(width: 24, to: url)
+        let second = try #require(
+            await ExtensionDataImage.thumbnail("preview.png", in: folder.url, maxPixel: 64))
+        #expect(second.width == 24)
+
+        let nested = folder.url.appending(path: "nested", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: false)
+        try Self.writePNG(width: 12, to: nested.appending(path: "preview.png"))
+        #expect(
+            await ExtensionDataImage.thumbnail("nested/preview.png", in: folder.url, maxPixel: 64)?.width
+                == 12)
+    }
+
+    @Test func aDataImageCannotFollowSymlinksOrLeaveItsRoot() async throws {
+        let folder = try ScratchDirectory("extension-image")
+        let other = try ScratchDirectory("extension-other")
+        let secret = other.url.appending(path: "other.png")
+        try Self.writePNG(width: 8, to: secret)
+        try FileManager.default.createSymbolicLink(
+            at: folder.url.appending(path: "alias.png"), withDestinationURL: secret)
+        try FileManager.default.createSymbolicLink(
+            at: folder.url.appending(path: "alias"), withDestinationURL: other.url)
+        for path in [
+            "alias.png", "alias/other.png", "../\(other.url.lastPathComponent)/other.png", secret.path
+        ] {
+            #expect(await ExtensionDataImage.thumbnail(path, in: folder.url, maxPixel: 64) == nil)
+        }
+    }
+
+    private static func writePNG(width: Int, to url: URL) throws {
+        let context = try #require(
+            CGContext(
+                data: nil, width: width, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        )
+        let image = try #require(context.makeImage())
+        let data = NSMutableData()
+        let encoder = try #require(
+            CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(encoder, image, nil)
+        try #require(CGImageDestinationFinalize(encoder))
+        try (data as Data).write(to: url, options: .atomic)
     }
 }

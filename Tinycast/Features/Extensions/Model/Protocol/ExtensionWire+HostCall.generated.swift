@@ -52,6 +52,8 @@ nonisolated extension ExtensionWire {
 
     public enum HostCall: Codable, Sendable, Equatable {
         case copy(text: String)
+        case copyFile(stagedName: String)
+        case copyPNG(stagedName: String)
         case readClipboard
         case paste(text: String)
         case showHUD(String)
@@ -91,6 +93,8 @@ nonisolated extension ExtensionWire {
 
         private enum Tag: String, Codable {
             case copy
+            case copyFile = "copy-file"
+            case copyPNG = "copy-png"
             case readClipboard = "read-clipboard"
             case paste
             case hud
@@ -123,6 +127,9 @@ nonisolated extension ExtensionWire {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             switch try container.decode(Tag.self, forKey: .type) {
             case .copy: self = .copy(text: try container.decode(String.self, forKey: .text))
+            case .copyFile:
+                self = .copyFile(stagedName: try container.decode(String.self, forKey: .stagedName))
+            case .copyPNG: self = .copyPNG(stagedName: try container.decode(String.self, forKey: .stagedName))
             case .readClipboard: self = .readClipboard
             case .paste: self = .paste(text: try container.decode(String.self, forKey: .text))
             case .hud: self = .showHUD(try container.decode(String.self, forKey: .text))
@@ -195,6 +202,12 @@ nonisolated extension ExtensionWire {
             case .copy(let text):
                 try container.encode(Tag.copy, forKey: .type)
                 try container.encode(text, forKey: .text)
+            case .copyFile(let stagedName):
+                try container.encode(Tag.copyFile, forKey: .type)
+                try container.encode(stagedName, forKey: .stagedName)
+            case .copyPNG(let stagedName):
+                try container.encode(Tag.copyPNG, forKey: .type)
+                try container.encode(stagedName, forKey: .stagedName)
             case .readClipboard:
                 try container.encode(Tag.readClipboard, forKey: .type)
             case .paste(let text):

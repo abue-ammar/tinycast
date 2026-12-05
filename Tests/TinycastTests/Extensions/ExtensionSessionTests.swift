@@ -168,6 +168,50 @@ struct ExtensionSessionTests {
         await ends(run)
     }
 
+    @Test func aCancelledGridImageHoldsItsSlotUntilTheWorkerFinishes() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub("grid-images") { report.yield($0) }
+        run.isShown = true
+        try run.launch()
+        let tasks = Dictionary(
+            uniqueKeysWithValues: (0..<6).map { index in
+                let key = "image-\(index)"
+                return (key, Task { await run.loadImage(key, on: nil) })
+            })
+        defer {
+            for task in tasks.values { task.cancel() }
+            run.stop(.closed)
+        }
+        var reported = reports.makeAsyncIterator()
+        var active: Set<String> = []
+        for _ in 0..<4 {
+            guard case .copy(let text)? = await reported.next(), text.hasPrefix("load:") else {
+                Issue.record("Expected a Grid image request")
+                return
+            }
+            active.insert(String(text.dropFirst("load:".count)))
+        }
+        #expect(active.count == 4)
+
+        let key = try #require(active.first)
+        let offscreen = try #require(tasks[key])
+        offscreen.cancel()
+        #expect(await offscreen.value == nil)
+        #expect(await reported.next() == .copy(text: "cancel:\(key)"))
+        run.send(.action("barrier"))
+        #expect(await reported.next() == .copy(text: "barrier"))
+        run.send(.action(key))
+        guard case .copy(let next)? = await reported.next(), next.hasPrefix("load:") else {
+            Issue.record("An image should start once the cancelled load finishes")
+            return
+        }
+        #expect(!active.contains(String(next.dropFirst("load:".count))))
+
+        run.stop(.closed)
+        await ends(run)
+        for task in tasks.values { #expect(await task.value == nil) }
+    }
+
     @Test func aRenderOlderThanTheLastOneIsDropped() async throws {
         let (calls, call) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let session = try await stub("stale") { call.yield($0) }

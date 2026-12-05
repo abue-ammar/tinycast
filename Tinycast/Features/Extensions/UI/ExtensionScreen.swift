@@ -125,7 +125,11 @@ struct ExtensionScreen: PaletteScreen {
             let url = bundle.dataFolder.appending(path: path)
             let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey])
                 .contentModificationDate
-            return .image(path: url.path, stamp: modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
+            return .image(
+                path: url.path,
+                stamp: image.revision ?? modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
+        case .deferred:
+            return .blank
         case .fileIcon(let path):
             return .file(path: path)
         }
