@@ -2,6 +2,14 @@ import SwiftUI
 
 /// The running view command's screen: its rows, what ↵ and ⌘K send, and the tree it last rendered.
 struct ExtensionScreen: PaletteScreen {
+    struct AvailableActions: Equatable {
+        let row: [ExtensionUI.Action]
+        var preview: [ExtensionUI.Action] = []
+        var request: ExtensionWire.PreviewRequest?
+
+        var first: ExtensionUI.Action? { row.first ?? preview.first }
+    }
+
     let coordinator: ExtensionCoordinator
     let vm: PaletteState
     let openMenuCorner: MenuPanelCorner?
@@ -27,14 +35,19 @@ struct ExtensionScreen: PaletteScreen {
         return actionList(at: min(max(vm.selection, 0), last)).first?.title ?? ""
     }
 
-    private func actionList(at selection: Int) -> [ExtensionUI.Action] {
-        if case .form(let form)? = session?.ui { return form.actions }
-        if let action = session?.emptyState?.action { return [action] }
+    private func actionList(at selection: Int) -> AvailableActions {
+        if case .form(let form)? = session?.ui { return AvailableActions(row: form.actions) }
+        if let action = session?.emptyState?.action { return AvailableActions(row: [action]) }
         let rows = rows
-        return rows.indices.contains(selection) ? rows[selection].actions : []
+        guard rows.indices.contains(selection) else { return AvailableActions(row: []) }
+        let row = rows[selection]
+        guard let preview = session?.preview, preview.request.itemID == row.id,
+            let actions = preview.detail?.actions, !actions.isEmpty
+        else { return AvailableActions(row: row.actions) }
+        return AvailableActions(row: row.actions, preview: actions, request: preview.request)
     }
 
-    func hasPrimaryAction(at selection: Int) -> Bool { !actionList(at: selection).isEmpty }
+    func hasPrimaryAction(at selection: Int) -> Bool { actionList(at: selection).first != nil }
 
     func hasActions(at selection: Int) -> Bool { hasPrimaryAction(at: selection) }
 
@@ -48,22 +61,24 @@ struct ExtensionScreen: PaletteScreen {
 
     func actions(at selection: Int) -> PopoverMenuContent? {
         let actions = actionList(at: selection)
-        guard !actions.isEmpty else { return nil }
+        guard actions.first != nil else { return nil }
         let primaryShortcut = isForm ? "⌘↵" : "↵"
         return PopoverMenuContent(
-            items: actions.enumerated().map { index, action in
+            items: (actions.row + actions.preview).enumerated().map { index, action in
                 PopoverMenuItem(
                     title: action.title, icon: icon(for: action.image),
                     shortcut: index == 0 ? primaryShortcut : nil
                 ) {
-                    session?.perform(action.id)
+                    session?.perform(
+                        action.id, fromPreview: index < actions.row.count ? nil : actions.request)
                 }
             })
     }
 
     func activate(at selection: Int) {
-        guard let action = actionList(at: selection).first else { return }
-        session?.perform(action.id)
+        let actions = actionList(at: selection)
+        guard let action = actions.first else { return }
+        session?.perform(action.id, fromPreview: actions.row.isEmpty ? actions.request : nil)
     }
 
     func secondary(at selection: Int) -> Bool { false }

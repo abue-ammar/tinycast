@@ -3,14 +3,28 @@ import Foundation
 
 nonisolated extension ExtensionUI {
     public struct Detail: Codable, Sendable, Equatable {
+        public struct Metadata: Codable, Sendable, Equatable {
+            public let label: String
+            public let value: String
+
+            public init(label: String, value: String) {
+                self.label = label
+                self.value = value
+            }
+        }
+
         public let markdown: String
         public let isLoading: Bool
         public let actions: [Action]
+        public let metadata: [Metadata]?
 
-        public init(markdown: String, isLoading: Bool = false, actions: [Action] = []) {
+        public init(
+            markdown: String, isLoading: Bool = false, actions: [Action] = [], metadata: [Metadata]? = nil
+        ) {
             self.markdown = markdown
             self.isLoading = isLoading
             self.actions = actions
+            self.metadata = metadata
         }
     }
 }

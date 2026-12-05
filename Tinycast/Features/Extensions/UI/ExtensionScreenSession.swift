@@ -24,6 +24,12 @@ final class ExtensionScreenSession {
         let generation: UInt64
     }
 
+    private struct PreviewLoad {
+        let request: ExtensionWire.PreviewRequest
+        let queryGeneration: UInt64
+        var reply: ExtensionWire.PreviewReply?
+    }
+
     let run: ExtensionSession
     private(set) var filterID: String?
     private(set) var form: ExtensionFormSession? {
@@ -33,6 +39,8 @@ final class ExtensionScreenSession {
     private let palette: PaletteState
     private var backStack: [Frame] = []
     private var collection: ExtensionCollectionSession?
+    private var previewLoad: PreviewLoad?
+    @ObservationIgnored private var previewIDToRestore: String?
     @ObservationIgnored private var narrowed: (query: String, ui: ExtensionUI)?
     @ObservationIgnored private var sentSearch: (text: String, filterID: String?)? = ("", nil)
     @ObservationIgnored private var actionQueryGeneration: UInt64?
@@ -47,6 +55,7 @@ final class ExtensionScreenSession {
         run.isShown = true
         run.onUIChange = { [weak self] in self?.uiChanged(from: $0) }
         run.onPage = { [weak self] in self?.receivePage($0) }
+        run.onPreview = { [weak self] in self?.receivePreview($0) }
         run.navigate = { [weak self] in self?.navigate(to: $0, replacing: $1) ?? false }
         run.clearQuery = { [weak self] in self?.clearQuery(for: $0) ?? false }
         uiChanged(from: nil)
@@ -86,6 +95,16 @@ final class ExtensionScreenSession {
         return ui(matching: palette.query)?.collectionEmptyState
     }
 
+    var preview: ExtensionWire.PreviewReply? {
+        guard let previewLoad, isCurrentPreview(previewLoad) else { return nil }
+        return previewLoad.reply
+    }
+
+    var isLoadingPreview: Bool {
+        guard let previewLoad, previewLoad.reply == nil else { return false }
+        return isCurrentPreview(previewLoad)
+    }
+
     func ui(matching query: String) -> ExtensionUI? {
         guard let ui else { return nil }
         if collection != nil { return ui }
@@ -105,6 +124,7 @@ final class ExtensionScreenSession {
         reset()
         run.onUIChange = nil
         run.onPage = nil
+        run.onPreview = nil
         run.navigate = nil
         run.clearQuery = nil
         run.stop(.closed)
@@ -116,6 +136,7 @@ final class ExtensionScreenSession {
         if let returning, returning.query != text { self.returning = nil }
         actionQueryGeneration = nil
         sendSearch(text)
+        updatePreview()
     }
 
     func selectFilter(_ id: String) {
@@ -130,7 +151,9 @@ final class ExtensionScreenSession {
         restoredScroll = nil
         palette.selection = 0
         palette.resetToken = UUID()
+        retirePreview()
         sendSearch(palette.query)
+        updatePreview()
     }
 
     func loadNextPage(_ request: ExtensionWire.PageRequest) {
@@ -143,13 +166,23 @@ final class ExtensionScreenSession {
     func select(_ row: String?) {
         guard run.ui != nil else { return }
         run.send(.select(item: row))
+        updatePreview()
         if let row, let nextPage, collection?.isInLastRow(row) == true {
             loadNextPage(nextPage)
         }
     }
 
-    func perform(_ action: String) {
+    func perform(_ action: String, fromPreview request: ExtensionWire.PreviewRequest? = nil) {
         guard run.state == .running, let ui = run.ui else { return }
+        let input: ExtensionWire.Input
+        if let request {
+            guard let preview, preview.request == request,
+                preview.detail?.actions.contains(where: { $0.id == action }) == true
+            else { return }
+            input = .previewAction(action: action, request: request)
+        } else {
+            input = .action(action)
+        }
         actionQueryGeneration = palette.queryGeneration
         if let form {
             run.send(.submit(action: action, values: form.values))
@@ -157,9 +190,9 @@ final class ExtensionScreenSession {
             sendSearch(palette.query)
             let token = UUID()
             queryReset = QueryReset(action: token, generation: palette.queryGeneration)
-            run.send(.action(action), actionToken: token)
+            run.send(input, actionToken: token)
         } else {
-            run.send(.action(action))
+            run.send(input)
         }
     }
 
@@ -198,6 +231,8 @@ final class ExtensionScreenSession {
     private func present(_ id: String?, returningTo frame: Frame? = nil) {
         run.present(id)
         collection = nil
+        previewLoad = nil
+        previewIDToRestore = nil
         form = nil
         narrowed = nil
         actionQueryGeneration = nil
@@ -216,6 +251,8 @@ final class ExtensionScreenSession {
     private func reset() {
         backStack.removeAll()
         collection = nil
+        previewLoad = nil
+        previewIDToRestore = nil
         returning = nil
         filterID = nil
         form = nil
@@ -256,6 +293,7 @@ final class ExtensionScreenSession {
             moveHighlight(from: previous, afterAction: followsAction)
         }
         sendSearch(palette.query)
+        updatePreview()
     }
 
     private func updateForm(afterAction: Bool) {
@@ -291,8 +329,7 @@ final class ExtensionScreenSession {
         }
         let previousRows = previous.filtered(by: palette.query).rows
         let index = ExtensionUI.restoredHighlight(id: nil, index: palette.selection, in: previousRows)
-        // Search results start at the top.
-        if ui.handlesSearch, index == 0 { return }
+        if ui.handlesSearch, index == 0, !ui.showsPreview { return }
         let moved = ExtensionUI.highlight(index, from: previousRows, to: rows)
         guard moved != palette.selection else { return }
         palette.selection = moved
@@ -317,9 +354,15 @@ final class ExtensionScreenSession {
 
     private func startPageSearch(using template: ExtensionUI) {
         guard run.state == .running else { return }
-        let previous = collection?.firstRequest.filterID == filterID ? collection?.ui : nil
+        let previous = collection?.firstRequest.filterID == filterID ? collection : nil
+        if previous?.queryGeneration == palette.queryGeneration {
+            previewIDToRestore = selectedPreviewItemID ?? previewIDToRestore
+        } else {
+            previewIDToRestore = nil
+        }
+        retirePreview()
         let collection = ExtensionCollectionSession(
-            template: template, previous: previous, query: palette.query, filterID: filterID,
+            template: template, previous: previous?.ui, query: palette.query, filterID: filterID,
             queryGeneration: palette.queryGeneration)
         self.collection = collection
         run.send(.loadPage(collection.firstRequest))
@@ -337,9 +380,64 @@ final class ExtensionScreenSession {
                 restore(returning)
             }
         } else if reply.request.cursor == nil {
-            palette.selection = 0
-            palette.resetToken = UUID()
+            if let previewIDToRestore, let index = ui?.rows.firstIndex(where: { $0.id == previewIDToRestore })
+            {
+                palette.selection = index
+                palette.followToken = UUID()
+            } else {
+                palette.selection = 0
+                palette.resetToken = UUID()
+            }
         }
+        previewIDToRestore = nil
+        updatePreview()
+    }
+
+    private var selectedPreviewItemID: String? {
+        guard run.state == .running, palette.mode == .extensionCommand, run.ui?.showsPreview == true,
+            returning == nil, case .list(let list)? = ui(matching: palette.query)
+        else { return nil }
+        if let collection, collection.queryGeneration != palette.queryGeneration || collection.pageCount == 0
+        {
+            return nil
+        }
+        var index = max(palette.selection, 0)
+        for section in list.sections {
+            if index < section.items.count { return section.items[index].id }
+            index -= section.items.count
+        }
+        return list.sections.reversed().lazy.compactMap { $0.items.last?.id }.first
+    }
+
+    private func isCurrentPreview(_ load: PreviewLoad) -> Bool {
+        load.queryGeneration == palette.queryGeneration && load.request.filterID == filterID
+            && load.request.itemID == selectedPreviewItemID
+    }
+
+    private func updatePreview() {
+        guard let itemID = selectedPreviewItemID else { return retirePreview() }
+        if let previewLoad, previewLoad.request.itemID == itemID,
+            previewLoad.queryGeneration == palette.queryGeneration, previewLoad.request.filterID == filterID
+        {
+            return
+        }
+        let request = ExtensionWire.PreviewRequest(
+            id: UUID(), itemID: itemID, query: palette.query, filterID: filterID)
+        previewLoad = PreviewLoad(request: request, queryGeneration: palette.queryGeneration)
+        run.send(.loadPreview(request))
+    }
+
+    private func retirePreview() {
+        guard previewLoad != nil else { return }
+        previewLoad = nil
+        run.send(.loadPreview(nil))
+    }
+
+    private func receivePreview(_ reply: ExtensionWire.PreviewReply) {
+        guard let previewLoad, previewLoad.reply == nil, previewLoad.request == reply.request,
+            isCurrentPreview(previewLoad)
+        else { return }
+        self.previewLoad?.reply = reply
     }
 
     private func clearQuery(for action: UUID) -> Bool {
@@ -351,11 +449,17 @@ final class ExtensionScreenSession {
         actionQueryGeneration = nil
         palette.query = ""
         sendSearch("")
+        updatePreview()
         return true
     }
 }
 
 private nonisolated extension ExtensionUI {
+    var showsPreview: Bool {
+        if case .list(let list) = self { return list.showsPreview == true }
+        return false
+    }
+
     var usesPagination: Bool {
         switch self {
         case .list(let list): list.usesPagination == true

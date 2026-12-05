@@ -118,22 +118,52 @@ nonisolated extension ExtensionWire {
         }
     }
 
+    public struct PreviewRequest: Codable, Sendable, Equatable {
+        public let id: UUID
+        public let itemID: String
+        public let query: String
+        public let filterID: String?
+
+        public init(id: UUID, itemID: String, query: String, filterID: String? = nil) {
+            self.id = id
+            self.itemID = itemID
+            self.query = query
+            self.filterID = filterID
+        }
+    }
+
+    public struct PreviewReply: Codable, Sendable, Equatable {
+        public let request: PreviewRequest
+        public let screenToken: UUID?
+        public let detail: ExtensionUI.Detail?
+
+        public init(request: PreviewRequest, screenToken: UUID? = nil, detail: ExtensionUI.Detail?) {
+            self.request = request
+            self.screenToken = screenToken
+            self.detail = detail
+        }
+    }
+
     public enum Input: Codable, Sendable, Equatable {
         case search(text: String, filterID: String? = nil)
         case loadPage(PageRequest)
+        case loadPreview(PreviewRequest?)
         case select(item: String?)
         case action(String)
+        case previewAction(action: String, request: PreviewRequest)
         /// A menu bar item chosen with a right click.
         case rightClick(action: String)
         case submit(action: String, values: [String: Value])
 
         private enum CodingKeys: String, CodingKey {
-            case type, text, filterID, item, action, values
+            case type, text, filterID, item, itemID, action, values
         }
 
         private enum Tag: String, Codable {
             case search, select, action, submit
             case loadPage = "load-page"
+            case loadPreview = "load-preview"
+            case previewAction = "preview-action"
             case rightClick = "right-click"
         }
 
@@ -146,10 +176,16 @@ nonisolated extension ExtensionWire {
                     filterID: try container.decodeIfPresent(String.self, forKey: .filterID))
             case .loadPage:
                 self = .loadPage(try PageRequest(from: decoder))
+            case .loadPreview:
+                self = .loadPreview(container.contains(.itemID) ? try PreviewRequest(from: decoder) : nil)
             case .select:
                 self = .select(item: try container.decodeIfPresent(String.self, forKey: .item))
             case .action:
                 self = .action(try container.decode(String.self, forKey: .action))
+            case .previewAction:
+                self = .previewAction(
+                    action: try container.decode(String.self, forKey: .action),
+                    request: try PreviewRequest(from: decoder))
             case .rightClick:
                 self = .rightClick(action: try container.decode(String.self, forKey: .action))
             case .submit:
@@ -169,12 +205,19 @@ nonisolated extension ExtensionWire {
             case .loadPage(let request):
                 try container.encode(Tag.loadPage, forKey: .type)
                 try request.encode(to: encoder)
+            case .loadPreview(let request):
+                try container.encode(Tag.loadPreview, forKey: .type)
+                try request?.encode(to: encoder)
             case .select(let item):
                 try container.encode(Tag.select, forKey: .type)
                 try container.encodeIfPresent(item, forKey: .item)
             case .action(let action):
                 try container.encode(Tag.action, forKey: .type)
                 try container.encode(action, forKey: .action)
+            case .previewAction(let action, let request):
+                try container.encode(Tag.previewAction, forKey: .type)
+                try container.encode(action, forKey: .action)
+                try request.encode(to: encoder)
             case .rightClick(let action):
                 try container.encode(Tag.rightClick, forKey: .type)
                 try container.encode(action, forKey: .action)

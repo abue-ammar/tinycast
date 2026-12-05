@@ -23,6 +23,85 @@ struct ExtensionSessionTests {
         #expect(goneCount == 1)
     }
 
+    @Test(arguments: ["preview-list", "preview-paged-list"])
+    func aPreviewFollowsTheSelectedRowAndItsQuery(_ command: String) async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub(command) { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "preview:a:"))
+        #expect(screen.isLoadingPreview)
+
+        palette.selection = 1
+        screen.select("b")
+        #expect(await reported.next() == .copy(text: "preview:b:"))
+        let first = try #require(screen.preview)
+        #expect(first.detail?.markdown == "b:")
+        #expect(first.detail?.metadata == [.init(label: "Item", value: "b")])
+        screen.perform("inspect", fromPreview: first.request)
+        #expect(await reported.next() == .copy(text: "action:b:"))
+
+        screen.perform("reorder")
+        #expect(await reported.next() == .copy(text: "reorder"))
+        if command == "preview-paged-list" {
+            #expect(await reported.next() == .copy(text: "preview:b:"))
+        }
+        #expect(palette.selection == 0)
+        #expect(screen.preview?.detail?.markdown == "b:")
+        let reordered = try #require(screen.preview)
+
+        palette.query = "b"
+        #expect(screen.preview == nil)
+        screen.perform("inspect", fromPreview: reordered.request)
+        screen.queryChanged(to: palette.query)
+        #expect(await reported.next() == .copy(text: "preview:b:b"))
+        #expect(screen.preview?.detail?.markdown == "b:b")
+
+        palette.query = ""
+        screen.queryChanged(to: palette.query)
+        #expect(await reported.next() == .copy(text: "preview:b:"))
+        let latest = try #require(screen.preview)
+        #expect(latest.request != reordered.request)
+        screen.perform("inspect", fromPreview: reordered.request)
+        screen.perform("inspect", fromPreview: latest.request)
+        #expect(await reported.next() == .copy(text: "action:b:"))
+
+        screen.perform("remove")
+        #expect(await reported.next() == .copy(text: "remove"))
+        #expect(await reported.next() == .copy(text: "preview:c:"))
+        #expect(screen.preview?.detail?.markdown == "c:")
+        screen.perform("inspect", fromPreview: latest.request)
+        screen.perform("inspect", fromPreview: try #require(screen.preview?.request))
+        #expect(await reported.next() == .copy(text: "action:c:"))
+        screen.close()
+        await ends(run)
+        #expect(screen.preview == nil)
+    }
+
+    @Test func aPlainListDoesNotRequestPreviews() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub("plain-list") { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+        palette.selection = 1
+        screen.select("b")
+        screen.perform("barrier")
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "action"))
+        #expect(screen.preview == nil)
+        #expect(!screen.isLoadingPreview)
+        screen.close()
+        await ends(run)
+    }
+
     @Test func aRenderOlderThanTheLastOneIsDropped() async throws {
         let (calls, call) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let session = try await stub("stale") { call.yield($0) }

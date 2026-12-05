@@ -666,12 +666,15 @@ sends `stop(closed)`, and a hidden palette keeps it until Pop to Root Search cha
   Reaching the end requests the next cursor once. Tinycast appends rows by stable ID and discards
   pages from older searches or screens. Back reloads the pages needed to restore the saved selection
   and scroll position.
+- **A List can preview its selected row.** Tinycast requests the row's Markdown and labeled metadata
+  as selection changes, then places the preview below the List when space is tight. Its actions join
+  ⌘K after the row's actions and apply to the item and query that produced the preview.
 - **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
   field's value. A collection's empty state can offer an action through the same keys and footer.
 - **A render keeps what the user entered in a Form** unless it changed that field's value. The first
   render after an action starts the Form over.
-- **The highlight moves as the render arrives.** It follows its row by ID, and stays at the top while
-  the extension handles search and the user hasn't left the first row.
+- **The highlight moves as the render arrives.** It follows its row by ID. With search handled by the
+  extension and previews off, a highlight on the first result stays at the top.
 - **Push saves the current screen and replace uses its stack position.** Escape dismisses a presented
   control, then returns one screen at a time in the same worker, then closes the palette at the command
   root. Back restores the query, highlighted row and scroll against the latest tree. A removed row

@@ -103,7 +103,6 @@ nonisolated extension ExtensionUI {
         }
     }
 
-    /// Choosing one sends `Input.action(id)`; its effects are host calls the extension makes.
     public struct Action: Codable, Sendable, Equatable, Identifiable {
         public let id: String
         public let title: String

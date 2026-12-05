@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Draws the running command's tree, and tells the command what is searched and selected.
 struct ExtensionScreenView: View {
+    @Environment(\.metrics) private var metrics
     let session: ExtensionScreenSession?
     let bundle: ExtensionBundle?
     let vm: PaletteState
@@ -14,7 +15,7 @@ struct ExtensionScreenView: View {
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
     /// What ⌘K lists for the highlighted row.
-    let actions: [ExtensionUI.Action]
+    let actions: ExtensionScreen.AvailableActions
     let onActionsChange: () -> Void
     let scrollToFollow: () -> Void
 
@@ -43,18 +44,23 @@ struct ExtensionScreenView: View {
         }
         switch ui {
         case .list(let list) where pageEnd != nil || !list.sections.allSatisfy(\.items.isEmpty):
-            ExtensionListView(
+            let rows = ExtensionListView(
                 list: list, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
                 noteScroll: noteItem, pageEnd: pageEnd)
+            if list.showsPreview == true {
+                listWithPreview(rows)
+            } else {
+                rows
+            }
         case .grid(let grid) where pageEnd != nil || !grid.sections.allSatisfy(\.items.isEmpty):
             ExtensionGridView(
                 grid: grid, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
                 noteScroll: noteItem, pageEnd: pageEnd)
-        case .detail(let detail) where !detail.markdown.isEmpty:
+        case .detail(let detail) where !detail.markdown.isEmpty || detail.metadata?.isEmpty == false:
             ExtensionDetailView(
-                markdown: detail.markdown, restoredOffset: restoredOffset,
+                detail: detail, restoredOffset: restoredOffset,
                 noteScroll: { session?.noteScroll(.offset($0), on: token) })
         case .list, .grid, .detail:
             empty(isLoading: session?.isLoading == true, state: session?.emptyState)
@@ -67,6 +73,44 @@ struct ExtensionScreenView: View {
             Color.clear
         case nil:
             empty(isLoading: true)
+        }
+    }
+
+    private func listWithPreview(_ rows: ExtensionListView) -> some View {
+        GeometryReader { geometry in
+            let divider = Theme.Size.hairline
+            let sideBySide =
+                geometry.size.width >= metrics.size.extensionPreviewPaneMinimumWidth * 2 + divider
+            let layout =
+                sideBySide
+                ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                rows.frame(
+                    width: sideBySide ? (geometry.size.width - divider) / 2 : nil,
+                    height: sideBySide ? nil : max(0, (geometry.size.height - divider) / 2))
+                Rectangle()
+                    .fill(Theme.Colors.separator)
+                    .frame(width: sideBySide ? divider : nil, height: sideBySide ? nil : divider)
+                    .accessibilityHidden(true)
+                previewPane
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var previewPane: some View {
+        if let preview = session?.preview, let detail = preview.detail {
+            ExtensionDetailView(detail: detail)
+                .id(preview.request.id)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Preview")
+        } else if session?.isLoadingPreview == true {
+            ProgressView()
+                .controlSize(.small)
+                .accessibilityLabel("Loading…")
+        } else {
+            Color.clear.accessibilityHidden(true)
         }
     }
 
