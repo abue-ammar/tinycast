@@ -348,7 +348,9 @@ final class ExtensionCoordinator {
         for (id, found) in shown where statusItems[id] == nil {
             let item = ExtensionStatusItemController(
                 id: id, title: found.title, bundle: found.bundle, snapshots: core.extensionSnapshots,
-                countdownDate: { [deadlines = core.extensionDeadlines] in deadlines.date(for: $0, of: id.extensionID) }
+                countdownDate: { [deadlines = core.extensionDeadlines] in
+                    deadlines.date(for: $0, of: id.extensionID)
+                }
             ) { [weak self] reason, arguments, context in
                 self?.runWithoutScreen(id, reason: reason, arguments: arguments, launchContext: context)
             }

@@ -33,7 +33,8 @@ final class ExtensionDeadlineScheduler {
         fileURL: URL = AppPaths.applicationSupport()
             .appending(path: "extension-deadlines.json", directoryHint: .notDirectory),
         now: @escaping () -> Date = Date.init,
-        notify: @escaping @MainActor (String, String, String) -> Void = ExtensionDeadlineScheduler.postNotification,
+        notify: @escaping @MainActor (String, String, String) -> Void = ExtensionDeadlineScheduler
+            .postNotification,
         onChange: @escaping () -> Void
     ) {
         self.fileURL = fileURL
@@ -83,7 +84,8 @@ final class ExtensionDeadlineScheduler {
             return
         }
         let pending = Pending(at: deadline.at, notification: deadline.notification)
-        try update(Entry(generation: deadline.generation, pending: pending), id: deadline.id, for: extensionID)
+        try update(
+            Entry(generation: deadline.generation, pending: pending), id: deadline.id, for: extensionID)
     }
 
     func cancel(id: UUID, generation: UInt64, for extensionID: String) throws {
@@ -129,7 +131,8 @@ final class ExtensionDeadlineScheduler {
                     notify("extension-deadline/\(extensionID)/\(id)/\(entry.generation)", name, message)
                 }
             } catch {
-                Self.logger.error("Extension deadlines couldn't be marked expired: \(error, privacy: .public)")
+                Self.logger.error(
+                    "Extension deadlines couldn't be marked expired: \(error, privacy: .public)")
                 let retry = time + 30
                 next = min(next ?? retry, retry)
             }
@@ -163,7 +166,8 @@ final class ExtensionDeadlineScheduler {
         timer?.invalidate()
         timer = nil
         guard let date else { return stopObservingTime() }
-        let timer = Timer(timeInterval: max(0, date.timeIntervalSince(now())), repeats: false) { [weak self] _ in
+        let delay = max(0, date.timeIntervalSince(now()))
+        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.reconcile() }
         }
         RunLoop.main.add(timer, forMode: .common)

@@ -185,7 +185,8 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         guard let button = status.button else { return }
         let fallback = snapshot?.title ?? (button.image == nil ? title : "")
         let now = Date.now
-        guard status.isVisible, let countdown = snapshot?.countdown, let at = countdownDate(countdown), at > now
+        guard status.isVisible, let countdown = snapshot?.countdown, let at = countdownDate(countdown),
+            at > now
         else {
             if button.title != fallback { button.title = fallback }
             button.setAccessibilityValue(nil)
@@ -194,14 +195,16 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         let precision: Double = countdown.precision == .minute ? 60 : 1
         let seconds = ceil(at.timeIntervalSince(now) / precision) * precision
         let duration = Duration.seconds(seconds)
-        let pattern: Duration.TimeFormatStyle.Pattern = switch (countdown.precision, seconds) {
-        case (.minute, _): .hourMinute(padHourToLength: 2)
-        case (.second, 3_600...): .hourMinuteSecond(padHourToLength: 2)
-        case (.second, _): .minuteSecond(padMinuteToLength: 2)
-        }
+        let pattern: Duration.TimeFormatStyle.Pattern =
+            switch (countdown.precision, seconds) {
+            case (.minute, _): .hourMinute(padHourToLength: 2)
+            case (.second, 3_600...): .hourMinuteSecond(padHourToLength: 2)
+            case (.second, _): .minuteSecond(padMinuteToLength: 2)
+            }
         let text = duration.formatted(.time(pattern: pattern))
         if button.title != text { button.title = text }
-        button.setAccessibilityValue(duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
+        button.setAccessibilityValue(
+            duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
         let next = at - (seconds - precision)
         let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.drawTitle() }

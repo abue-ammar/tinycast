@@ -62,18 +62,20 @@ struct ExtensionHostCallTests {
         let deadline = ExtensionWire.Deadline(id: UUID(), generation: 1, at: .now + 60)
         let calls: [ExtensionWire.HostCall] = [
             .scheduleDeadline(deadline), .cancelDeadline(id: deadline.id, generation: deadline.generation),
-            .requestDeadlineNotifications,
+            .requestDeadlineNotifications
         ]
         for call in calls {
             #expect(reply(to: call, trusted: false, showsUI: false) == .failure(.foregroundRequired))
         }
-        #expect(deadlines.date(for: .init(id: deadline.id, generation: 1), of: Self.caller.extensionID) == nil)
+        #expect(
+            deadlines.date(for: .init(id: deadline.id, generation: 1), of: Self.caller.extensionID) == nil)
     }
 
     @Test func notificationDenialLeavesTheCountdownUsable() async {
         let runner = runner(trusted: false)
-        guard case .interaction(let request) = runner.perform(
-            .requestDeadlineNotifications, from: Self.caller, showsUI: true, allowsNotifications: true)
+        guard
+            case .interaction(let request) = runner.perform(
+                .requestDeadlineNotifications, from: Self.caller, showsUI: true, allowsNotifications: true)
         else {
             Issue.record("Expected a notification authorization request")
             return
@@ -99,7 +101,8 @@ struct ExtensionHostCallTests {
                 continue
             }
         }
-        #expect(deadlines.date(for: .init(id: deadline.id, generation: 1), of: Self.caller.extensionID) == nil)
+        #expect(
+            deadlines.date(for: .init(id: deadline.id, generation: 1), of: Self.caller.extensionID) == nil)
     }
 
     @Test(arguments: [ExtensionWire.HostCall.paste(text: "hi"), .selectedText])

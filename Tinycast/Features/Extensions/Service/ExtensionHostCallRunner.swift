@@ -32,7 +32,8 @@ struct ExtensionHostCallRunner {
     let selectedText: () -> String?
     var isAccessibilityTrusted: () -> Bool = Permissions.isAccessibilityTrusted
     var authorizeDeadlineNotifications: @MainActor () async -> Bool = {
-        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) == true
+        (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]))
+            == true
     }
 
     /// `showsUI` is false for a run the user didn't start, which may not touch the screen.
@@ -66,7 +67,9 @@ struct ExtensionHostCallRunner {
             }
             return changeDeadline { try deadlines.schedule(deadline, for: command.extensionID) }
         case .cancelDeadline(let id, let generation):
-            return changeDeadline { try deadlines.cancel(id: id, generation: generation, for: command.extensionID) }
+            return changeDeadline {
+                try deadlines.cancel(id: id, generation: generation, for: command.extensionID)
+            }
         case .requestDeadlineNotifications:
             guard allowsNotifications else {
                 return failure("Declare notifications in the extension manifest to request authorization.")
@@ -118,7 +121,8 @@ struct ExtensionHostCallRunner {
         switch call {
         case .confirm, .scheduleDeadline, .cancelDeadline, .requestDeadlineNotifications:
             .foregroundRequired
-        case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings, .launch(_, _, false):
+        case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
+            .launch(_, _, false):
             .failure(message: "A run the user didn't start shows no UI.")
         case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar, .launch(_, _, true):
             nil
