@@ -156,10 +156,23 @@ nonisolated extension ExtensionWire {
         }
     }
 
+    public struct ImageReply: Codable, Sendable, Equatable {
+        public let id: UUID
+        public let screenToken: UUID?
+        public let path: String?
+
+        public init(id: UUID, screenToken: UUID? = nil, path: String?) {
+            self.id = id
+            self.screenToken = screenToken
+            self.path = path
+        }
+    }
+
     public enum Input: Codable, Sendable, Equatable {
         case search(text: String, filterID: String? = nil)
         case loadPage(PageRequest)
         case loadPreview(PreviewRequest?)
+        case loadImage(id: UUID, key: String?)
         case select(item: String?)
         case action(String)
         case previewAction(action: String, request: PreviewRequest)
@@ -168,13 +181,14 @@ nonisolated extension ExtensionWire {
         case submit(action: String, values: [String: Value])
 
         private enum CodingKeys: String, CodingKey {
-            case type, text, filterID, item, itemID, action, values
+            case type, text, filterID, item, itemID, action, values, id, key
         }
 
         private enum Tag: String, Codable {
             case search, select, action, submit
             case loadPage = "load-page"
             case loadPreview = "load-preview"
+            case loadImage = "load-image"
             case previewAction = "preview-action"
             case rightClick = "right-click"
         }
@@ -190,6 +204,10 @@ nonisolated extension ExtensionWire {
                 self = .loadPage(try PageRequest(from: decoder))
             case .loadPreview:
                 self = .loadPreview(container.contains(.itemID) ? try PreviewRequest(from: decoder) : nil)
+            case .loadImage:
+                self = .loadImage(
+                    id: try container.decode(UUID.self, forKey: .id),
+                    key: try container.decodeIfPresent(String.self, forKey: .key))
             case .select:
                 self = .select(item: try container.decodeIfPresent(String.self, forKey: .item))
             case .action:
@@ -220,6 +238,10 @@ nonisolated extension ExtensionWire {
             case .loadPreview(let request):
                 try container.encode(Tag.loadPreview, forKey: .type)
                 try request?.encode(to: encoder)
+            case .loadImage(let id, let key):
+                try container.encode(Tag.loadImage, forKey: .type)
+                try container.encode(id, forKey: .id)
+                try container.encodeIfPresent(key, forKey: .key)
             case .select(let item):
                 try container.encode(Tag.select, forKey: .type)
                 try container.encodeIfPresent(item, forKey: .item)

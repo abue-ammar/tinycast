@@ -29,7 +29,11 @@ extension ExtensionBundle {
         switch source {
         case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil)
         case .asset(let path): NSImage(contentsOf: assetsURL.appending(path: path))
-        case .dataFile(let path): NSImage(contentsOf: dataFolder.appending(path: path))
+        case .dataFile(let path):
+            (try? ExtensionDataImage.decodeThumbnail(path, in: dataFolder, maxPixel: 64)).map {
+                NSImage(cgImage: $0, size: NSSize(width: $0.width, height: $0.height))
+            }
+        case .deferred: nil
         case .fileIcon(let path): NSWorkspace.shared.icon(forFile: path)
         }
     }

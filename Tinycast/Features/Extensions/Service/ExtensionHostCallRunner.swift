@@ -33,6 +33,7 @@ struct ExtensionHostCallRunner {
     let files: ExtensionFileAccess
     let paste: (String) -> Void
     let selectedText: () -> String?
+    var clipboard: ExtensionClipboard?
     var isAccessibilityTrusted: () -> Bool = Permissions.isAccessibilityTrusted
     var authorizeDeadlineNotifications: @MainActor () async -> Bool = {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]))
@@ -54,6 +55,16 @@ struct ExtensionHostCallRunner {
         case .copy(let text):
             return Paster.copyPlainText(text)
                 ? .reply(.success(nil)) : failure("The clipboard refused the text.")
+        case .copyFile(let name), .copyPNG(let name):
+            guard let clipboard, let dataFolder else { return .reply(.failure(.fileUnavailable)) }
+            return fileReply(cancellation: .failure(.failure(message: "The clipboard copy was canceled."))) {
+                if case .copyFile = call {
+                    try await clipboard.copyFile(name, from: dataFolder)
+                } else {
+                    try await clipboard.copyPNG(name, from: dataFolder)
+                }
+                return nil
+            }
         case .readClipboard:
             return .reply(
                 .success(NSPasteboard.general.string(forType: .string).map(ExtensionWire.Value.text)))
@@ -192,7 +203,7 @@ struct ExtensionHostCallRunner {
         switch call {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .clearQuery, .chooseFile, .finderSelection,
-            .fileOperation, .exportFile, .openInApplication:
+            .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch(_, _, false):
@@ -206,7 +217,8 @@ struct ExtensionHostCallRunner {
     private static func needsAccessibility(_ call: ExtensionWire.HostCall) -> Bool {
         switch call {
         case .paste, .selectedText: true
-        case .copy, .readClipboard, .showHUD, .confirm, .authorize, .accessToken, .signOut,
+        case .copy, .copyFile, .copyPNG, .readClipboard, .showHUD, .confirm, .authorize, .accessToken,
+            .signOut,
             .open, .chooseFile, .finderSelection, .selectedFile, .fileOperation, .exportFile,
             .openInApplication, .closePalette, .openPermissionSettings, .openSettings,
             .launch, .setSubtitle, .invalidateMenuBar, .scheduleDeadline, .cancelDeadline,
@@ -235,11 +247,12 @@ struct ExtensionHostCallRunner {
     }
 
     private func fileReply(
-        keepsVisible: Bool = false, _ operation: @escaping @MainActor () async throws -> ExtensionWire.Value?
+        keepsVisible: Bool = false, cancellation: Reply = .success(nil),
+        _ operation: @escaping @MainActor () async throws -> ExtensionWire.Value?
     ) -> Outcome {
-        .asyncReply(keepsVisible: keepsVisible) {
+        .asyncReply(keepsVisible: keepsVisible, cancellation: cancellation) {
             do { return .success(try await operation()) } catch is CancellationError {
-                return .success(nil)
+                return cancellation
             } catch let error as ExtensionWire.HostCallError {
                 return .failure(error)
             } catch {

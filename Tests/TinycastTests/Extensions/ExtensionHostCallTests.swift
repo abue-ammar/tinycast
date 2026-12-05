@@ -168,6 +168,65 @@ struct ExtensionHostCallTests {
         #expect(await readFinder() == .failure(.fileAccessDenied))
     }
 
+    @Test func aForegroundCopyOwnsTheStagedFileAndPNG() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let cache = scratch.url.appending(path: "clipboard", directoryHint: .isDirectory)
+        let alias = scratch.url.appending(path: "clipboard-alias", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: false)
+        try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: cache)
+        let clipboard = ExtensionClipboard(pasteboard: board, directory: alias)
+        var runner = runner(trusted: false)
+        runner.clipboard = clipboard
+        let stagedFile = scratch.url.appending(path: "original.gif")
+        let stagedPNG = scratch.url.appending(path: "code.png")
+        let png = try #require(
+            Data(
+                base64Encoded:
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+            ))
+        let original = Data("original".utf8)
+        try original.write(to: stagedFile)
+        try png.write(to: stagedPNG)
+
+        func copy(_ call: ExtensionWire.HostCall) async throws {
+            guard
+                case .reply(.failure(.foregroundRequired)) = runner.perform(
+                    call, from: Self.caller, showsUI: false, dataFolder: scratch.url)
+            else { Issue.record("The copy should require foreground"); return }
+            guard
+                case .asyncReply(false, _, let perform) = runner.perform(
+                    call, from: Self.caller, showsUI: true, dataFolder: scratch.url)
+            else { Issue.record("Expected an asynchronous clipboard copy"); return }
+            try #require(await perform() == .success(nil))
+        }
+
+        try await copy(.copyFile(stagedName: "original.gif"))
+        let published = try #require(PasteboardFiles.urls(on: board).first)
+        #expect(published.lastPathComponent == stagedFile.lastPathComponent)
+        #expect(published != stagedFile)
+        try FileManager.default.removeItem(at: stagedFile)
+        #expect(try Data(contentsOf: published) == original)
+
+        PasteboardFiles.write(published.resolvingSymlinksInPath(), to: board)
+        let retired = cache.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: retired, withIntermediateDirectories: false)
+        for _ in 0..<60 where FileManager.default.fileExists(atPath: retired.path) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(!FileManager.default.fileExists(atPath: retired.path))
+        #expect(try Data(contentsOf: published) == original)
+
+        try await copy(.copyPNG(stagedName: "code.png"))
+        try FileManager.default.removeItem(at: stagedPNG)
+        #expect(board.data(forType: .png) == png)
+        #expect(NSImage(pasteboard: board)?.size == NSSize(width: 1, height: 1))
+        for _ in 0..<60 where FileManager.default.fileExists(atPath: published.path) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(!FileManager.default.fileExists(atPath: published.path))
+    }
+
     @Test func notificationCallsRequireManifestDisclosure() {
         let deadline = ExtensionWire.Deadline(id: UUID(), generation: 1, at: .now + 60, notification: "Done")
         let calls: [ExtensionWire.HostCall] = [.requestDeadlineNotifications, .scheduleDeadline(deadline)]

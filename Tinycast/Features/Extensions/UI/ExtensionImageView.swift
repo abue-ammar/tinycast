@@ -12,6 +12,7 @@ struct ExtensionImageView: View {
     let bundle: ExtensionBundle?
     let side: CGFloat
     let symbolStyle: SymbolStyle
+    var loadImage: ((String) async -> String?)?
 
     var body: some View {
         content
@@ -36,11 +37,21 @@ struct ExtensionImageView: View {
             }
         case .dataFile(let path):
             if let bundle {
-                ExtensionPicture(url: bundle.dataFolder.appending(path: path), side: side, tint: tint)
+                dataPicture(.file(path), in: bundle)
+            }
+        case .deferred(let key):
+            if let bundle, loadImage != nil {
+                dataPicture(.deferred(key), in: bundle)
             }
         case .fileIcon(let path):
             Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().scaledToFit()
         }
+    }
+
+    private func dataPicture(_ source: ExtensionDataPicture.Source, in bundle: ExtensionBundle) -> some View {
+        ExtensionDataPicture(
+            source: source, root: bundle.dataFolder, revision: image.revision,
+            side: side, tint: tint, loadImage: loadImage)
     }
 
     private var tint: Color? {
@@ -52,6 +63,69 @@ struct ExtensionImageView: View {
         case .circle: AnyShape(Circle())
         case .roundedRectangle: AnyShape(RoundedRectangle(cornerRadius: side / 5, style: .continuous))
         case nil: AnyShape(Rectangle())
+        }
+    }
+}
+
+private struct ExtensionDataPicture: View {
+    enum Source: Equatable {
+        case file(String)
+        case deferred(String)
+    }
+
+    private struct Request: Equatable {
+        let source: Source
+        let root: URL
+        let revision: Int?
+        let maxPixel: Int
+    }
+
+    @Environment(\.displayScale) private var displayScale
+    let source: Source
+    let root: URL
+    let revision: Int?
+    let side: CGFloat
+    let tint: Color?
+    let loadImage: ((String) async -> String?)?
+    @State private var isVisible = false
+    @State private var result: (request: Request, image: CGImage)?
+
+    var body: some View {
+        let request = Request(
+            source: source, root: root, revision: revision,
+            maxPixel: Int((side * displayScale).rounded(.up)))
+        let visibleRequest = isVisible ? request : nil
+        Group {
+            if isVisible, let result, result.request == request {
+                Image(decorative: result.image, scale: displayScale)
+                    .renderingMode(tint == nil ? .original : .template)
+                    .resizable()
+                    .scaledToFit()
+                    .foregroundStyle(tint ?? .primary)
+            } else {
+                Color.clear
+            }
+        }
+        .onScrollVisibilityChange(threshold: 0.1) { visible in isVisible = visible }
+        .onDisappear {
+            isVisible = false
+            result = nil
+        }
+        .task(id: visibleRequest) {
+            guard !Task.isCancelled else { return }
+            result = nil
+            guard let request = visibleRequest else { return }
+            let path =
+                switch request.source {
+                case .file(let path): path
+                case .deferred(let key): await loadImage?(key)
+                }
+            guard let path, !Task.isCancelled,
+                let image = await ExtensionDataImage.thumbnail(
+                    path, in: request.root, maxPixel: request.maxPixel),
+                !Task.isCancelled
+            else { return }
+            result = (request, image)
         }
     }
 }

@@ -302,6 +302,8 @@ final class AppCore {
     ) { [weak self] id in
         self?.extensionCoordinator.clearMenuBarSnapshots(for: id)
     }
+    @ObservationIgnored private lazy var extensionClipboard = ExtensionClipboard(
+        pasteboard: .general, directory: AppPaths.caches().appending(path: "ExtensionClipboard"))
     /// Main app only: Settings' process reads the switches but never runs an extension.
     @ObservationIgnored private(set) lazy var extensions = ExtensionManager(
         installed: installedExtensions,
@@ -325,7 +327,8 @@ final class AppCore {
             authorization: extensionAuthorization,
             files: extensionFiles,
             paste: { [unowned self] in extensionCoordinator.paste($0) },
-            selectedText: { [unowned self] in extensionCoordinator.selectedText }),
+            selectedText: { [unowned self] in extensionCoordinator.selectedText },
+            clipboard: extensionClipboard),
         openSettings: { [unowned self] in openExtensionSettings($0) },
         showMessage: { [unowned self] in showMessage($0, tone: $1) })
     /// Both processes read the launcher subtitles; only the main app writes.
@@ -458,6 +461,7 @@ final class AppCore {
             updateCoordinator.applyEnabled()
             calendarCoordinator.applyEnabled()
             applyExtensions()
+            extensionClipboard.startCleanup()
             Task { await emojiIndex.load(languages: SystemLanguages.preferred) }
             currencyRates.start()
             updateChecker.onUpdateAvailable = { [weak self] in self?.updateCoordinator.offer($0) }

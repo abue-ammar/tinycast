@@ -26,6 +26,14 @@ final class ExtensionSession {
         let task: Task<Void, Never>
     }
 
+    private struct ImageLoad {
+        let id: UUID
+        let key: String
+        let screenToken: UUID?
+        var waiter: CheckedContinuation<String?, Never>?
+        var sent = false
+    }
+
     let extensionID: String
     let start: ExtensionWire.Start
     private(set) var state = State.spawning
@@ -68,6 +76,7 @@ final class ExtensionSession {
     @ObservationIgnored private var isInvalidated = false
     @ObservationIgnored private var pendingInteraction: PendingInteraction?
     @ObservationIgnored private var pendingReplies: [Int: PendingReply] = [:]
+    @ObservationIgnored private var imageLoads: [ImageLoad] = []
 
     var hasForegroundReply: Bool { pendingReplies.values.contains(where: \.keepsVisible) }
 
@@ -92,6 +101,7 @@ final class ExtensionSession {
     isolated deinit {
         pendingInteraction?.dismiss?()
         for pending in pendingReplies.values { pending.task.cancel() }
+        for load in imageLoads { load.waiter?.resume(returning: nil) }
     }
 
     /// Spawns the process and sends `start`; a failure ends the session before it throws.
@@ -137,6 +147,7 @@ final class ExtensionSession {
     }
 
     func present(_ id: String?) {
+        cancelImageLoads(keepingSent: true)
         let screen = ExtensionWire.Screen(id: id, token: UUID())
         self.screen = screen
         ui = nil
@@ -153,6 +164,7 @@ final class ExtensionSession {
             link?.send(.stop(ExtensionWire.Stop(reason: reason)))
             cancelInteraction()
             cancelAsyncReplies()
+            cancelImageLoads()
             killTimer = Task { [weak self, stopTimeout] in
                 try? await Task.sleep(for: stopTimeout)
                 guard !Task.isCancelled, let self, state == .stopping else { return }
@@ -180,6 +192,8 @@ final class ExtensionSession {
         case .preview(let preview):
             guard state == .running, preview.screenToken == screen?.token else { return }
             onPreview?(preview)
+        case .image(let reply):
+            receiveImage(reply)
         case .formSubmission(let reply):
             guard state == .running, reply.screenToken == screen?.token else { return }
             onFormSubmission?(reply)
@@ -196,6 +210,64 @@ final class ExtensionSession {
             onFinish?(finish.hud)
             stop(.closed)
         }
+    }
+
+    func loadImage(_ key: String, on screenToken: UUID?) async -> String? {
+        guard state == .running, isShown, screenToken == screen?.token, !Task.isCancelled else {
+            return nil
+        }
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { waiter in
+                guard !Task.isCancelled else { return waiter.resume(returning: nil) }
+                imageLoads.append(ImageLoad(id: id, key: key, screenToken: screenToken, waiter: waiter))
+                sendWaitingImages()
+            }
+        } onCancel: { [weak self] in
+            Task { @MainActor in self?.cancelImage(id) }
+        }
+    }
+
+    private func sendWaitingImages() {
+        let limit = 4
+        var available = limit - imageLoads.count(where: \.sent)
+        for index in imageLoads.indices where !imageLoads[index].sent {
+            guard available > 0 else { return }
+            imageLoads[index].sent = true
+            let load = imageLoads[index]
+            send(.loadImage(id: load.id, key: load.key))
+            available -= 1
+        }
+    }
+
+    private func receiveImage(_ reply: ExtensionWire.ImageReply) {
+        guard let index = imageLoads.firstIndex(where: { $0.id == reply.id && $0.sent }),
+            imageLoads[index].screenToken == reply.screenToken
+        else { return }
+        let load = imageLoads.remove(at: index)
+        load.waiter?.resume(returning: reply.path)
+        sendWaitingImages()
+    }
+
+    private func cancelImage(_ id: UUID) {
+        guard let index = imageLoads.firstIndex(where: { $0.id == id }),
+            let waiter = imageLoads[index].waiter
+        else { return }
+        if imageLoads[index].sent {
+            imageLoads[index].waiter = nil
+            send(.loadImage(id: id, key: nil))
+        } else {
+            imageLoads.remove(at: index)
+        }
+        waiter.resume(returning: nil)
+    }
+
+    private func cancelImageLoads(keepingSent: Bool = false) {
+        for index in imageLoads.indices {
+            imageLoads[index].waiter?.resume(returning: nil)
+            imageLoads[index].waiter = nil
+        }
+        imageLoads.removeAll { !keepingSent || !$0.sent }
     }
 
     private func reply(to request: ExtensionWire.Request) {
@@ -308,6 +380,7 @@ final class ExtensionSession {
         state = .gone
         cancelInteraction()
         cancelAsyncReplies()
+        cancelImageLoads()
         idleTimer?.cancel()
         limitTimer?.cancel()
         killTimer?.cancel()
