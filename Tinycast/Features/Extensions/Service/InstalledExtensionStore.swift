@@ -4,6 +4,12 @@ import Foundation
 @MainActor
 @Observable
 final class InstalledExtensionStore {
+    struct Authorization: Codable {
+        let id: UUID
+        let configuration: ExtensionWire.Authorization
+        var token: MCPOAuth.Token
+    }
+
     private(set) var records: [String: ExtensionRecord]
     private let fileURL: URL
     private let keychain: KeychainSecretStore
@@ -40,8 +46,30 @@ final class InstalledExtensionStore {
     }
 
     func remove(_ id: String) throws {
+        try authorizationKeychain(for: id).removeAllSecrets()
         try keychain.removeSecret(for: id)
         try write(records.filter { $0.key != id })
+    }
+
+    func authorization(for account: ExtensionAccountID) throws -> Authorization? {
+        guard
+            let value = try authorizationKeychain(for: account.extensionID).secret(
+                for: account.keychainAccount)
+        else { return nil }
+        return try JSONDecoder().decode(Authorization.self, from: Data(value.utf8))
+    }
+
+    func saveAuthorization(_ authorization: Authorization, for account: ExtensionAccountID) throws {
+        let value = String(decoding: try JSONEncoder().encode(authorization), as: UTF8.self)
+        try authorizationKeychain(for: account.extensionID).setSecret(value, for: account.keychainAccount)
+    }
+
+    func removeAuthorization(for account: ExtensionAccountID) throws {
+        try authorizationKeychain(for: account.extensionID).removeSecret(for: account.keychainAccount)
+    }
+
+    private func authorizationKeychain(for id: String) -> KeychainSecretStore {
+        keychain.scoped(to: "oauth.\(id)")
     }
 
     private func write(_ updated: [String: ExtensionRecord]) throws {

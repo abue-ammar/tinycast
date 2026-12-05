@@ -27,12 +27,38 @@ nonisolated extension ExtensionWire {
         }
     }
 
+    public struct Authorization: Codable, Sendable, Equatable {
+        public static let redirectURI = "http://127.0.0.1:4962/callback"
+
+        public let provider: String
+        public let account: String
+        public let clientID: String
+        public let authorizationEndpoint: URL
+        public let tokenEndpoint: URL
+        public let scope: String?
+
+        public init(
+            provider: String, account: String, clientID: String, authorizationEndpoint: URL,
+            tokenEndpoint: URL, scope: String? = nil
+        ) {
+            self.provider = provider
+            self.account = account
+            self.clientID = clientID
+            self.authorizationEndpoint = authorizationEndpoint
+            self.tokenEndpoint = tokenEndpoint
+            self.scope = scope
+        }
+    }
+
     public enum HostCall: Codable, Sendable, Equatable {
         case copy(text: String)
         case readClipboard
         case paste(text: String)
         case showHUD(String)
         case confirm(title: String, message: String, destructiveLabel: String)
+        case authorize(Authorization)
+        case accessToken(Authorization)
+        case signOut(Authorization)
         case open(URL)
         case closePalette
         case navigate(screen: String, replacing: Bool, origin: UUID?)
@@ -53,7 +79,7 @@ nonisolated extension ExtensionWire {
 
         private enum CodingKeys: String, CodingKey {
             case type, text, title, message, destructiveLabel, url, command, context, background
-            case id, generation, screen, replacing, origin, action
+            case id, generation, screen, replacing, origin, action, authorization
         }
 
         private enum Tag: String, Codable {
@@ -62,6 +88,9 @@ nonisolated extension ExtensionWire {
             case paste
             case hud
             case confirm
+            case authorize
+            case accessToken = "access-token"
+            case signOut = "sign-out"
             case open
             case closePalette = "close-palette"
             case navigate
@@ -89,6 +118,12 @@ nonisolated extension ExtensionWire {
                     title: try container.decode(String.self, forKey: .title),
                     message: try container.decode(String.self, forKey: .message),
                     destructiveLabel: try container.decode(String.self, forKey: .destructiveLabel))
+            case .authorize:
+                self = .authorize(try container.decode(Authorization.self, forKey: .authorization))
+            case .accessToken:
+                self = .accessToken(try container.decode(Authorization.self, forKey: .authorization))
+            case .signOut:
+                self = .signOut(try container.decode(Authorization.self, forKey: .authorization))
             case .open: self = .open(try container.decode(URL.self, forKey: .url))
             case .closePalette: self = .closePalette
             case .navigate:
@@ -140,6 +175,15 @@ nonisolated extension ExtensionWire {
                 try container.encode(title, forKey: .title)
                 try container.encode(message, forKey: .message)
                 try container.encode(destructiveLabel, forKey: .destructiveLabel)
+            case .authorize(let authorization):
+                try container.encode(Tag.authorize, forKey: .type)
+                try container.encode(authorization, forKey: .authorization)
+            case .accessToken(let authorization):
+                try container.encode(Tag.accessToken, forKey: .type)
+                try container.encode(authorization, forKey: .authorization)
+            case .signOut(let authorization):
+                try container.encode(Tag.signOut, forKey: .type)
+                try container.encode(authorization, forKey: .authorization)
             case .open(let url):
                 try container.encode(Tag.open, forKey: .type)
                 try container.encode(url, forKey: .url)

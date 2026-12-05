@@ -52,6 +52,24 @@ extension MCPOAuthTests {
             await listener.close()
         }
 
+        @Test func aCancelledSessionsCallbackCannotCompleteTheNextSignIn() async throws {
+            let cancelledState = UUID().uuidString
+            let cancelled = MCPOAuthListener()
+            try await cancelled.start(
+                state: cancelledState, issuer: "https://auth.test", requiresIssuer: false)
+            await cancelled.close()
+
+            let nextState = UUID().uuidString
+            let next = MCPOAuthListener()
+            try await next.start(state: nextState, issuer: "https://auth.test", requiresIssuer: false)
+            let code = UUID().uuidString
+            #expect(try await callback("?state=\(cancelledState)&code=\(code)").statusCode == 400)
+            #expect(try await callback("?state=\(nextState)&code=\(code)").statusCode == 200)
+            let received = try await next.code()
+            #expect(received == code, "Only the callback for the current sign-in is accepted")
+            await next.close()
+        }
+
         private func callback(_ query: String) async throws -> HTTPURLResponse {
             let url = try #require(URL(string: MCPOAuthListener.redirectURI + query))
             return try await MCPOAuthHTTP.send(URLRequest(url: url)).1

@@ -250,6 +250,10 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             quickLook.noteKeyLost()
             return
         }
+        if core.extensionCoordinator.shown?.screen.run.hasForegroundReply == true {
+            panel?.level = .normal
+            return
+        }
         // A file panel sets its own level under ours, so sink rather than dismiss.
         if NSApp.modalWindow != nil {
             panel?.level = .normal

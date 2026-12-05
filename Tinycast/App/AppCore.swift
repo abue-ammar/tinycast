@@ -289,6 +289,11 @@ final class AppCore {
 
     /// Main app only: Settings reads the records through `MainAppStatus`.
     @ObservationIgnored private(set) lazy var installedExtensions = InstalledExtensionStore()
+    @ObservationIgnored private(set) lazy var extensionAuthorization = ExtensionAuthorizationManager(
+        installed: installedExtensions
+    ) { [weak self] id in
+        self?.extensionCoordinator.clearMenuBarSnapshots(for: id)
+    }
     /// Main app only: Settings' process reads the switches but never runs an extension.
     @ObservationIgnored private(set) lazy var extensions = ExtensionManager(
         installed: installedExtensions,
@@ -309,6 +314,7 @@ final class AppCore {
                     title: title, message: message, destructiveLabel: destructiveLabel, onChoice: onChoice)
             },
             deadlines: extensionDeadlines,
+            authorization: extensionAuthorization,
             paste: { [unowned self] in extensionCoordinator.paste($0) },
             selectedText: { [unowned self] in extensionCoordinator.selectedText }),
         openSettings: { [unowned self] in openExtensionSettings($0) },
