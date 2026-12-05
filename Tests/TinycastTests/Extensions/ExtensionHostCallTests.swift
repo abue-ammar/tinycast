@@ -19,6 +19,16 @@ struct ExtensionHostCallTests {
 
     private static let caller = ExtensionCommandID(extensionID: "hello", command: "log-run")
     private let effects = Effects()
+    private let scratch: ScratchDirectory
+    private let deadlines: ExtensionDeadlineScheduler
+
+    init() throws {
+        scratch = try ScratchDirectory("extension-host-calls")
+        deadlines = ExtensionDeadlineScheduler(
+            fileURL: scratch.url.appending(path: "deadlines.json"),
+            notify: { _, _, _ in Issue.record("Unexpected notification") }, onChange: {})
+        deadlines.setExtensions([Self.caller.extensionID: "Hello"])
+    }
 
     private func runner(
         trusted: Bool, selection: String? = nil, launches: Bool = true,
@@ -39,12 +49,57 @@ struct ExtensionHostCallTests {
             },
             showMessage: { [effects] in effects.messages.append($0) },
             presentConfirmation: presentConfirmation,
+            deadlines: deadlines,
             paste: { [effects] in effects.pasted.append($0) },
             selectedText: { [effects] in
                 effects.selectionReads += 1
                 return selection
             },
-            isAccessibilityTrusted: { trusted })
+            isAccessibilityTrusted: { trusted }, authorizeDeadlineNotifications: { false })
+    }
+
+    @Test func deadlineCallsRequireAForegroundRun() {
+        let deadline = ExtensionWire.Deadline(id: UUID(), generation: 1, at: .now + 60)
+        let calls: [ExtensionWire.HostCall] = [
+            .scheduleDeadline(deadline), .cancelDeadline(id: deadline.id, generation: deadline.generation),
+            .requestDeadlineNotifications,
+        ]
+        for call in calls {
+            #expect(reply(to: call, trusted: false, showsUI: false) == .failure(.foregroundRequired))
+        }
+        #expect(deadlines.date(for: .init(id: deadline.id, generation: 1), of: Self.caller.extensionID) == nil)
+    }
+
+    @Test func notificationDenialLeavesTheCountdownUsable() async {
+        let runner = runner(trusted: false)
+        guard case .interaction(let request) = runner.perform(
+            .requestDeadlineNotifications, from: Self.caller, showsUI: true, allowsNotifications: true)
+        else {
+            Issue.record("Expected a notification authorization request")
+            return
+        }
+        let allowed = await withCheckedContinuation { continuation in
+            _ = request { continuation.resume(returning: $0) }
+        }
+        #expect(!allowed)
+        let deadline = ExtensionWire.Deadline(id: UUID(), generation: 1, at: .now + 60)
+        let countdown = ExtensionUI.MenuBar.Countdown(id: deadline.id, generation: 1)
+        #expect(reply(to: .scheduleDeadline(deadline), trusted: false) == .success(nil))
+        #expect(deadlines.date(for: countdown, of: Self.caller.extensionID) == deadline.at)
+        #expect(reply(to: .cancelDeadline(id: deadline.id, generation: 1), trusted: false) == .success(nil))
+        #expect(deadlines.date(for: countdown, of: Self.caller.extensionID) == nil)
+    }
+
+    @Test func notificationCallsRequireManifestDisclosure() {
+        let deadline = ExtensionWire.Deadline(id: UUID(), generation: 1, at: .now + 60, notification: "Done")
+        let calls: [ExtensionWire.HostCall] = [.requestDeadlineNotifications, .scheduleDeadline(deadline)]
+        for call in calls {
+            guard case .failure(.failure)? = reply(to: call, trusted: false) else {
+                Issue.record("Expected a failure for an undeclared notification call")
+                continue
+            }
+        }
+        #expect(deadlines.date(for: .init(id: deadline.id, generation: 1), of: Self.caller.extensionID) == nil)
     }
 
     @Test(arguments: [ExtensionWire.HostCall.paste(text: "hi"), .selectedText])
@@ -163,7 +218,7 @@ struct ExtensionHostCallTests {
         let runner = runner(trusted: false, presentConfirmation: dialogs.presentDestructiveConfirmation)
         let call = ExtensionWire.HostCall.confirm(
             title: "Reset?", message: "Reset the counter.", destructiveLabel: "Reset")
-        guard case .confirmation(let present) = runner.perform(call, from: Self.caller, showsUI: true) else {
+        guard case .interaction(let present) = runner.perform(call, from: Self.caller, showsUI: true) else {
             Issue.record("Expected a confirmation")
             return
         }

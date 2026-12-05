@@ -13,6 +13,20 @@ nonisolated extension ExtensionWire {
         }
     }
 
+    public struct Deadline: Codable, Sendable, Equatable {
+        public let id: UUID
+        public let generation: UInt64
+        public let at: Date
+        public let notification: String?
+
+        public init(id: UUID, generation: UInt64, at: Date, notification: String? = nil) {
+            self.id = id
+            self.generation = generation
+            self.at = at
+            self.notification = notification
+        }
+    }
+
     public enum HostCall: Codable, Sendable, Equatable {
         case copy(text: String)
         case readClipboard
@@ -31,9 +45,13 @@ nonisolated extension ExtensionWire {
         /// Shown under the calling command's name in the launcher; nil restores the default.
         case setSubtitle(String?)
         case invalidateMenuBar(command: String?)
+        case scheduleDeadline(Deadline)
+        case cancelDeadline(id: UUID, generation: UInt64)
+        case requestDeadlineNotifications
 
         private enum CodingKeys: String, CodingKey {
             case type, text, title, message, destructiveLabel, url, command, context, background
+            case id, generation
         }
 
         private enum Tag: String, Codable {
@@ -50,6 +68,9 @@ nonisolated extension ExtensionWire {
             case launch
             case setSubtitle = "set-subtitle"
             case invalidateMenuBar = "invalidate-menu-bar"
+            case scheduleDeadline = "schedule-deadline"
+            case cancelDeadline = "cancel-deadline"
+            case requestDeadlineNotifications = "request-deadline-notifications"
         }
 
         public init(from decoder: any Decoder) throws {
@@ -78,6 +99,14 @@ nonisolated extension ExtensionWire {
             case .invalidateMenuBar:
                 self = .invalidateMenuBar(
                     command: try container.decodeIfPresent(String.self, forKey: .command))
+            case .scheduleDeadline:
+                self = .scheduleDeadline(try Deadline(from: decoder))
+            case .cancelDeadline:
+                self = .cancelDeadline(
+                    id: try container.decode(UUID.self, forKey: .id),
+                    generation: try container.decode(UInt64.self, forKey: .generation))
+            case .requestDeadlineNotifications:
+                self = .requestDeadlineNotifications
             }
         }
 
@@ -122,6 +151,15 @@ nonisolated extension ExtensionWire {
             case .invalidateMenuBar(let command):
                 try container.encode(Tag.invalidateMenuBar, forKey: .type)
                 try container.encodeIfPresent(command, forKey: .command)
+            case .scheduleDeadline(let deadline):
+                try container.encode(Tag.scheduleDeadline, forKey: .type)
+                try deadline.encode(to: encoder)
+            case .cancelDeadline(let id, let generation):
+                try container.encode(Tag.cancelDeadline, forKey: .type)
+                try container.encode(id, forKey: .id)
+                try container.encode(generation, forKey: .generation)
+            case .requestDeadlineNotifications:
+                try container.encode(Tag.requestDeadlineNotifications, forKey: .type)
             }
         }
     }

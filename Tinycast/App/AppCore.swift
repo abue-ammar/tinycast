@@ -308,6 +308,7 @@ final class AppCore {
                 dialogs.presentDestructiveConfirmation(
                     title: title, message: message, destructiveLabel: destructiveLabel, onChoice: onChoice)
             },
+            deadlines: extensionDeadlines,
             paste: { [unowned self] in extensionCoordinator.paste($0) },
             selectedText: { [unowned self] in extensionCoordinator.selectedText }),
         openSettings: { [unowned self] in openExtensionSettings($0) },
@@ -315,6 +316,9 @@ final class AppCore {
     /// Both processes read the launcher subtitles; only the main app writes.
     @ObservationIgnored private(set) lazy var extensionSnapshots = ExtensionSnapshotStore(
         readOnly: ProcessRole.current == .settings)
+    @ObservationIgnored private(set) lazy var extensionDeadlines = ExtensionDeadlineScheduler { [weak self] in
+        self?.extensionCoordinator.updateCountdowns()
+    }
     /// Both processes: Settings lists the commands, and only the main app runs them.
     @ObservationIgnored private(set) lazy var extensionCoordinator = ExtensionCoordinator(
         settings: settings, appIndex: appIndex, palette: palette,

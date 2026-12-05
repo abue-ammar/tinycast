@@ -14,7 +14,7 @@ final class ExtensionSession {
     typealias Perform = @MainActor (ExtensionWire.HostCall) -> ExtensionHostCallRunner.Outcome
     private typealias Link = ProcessLink<ExtensionWire.ToExtension, ExtensionWire.ToMainApp>
 
-    private struct PendingConfirmation {
+    private struct PendingInteraction {
         let requestID: Int
         let token = UUID()
         var dismiss: ExtensionHostCallRunner.Dismiss?
@@ -54,7 +54,7 @@ final class ExtensionSession {
     @ObservationIgnored private var limitTimer: Task<Void, Never>?
     @ObservationIgnored private var killTimer: Task<Void, Never>?
     @ObservationIgnored private var isInvalidated = false
-    @ObservationIgnored private var pendingConfirmation: PendingConfirmation?
+    @ObservationIgnored private var pendingInteraction: PendingInteraction?
 
     private nonisolated static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
@@ -75,7 +75,7 @@ final class ExtensionSession {
     }
 
     isolated deinit {
-        pendingConfirmation?.dismiss?()
+        pendingInteraction?.dismiss?()
     }
 
     /// Spawns the process and sends `start`; a failure ends the session before it throws.
@@ -126,7 +126,7 @@ final class ExtensionSession {
             state = .stopping
             idleTimer?.cancel()
             link?.send(.stop(ExtensionWire.Stop(reason: reason)))
-            cancelConfirmation()
+            cancelInteraction()
             killTimer = Task { [weak self, stopTimeout] in
                 try? await Task.sleep(for: stopTimeout)
                 guard !Task.isCancelled, let self, state == .stopping else { return }
@@ -167,45 +167,45 @@ final class ExtensionSession {
         }
         switch perform(request.call) {
         case .reply(let result): sendReply(result, to: request.id)
-        case .confirmation(let present): beginConfirmation(for: request.id, present: present)
+        case .interaction(let present): beginInteraction(for: request.id, present: present)
         }
     }
 
-    private func beginConfirmation(for requestID: Int, present: ExtensionHostCallRunner.PresentConfirmation) {
+    private func beginInteraction(for requestID: Int, present: ExtensionHostCallRunner.Interaction) {
         guard state == .running else { return sendReply(.success(.bool(false)), to: requestID) }
-        guard pendingConfirmation?.requestID != requestID else { return }
-        guard pendingConfirmation == nil else {
+        guard pendingInteraction?.requestID != requestID else { return }
+        guard pendingInteraction == nil else {
             return sendReply(
-                .failure(.failure(message: "This run already has a confirmation.")), to: requestID)
+                .failure(.failure(message: "This run already has a pending interaction.")), to: requestID)
         }
-        let pending = PendingConfirmation(requestID: requestID)
-        pendingConfirmation = pending
+        let pending = PendingInteraction(requestID: requestID)
+        pendingInteraction = pending
         startLimitTimer()
         let token = pending.token
-        let dismiss = present { [weak self] confirmed in
-            self?.finishConfirmation(token, with: .success(.bool(confirmed)))
+        let dismiss = present { [weak self] accepted in
+            self?.finishInteraction(token, with: .success(.bool(accepted)))
         }
-        guard pendingConfirmation?.token == token else {
+        guard pendingInteraction?.token == token else {
             dismiss?()
             return
         }
-        pendingConfirmation?.dismiss = dismiss
+        pendingInteraction?.dismiss = dismiss
         if dismiss == nil {
-            finishConfirmation(token, with: .failure(.failure(message: "Another dialog is already open.")))
+            finishInteraction(token, with: .failure(.failure(message: "Another dialog is already open.")))
         }
     }
 
-    private func finishConfirmation(_ token: UUID, with result: ExtensionHostCallRunner.Reply) {
-        guard let pending = pendingConfirmation, pending.token == token else { return }
-        pendingConfirmation = nil
+    private func finishInteraction(_ token: UUID, with result: ExtensionHostCallRunner.Reply) {
+        guard let pending = pendingInteraction, pending.token == token else { return }
+        pendingInteraction = nil
         lastActivity = .now
         startLimitTimer()
         sendReply(result, to: pending.requestID)
     }
 
-    private func cancelConfirmation() {
-        guard let pending = pendingConfirmation else { return }
-        pendingConfirmation = nil
+    private func cancelInteraction() {
+        guard let pending = pendingInteraction else { return }
+        pendingInteraction = nil
         pending.dismiss?()
         if state == .stopping { sendReply(.success(.bool(false)), to: pending.requestID) }
     }
@@ -224,7 +224,7 @@ final class ExtensionSession {
     private func end() {
         guard state != .gone else { return }
         state = .gone
-        cancelConfirmation()
+        cancelInteraction()
         idleTimer?.cancel()
         limitTimer?.cancel()
         killTimer?.cancel()
@@ -248,7 +248,7 @@ final class ExtensionSession {
         return hasVisibleSurface ? .now + idleDelay : lastActivity + idleDelay
     }
 
-    private var hasVisibleSurface: Bool { isShown || pendingConfirmation != nil }
+    private var hasVisibleSurface: Bool { isShown || pendingInteraction != nil }
 
     private func startLimitTimer() {
         limitTimer?.cancel()

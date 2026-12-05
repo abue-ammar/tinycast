@@ -58,7 +58,7 @@ struct ExtensionSessionTests {
         let perform: ExtensionSession.Perform = { call in
             if case .copy(let text) = call { copies.append(text) }
             guard case .confirm = call else { return .reply(.success(nil)) }
-            return .confirmation { choose in
+            return .interaction { choose in
                 presented.yield(choose)
                 return {
                     dismissals += 1
@@ -108,7 +108,7 @@ struct ExtensionSessionTests {
             running: executable, command: "confirm",
             perform: { call in
                 guard case .confirm = call else { return .reply(.success(nil)) }
-                return .confirmation { _ in { dismissals += 1 } }
+                return .interaction { _ in { dismissals += 1 } }
             })
         try run.launch()
         await renders(2, in: run)

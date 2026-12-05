@@ -9,6 +9,23 @@ nonisolated extension ExtensionUI {
             case disk
         }
 
+        public struct Countdown: Codable, Sendable, Equatable {
+            public enum Precision: String, Codable, Sendable, Equatable {
+                case second
+                case minute
+            }
+
+            public let id: UUID
+            public let generation: UInt64
+            public let precision: Precision
+
+            public init(id: UUID, generation: UInt64, precision: Precision = .second) {
+                self.id = id
+                self.generation = generation
+                self.precision = precision
+            }
+        }
+
         public static let hidden = MenuBar(isHidden: true, sections: [])
 
         public let title: String?
@@ -19,6 +36,7 @@ nonisolated extension ExtensionUI {
         public let isHidden: Bool
         public let persistence: Persistence?
         public let lastSuccess: Date?
+        public let countdown: Countdown?
         public let sections: [Section]
 
         public init(
@@ -29,6 +47,7 @@ nonisolated extension ExtensionUI {
             isHidden: Bool = false,
             persistence: Persistence? = nil,
             lastSuccess: Date? = nil,
+            countdown: Countdown? = nil,
             sections: [Section]
         ) {
             self.title = title
@@ -38,6 +57,7 @@ nonisolated extension ExtensionUI {
             self.isHidden = isHidden
             self.persistence = persistence
             self.lastSuccess = lastSuccess
+            self.countdown = countdown
             self.sections = sections
         }
     }
