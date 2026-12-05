@@ -9,6 +9,7 @@ struct ExtensionGridView: View {
     let onSelect: (Int) -> Void
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
+    let noteScroll: (String?) -> Void
 
     private enum Element: Identifiable {
         case header(section: Int, title: String)
@@ -31,7 +32,7 @@ struct ExtensionGridView: View {
             if let title = content.title { elements.append(.header(section: section, title: title)) }
             for offset in stride(from: 0, to: content.items.count, by: grid.columnCount) {
                 let items = Array(content.items[offset...].prefix(grid.columnCount))
-                elements.append(.row(id: "row-\(section)-\(offset)", start: start, items: items))
+                elements.append(.row(id: "row-" + content.items[offset].id, start: start, items: items))
                 start += items.count
             }
         }
@@ -45,6 +46,7 @@ struct ExtensionGridView: View {
 
     var body: some View {
         let elements = elements
+        let restoredRow = restoredRow(in: elements)
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -66,6 +68,7 @@ struct ExtensionGridView: View {
                         }
                     }
                 }
+                .scrollTargetLayout()
                 .padding(.horizontal, metrics.size.emojiGridInset)
                 .padding(.top, metrics.spacing.xs)
                 .padding(.bottom, metrics.spacing.md)
@@ -74,10 +77,24 @@ struct ExtensionGridView: View {
             }
             .edgeDissolve()
             .thinScrollbar()
+            .modifier(
+                ExtensionScroll { anchor in
+                    guard let anchor, anchor.hasPrefix("row-") else { return }
+                    noteScroll(String(anchor.dropFirst("row-".count)))
+                }
+            )
             .scrollFollowsSelection(
                 scroll, row: elements.first(where: holdsSelection)?.id,
-                atOrigin: selection < grid.columnCount, proxy: proxy)
+                atOrigin: selection < grid.columnCount, proxy: proxy, restoredRow: restoredRow)
         }
+    }
+
+    private func restoredRow(in elements: [Element]) -> String? {
+        guard case .restoreRow(let id) = scroll.kind else { return nil }
+        return elements.first { element in
+            guard case .row(_, _, let items) = element else { return false }
+            return items.contains { $0.id == id }
+        }?.id
     }
 }
 

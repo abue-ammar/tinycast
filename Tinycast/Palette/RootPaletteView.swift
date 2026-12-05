@@ -131,7 +131,7 @@ struct RootPaletteView: View {
                 coordinator: core.extensionCoordinator, vm: vm, openMenuCorner: menuCorner,
                 openInputMenu: openInputOptions, openActions: openActions,
                 refreshActions: { refreshMenu(.actions) },
-                scrollToFollow: { scroll = ScrollIntent(kind: .follow) })
+                scrollToFollow: followExtensionSelection)
         case .calculatorHistory:
             return CalculatorHistoryScreen(
                 history: calcHistory, currencyRates: currencyRates, core: core, vm: vm,
@@ -811,7 +811,7 @@ struct RootPaletteView: View {
                         action: toggleAIReasoning)
                 }
             }
-            if vm.mode == .extensionCommand, core.extensionCoordinator.ui?.isLoading == true {
+            if vm.mode == .extensionCommand, core.extensionCoordinator.shown?.screen.ui?.isLoading == true {
                 headerGutter(width: metrics.spacing.md)
                 ProgressView().controlSize(.small)
             }
@@ -1305,7 +1305,17 @@ struct RootPaletteView: View {
         let restored = restoringSelection ? vm.restoredSelection : nil
         let landing = restored.map { min($0, max(screen.rows.count - 1, 0)) } ?? screen.landingSelection
         vm.selection = landing
+        if restored != nil, vm.mode == .extensionCommand { return followExtensionSelection() }
         scroll = ScrollIntent(kind: restored != nil ? .follow : landing == 0 ? .top : .center)
+    }
+
+    private func followExtensionSelection() {
+        let anchor = core.extensionCoordinator.shown?.screen.scrollToRestore
+        if case .item(let id)? = anchor {
+            scroll = ScrollIntent(kind: .restoreRow(id))
+        } else {
+            scroll = ScrollIntent(kind: .follow)
+        }
     }
 
     private func move(_ delta: Int, in screen: any PaletteScreen) {
@@ -1462,12 +1472,21 @@ struct RootPaletteView: View {
 
     /// Never promises a step the click does not take: a root screen closes rather than backs.
     private var backHelp: String {
-        vm.canGoBack
+        let canGoBack =
+            if vm.mode == .extensionCommand, let screen = core.extensionCoordinator.shown?.screen,
+                screen.usesNavigation
+            {
+                screen.canGoBack
+            } else {
+                vm.canGoBack
+            }
+        return canGoBack
             ? String(localized: "Esc to go back or ⌘ Esc to go to root search")
             : String(localized: "Esc to close or ⌘ Esc to go to root search")
     }
 
     private func goBack() {
+        if vm.mode == .extensionCommand, core.extensionCoordinator.backOrCloseScreen() { return }
         if vm.mode == .customCommandEditor {
             core.customCommandCoordinator.cancelCustomCommandEditing()
             return

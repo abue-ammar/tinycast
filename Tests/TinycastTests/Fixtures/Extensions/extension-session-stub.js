@@ -52,8 +52,8 @@ function send(message) {
     }
 }
 
-const render = (revision, markdown) =>
-    send({ type: "render", revision, ui: { type: "detail", markdown, isLoading: false, actions: [] } });
+const render = (revision, markdown, screenToken) =>
+    send({ type: "render", revision, screenToken, ui: { type: "detail", markdown, isLoading: false, actions: [] } });
 const request = (id, call) => send({ type: "request", id, call });
 const confirmation = {
     type: "confirm", title: "Reset?", message: "Reset the counter.", destructiveLabel: "Reset"
@@ -83,6 +83,20 @@ for (let message = receive(); message; message = receive()) {
             request(1, { type: "copy", text: JSON.stringify({ revision, input }) });
         }
         if (mode === "confirm" && message.input.action === "exit") process.exit(0);
+        if (mode === "navigation") {
+            if (message.input.action === "exit") process.exit(1);
+            if (message.input.action === "push") {
+                request(revision, {
+                    type: "navigate", screen: String(revision), replacing: false, origin: message.screenToken
+                });
+            }
+        }
+        break;
+    case "screen":
+        if (mode === "navigation") {
+            render(++revision, message.id, message.token);
+            render(revision + 1, "stale screen");
+        }
         break;
     case "stop":
         if (mode === "farewell") render(2, "after stop");

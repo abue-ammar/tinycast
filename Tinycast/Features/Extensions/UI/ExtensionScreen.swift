@@ -10,10 +10,12 @@ struct ExtensionScreen: PaletteScreen {
     let refreshActions: () -> Void
     let scrollToFollow: () -> Void
 
-    /// Narrowed by the query, so the rows and what is drawn are one list.
-    private var ui: ExtensionUI? { coordinator.ui(matching: vm.query) }
+    private var session: ExtensionScreenSession? { coordinator.shown?.screen }
 
-    private var isForm: Bool { coordinator.form != nil }
+    /// Narrowed by the query, so the rows and what is drawn are one list.
+    private var ui: ExtensionUI? { session?.ui(matching: vm.query) }
+
+    private var isForm: Bool { session?.form != nil }
 
     var rows: [ExtensionUI.Row] { ui?.rows ?? [] }
 
@@ -26,7 +28,7 @@ struct ExtensionScreen: PaletteScreen {
     }
 
     private func actionList(at selection: Int) -> [ExtensionUI.Action] {
-        if case .form(let form)? = coordinator.ui { return form.actions }
+        if case .form(let form)? = session?.ui { return form.actions }
         let rows = rows
         return rows.indices.contains(selection) ? rows[selection].actions : []
     }
@@ -38,7 +40,7 @@ struct ExtensionScreen: PaletteScreen {
     func ownsVerticalKeys(at selection: Int) -> Bool { isForm }
 
     func tab(at selection: Int, backwards: Bool) -> Bool {
-        guard let form = coordinator.form else { return false }
+        guard let form = session?.form else { return false }
         form.advanceFocus(backwards: backwards)
         return true
     }
@@ -53,14 +55,14 @@ struct ExtensionScreen: PaletteScreen {
                     title: action.title, icon: icon(for: action.image),
                     shortcut: index == 0 ? primaryShortcut : nil
                 ) {
-                    coordinator.perform(action.id)
+                    session?.perform(action.id)
                 }
             })
     }
 
     func activate(at selection: Int) {
         guard let action = actionList(at: selection).first else { return }
-        coordinator.perform(action.id)
+        session?.perform(action.id)
     }
 
     func secondary(at selection: Int) -> Bool { false }
@@ -84,7 +86,8 @@ struct ExtensionScreen: PaletteScreen {
     func body(selection: Int, scroll: ScrollIntent) -> AnyView {
         AnyView(
             ExtensionScreenView(
-                coordinator: coordinator, vm: vm, ui: ui, selection: selection, scroll: scroll,
+                session: session, bundle: coordinator.shown?.bundle, vm: vm, ui: ui, selection: selection,
+                scroll: scroll,
                 openMenuCorner: openMenuCorner, openInputMenu: openInputMenu, onActivate: activate(at:),
                 onActions: showActions(at:), actions: actionList(at: selection),
                 onActionsChange: refreshActions, scrollToFollow: scrollToFollow))

@@ -117,6 +117,27 @@ struct ExtensionSessionTests {
         #expect(dismissals == 1)
     }
 
+    @Test func aWorkerExitReleasesItsStackAndAnOldScreenCannotRender() async throws {
+        let run = try await stub("navigation")
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+        screen.perform("push")
+        await renders(2, in: run)
+        screen.perform("push")
+        await renders(3, in: run)
+        #expect(run.ui == .detail(.init(markdown: "2")))
+        #expect(screen.canGoBack)
+        screen.perform("exit")
+        await ends(run)
+        #expect(try text(of: screen.ui).contains("This command stopped."))
+        #expect(!screen.canGoBack)
+        #expect(!screen.pop())
+    }
+
     @Test func anInputSentBeforeLaunchFollowsStart() async throws {
         let (calls, call) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let session = try await stub("echo") { call.yield($0) }
@@ -296,6 +317,127 @@ struct ExtensionSessionTests {
         #expect(try text(of: session.ui).contains("Ada"))
         session.stop(.closed)
         await ends(session)
+    }
+
+    @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
+    func backRestoresTheOriginalQuerySelectionAndScrollInOneRun() async throws {
+        let run = session(running: try HelloBundle.executable(), command: "browse-tasks")
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+
+        palette.query = "Sample Task"
+        palette.selection = try #require(screen.ui(matching: palette.query)?.rows.firstIndex { $0.id == "8" })
+        screen.noteScroll(.item("5"), on: nil)
+        screen.perform("detail:8")
+        await renders(2, in: run)
+        screen.noteScroll(.offset(54), on: run.screen?.token)
+        screen.perform("edit:8")
+        await renders(3, in: run)
+        #expect(screen.form != nil)
+        #expect(palette.query.isEmpty)
+        try #require(screen.pop())
+        await renders(4, in: run)
+        #expect(run.screen?.id == "detail:8")
+        #expect(screen.scrollToRestore == .offset(54))
+        try #require(screen.pop())
+        await renders(5, in: run)
+        #expect(run.screen?.id == nil)
+        #expect(run.state == .running)
+        #expect(palette.query == "Sample Task")
+        #expect(screen.ui(matching: palette.query)?.rows[palette.selection].id == "8")
+        #expect(screen.scrollToRestore == .item("5"))
+        #expect(!screen.pop())
+        screen.close()
+        await ends(run)
+    }
+
+    @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement), arguments: [false, true])
+    func backUsesFreshRowsWhenTheSelectedRowMovesOrDisappears(_ removesSelected: Bool) async throws {
+        let run = session(
+            running: try HelloBundle.executable(), command: "browse-tasks",
+            perform: { _ in .reply(.success(.bool(true))) })
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+        palette.query = "Sample Task"
+        let initialRows = try #require(screen.ui(matching: palette.query)?.rows)
+        let originalIndex = try #require(initialRows.firstIndex { $0.id == "8" })
+        palette.selection = originalIndex
+        screen.perform("detail:8")
+        await renders(2, in: run)
+
+        if removesSelected {
+            screen.perform("complete:8")
+            await renders(3, in: run)
+        } else {
+            screen.perform("edit:8")
+            await renders(3, in: run)
+            screen.form?.set(.text("Sample Task Renamed"), for: "title")
+            screen.submitForm()
+            await renders(4, in: run)
+            #expect(run.screen?.id == "detail:8")
+            try #require(screen.pop())
+            await renders(5, in: run)
+            #expect(run.screen?.id == "detail:8")
+        }
+        let revision = run.revision
+        try #require(screen.pop())
+        await renders(revision + 1, in: run)
+        let rows = try #require(screen.ui(matching: palette.query)?.rows)
+        if removesSelected {
+            #expect(!rows.contains { $0.id == "8" })
+            #expect(palette.selection == originalIndex)
+        } else {
+            #expect(palette.selection != originalIndex)
+            #expect(rows[palette.selection].id == "8")
+        }
+        #expect(!screen.canGoBack)
+        screen.close()
+        await ends(run)
+    }
+
+    @Test(
+        .enabled(if: HelloBundle.isAvailable, HelloBundle.requirement),
+        arguments: [[], ["Sample Task 2"], ["Sample Task 2", "Sample Task"]])
+    func aSuccessfulActionClearsOnlyTheQueryItStartedWith(_ edits: [String]) async throws {
+        let (choices, presented) = AsyncStream.makeStream(of: (@MainActor (Bool) -> Void).self)
+        var callbacks = choices.makeAsyncIterator()
+        let run = session(
+            running: try HelloBundle.executable(), command: "browse-tasks",
+            perform: { call in
+                guard case .confirm = call else { return .reply(.success(nil)) }
+                return .interaction { choose in
+                    presented.yield(choose)
+                    return {}
+                }
+            })
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+        palette.query = "Sample Task"
+        screen.perform("complete:8")
+        let choose = try #require(await callbacks.next())
+        for edit in edits { palette.query = edit }
+        choose(true)
+        await renders(2, in: run)
+        screen.perform("detail:2")
+        await renders(3, in: run)
+        try #require(screen.pop())
+        await renders(4, in: run)
+        #expect(palette.query == edits.last ?? "")
+        #expect(run.ui?.rows.contains { $0.id == "8" } == false)
+        screen.close()
+        await ends(run)
     }
 
     @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))

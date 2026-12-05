@@ -87,6 +87,8 @@ struct ExtensionHostCallRunner {
         case .closePalette:
             closePalette()
             return .reply(.success(nil))
+        case .navigate, .clearQuery:
+            return .reply(.failure(.foregroundRequired))
         case .openPermissionSettings:
             openPermissionSettings()
             return .reply(.success(nil))
@@ -119,7 +121,8 @@ struct ExtensionHostCallRunner {
 
     private static func backgroundDenial(for call: ExtensionWire.HostCall) -> ExtensionWire.HostCallError? {
         switch call {
-        case .confirm, .scheduleDeadline, .cancelDeadline, .requestDeadlineNotifications:
+        case .confirm, .scheduleDeadline, .cancelDeadline, .requestDeadlineNotifications, .navigate,
+            .clearQuery:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch(_, _, false):
@@ -135,7 +138,7 @@ struct ExtensionHostCallRunner {
         case .copy, .readClipboard, .showHUD, .confirm, .open, .closePalette, .openPermissionSettings,
             .openSettings,
             .launch, .setSubtitle, .invalidateMenuBar, .scheduleDeadline, .cancelDeadline,
-            .requestDeadlineNotifications:
+            .requestDeadlineNotifications, .navigate, .clearQuery:
             false
         }
     }
