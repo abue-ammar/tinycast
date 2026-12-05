@@ -63,9 +63,16 @@ final class ExtensionCoordinator {
         guard settings.extensionsEnabled else {
             refreshTask?.cancel()
             refreshTask = nil
+            core.extensionDeadlines.disable()
             publish([])
             return
         }
+        #if DEBUG
+            if !isDeveloperModeOn {
+                core.extensionDeadlines.setExtensions(
+                    bundles.filter { $0.value.origin != .developer }.mapValues(\.manifest.name))
+            }
+        #endif
         refresh()
     }
 
@@ -102,6 +109,9 @@ final class ExtensionCoordinator {
     private func publish(_ found: [ExtensionBundle]) {
         let listed = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         if listed != bundles { bundles = listed }
+        if ProcessRole.current == .main {
+            core.extensionDeadlines.setExtensions(listed.mapValues(\.manifest.name))
+        }
         if let shown, bundles[shown.id.extensionID] == nil { leaveScreen() }
         publishRows()
     }
@@ -128,6 +138,7 @@ final class ExtensionCoordinator {
         guard let bundle = bundles[id] else { return }
         core.extensions.stop(id)
         try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder)
+        core.extensionDeadlines.remove(extensionID: id)
         publish(bundles.values.filter { $0.id != id })
         // Items before snapshots, so a late render from its stopping run can't save them again.
         applyBackground()
@@ -336,7 +347,10 @@ final class ExtensionCoordinator {
         }
         for (id, found) in shown where statusItems[id] == nil {
             let item = ExtensionStatusItemController(
-                id: id, title: found.title, bundle: found.bundle, snapshots: core.extensionSnapshots
+                id: id, title: found.title, bundle: found.bundle, snapshots: core.extensionSnapshots,
+                countdownDate: { [deadlines = core.extensionDeadlines] in
+                    deadlines.date(for: $0, of: id.extensionID)
+                }
             ) { [weak self] reason, arguments, context in
                 self?.runWithoutScreen(id, reason: reason, arguments: arguments, launchContext: context)
             }
@@ -344,6 +358,10 @@ final class ExtensionCoordinator {
             if id != userCommand { item.refresh(.launch) }
         }
         scheduler.schedule(refreshed)
+    }
+
+    func updateCountdowns() {
+        for item in statusItems.values { item.updateCountdown() }
     }
 
     private func runScheduled(_ id: ExtensionCommandID) {

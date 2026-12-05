@@ -19,6 +19,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private let title: String
     let bundle: ExtensionBundle
     private let snapshots: ExtensionSnapshotStore
+    private let countdownDate: (ExtensionUI.MenuBar.Countdown) -> Date?
     private let run: Run
     private let status: NSStatusItem
     private let menu = NSMenu()
@@ -28,10 +29,12 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     /// Until its run ends.
     private var session: ExtensionSession?
     private var isOpen = false
+    private var countdownTimer: Timer?
 
     init(
         id: ExtensionCommandID, title: String, bundle: ExtensionBundle, snapshots: ExtensionSnapshotStore,
         status: NSStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength),
+        countdownDate: @escaping (ExtensionUI.MenuBar.Countdown) -> Date? = { _ in nil },
         run: @escaping Run
     ) {
         self.id = id
@@ -39,6 +42,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         self.bundle = bundle
         self.snapshots = snapshots
         self.status = status
+        self.countdownDate = countdownDate
         self.run = run
         snapshot = snapshots.menuBar(for: id)
         super.init()
@@ -49,12 +53,22 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         drawButton()
     }
 
+    isolated deinit {
+        countdownTimer?.invalidate()
+    }
+
     func remove() {
         session = nil
+        countdownTimer?.invalidate()
+        countdownTimer = nil
         actionGeneration = UUID()
         snapshots.discardMemoryMenuBar(for: id)
         menu.cancelTracking()
         status.statusBar?.removeStatusItem(status)
+    }
+
+    func updateCountdown() {
+        if snapshot?.countdown != nil { drawTitle() }
     }
 
     func clearSnapshot() {
@@ -160,9 +174,43 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         let image = snapshot?.image.flatMap { bundle.nsImage($0, side: Self.imageSide) }
         button.image = image
         button.imagePosition = .imageLeading
-        button.title = snapshot?.title ?? (image == nil ? title : "")
         button.toolTip = snapshot?.tooltip
         button.setAccessibilityLabel(snapshot?.title ?? title)
+        drawTitle()
+    }
+
+    private func drawTitle() {
+        countdownTimer?.invalidate()
+        countdownTimer = nil
+        guard let button = status.button else { return }
+        let fallback = snapshot?.title ?? (button.image == nil ? title : "")
+        let now = Date.now
+        guard status.isVisible, let countdown = snapshot?.countdown, let at = countdownDate(countdown),
+            at > now
+        else {
+            if button.title != fallback { button.title = fallback }
+            button.setAccessibilityValue(nil)
+            return
+        }
+        let precision: Double = countdown.precision == .minute ? 60 : 1
+        let seconds = ceil(at.timeIntervalSince(now) / precision) * precision
+        let duration = Duration.seconds(seconds)
+        let pattern: Duration.TimeFormatStyle.Pattern =
+            switch (countdown.precision, seconds) {
+            case (.minute, _): .hourMinute(padHourToLength: 2)
+            case (.second, 3_600...): .hourMinuteSecond(padHourToLength: 2)
+            case (.second, _): .minuteSecond(padMinuteToLength: 2)
+            }
+        let text = duration.formatted(.time(pattern: pattern))
+        if button.title != text { button.title = text }
+        button.setAccessibilityValue(
+            duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
+        let next = at - (seconds - precision)
+        let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.drawTitle() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        countdownTimer = timer
     }
 
     private func rebuildMenu() {
