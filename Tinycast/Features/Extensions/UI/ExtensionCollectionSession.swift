@@ -74,7 +74,8 @@ struct ExtensionCollectionSession {
                     sections: append(batch.sections, to: replacing ? [] : list.sections, items: \.items) {
                         .init(title: $0.title, items: $1)
                     }, handlesSearch: true, searchPlaceholder: list.searchPlaceholder, usesPagination: true,
-                    filter: list.filter, emptyState: batch.emptyState ?? list.emptyState))
+                    filter: list.filter, emptyState: batch.emptyState ?? list.emptyState,
+                    showsPreview: list.showsPreview))
         case (.grid(let grid), .grid(let batch)):
             return .grid(
                 .init(

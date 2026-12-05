@@ -60,6 +60,9 @@ struct InterfaceMetrics: Equatable, Sendable {
         let scale: CGFloat
 
         var panelWidth: CGFloat { scaledPoints(Theme.Size.panelWidth, scale) }
+        var extensionPreviewPaneMinimumWidth: CGFloat {
+            scaledPoints(Theme.Size.extensionPreviewPaneMinimumWidth, scale)
+        }
         var panelHeight: CGFloat { scaledPoints(Theme.Size.panelHeight, scale) }
         var headerHeight: CGFloat { scaledPoints(Theme.Size.headerHeight, scale) }
         var headerIconSlot: CGFloat { scaledPoints(Theme.Size.headerIconSlot, scale) }

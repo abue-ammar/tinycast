@@ -57,6 +57,9 @@ struct InterfaceSizeTests {
         Length("radius.keyCap", \.radius.keyCap, Theme.Radius.keyCap),
         Length("radius.tooltip", \.radius.tooltip, Theme.Radius.tooltip),
         Length("size.panelWidth", \.size.panelWidth, Theme.Size.panelWidth),
+        Length(
+            "size.extensionPreviewPaneMinimumWidth",
+            \.size.extensionPreviewPaneMinimumWidth, Theme.Size.extensionPreviewPaneMinimumWidth),
         Length("size.panelHeight", \.size.panelHeight, Theme.Size.panelHeight),
         Length("size.headerHeight", \.size.headerHeight, Theme.Size.headerHeight),
         Length("size.headerIconSlot", \.size.headerIconSlot, Theme.Size.headerIconSlot),

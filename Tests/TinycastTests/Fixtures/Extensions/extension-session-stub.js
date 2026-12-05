@@ -65,7 +65,10 @@ let latePage;
 let lateReset;
 let retried = false;
 let requestID = 20;
+let previewItems = ["a", "b", "c"];
+let oldPreview;
 const isPaged = () => mode.includes("paged-");
+const isPreview = () => mode.startsWith("preview-");
 const isFiltered = () => mode.startsWith("filtered-");
 const filter = {
     title: "Profile", options: [
@@ -88,6 +91,45 @@ const renderCollection = (screenToken) =>
         ui: { ...collection(), usesPagination: true, filter: isFiltered() ? filter : undefined }
     });
 const report = (text) => request(requestID++, { type: "copy", text });
+
+function renderPreviewList() {
+    const ui = collection(isPaged() ? [] : previewItems);
+    send({ type: "render", revision, ui: { ...ui, usesPagination: isPaged(), showsPreview: true } });
+}
+
+function preview(event, markdown) {
+    const { id, itemID, query, filterID } = event.input;
+    send({
+        type: "preview", screenToken: event.screenToken, request: { id, itemID, query, filterID },
+        detail: {
+            markdown, isLoading: false, actions: [{ id: "inspect", title: "Inspect" }],
+            metadata: [{ label: "Item", value: itemID }]
+        }
+    });
+}
+
+function handlePreview(event) {
+    const { type, action, itemID, query } = event.input;
+    if (type === "load-preview" && itemID) {
+        if (itemID === "a") {
+            oldPreview = event;
+        } else {
+            preview(event, `${itemID}:${query}`);
+            if (oldPreview) preview(oldPreview, "obsolete");
+            oldPreview = event;
+        }
+        report(`preview:${itemID}:${query}`);
+    } else if (type === "preview-action") {
+        report(`action:${itemID}:${query}`);
+    } else if (type === "load-page") {
+        page(event, previewItems.filter(id => id.includes(query)));
+    } else if (action === "reorder" || action === "remove") {
+        previewItems = action === "reorder" ? ["b", "c", "a"] : ["c", "a"];
+        ++revision;
+        renderPreviewList();
+        report(action);
+    }
+}
 
 function page(event, items, nextCursor, emptyState) {
     const { query, filterID, generation, cursor } = event.input;
@@ -143,6 +185,10 @@ for (let message = receive(); message; message = receive()) {
             render(2, "two");
             render(1, "one");
             request(1, { type: "read-clipboard" });
+        } else if (isPreview()) {
+            renderPreviewList();
+        } else if (mode === "plain-list") {
+            send({ type: "render", revision, ui: collection(previewItems) });
         } else if (isPaged()) {
             renderCollection();
         } else {
@@ -167,7 +213,11 @@ for (let message = receive(); message; message = receive()) {
                 });
             }
         }
-        if (isFiltered()) {
+        if (isPreview()) {
+            handlePreview(message);
+        } else if (mode === "plain-list" && (message.input.type === "load-preview" || message.input.action)) {
+            report(message.input.type);
+        } else if (isFiltered()) {
             handleFiltered(message);
         } else if (isPaged()) {
             const { type, action, query, cursor } = message.input;
