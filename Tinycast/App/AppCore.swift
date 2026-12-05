@@ -289,6 +289,14 @@ final class AppCore {
 
     /// Main app only: Settings reads the records through `MainAppStatus`.
     @ObservationIgnored private(set) lazy var installedExtensions = InstalledExtensionStore()
+    @ObservationIgnored private lazy var extensionFiles = ExtensionFileAccess(
+        installed: installedExtensions,
+        confirmTrash: { [unowned self] url in
+            await dialogs.confirm(
+                title: String(localized: "Move “\(url.lastPathComponent)” to Trash?"), message: url.path,
+                symbol: "trash", tone: .danger, confirmTitle: String(localized: "Move to Trash"),
+                confirmRole: .destructive)
+        })
     @ObservationIgnored private(set) lazy var extensionAuthorization = ExtensionAuthorizationManager(
         installed: installedExtensions
     ) { [weak self] id in
@@ -315,6 +323,7 @@ final class AppCore {
             },
             deadlines: extensionDeadlines,
             authorization: extensionAuthorization,
+            files: extensionFiles,
             paste: { [unowned self] in extensionCoordinator.paste($0) },
             selectedText: { [unowned self] in extensionCoordinator.selectedText }),
         openSettings: { [unowned self] in openExtensionSettings($0) },

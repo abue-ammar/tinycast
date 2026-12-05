@@ -1,0 +1,193 @@
+import AppKit
+
+@MainActor
+final class ExtensionFileAccess {
+    typealias Pick = @MainActor (ExtensionWire.FileKind, String?) async throws -> URL?
+
+    private let installed: InstalledExtensionStore
+    private let pick: Pick
+    private let readFinder: @MainActor () async throws -> URL?
+    private let confirmTrash: @MainActor (URL) async -> Bool
+    private let application: (String) -> URL?
+    private let openInApplication: @MainActor (URL, URL) async throws -> Void
+    private var selecting = false
+
+    init(
+        installed: InstalledExtensionStore, pick: @escaping Pick = ExtensionFileAccess.presentPicker,
+        readFinder: @escaping @MainActor () async throws -> URL? = {
+            try await AppLauncher.finderSelection()
+        },
+        confirmTrash: @escaping @MainActor (URL) async -> Bool,
+        application: @escaping (String) -> URL? = {
+            NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
+        },
+        openInApplication: @escaping @MainActor (URL, URL) async throws -> Void = {
+            try await AppLauncher.open($0, in: $1)
+        }
+    ) {
+        self.installed = installed
+        self.pick = pick
+        self.readFinder = readFinder
+        self.confirmTrash = confirmTrash
+        self.application = application
+        self.openInApplication = openInApplication
+    }
+
+    func choose(
+        _ kind: ExtensionWire.FileKind, named name: String, for extensionID: String
+    ) async throws -> URL? {
+        try await withSelection {
+            try Self.checkName(name)
+            guard let choice = try await pick(kind, nil) else { return nil }
+            return try await save(choice, kind: kind, named: name, for: extensionID)
+        }
+    }
+
+    func finderSelection(named name: String, for extensionID: String) async throws -> URL? {
+        try await withSelection {
+            try Self.checkName(name)
+            guard let choice = try await readFinder() else { return nil }
+            return try await save(choice, kind: nil, named: name, for: extensionID)
+        }
+    }
+
+    func selected(_ target: ExtensionWire.FileTarget, for extensionID: String) async throws -> URL? {
+        try Self.checkName(target.selection)
+        guard let file = installed.selectedFile(target.selection, for: extensionID) else { return nil }
+        let url = try await file.resolve(relativePath: target.relativePath)
+        try Task.checkCancellation()
+        guard installed.selectedFile(target.selection, for: extensionID) == file else {
+            throw ExtensionWire.HostCallError.fileUnavailable
+        }
+        return url
+    }
+
+    func perform(
+        _ operation: ExtensionWire.FileOperation, on target: ExtensionWire.FileTarget, for extensionID: String
+    ) async throws -> Bool {
+        guard let url = try await selected(target, for: extensionID) else {
+            throw ExtensionWire.HostCallError.fileUnavailable
+        }
+        try Task.checkCancellation()
+        switch operation {
+        case .open:
+            guard NSWorkspace.shared.open(url) else {
+                throw ExtensionWire.HostCallError.failure(
+                    message: "Tinycast couldn't open the selected file.")
+            }
+        case .reveal:
+            AppLauncher.showInFinder(url)
+        case .trash:
+            let identity = try await ExtensionFileBookmark.Identity.read(url)
+            guard await confirmTrash(url) else { return false }
+            try Task.checkCancellation()
+            guard try await selected(target, for: extensionID) == url else {
+                throw ExtensionWire.HostCallError.fileUnavailable
+            }
+            try await Self.trash(url, identity: identity)
+        }
+        return true
+    }
+
+    func export(_ stagedName: String, as name: String, from dataFolder: URL) async throws -> URL? {
+        try await withSelection {
+            try Self.checkName(stagedName)
+            try Self.checkName(name)
+            guard let folder = try await pick(.folder, name) else { return nil }
+            let destination = folder.appending(path: name, directoryHint: .notDirectory)
+            try await ExtensionFileExport.copy(stagedName, from: dataFolder, to: destination)
+            return destination
+        }
+    }
+
+    func open(
+        _ target: ExtensionWire.ApplicationTarget, in bundleID: String, for extensionID: String,
+        hidePalette: () -> Void
+    ) async throws {
+        guard let application = application(bundleID) else {
+            throw ExtensionWire.HostCallError.applicationUnavailable
+        }
+        let url: URL
+        switch target {
+        case .file(let file):
+            guard let selected = try await selected(file, for: extensionID) else {
+                throw ExtensionWire.HostCallError.fileUnavailable
+            }
+            url = selected
+        case .website(let website):
+            guard website.scheme?.lowercased() == "https", website.host() != nil,
+                website.user() == nil, website.password() == nil
+            else {
+                throw ExtensionWire.HostCallError.failure(
+                    message: "Only HTTPS bookmarks can open in another app.")
+            }
+            url = website
+        case .cleanShot(let action):
+            guard bundleID == "pl.maketheweb.cleanshotx",
+                let command = URL(string: "cleanshot://\(action.rawValue)")
+            else {
+                throw ExtensionWire.HostCallError.failure(message: "Choose CleanShot X for capture actions.")
+            }
+            url = command
+        }
+        try Task.checkCancellation()
+        if case .cleanShot = target { hidePalette() }
+        do {
+            try await openInApplication(url, application)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            throw ExtensionWire.HostCallError.failure(
+                message: "The selected application couldn't open the target.")
+        }
+    }
+
+    private func withSelection<T>(_ operation: @MainActor () async throws -> T) async throws -> T {
+        guard !selecting else {
+            throw ExtensionWire.HostCallError.failure(message: "Another file selection is open.")
+        }
+        try Task.checkCancellation()
+        selecting = true
+        defer { selecting = false }
+        return try await operation()
+    }
+
+    private func save(
+        _ choice: URL, kind: ExtensionWire.FileKind?, named name: String, for extensionID: String
+    ) async throws -> URL {
+        try Task.checkCancellation()
+        let bookmark = try await ExtensionFileBookmark.create(for: choice, kind: kind)
+        let url = try await bookmark.resolve()
+        try Task.checkCancellation()
+        try installed.saveSelectedFile(bookmark, named: name, for: extensionID)
+        return url
+    }
+
+    private static func checkName(_ name: String) throws {
+        guard ExtensionFileBookmark.isFilename(name), name.utf8.count <= 255 else {
+            throw ExtensionWire.HostCallError.failure(message: "Use a single filename without a folder path.")
+        }
+    }
+
+    @concurrent private static func trash(_ url: URL, identity: ExtensionFileBookmark.Identity) async throws {
+        try Task.checkCancellation()
+        guard try ExtensionFileBookmark.Identity(url) == identity else {
+            throw ExtensionWire.HostCallError.fileUnavailable
+        }
+        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    }
+
+    private static func presentPicker(_ kind: ExtensionWire.FileKind, _ name: String?) async throws -> URL? {
+        let panel = kind == .folder ? FolderPicker.makePanel() : NSOpenPanel()
+        if let name { panel.title = name }
+        let response = await withTaskCancellationHandler {
+            guard !Task.isCancelled else { return NSApplication.ModalResponse.cancel }
+            NSApp.activate()
+            return await panel.begin()
+        } onCancel: {
+            Task { @MainActor in panel.cancel(nil) }
+        }
+        try Task.checkCancellation()
+        return response == .OK ? panel.url : nil
+    }
+}

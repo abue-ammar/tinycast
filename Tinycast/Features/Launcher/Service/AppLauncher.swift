@@ -15,9 +15,35 @@ enum AppLauncher {
     }
 
     @MainActor
+    static func open(_ url: URL, in application: URL) async throws {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.allowsRunningApplicationSubstitution = false
+        _ = try await NSWorkspace.shared.open(
+            [url], withApplicationAt: application, configuration: configuration)
+    }
+
+    @MainActor
     static func showInFinder(_ url: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([url])
         bringFileViewerForwardIfRefused()
+    }
+
+    @concurrent static func finderSelection() async throws -> URL? {
+        let source = """
+            tell application id "com.apple.finder"
+                set selectedItems to selection
+                if (count of selectedItems) is 0 then return ""
+                return POSIX path of (item 1 of selectedItems as alias)
+            end tell
+            """
+        guard let script = NSAppleScript(source: source) else { throw CocoaError(.featureUnsupported) }
+        var error: NSDictionary?
+        let result = script.executeAndReturnError(&error)
+        if let error {
+            throw NSError(domain: NSOSStatusErrorDomain, code: error[NSAppleScript.errorNumber] as? Int ?? -1)
+        }
+        guard let path = result.stringValue, !path.isEmpty else { return nil }
+        return URL(filePath: path)
     }
 
     /// While `.regular` and inactive, cooperative activation refuses the viewer's own activation.

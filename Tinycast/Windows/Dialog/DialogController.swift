@@ -131,16 +131,24 @@ final class DialogController: NSObject, NSWindowDelegate {
     }
 
     private func present(_ request: DialogRequest) async -> Int {
-        await withCheckedContinuation { continuation in
-            if present(request, onChoose: { continuation.resume(returning: $0) }) == nil {
-                continuation.resume(returning: request.cancelIndex)
+        let id = UUID()
+        let cancelIndex = request.cancelIndex
+        return await withTaskCancellationHandler {
+            guard !Task.isCancelled else { return cancelIndex }
+            return await withCheckedContinuation { continuation in
+                if present(request, id: id, onChoose: { continuation.resume(returning: $0) }) == nil {
+                    continuation.resume(returning: cancelIndex)
+                }
             }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.finish(cancelIndex, for: id) }
         }
     }
 
-    private func present(_ request: DialogRequest, onChoose: @escaping (Int) -> Void) -> UUID? {
+    private func present(
+        _ request: DialogRequest, id: UUID = UUID(), onChoose: @escaping (Int) -> Void
+    ) -> UUID? {
         guard presentation == nil else { return nil }
-        let id = UUID()
         presentation = (id, onChoose)
         onPresentationChanged(true)
         let width =
