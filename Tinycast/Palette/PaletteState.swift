@@ -33,7 +33,7 @@ final class PaletteState {
             }
         }
     }
-    @ObservationIgnored private(set) var queryGeneration: UInt64 = 0
+    private(set) var queryGeneration: UInt64 = 0
     @ObservationIgnored private(set) var restoredSelection: Int?
     var selection: Int = 0
     /// True while an IME holds marked text, which leaves `query` empty. The panel publishes it.

@@ -15,6 +15,7 @@ final class ExtensionScreenSession {
         let selection: Int
         let scroll: ScrollAnchor?
         let form: ExtensionFormSession?
+        let pageCount: Int
     }
 
     private struct QueryReset {
@@ -29,6 +30,7 @@ final class ExtensionScreenSession {
 
     private let palette: PaletteState
     private var backStack: [Frame] = []
+    private var collection: ExtensionCollectionSession?
     @ObservationIgnored private var narrowed: (query: String, ui: ExtensionUI)?
     @ObservationIgnored private var sentSearch: String? = ""
     @ObservationIgnored private var actionQueryGeneration: UInt64?
@@ -42,6 +44,7 @@ final class ExtensionScreenSession {
         self.palette = palette
         run.isShown = true
         run.onUIChange = { [weak self] in self?.uiChanged(from: $0) }
+        run.onPage = { [weak self] in self?.receivePage($0) }
         run.navigate = { [weak self] in self?.navigate(to: $0, replacing: $1) ?? false }
         run.clearQuery = { [weak self] in self?.clearQuery(for: $0) ?? false }
         uiChanged(from: nil)
@@ -56,11 +59,22 @@ final class ExtensionScreenSession {
             let advice = String(localized: "Run it again to reopen it.")
             return .detail(ExtensionUI.Detail(markdown: "## \(title)\n\n\(advice)"))
         }
-        return run.ui
+        return collection?.ui ?? run.ui
+    }
+
+    var isLoading: Bool {
+        if let collection { return collection.pending != nil }
+        return ui?.isLoading == true
+    }
+
+    var nextPage: ExtensionWire.PageRequest? {
+        guard collection?.queryGeneration == palette.queryGeneration else { return nil }
+        return collection?.nextPage
     }
 
     func ui(matching query: String) -> ExtensionUI? {
         guard let ui else { return nil }
+        if collection != nil { return ui }
         if let narrowed, narrowed.query == query { return narrowed.ui }
         let result = ui.filtered(by: query)
         narrowed = (query, result)
@@ -76,6 +90,7 @@ final class ExtensionScreenSession {
     func close() {
         reset()
         run.onUIChange = nil
+        run.onPage = nil
         run.navigate = nil
         run.clearQuery = nil
         run.stop(.closed)
@@ -83,14 +98,25 @@ final class ExtensionScreenSession {
     }
 
     func queryChanged(to text: String) {
+        guard palette.mode == .extensionCommand else { return }
         if let returning, returning.query != text { self.returning = nil }
         actionQueryGeneration = nil
         sendSearch(text)
     }
 
+    func loadNextPage(_ request: ExtensionWire.PageRequest) {
+        guard palette.mode == .extensionCommand, run.state == .running,
+            request == nextPage, collection?.begin(request) == true
+        else { return }
+        run.send(.loadPage(request))
+    }
+
     func select(_ row: String?) {
         guard run.ui != nil else { return }
         run.send(.select(item: row))
+        if let row, let nextPage, collection?.isInLastRow(row) == true {
+            loadNextPage(nextPage)
+        }
     }
 
     func perform(_ action: String) {
@@ -133,7 +159,8 @@ final class ExtensionScreenSession {
                 Frame(
                     id: run.screen?.id, query: palette.query,
                     selectedID: rows.indices.contains(selection) ? rows[selection].id : nil,
-                    selection: selection, scroll: scrollAnchor, form: form))
+                    selection: selection, scroll: scrollAnchor, form: form,
+                    pageCount: collection?.pageCount ?? 0))
         }
         present(id)
         return true
@@ -141,6 +168,7 @@ final class ExtensionScreenSession {
 
     private func present(_ id: String?, returningTo frame: Frame? = nil) {
         run.present(id)
+        collection = nil
         form = nil
         narrowed = nil
         actionQueryGeneration = nil
@@ -157,6 +185,7 @@ final class ExtensionScreenSession {
 
     private func reset() {
         backStack.removeAll()
+        collection = nil
         returning = nil
         form = nil
         narrowed = nil
@@ -175,6 +204,13 @@ final class ExtensionScreenSession {
         narrowed = nil
         let followsAction = actionQueryGeneration == palette.queryGeneration
         actionQueryGeneration = nil
+        if palette.mode == .extensionCommand, let template = run.ui, template.usesPagination {
+            form = nil
+            startPageSearch(using: template)
+            return
+        }
+        let previous = collection?.ui ?? previous
+        collection = nil
         updateForm(afterAction: followsAction)
         guard palette.mode == .extensionCommand else { return }
         if let returning {
@@ -193,7 +229,7 @@ final class ExtensionScreenSession {
     }
 
     private func restore(_ frame: Frame) {
-        guard let ui = ui(matching: palette.query), !ui.isLoading else { return }
+        guard !isLoading, let ui = ui(matching: palette.query) else { return }
         returning = nil
         let rows = ui.rows
         palette.selection = ExtensionUI.restoredHighlight(
@@ -227,9 +263,39 @@ final class ExtensionScreenSession {
     }
 
     private func sendSearch(_ text: String) {
+        if let template = run.ui, template.usesPagination {
+            if collection?.queryGeneration != palette.queryGeneration { startPageSearch(using: template) }
+            return
+        }
         guard run.ui?.handlesSearch == true, text != sentSearch else { return }
         sentSearch = text
         run.send(.search(text: text))
+    }
+
+    private func startPageSearch(using template: ExtensionUI) {
+        guard run.state == .running else { return }
+        let collection = ExtensionCollectionSession(
+            template: template, previous: collection?.ui, query: palette.query,
+            queryGeneration: palette.queryGeneration)
+        self.collection = collection
+        run.send(.loadPage(collection.firstRequest))
+    }
+
+    private func receivePage(_ reply: ExtensionWire.PageReply) {
+        guard palette.mode == .extensionCommand, collection?.queryGeneration == palette.queryGeneration,
+            collection?.pending == reply.request
+        else { return }
+        collection?.receive(reply)
+        if let returning {
+            if let nextPage, (collection?.pageCount ?? 0) < returning.pageCount {
+                loadNextPage(nextPage)
+            } else {
+                restore(returning)
+            }
+        } else if reply.request.cursor == nil {
+            palette.selection = 0
+            palette.resetToken = UUID()
+        }
     }
 
     private func clearQuery(for action: UUID) -> Bool {
@@ -242,5 +308,15 @@ final class ExtensionScreenSession {
         palette.query = ""
         sendSearch("")
         return true
+    }
+}
+
+private nonisolated extension ExtensionUI {
+    var usesPagination: Bool {
+        switch self {
+        case .list(let list): list.usesPagination == true
+        case .grid(let grid): grid.usesPagination == true
+        case .detail, .form, .menuBar: false
+        }
     }
 }

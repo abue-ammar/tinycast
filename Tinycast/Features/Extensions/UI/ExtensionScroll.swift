@@ -1,5 +1,20 @@
 import SwiftUI
 
+struct ExtensionPageTrigger: View {
+    let request: ExtensionWire.PageRequest
+    let load: (ExtensionWire.PageRequest) -> Void
+
+    var body: some View {
+        Color.clear
+            .frame(height: 1)
+            .accessibilityHidden(true)
+            .onScrollVisibilityChange { visible in
+                if visible { load(request) }
+            }
+            .id(request)
+    }
+}
+
 struct ExtensionScroll: ViewModifier {
     let noteAnchor: (String?) -> Void
     @State private var anchor: String?

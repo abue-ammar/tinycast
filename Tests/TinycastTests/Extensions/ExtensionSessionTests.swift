@@ -37,6 +37,65 @@ struct ExtensionSessionTests {
         #expect(session.ui == .detail(ExtensionUI.Detail(markdown: "two")))
     }
 
+    @Test(arguments: ["paged-list", "paged-grid"])
+    func pagingIgnoresAnOldQueryAfterAnActionClearsIt(_ command: String) async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub(command) { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        palette.query = "old"
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "load:old:first"))
+        let old = try #require(screen.nextPage)
+        screen.select(command == "paged-list" ? "old-2" : "old-1")
+        #expect(await reported.next() == .copy(text: "load:old:tail"))
+        screen.loadNextPage(old)
+        screen.loadNextPage(old)
+        #expect(screen.isLoading)
+        screen.perform("reset")
+        #expect(await reported.next() == .copy(text: "load::first"))
+        #expect(palette.query.isEmpty)
+        #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2"])
+        let tail = try #require(screen.nextPage)
+        #expect(tail.generation != old.generation)
+        #expect(tail.cursor == old.cursor)
+        screen.loadNextPage(old)
+        screen.loadNextPage(tail)
+        screen.loadNextPage(tail)
+        #expect(await reported.next() == .copy(text: "load::tail"))
+        #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2", "new-3"])
+        screen.loadNextPage(try #require(screen.nextPage))
+        #expect(await reported.next() == .copy(text: "load::end"))
+        #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2", "new-3"])
+        #expect(screen.nextPage == nil)
+        #expect(!screen.isLoading)
+
+        palette.selection = 2
+        screen.noteScroll(.item("new-3"), on: nil)
+        screen.perform("push")
+        await renders(2, in: run)
+        try #require(screen.pop())
+        #expect(await reported.next() == .copy(text: "load::first"))
+        #expect(await reported.next() == .copy(text: "load::tail"))
+        #expect(await reported.next() == .copy(text: "load::end"))
+        let rows = try #require(screen.ui?.rows)
+        try #require(rows.indices.contains(palette.selection))
+        #expect(rows[palette.selection].id == "new-3")
+        #expect(screen.scrollToRestore == .item("new-3"))
+
+        palette.query = "closing"
+        screen.queryChanged(to: palette.query)
+        #expect(await reported.next() == .copy(text: "load:closing:first"))
+        #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2", "new-3"])
+        screen.close()
+        run.onPage = { _ in Issue.record("A stopping session received a page") }
+        await ends(run)
+    }
+
     @Test func aRequestAfterStopIsAnsweredAndTheProcessExitsOnItsOwn() async throws {
         var calls: [ExtensionWire.HostCall] = []
         // Outlasts the suite's time limit, so a kill can't pass for the process's own exit.

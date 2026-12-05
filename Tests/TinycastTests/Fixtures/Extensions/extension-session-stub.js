@@ -61,6 +61,30 @@ const confirmation = {
 
 let mode;
 let revision = 1;
+let latePage;
+let requestID = 20;
+const isPaged = () => mode === "paged-list" || mode === "paged-grid";
+const collection = (items = []) => mode === "paged-grid"
+    ? {
+        type: "grid", columns: 4, isLoading: false, handlesSearch: false,
+        sections: [{ items: items.map(id => ({ id, title: id, image: { type: "symbol", name: "photo" }, actions: [] })) }]
+    }
+    : {
+        type: "list", isLoading: false, handlesSearch: false,
+        sections: [{ items: items.map(id => ({ id, title: id, actions: [] })) }]
+    };
+const renderCollection = (screenToken) =>
+    send({ type: "render", revision, screenToken, ui: { ...collection(), usesPagination: true } });
+const report = (text) => request(requestID++, { type: "copy", text });
+
+function page(event, items, nextCursor) {
+    const { query, generation, cursor } = event.input;
+    send({
+        type: "page", screenToken: event.screenToken, request: { query, generation, cursor },
+        page: { ui: collection(items), nextCursor }
+    });
+}
+
 for (let message = receive(); message; message = receive()) {
     switch (message.type) {
     case "start":
@@ -69,6 +93,8 @@ for (let message = receive(); message; message = receive()) {
             render(2, "two");
             render(1, "one");
             request(1, { type: "read-clipboard" });
+        } else if (isPaged()) {
+            renderCollection();
         } else {
             render(1, "one");
         }
@@ -91,14 +117,40 @@ for (let message = receive(); message; message = receive()) {
                 });
             }
         }
+        if (isPaged()) {
+            const { type, action, query, cursor } = message.input;
+            if (action === "reset") {
+                request(requestID++, { type: "clear-query", action: message.actionToken });
+            } else if (action === "push") {
+                request(requestID++, { type: "navigate", screen: "preview", replacing: false, origin: message.screenToken });
+            } else if (type === "load-page") {
+                if (query === "old" && !cursor) page(message, ["old-1", "old-2"], "tail");
+                else if (query === "old" || query === "closing") latePage = message;
+                else if (!cursor) {
+                    page(message, ["new-1", "new-2"], "tail");
+                    if (latePage) {
+                        page(latePage, ["obsolete"], "obsolete-cursor");
+                        latePage = undefined;
+                    }
+                } else if (cursor === "tail") page(message, ["new-2", "new-3"], "end");
+                else if (cursor === "end") page(message, []);
+                report(`load:${query}:${cursor ?? "first"}`);
+            }
+        }
         break;
     case "screen":
         if (mode === "navigation") {
             render(++revision, message.id, message.token);
             render(revision + 1, "stale screen");
         }
+        if (isPaged()) {
+            ++revision;
+            if (message.id) render(revision, message.id, message.token);
+            else renderCollection(message.token);
+        }
         break;
     case "stop":
+        if (isPaged() && latePage) page(latePage, ["stopped"]);
         if (mode === "farewell") render(2, "after stop");
         if (mode === "invalidated") {
             render(2, "late private title");

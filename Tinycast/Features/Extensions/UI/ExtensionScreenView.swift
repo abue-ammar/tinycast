@@ -26,7 +26,7 @@ struct ExtensionScreenView: View {
     var body: some View {
         content
             .id(session?.run.screen?.token)
-            .onChange(of: vm.query) { session?.queryChanged(to: vm.query) }
+            .onChange(of: vm.queryGeneration, initial: true) { session?.queryChanged(to: vm.query) }
             .onChange(of: selectedRow) { session?.select(selectedRow) }
             .onChange(of: actions) { onActionsChange() }
             .onChange(of: vm.followToken) { scrollToFollow() }
@@ -35,26 +35,29 @@ struct ExtensionScreenView: View {
     @ViewBuilder
     private var content: some View {
         let token = session?.run.screen?.token
+        let pageEnd = session.flatMap { session in
+            session.nextPage.map { ExtensionPageTrigger(request: $0, load: session.loadNextPage) }
+        }
         let noteItem: (String?) -> Void = { id in
             session?.noteScroll(id.map(ExtensionScreenSession.ScrollAnchor.item), on: token)
         }
         switch ui {
-        case .list(let list) where !list.sections.allSatisfy(\.items.isEmpty):
+        case .list(let list) where pageEnd != nil || !list.sections.allSatisfy(\.items.isEmpty):
             ExtensionListView(
                 list: list, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
-                noteScroll: noteItem)
-        case .grid(let grid) where !grid.sections.allSatisfy(\.items.isEmpty):
+                noteScroll: noteItem, pageEnd: pageEnd)
+        case .grid(let grid) where pageEnd != nil || !grid.sections.allSatisfy(\.items.isEmpty):
             ExtensionGridView(
                 grid: grid, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
-                noteScroll: noteItem)
+                noteScroll: noteItem, pageEnd: pageEnd)
         case .detail(let detail) where !detail.markdown.isEmpty:
             ExtensionDetailView(
                 markdown: detail.markdown, restoredOffset: restoredOffset,
                 noteScroll: { session?.noteScroll(.offset($0), on: token) })
         case .list, .grid, .detail:
-            empty(isLoading: ui?.isLoading == true)
+            empty(isLoading: session?.isLoading == true)
         case .form:
             if let form = session?.form {
                 ExtensionFormView(form: form, openMenuCorner: openMenuCorner, openInputMenu: openInputMenu)

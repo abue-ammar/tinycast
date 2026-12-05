@@ -10,6 +10,7 @@ struct ExtensionListView: View {
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
     let noteScroll: (String?) -> Void
+    let pageEnd: ExtensionPageTrigger?
 
     private enum Row: Identifiable {
         case header(section: Int, title: String)
@@ -72,6 +73,7 @@ struct ExtensionListView: View {
                             .onRightClick { onActions(index) }
                         }
                     }
+                    pageEnd
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, metrics.spacing.md)
