@@ -153,13 +153,15 @@ final class ExtensionManager {
             menuBarLastSuccess: lastSuccess)
         let showsUI = !Self.isBackground(reason)
         let permissions = bundle.manifest.permissions
+        let automationTargets = bundle.manifest.automationTargets ?? []
         let dataFolder = start.dataFolder
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
             timeLimit: reason == .user ? nil : Self.unwatchedTimeLimit,
             perform: { [hostCalls] in
                 hostCalls.perform(
-                    $0, from: id, showsUI: showsUI, permissions: permissions, dataFolder: dataFolder)
+                    $0, from: id, showsUI: showsUI, permissions: permissions, dataFolder: dataFolder,
+                    automationTargets: automationTargets)
             })
         session.onFinish = { [weak self] hud in
             guard showsUI, let hud else { return }

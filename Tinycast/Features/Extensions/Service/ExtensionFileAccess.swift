@@ -122,16 +122,16 @@ final class ExtensionFileAccess {
                     message: "Only HTTPS bookmarks can open in another app.")
             }
             url = website
-        case .cleanShot(let action):
-            guard bundleID == "pl.maketheweb.cleanshotx",
-                let command = URL(string: "cleanshot://\(action.rawValue)")
+        case .deepLink(let link):
+            guard Self.handlesDeepLink(link, application: application, bundleID: bundleID)
             else {
-                throw ExtensionWire.HostCallError.failure(message: "Choose CleanShot X for capture actions.")
+                throw ExtensionWire.HostCallError.failure(
+                    message: "The selected application doesn't handle this deep link.")
             }
-            url = command
+            url = link
         }
         try Task.checkCancellation()
-        if case .cleanShot = target { hidePalette() }
+        if case .deepLink = target { hidePalette() }
         do {
             try await openInApplication(url, application)
         } catch is CancellationError {
@@ -139,6 +139,19 @@ final class ExtensionFileAccess {
         } catch {
             throw ExtensionWire.HostCallError.failure(
                 message: "The selected application couldn't open the target.")
+        }
+    }
+
+    private static func handlesDeepLink(_ link: URL, application: URL, bundleID: String) -> Bool {
+        let identifier = bundleID.lowercased()
+        guard let scheme = link.scheme?.lowercased(),
+            !["http", "https", "file", "javascript", "data"].contains(scheme),
+            let bundle = Bundle(url: application), bundle.bundleIdentifier?.lowercased() == identifier,
+            identifier != Bundle.main.bundleIdentifier?.lowercased(),
+            let types = bundle.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]]
+        else { return false }
+        return types.contains { type in
+            (type["CFBundleURLSchemes"] as? [String])?.contains { $0.lowercased() == scheme } == true
         }
     }
 

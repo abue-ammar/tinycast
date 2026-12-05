@@ -23,23 +23,18 @@ nonisolated extension ExtensionWire {
         case trash
     }
 
-    public enum CleanShotAction: String, Codable, Sendable, Equatable {
-        case captureArea = "capture-area"
-        case captureText = "capture-text"
-    }
-
     public enum ApplicationTarget: Codable, Sendable, Equatable {
         case file(FileTarget)
         case website(URL)
-        case cleanShot(CleanShotAction)
+        case deepLink(URL)
 
         private enum CodingKeys: String, CodingKey {
-            case type, file, url, action
+            case type, file, url
         }
 
         private enum Tag: String, Codable {
             case file, website
-            case cleanShot = "clean-shot"
+            case deepLink = "deep-link"
         }
 
         public init(from decoder: any Decoder) throws {
@@ -47,7 +42,7 @@ nonisolated extension ExtensionWire {
             switch try container.decode(Tag.self, forKey: .type) {
             case .file: self = .file(try container.decode(FileTarget.self, forKey: .file))
             case .website: self = .website(try container.decode(URL.self, forKey: .url))
-            case .cleanShot: self = .cleanShot(try container.decode(CleanShotAction.self, forKey: .action))
+            case .deepLink: self = .deepLink(try container.decode(URL.self, forKey: .url))
             }
         }
 
@@ -60,9 +55,9 @@ nonisolated extension ExtensionWire {
             case .website(let url):
                 try container.encode(Tag.website, forKey: .type)
                 try container.encode(url, forKey: .url)
-            case .cleanShot(let action):
-                try container.encode(Tag.cleanShot, forKey: .type)
-                try container.encode(action, forKey: .action)
+            case .deepLink(let url):
+                try container.encode(Tag.deepLink, forKey: .type)
+                try container.encode(url, forKey: .url)
             }
         }
     }

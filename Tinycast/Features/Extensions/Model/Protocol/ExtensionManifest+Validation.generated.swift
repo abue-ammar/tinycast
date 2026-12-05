@@ -13,6 +13,8 @@ nonisolated extension ExtensionManifest {
         case invalidCategories
         case invalidIcon
         case duplicatePermission
+        case invalidAutomationTarget(String)
+        case duplicateAutomationTarget
         case invalidName(String)
         case duplicateName(String)
         case dropdownWithoutOptions(preference: String)
@@ -62,6 +64,15 @@ nonisolated extension ExtensionManifest {
         }
         if icon.wholeMatch(of: /assets\/[A-Za-z0-9._-]+\.png/) == nil { issues.append(.invalidIcon) }
         if Set(permissions).count != permissions.count { issues.append(.duplicatePermission) }
+        if let automationTargets {
+            for target in automationTargets
+            where target.utf8.count > 255 || target.wholeMatch(of: /[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/) == nil {
+                issues.append(.invalidAutomationTarget(target))
+            }
+            if Set(automationTargets).count != automationTargets.count {
+                issues.append(.duplicateAutomationTarget)
+            }
+        }
         return issues + preferenceIssues + commandIssues
     }
 

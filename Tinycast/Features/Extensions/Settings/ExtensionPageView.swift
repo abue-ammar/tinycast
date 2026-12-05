@@ -117,8 +117,12 @@ private struct ExtensionAboutSection: View {
             LabeledContent("Version") { Text(verbatim: manifest.version) }
             LabeledContent("Permissions") {
                 VStack(alignment: .trailing, spacing: Theme.Spacing.xs) {
-                    if manifest.permissions.isEmpty { Text("None") }
+                    let targets = manifest.automationTargets ?? []
+                    if manifest.permissions.isEmpty && targets.isEmpty { Text("None") }
                     ForEach(manifest.permissions, id: \.self) { Text($0.title) }
+                    ForEach(targets, id: \.self) { bundleID in
+                        Text("Automation for \(bundleID)")
+                    }
                 }
             }
             if manifest.permissions.contains(where: \.needsAccessibility),

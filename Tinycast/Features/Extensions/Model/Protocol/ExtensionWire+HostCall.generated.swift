@@ -50,6 +50,18 @@ nonisolated extension ExtensionWire {
         }
     }
 
+    public struct AutomationTarget: Codable, Sendable, Equatable {
+        public let bundleID: String
+        public let processIdentifier: Int32
+        public let version: String?
+
+        public init(bundleID: String, processIdentifier: Int32, version: String?) {
+            self.bundleID = bundleID
+            self.processIdentifier = processIdentifier
+            self.version = version
+        }
+    }
+
     public enum HostCall: Codable, Sendable, Equatable {
         case copy(text: String)
         case copyFile(stagedName: String)
@@ -68,6 +80,7 @@ nonisolated extension ExtensionWire {
         case fileOperation(FileOperation, target: FileTarget)
         case exportFile(stagedName: String, name: String)
         case openInApplication(bundleID: String, target: ApplicationTarget)
+        case automationTarget(bundleID: String, requestPermission: Bool)
         case closePalette
         case navigate(screen: String, replacing: Bool, origin: UUID?)
         case clearQuery(action: UUID)
@@ -88,7 +101,7 @@ nonisolated extension ExtensionWire {
         private enum CodingKeys: String, CodingKey {
             case type, text, title, message, destructiveLabel, url, command, context, background
             case id, generation, screen, replacing, origin, action, authorization
-            case kind, selection, file, operation, stagedName, name, bundleID, target
+            case kind, selection, file, operation, stagedName, name, bundleID, target, requestPermission
         }
 
         private enum Tag: String, Codable {
@@ -109,6 +122,7 @@ nonisolated extension ExtensionWire {
             case fileOperation = "file-operation"
             case exportFile = "export-file"
             case openInApplication = "open-in-application"
+            case automationTarget = "automation-target"
             case closePalette = "close-palette"
             case navigate
             case clearQuery = "clear-query"
@@ -165,6 +179,10 @@ nonisolated extension ExtensionWire {
                 self = .openInApplication(
                     bundleID: try container.decode(String.self, forKey: .bundleID),
                     target: try container.decode(ApplicationTarget.self, forKey: .target))
+            case .automationTarget:
+                self = .automationTarget(
+                    bundleID: try container.decode(String.self, forKey: .bundleID),
+                    requestPermission: try container.decode(Bool.self, forKey: .requestPermission))
             case .closePalette: self = .closePalette
             case .navigate:
                 self = .navigate(
@@ -255,6 +273,10 @@ nonisolated extension ExtensionWire {
                 try container.encode(Tag.openInApplication, forKey: .type)
                 try container.encode(bundleID, forKey: .bundleID)
                 try container.encode(target, forKey: .target)
+            case .automationTarget(let bundleID, let requestPermission):
+                try container.encode(Tag.automationTarget, forKey: .type)
+                try container.encode(bundleID, forKey: .bundleID)
+                try container.encode(requestPermission, forKey: .requestPermission)
             case .closePalette:
                 try container.encode(Tag.closePalette, forKey: .type)
             case .navigate(let screen, let replacing, let origin):

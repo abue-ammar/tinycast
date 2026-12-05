@@ -12,6 +12,7 @@ nonisolated public struct ExtensionManifest: Codable, Sendable, Equatable {
     public let categories: [String]
     public let icon: String
     public let permissions: [ExtensionPermission]
+    public let automationTargets: [String]?
     public let preferences: [Preference]
     public let commands: [Command]
 
@@ -25,6 +26,7 @@ nonisolated public struct ExtensionManifest: Codable, Sendable, Equatable {
         categories: [String],
         icon: String,
         permissions: [ExtensionPermission],
+        automationTargets: [String]? = nil,
         preferences: [Preference],
         commands: [Command]
     ) {
@@ -37,6 +39,7 @@ nonisolated public struct ExtensionManifest: Codable, Sendable, Equatable {
         self.categories = categories
         self.icon = icon
         self.permissions = permissions
+        self.automationTargets = automationTargets
         self.preferences = preferences
         self.commands = commands
     }

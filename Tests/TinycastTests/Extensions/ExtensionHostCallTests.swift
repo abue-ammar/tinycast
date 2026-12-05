@@ -168,6 +168,76 @@ struct ExtensionHostCallTests {
         #expect(await readFinder() == .failure(.fileAccessDenied))
     }
 
+    @Test func automationRequiresTheDisclosedBundleAndForegroundConsent() async throws {
+        let bundleID = "com.example.companion"
+        let check = ExtensionWire.HostCall.automationTarget(bundleID: bundleID, requestPermission: false)
+        let request = ExtensionWire.HostCall.automationTarget(bundleID: bundleID, requestPermission: true)
+        let target = ExtensionWire.AutomationTarget(bundleID: bundleID, processIdentifier: 42, version: "1.2")
+        var runner = runner(trusted: false)
+        var consentRequests: [Bool] = []
+        runner.automationTarget = { requestedBundleID, requestPermission in
+            #expect(requestedBundleID == bundleID)
+            consentRequests.append(requestPermission)
+            return target
+        }
+        guard
+            case .reply(.failure(.failure)) = runner.perform(
+                check, from: Self.caller, showsUI: true, automationTargets: ["com.example.other"]),
+            case .reply(.failure(.foregroundRequired)) = runner.perform(
+                request, from: Self.caller, showsUI: false, automationTargets: [bundleID]),
+            case .asyncReply(false, _, let lookup) = runner.perform(
+                check, from: Self.caller, showsUI: false, automationTargets: [bundleID]),
+            case .asyncReply(true, _, let authorize) = runner.perform(
+                request, from: Self.caller, showsUI: true, automationTargets: [bundleID])
+        else {
+            Issue.record("Automation access must be scoped to its disclosure and consent")
+            return
+        }
+        #expect(consentRequests.isEmpty)
+        for operation in [lookup, authorize] {
+            guard case .success(.text(let text)) = await operation() else {
+                Issue.record("Expected a typed Automation target")
+                return
+            }
+            #expect(
+                try JSONDecoder().decode(ExtensionWire.AutomationTarget.self, from: Data(text.utf8)) == target
+            )
+        }
+        #expect(consentRequests == [false, true])
+    }
+
+    @Test func automationSurfacesADeclinedGrant() async {
+        let bundleID = "com.example.companion"
+        var runner = runner(trusted: false)
+        runner.automationTarget = { _, _ in throw ExtensionWire.HostCallError.permissionOff }
+        guard
+            case .asyncReply(true, _, let request) = runner.perform(
+                .automationTarget(bundleID: bundleID, requestPermission: true), from: Self.caller,
+                showsUI: true, automationTargets: [bundleID])
+        else { Issue.record("Expected a foreground permission request"); return }
+        #expect(await request() == .failure(.permissionOff))
+    }
+
+    @Test func automationRejectsTinycastAsACompanion() async throws {
+        let identifier = try #require(Bundle.main.bundleIdentifier)
+        for bundleID in [identifier, identifier.uppercased()] {
+            await #expect(throws: ExtensionWire.HostCallError.applicationUnavailable) {
+                try await ExtensionAutomationAccess.target(bundleID, requestPermission: false)
+            }
+        }
+    }
+
+    @Test func automationFindsAMissingProcessAndHonorsCancellation() async {
+        await #expect(throws: ExtensionWire.HostCallError.applicationUnavailable) {
+            try await ExtensionAutomationAccess.checkPermission(to: .max, requestPermission: false)
+        }
+        let request = Task {
+            try await ExtensionAutomationAccess.checkPermission(to: .max, requestPermission: true)
+        }
+        request.cancel()
+        await #expect(throws: CancellationError.self) { try await request.value }
+    }
+
     @Test func aForegroundCopyOwnsTheStagedFileAndPNG() async throws {
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }

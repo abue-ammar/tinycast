@@ -34,6 +34,8 @@ struct ExtensionHostCallRunner {
     let paste: (String) -> Void
     let selectedText: () -> String?
     var clipboard: ExtensionClipboard?
+    var automationTarget: @MainActor (String, Bool) async throws -> ExtensionWire.AutomationTarget =
+        ExtensionAutomationAccess.target
     var isAccessibilityTrusted: () -> Bool = Permissions.isAccessibilityTrusted
     var authorizeDeadlineNotifications: @MainActor () async -> Bool = {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]))
@@ -43,7 +45,7 @@ struct ExtensionHostCallRunner {
     /// `showsUI` is false for a run the user didn't start, which may not touch the screen.
     func perform(
         _ call: ExtensionWire.HostCall, from command: ExtensionCommandID, showsUI: Bool,
-        permissions: [ExtensionPermission] = [], dataFolder: URL? = nil
+        permissions: [ExtensionPermission] = [], dataFolder: URL? = nil, automationTargets: [String] = []
     ) -> Outcome {
         if !showsUI, let error = Self.backgroundDenial(for: call) {
             return .reply(.failure(error))
@@ -164,6 +166,24 @@ struct ExtensionHostCallRunner {
                     target, in: bundleID, for: command.extensionID, hidePalette: closePalette)
                 return nil
             }
+        case .automationTarget(let bundleID, let requestPermission):
+            guard automationTargets.contains(bundleID) else {
+                return failure("List this app in automationTargets to use macOS Automation.")
+            }
+            let cancellation: Reply = .failure(.failure(message: "The Automation request was canceled."))
+            return .asyncReply(keepsVisible: requestPermission, cancellation: cancellation) {
+                do {
+                    let target = try await automationTarget(bundleID, requestPermission)
+                    let text = String(decoding: try JSONEncoder().encode(target), as: UTF8.self)
+                    return .success(.text(text))
+                } catch is CancellationError {
+                    return cancellation
+                } catch let error as ExtensionWire.HostCallError {
+                    return .failure(error)
+                } catch {
+                    return .failure(.failure(message: "Tinycast couldn't resolve the Automation target."))
+                }
+            }
         case .closePalette:
             closePalette()
             return .reply(.success(nil))
@@ -203,13 +223,13 @@ struct ExtensionHostCallRunner {
         switch call {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .clearQuery, .chooseFile, .finderSelection,
-            .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG:
+            .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG, .automationTarget(_, true):
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch(_, _, false):
             .failure(message: "A run the user didn't start shows no UI.")
         case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar,
-            .accessToken, .selectedFile, .launch(_, _, true):
+            .accessToken, .selectedFile, .launch(_, _, true), .automationTarget(_, false):
             nil
         }
     }
@@ -222,7 +242,7 @@ struct ExtensionHostCallRunner {
             .open, .chooseFile, .finderSelection, .selectedFile, .fileOperation, .exportFile,
             .openInApplication, .closePalette, .openPermissionSettings, .openSettings,
             .launch, .setSubtitle, .invalidateMenuBar, .scheduleDeadline, .cancelDeadline,
-            .requestDeadlineNotifications, .navigate, .clearQuery:
+            .requestDeadlineNotifications, .navigate, .clearQuery, .automationTarget:
             false
         }
     }

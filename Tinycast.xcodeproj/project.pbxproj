@@ -1029,6 +1029,7 @@
 		E543012F64650BFA26EA317B /* NoteWordCount.swift in Sources */ = {isa = PBXBuildFile; fileRef = 684084C50CB6DB7E914E974B /* NoteWordCount.swift */; };
 		E573655220F45E598575FC68 /* MenuTreeNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A1B528506E4B62440B4863A /* MenuTreeNode.swift */; };
 		E58AB83C608F8BBF99EAEB7E /* QuicklinkListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 856F65245B10433A230194E6 /* QuicklinkListView.swift */; };
+		E5B1A5AE7853ABB02181730E /* ExtensionAutomationAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24792C5ACE5DA3FEE3B83262 /* ExtensionAutomationAccess.swift */; };
 		E5DFE5B70598CD2279D6A2AB /* FallbacksSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61D7B06067FB35E7CC6C1E09 /* FallbacksSettingsView.swift */; };
 		E5EEA96B35DF1697496778C9 /* NotesEditorTests+Commands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A95A58730B8DE146508B7D7 /* NotesEditorTests+Commands.swift */; };
 		E6127027A317469BBC90D0FA /* DictationInferenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C9B6CADC785D5CA9280EEA6 /* DictationInferenceTests.swift */; };
@@ -1383,6 +1384,7 @@
 		23F7C8CBD0AA75D016DBFC06 /* SettingsPaneScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPaneScanner.swift; sourceTree = "<group>"; };
 		24386713685FB65FB46A5516 /* DictationAudioDucker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationAudioDucker.swift; sourceTree = "<group>"; };
 		2438C33DEAF16B26E4F195EB /* ExecutableLocator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExecutableLocator.swift; sourceTree = "<group>"; };
+		24792C5ACE5DA3FEE3B83262 /* ExtensionAutomationAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionAutomationAccess.swift; sourceTree = "<group>"; };
 		25652C724ED8330A80DFEC7E /* SyncSourceID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncSourceID.swift; sourceTree = "<group>"; };
 		2575583134BE03EA9FA719CD /* ActivationPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivationPolicy.swift; sourceTree = "<group>"; };
 		25EA21DCF61666DB736D5B82 /* RaycastQuicklinkImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RaycastQuicklinkImport.swift; sourceTree = "<group>"; };
@@ -4708,6 +4710,7 @@
 			isa = PBXGroup;
 			children = (
 				9060E78F2A191514EA2D5DEB /* ExtensionAuthorizationManager.swift */,
+				24792C5ACE5DA3FEE3B83262 /* ExtensionAutomationAccess.swift */,
 				A1BB389DCAA50A6F73B972AA /* ExtensionBundle.swift */,
 				B793D086421D6A4851793B40 /* ExtensionClipboard.swift */,
 				1DF896BB9298898ACA66871C /* ExtensionDataImage.swift */,
@@ -5655,6 +5658,7 @@
 				7320E4B2ABFAE8C1D76A3526 /* ExtensionArgumentsAccessory.swift in Sources */,
 				589C676C139678A9345D589C /* ExtensionAuthorizationManager.swift in Sources */,
 				73484FBC19207B4B20435834 /* ExtensionAuthorizationRequest.swift in Sources */,
+				E5B1A5AE7853ABB02181730E /* ExtensionAutomationAccess.swift in Sources */,
 				E6F9DA04569F4573A28004BE /* ExtensionBundle+Image.swift in Sources */,
 				6E0DE657975BECA249FA882B /* ExtensionBundle.swift in Sources */,
 				023EA5EDB7760B24F259B2F1 /* ExtensionCall.swift in Sources */,

@@ -135,11 +135,12 @@ struct ExtensionFileAccessTests {
             ])
     }
 
-    @Test func targetedOpenPassesTheExactURLToTheChosenAppAndHidesBeforeCapture() async throws {
+    @Test func targetedOpenPassesTheExactURLToTheChosenAppAndHidesBeforeDeepLink() async throws {
         let item = try makeFile("Café work.code-workspace")
-        let editor = URL(filePath: "/test/Code.app")
+        let editor = URL(filePath: "/test/Editor.app")
         let browser = URL(filePath: "/test/Other Browser.app")
-        let capture = URL(filePath: "/test/CleanShot X.app")
+        let companion = try makeCompanion(bundleID: "com.example.companion")
+        let link = try #require(URL(string: "fixture://capture-text"))
         var opens: [URL] = []
         var applications: [URL] = []
         var events: [String] = []
@@ -147,8 +148,8 @@ struct ExtensionFileAccessTests {
             installed: installed, pick: { _, _ in item }, confirmTrash: { _ in false },
             application: {
                 [
-                    "com.microsoft.VSCode": editor, "com.apple.Safari": browser,
-                    "pl.maketheweb.cleanshotx": capture
+                    "com.example.editor": editor, "com.example.browser": browser,
+                    "com.example.companion": companion, "com.example.mismatch": companion
                 ][$0]
             },
             openInApplication: {
@@ -158,27 +159,66 @@ struct ExtensionFileAccessTests {
             })
         _ = try await files.choose(.file, named: "workspace", for: extensionID)
         try await files.open(
-            .file(.init(selection: "workspace")), in: "com.microsoft.VSCode", for: extensionID
+            .file(.init(selection: "workspace")), in: "com.example.editor", for: extensionID
         ) {}
         let bookmark = try #require(URL(string: "https://example.com/bookmark"))
-        try await files.open(.website(bookmark), in: "com.apple.Safari", for: extensionID) {}
-        try await files.open(.cleanShot(.captureText), in: "pl.maketheweb.cleanshotx", for: extensionID) {
+        try await files.open(.website(bookmark), in: "com.example.browser", for: extensionID) {}
+        try await files.open(.deepLink(link), in: "com.example.companion", for: extensionID) {
             events.append("hide")
         }
         #expect(
             opens.map(\.absoluteString) == [
                 item.resolvingSymlinksInPath().absoluteString, bookmark.absoluteString,
-                "cleanshot://capture-text"
+                link.absoluteString
             ])
-        #expect(applications == [editor, browser, capture])
+        #expect(applications == [editor, browser, companion])
         #expect(events == ["open", "open", "hide", "open"])
         await #expect(throws: ExtensionWire.HostCallError.applicationUnavailable) {
             try await files.open(.website(bookmark), in: "test.missing-browser", for: extensionID) {}
         }
         await #expect(throws: ExtensionWire.HostCallError.self) {
-            try await files.open(.website(item), in: "com.apple.Safari", for: extensionID) {}
+            try await files.open(.website(item), in: "com.example.browser", for: extensionID) {}
+        }
+        await #expect(throws: ExtensionWire.HostCallError.self) {
+            try await files.open(.deepLink(link), in: "com.example.browser", for: extensionID) {}
+        }
+        await #expect(throws: ExtensionWire.HostCallError.self) {
+            try await files.open(.deepLink(link), in: "com.example.mismatch", for: extensionID) {}
+        }
+        await #expect(throws: ExtensionWire.HostCallError.self) {
+            try await files.open(.deepLink(item), in: "com.example.companion", for: extensionID) {}
         }
         #expect(opens.count == 3)
+        #expect(events == ["open", "open", "hide", "open"])
+    }
+
+    @Test func targetedDeepLinkRejectsTinycastAsACompanion() async throws {
+        let identifier = try #require(Bundle.main.bundleIdentifier)
+        let companion = try makeCompanion(bundleID: identifier)
+        let link = try #require(URL(string: "fixture://sample"))
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _ in nil }, confirmTrash: { _ in false },
+            application: { _ in companion },
+            openInApplication: { _, _ in Issue.record("The deep link should be rejected before opening") })
+        await #expect(throws: ExtensionWire.HostCallError.self) {
+            try await files.open(.deepLink(link), in: identifier.uppercased(), for: extensionID) {
+                Issue.record("The deep link should be rejected before hiding the palette")
+            }
+        }
+    }
+
+    private func makeCompanion(bundleID: String) throws -> URL {
+        let companion = scratch.url.appending(path: "Companion.app", directoryHint: .isDirectory)
+        let contents = companion.appending(path: "Contents", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        let info: [String: Any] = [
+            "CFBundleIdentifier": bundleID,
+            "CFBundlePackageType": "APPL",
+            "CFBundleURLTypes": [["CFBundleURLSchemes": ["fixture"]]]
+        ]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: contents.appending(path: "Info.plist"))
+        return companion
     }
 
     private func makeFile(_ path: String, contents: String = "fixture") throws -> URL {
