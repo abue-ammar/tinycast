@@ -811,7 +811,7 @@ struct RootPaletteView: View {
                         action: toggleAIReasoning)
                 }
             }
-            if vm.mode == .extensionCommand, core.extensionCoordinator.shown?.screen.ui?.isLoading == true {
+            if vm.mode == .extensionCommand, core.extensionCoordinator.shown?.screen.isLoading == true {
                 headerGutter(width: metrics.spacing.md)
                 ProgressView().controlSize(.small)
             }

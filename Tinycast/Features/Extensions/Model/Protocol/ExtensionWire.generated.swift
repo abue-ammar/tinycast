@@ -56,6 +56,7 @@ nonisolated public enum ExtensionWire {
 
     public enum ToMainApp: Codable, Sendable, Equatable {
         case render(Render)
+        case page(PageReply)
         case request(Request)
         case finish(Finish)
 
@@ -64,13 +65,14 @@ nonisolated public enum ExtensionWire {
         }
 
         private enum Tag: String, Codable {
-            case render, request, finish
+            case render, page, request, finish
         }
 
         public init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             switch try container.decode(Tag.self, forKey: .type) {
             case .render: self = .render(try Render(from: decoder))
+            case .page: self = .page(try PageReply(from: decoder))
             case .request: self = .request(try Request(from: decoder))
             case .finish: self = .finish(try Finish(from: decoder))
             }
@@ -82,6 +84,9 @@ nonisolated public enum ExtensionWire {
             case .render(let render):
                 try container.encode(Tag.render, forKey: .type)
                 try render.encode(to: encoder)
+            case .page(let reply):
+                try container.encode(Tag.page, forKey: .type)
+                try reply.encode(to: encoder)
             case .request(let request):
                 try container.encode(Tag.request, forKey: .type)
                 try request.encode(to: encoder)

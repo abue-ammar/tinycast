@@ -9,19 +9,22 @@ nonisolated extension ExtensionUI {
         /// When true the main app sends each search to the extension instead of filtering itself.
         public let handlesSearch: Bool
         public let searchPlaceholder: String?
+        public let usesPagination: Bool?
 
         public init(
             sections: [Section],
             columns: Int,
             isLoading: Bool = false,
             handlesSearch: Bool = false,
-            searchPlaceholder: String? = nil
+            searchPlaceholder: String? = nil,
+            usesPagination: Bool? = nil
         ) {
             self.sections = sections
             self.columns = columns
             self.isLoading = isLoading
             self.handlesSearch = handlesSearch
             self.searchPlaceholder = searchPlaceholder
+            self.usesPagination = usesPagination
         }
     }
 }

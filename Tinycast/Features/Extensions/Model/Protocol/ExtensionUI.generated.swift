@@ -52,6 +52,16 @@ nonisolated public enum ExtensionUI: Codable, Sendable, Equatable {
 }
 
 nonisolated extension ExtensionUI {
+    public struct Page: Codable, Sendable, Equatable {
+        public let ui: ExtensionUI
+        public let nextCursor: String?
+
+        public init(_ ui: ExtensionUI, nextCursor: String? = nil) {
+            self.ui = ui
+            self.nextCursor = nextCursor
+        }
+    }
+
     /// Choosing one sends `Input.action(id)`; its effects are host calls the extension makes.
     public struct Action: Codable, Sendable, Equatable, Identifiable {
         public let id: String

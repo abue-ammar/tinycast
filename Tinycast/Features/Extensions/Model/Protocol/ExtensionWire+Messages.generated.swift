@@ -92,8 +92,33 @@ nonisolated extension ExtensionWire {
         }
     }
 
+    public struct PageRequest: Codable, Sendable, Hashable {
+        public let query: String
+        public let generation: UUID
+        public let cursor: String?
+
+        public init(query: String, generation: UUID, cursor: String? = nil) {
+            self.query = query
+            self.generation = generation
+            self.cursor = cursor
+        }
+    }
+
+    public struct PageReply: Codable, Sendable, Equatable {
+        public let request: PageRequest
+        public let screenToken: UUID?
+        public let page: ExtensionUI.Page?
+
+        public init(request: PageRequest, screenToken: UUID? = nil, page: ExtensionUI.Page?) {
+            self.request = request
+            self.screenToken = screenToken
+            self.page = page
+        }
+    }
+
     public enum Input: Codable, Sendable, Equatable {
         case search(text: String)
+        case loadPage(PageRequest)
         case select(item: String?)
         case action(String)
         /// A menu bar item chosen with a right click.
@@ -106,6 +131,7 @@ nonisolated extension ExtensionWire {
 
         private enum Tag: String, Codable {
             case search, select, action, submit
+            case loadPage = "load-page"
             case rightClick = "right-click"
         }
 
@@ -114,6 +140,8 @@ nonisolated extension ExtensionWire {
             switch try container.decode(Tag.self, forKey: .type) {
             case .search:
                 self = .search(text: try container.decode(String.self, forKey: .text))
+            case .loadPage:
+                self = .loadPage(try PageRequest(from: decoder))
             case .select:
                 self = .select(item: try container.decodeIfPresent(String.self, forKey: .item))
             case .action:
@@ -133,6 +161,9 @@ nonisolated extension ExtensionWire {
             case .search(let text):
                 try container.encode(Tag.search, forKey: .type)
                 try container.encode(text, forKey: .text)
+            case .loadPage(let request):
+                try container.encode(Tag.loadPage, forKey: .type)
+                try request.encode(to: encoder)
             case .select(let item):
                 try container.encode(Tag.select, forKey: .type)
                 try container.encodeIfPresent(item, forKey: .item)

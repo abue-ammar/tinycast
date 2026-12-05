@@ -36,6 +36,7 @@ final class ExtensionSession {
     }
     /// A render replaced the last one, or the session ended and renders no more.
     @ObservationIgnored var onUIChange: ((_ previous: ExtensionUI?) -> Void)?
+    @ObservationIgnored var onPage: ((ExtensionWire.PageReply) -> Void)?
     @ObservationIgnored var navigate: ((_ screen: String, _ replacing: Bool) -> Bool)?
     @ObservationIgnored var clearQuery: ((_ action: UUID) -> Bool)?
     @ObservationIgnored var onFinish: ((_ hud: String?) -> Void)?
@@ -160,6 +161,9 @@ final class ExtensionSession {
         switch message {
         case .request(let request):
             reply(to: request)
+        case .page(let page):
+            guard state == .running, page.screenToken == screen?.token else { return }
+            onPage?(page)
         case .render(let render):
             guard !isInvalidated, state != .gone, render.revision > revision,
                 render.screenToken == screen?.token

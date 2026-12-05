@@ -658,8 +658,11 @@ sends `stop(closed)`, and a hidden palette keeps it until Pop to Root Search cha
 | Detail | `ExtensionDetailView` | None; it scrolls, and its links open only when they are `https`   |
 | Form   | `ExtensionFormView`   | Tab between fields, ⌘↵ for the first action, Escape to leave      |
 
-- **The rows and the drawing come from one filtered tree**, `ExtensionScreenSession.ui(matching:)`. Tinycast
-  filters a List or Grid itself unless the tree handles search; then the query goes to the extension.
+- **The rows and the drawing come from one tree**, `ExtensionScreenSession.ui(matching:)`. Tinycast
+  filters regular collections locally and passes custom searches to the extension.
+- **Paged Lists and Grids load their first page on entry and on search edits.** Reaching the end requests
+  the next cursor once. Tinycast appends rows by stable ID and discards pages from older queries or
+  screens. Back reloads the pages needed to restore the saved selection and scroll position.
 - **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
   field's value.
 - **A render keeps what the user entered in a Form** unless it changed that field's value. The first

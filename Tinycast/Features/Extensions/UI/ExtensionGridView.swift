@@ -10,6 +10,7 @@ struct ExtensionGridView: View {
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
     let noteScroll: (String?) -> Void
+    let pageEnd: ExtensionPageTrigger?
 
     private enum Element: Identifiable {
         case header(section: Int, title: String)
@@ -67,6 +68,7 @@ struct ExtensionGridView: View {
                             .selectionFrame(holdsSelection(element))
                         }
                     }
+                    pageEnd
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, metrics.size.emojiGridInset)
