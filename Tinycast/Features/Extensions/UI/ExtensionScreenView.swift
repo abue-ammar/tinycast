@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Draws the running command's tree, and tells the command what is searched and selected.
 struct ExtensionScreenView: View {
-    let coordinator: ExtensionCoordinator
+    let session: ExtensionScreenSession?
+    let bundle: ExtensionBundle?
     let vm: PaletteState
     /// Already narrowed by the query; nil until the first render.
     let ui: ExtensionUI?
@@ -24,29 +25,38 @@ struct ExtensionScreenView: View {
 
     var body: some View {
         content
-            .onChange(of: vm.query) { coordinator.queryChanged(to: vm.query) }
-            .onChange(of: selectedRow) { coordinator.select(selectedRow) }
+            .id(session?.run.screen?.token)
+            .onChange(of: vm.query) { session?.queryChanged(to: vm.query) }
+            .onChange(of: selectedRow) { session?.select(selectedRow) }
             .onChange(of: actions) { onActionsChange() }
             .onChange(of: vm.followToken) { scrollToFollow() }
     }
 
     @ViewBuilder
     private var content: some View {
+        let token = session?.run.screen?.token
+        let noteItem: (String?) -> Void = { id in
+            session?.noteScroll(id.map(ExtensionScreenSession.ScrollAnchor.item), on: token)
+        }
         switch ui {
         case .list(let list) where !list.sections.allSatisfy(\.items.isEmpty):
             ExtensionListView(
                 list: list, bundle: bundle, selection: selection, scroll: scroll,
-                onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions)
+                onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
+                noteScroll: noteItem)
         case .grid(let grid) where !grid.sections.allSatisfy(\.items.isEmpty):
             ExtensionGridView(
                 grid: grid, bundle: bundle, selection: selection, scroll: scroll,
-                onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions)
+                onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
+                noteScroll: noteItem)
         case .detail(let detail) where !detail.markdown.isEmpty:
-            ExtensionDetailView(markdown: detail.markdown)
+            ExtensionDetailView(
+                markdown: detail.markdown, restoredOffset: restoredOffset,
+                noteScroll: { session?.noteScroll(.offset($0), on: token) })
         case .list, .grid, .detail:
             empty(isLoading: ui?.isLoading == true)
         case .form:
-            if let form = coordinator.form {
+            if let form = session?.form {
                 ExtensionFormView(form: form, openMenuCorner: openMenuCorner, openInputMenu: openInputMenu)
                     .id(ObjectIdentifier(form))
             }
@@ -63,5 +73,8 @@ struct ExtensionScreenView: View {
             systemImage: "puzzlepiece.extension")
     }
 
-    private var bundle: ExtensionBundle? { coordinator.shown?.bundle }
+    private var restoredOffset: CGFloat? {
+        if case .offset(let offset)? = session?.scrollToRestore { return offset }
+        return nil
+    }
 }

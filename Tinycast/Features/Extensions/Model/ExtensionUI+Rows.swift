@@ -31,6 +31,13 @@ nonisolated extension ExtensionUI {
         }
     }
 
+    var isCollection: Bool {
+        switch self {
+        case .list, .grid: true
+        case .detail, .form, .menuBar: false
+        }
+    }
+
     var searchPlaceholder: String? {
         switch self {
         case .list(let list): list.searchPlaceholder
@@ -66,6 +73,11 @@ nonisolated extension ExtensionUI {
     static func highlight(_ index: Int, from previous: [Row], to rows: [Row]) -> Int {
         guard previous.indices.contains(index) else { return index }
         return rows.firstIndex { $0.id == previous[index].id } ?? index
+    }
+
+    static func restoredHighlight(id: String?, index: Int, in rows: [Row]) -> Int {
+        if let id, let match = rows.firstIndex(where: { $0.id == id }) { return match }
+        return min(max(index, 0), max(rows.count - 1, 0))
     }
 
     private static let detailRowID = "detail"

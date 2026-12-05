@@ -58,10 +58,12 @@ nonisolated extension ExtensionWire {
     public struct Render: Codable, Sendable, Equatable {
         public let revision: Int
         public let ui: ExtensionUI
+        public let screenToken: UUID?
 
-        public init(revision: Int, ui: ExtensionUI) {
+        public init(revision: Int, ui: ExtensionUI, screenToken: UUID? = nil) {
             self.revision = revision
             self.ui = ui
+            self.screenToken = screenToken
         }
     }
 
@@ -69,10 +71,24 @@ nonisolated extension ExtensionWire {
     public struct Event: Codable, Sendable, Equatable {
         public let revision: Int
         public let input: Input
+        public let screenToken: UUID?
+        public let actionToken: UUID?
 
-        public init(revision: Int, input: Input) {
+        public init(revision: Int, input: Input, screenToken: UUID? = nil, actionToken: UUID? = nil) {
             self.revision = revision
             self.input = input
+            self.screenToken = screenToken
+            self.actionToken = actionToken
+        }
+    }
+
+    public struct Screen: Codable, Sendable, Equatable {
+        public let id: String?
+        public let token: UUID
+
+        public init(id: String?, token: UUID) {
+            self.id = id
+            self.token = token
         }
     }
 

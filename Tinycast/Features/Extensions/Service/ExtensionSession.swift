@@ -25,6 +25,7 @@ final class ExtensionSession {
     private(set) var state = State.spawning
     private(set) var ui: ExtensionUI?
     private(set) var revision = 0
+    private(set) var screen: ExtensionWire.Screen?
     /// Set while a surface shows it; the idle delay and time limit count only while none does.
     @ObservationIgnored var isShown = false {
         didSet {
@@ -35,6 +36,8 @@ final class ExtensionSession {
     }
     /// A render replaced the last one, or the session ended and renders no more.
     @ObservationIgnored var onUIChange: ((_ previous: ExtensionUI?) -> Void)?
+    @ObservationIgnored var navigate: ((_ screen: String, _ replacing: Bool) -> Bool)?
+    @ObservationIgnored var clearQuery: ((_ action: UUID) -> Bool)?
     @ObservationIgnored var onFinish: ((_ hud: String?) -> Void)?
     /// Once, whichever way the session ends.
     @ObservationIgnored var onGone: (() -> Void)?
@@ -48,7 +51,7 @@ final class ExtensionSession {
     @ObservationIgnored private let timeLimit: Duration?
     @ObservationIgnored private let standardErrorLimit: Int
     @ObservationIgnored private var link: Link?
-    @ObservationIgnored private var inputsBeforeLaunch: [ExtensionWire.Input] = []
+    @ObservationIgnored private var eventsBeforeLaunch: [ExtensionWire.Event] = []
     @ObservationIgnored private var lastActivity = ContinuousClock.now
     @ObservationIgnored private var idleTimer: Task<Void, Never>?
     @ObservationIgnored private var limitTimer: Task<Void, Never>?
@@ -98,24 +101,33 @@ final class ExtensionSession {
         link.start()
         state = .running
         link.send(.start(start))
-        for input in inputsBeforeLaunch { link.send(.event(ExtensionWire.Event(revision: 0, input: input))) }
-        inputsBeforeLaunch = []
+        for event in eventsBeforeLaunch { link.send(.event(event)) }
+        eventsBeforeLaunch = []
         lastActivity = .now
         startIdleTimer()
         startLimitTimer()
     }
 
     /// Carries the revision of the render the user saw; one sent before launch follows `start`.
-    func send(_ input: ExtensionWire.Input) {
+    func send(_ input: ExtensionWire.Input, actionToken: UUID? = nil) {
+        let event = ExtensionWire.Event(
+            revision: revision, input: input, screenToken: screen?.token, actionToken: actionToken)
         switch state {
         case .spawning:
-            inputsBeforeLaunch.append(input)
+            eventsBeforeLaunch.append(event)
         case .running:
             lastActivity = .now
-            link?.send(.event(ExtensionWire.Event(revision: revision, input: input)))
+            link?.send(.event(event))
         case .stopping, .gone:
             return
         }
+    }
+
+    func present(_ id: String?) {
+        let screen = ExtensionWire.Screen(id: id, token: UUID())
+        self.screen = screen
+        ui = nil
+        link?.send(.screen(screen))
     }
 
     func stop(_ reason: ExtensionWire.Stop.Reason) {
@@ -149,7 +161,9 @@ final class ExtensionSession {
         case .request(let request):
             reply(to: request)
         case .render(let render):
-            guard !isInvalidated, state != .gone, render.revision > revision else { return }
+            guard !isInvalidated, state != .gone, render.revision > revision,
+                render.screenToken == screen?.token
+            else { return }
             let previous = ui
             revision = render.revision
             ui = render.ui
@@ -164,6 +178,21 @@ final class ExtensionSession {
     private func reply(to request: ExtensionWire.Request) {
         guard !isInvalidated else {
             return sendReply(.failure(.failure(message: "This run was invalidated.")), to: request.id)
+        }
+        switch request.call {
+        case .navigate(let id, let replacing, let origin):
+            guard state == .running, isShown, let navigate else {
+                return sendReply(.failure(.foregroundRequired), to: request.id)
+            }
+            let accepted = origin == screen?.token && navigate(id, replacing)
+            return sendReply(.success(.bool(accepted)), to: request.id)
+        case .clearQuery(let action):
+            guard state == .running, isShown, let clearQuery else {
+                return sendReply(.failure(.foregroundRequired), to: request.id)
+            }
+            return sendReply(.success(.bool(clearQuery(action))), to: request.id)
+        default:
+            break
         }
         switch perform(request.call) {
         case .reply(let result): sendReply(result, to: request.id)

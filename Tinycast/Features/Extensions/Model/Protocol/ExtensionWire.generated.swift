@@ -9,6 +9,7 @@ nonisolated public enum ExtensionWire {
     public enum ToExtension: Codable, Sendable, Equatable {
         case start(Start)
         case event(Event)
+        case screen(Screen)
         case reply(Reply)
         case stop(Stop)
 
@@ -17,7 +18,7 @@ nonisolated public enum ExtensionWire {
         }
 
         private enum Tag: String, Codable {
-            case start, event, reply, stop
+            case start, event, screen, reply, stop
         }
 
         public init(from decoder: any Decoder) throws {
@@ -25,6 +26,7 @@ nonisolated public enum ExtensionWire {
             switch try container.decode(Tag.self, forKey: .type) {
             case .start: self = .start(try Start(from: decoder))
             case .event: self = .event(try Event(from: decoder))
+            case .screen: self = .screen(try Screen(from: decoder))
             case .reply: self = .reply(try Reply(from: decoder))
             case .stop: self = .stop(try Stop(from: decoder))
             }
@@ -39,6 +41,9 @@ nonisolated public enum ExtensionWire {
             case .event(let event):
                 try container.encode(Tag.event, forKey: .type)
                 try event.encode(to: encoder)
+            case .screen(let screen):
+                try container.encode(Tag.screen, forKey: .type)
+                try screen.encode(to: encoder)
             case .reply(let reply):
                 try container.encode(Tag.reply, forKey: .type)
                 try reply.encode(to: encoder)

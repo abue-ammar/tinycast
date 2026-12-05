@@ -3,6 +3,8 @@ import SwiftUI
 struct ExtensionDetailView: View {
     @Environment(\.metrics) private var metrics
     let markdown: String
+    let restoredOffset: CGFloat?
+    let noteScroll: (CGFloat) -> Void
 
     var body: some View {
         ScrollView {
@@ -17,6 +19,7 @@ struct ExtensionDetailView: View {
         }
         .edgeDissolve()
         .thinScrollbar()
+        .modifier(ExtensionScrollOffset(restore: restoredOffset, noteOffset: noteScroll))
         // The same limit as an extension's own `open` call.
         .environment(
             \.openURL,

@@ -173,7 +173,11 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         ImageThumbnail.purgePreviews()
         FilePreviewThumbnail.purgePreviews()
         IconCache.purgeFitted()
-        schedulePopToRoot()
+        if core.extensionCoordinator.shown?.screen.usesNavigation == true {
+            popToRootNow()
+        } else {
+            schedulePopToRoot()
+        }
         guard restoreFocus else { return }
         // Our own window first: it is still open, and activating another app would bury it.
         if let own = previousOwnWindow, own.isVisible {
@@ -417,6 +421,9 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             if core.palette.mode == .ai, core.quickAICoordinator.removeLastAttachment() {
                 return true
             }
+            if core.palette.mode == .extensionCommand, core.extensionCoordinator.shown?.screen.pop() == true {
+                return true
+            }
             if core.palette.pop() { return true }
             guard core.palette.mode != .launcher else { return false }
             core.palette.prepare(mode: .launcher)
@@ -441,9 +448,11 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                 core.snippetCoordinator.cancelSnippetEditing()
                 return true
             }
-            if core.palette.mode == .extensionCommand, core.palette.showsForm,
-                !core.palette.isComposing
+            if core.palette.mode == .extensionCommand, !core.palette.menuOpen,
+                !core.palette.isComposing, !core.isDimmingPaletteForDialog
             {
+                if core.extensionCoordinator.backOrCloseScreen() { return true }
+                guard core.palette.showsForm else { return false }
                 core.extensionCoordinator.leaveForm()
                 return true
             }
@@ -467,7 +476,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                 case .customCommandEditor:
                     core.customCommandCoordinator.saveCustomCommand()
                 case .extensionCommand:
-                    core.extensionCoordinator.submitForm()
+                    core.extensionCoordinator.shown?.screen.submitForm()
                 default: break
                 }
                 return true

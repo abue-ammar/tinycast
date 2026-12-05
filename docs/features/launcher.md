@@ -658,20 +658,23 @@ sends `stop(closed)`, and a hidden palette keeps it until Pop to Root Search cha
 | Detail | `ExtensionDetailView` | None; it scrolls, and its links open only when they are `https`   |
 | Form   | `ExtensionFormView`   | Tab between fields, ⌘↵ for the first action, Escape to leave      |
 
-- **The rows and the drawing come from one filtered tree**, `ExtensionCoordinator.ui(matching:)`. Tinycast
+- **The rows and the drawing come from one filtered tree**, `ExtensionScreenSession.ui(matching:)`. Tinycast
   filters a List or Grid itself unless the tree handles search; then the query goes to the extension.
 - **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
   field's value.
 - **A render keeps what the user entered in a Form** unless it changed that field's value. The first
   render after an action starts the Form over.
-- **The highlight moves as the render arrives**, in `ExtensionCoordinator`, never in a view's `onChange`,
-  which can pair a render with a key press. It follows its row by ID, and stays at the top while the
-  extension handles search and the user hasn't left the first row.
-- **A tree that shares no row with the last one is another screen** (`isAnotherScreen(than:)`): it opens at
-  the top, and a search is cleared if an action led there.
-- **The extension hears a search only when the text changed**, so one cleared behind a Form still reaches
-  it, and it hears `select` only when the highlighted row changed.
-- **A process that ends under its screen** leaves a Detail that says so, drawn by Tinycast.
+- **The highlight moves as the render arrives.** It follows its row by ID, and stays at the top while
+  the extension handles search and the user hasn't left the first row.
+- **Push saves the current screen and replace uses its stack position.** Escape dismisses a presented
+  control, then returns one screen at a time in the same worker, then closes the palette at the command
+  root. Back restores the query, highlighted row and scroll against the latest tree. A removed row
+  falls back to the closest remaining index. Commands using only their root tree retain their existing
+  landing behavior when a render changes view type or replaces the results.
+- **An action can clear its collection query on success** while the same screen and query are still
+  current. The extension hears the new search text for a List or Grid that handles search.
+- **Closing a command with a back stack releases its screens and stops the worker.** A process that
+  ends while its screen is visible leaves a Detail drawn by Tinycast.
 
 ## Custom commands
 

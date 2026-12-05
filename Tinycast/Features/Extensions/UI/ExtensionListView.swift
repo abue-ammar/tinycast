@@ -9,6 +9,7 @@ struct ExtensionListView: View {
     let onSelect: (Int) -> Void
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
+    let noteScroll: (String?) -> Void
 
     private enum Row: Identifiable {
         case header(section: Int, title: String)
@@ -46,6 +47,7 @@ struct ExtensionListView: View {
         let selectedID = rows.first {
             if case .item(_, selection) = $0 { true } else { false }
         }?.id
+        let restoredRow: String? = if case .restoreRow(let id) = scroll.kind { "item-" + id } else { nil }
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -71,6 +73,7 @@ struct ExtensionListView: View {
                         }
                     }
                 }
+                .scrollTargetLayout()
                 .padding(.horizontal, metrics.spacing.md)
                 .padding(.top, metrics.spacing.xs)
                 .padding(.bottom, metrics.spacing.md)
@@ -79,7 +82,14 @@ struct ExtensionListView: View {
             }
             .edgeDissolve()
             .thinScrollbar()
-            .scrollFollowsSelection(scroll, row: selectedID, atOrigin: selection == 0, proxy: proxy)
+            .modifier(
+                ExtensionScroll { anchor in
+                    guard let anchor, anchor.hasPrefix("item-") else { return }
+                    noteScroll(String(anchor.dropFirst("item-".count)))
+                }
+            )
+            .scrollFollowsSelection(
+                scroll, row: selectedID, atOrigin: selection == 0, proxy: proxy, restoredRow: restoredRow)
         }
     }
 }
