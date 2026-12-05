@@ -57,7 +57,7 @@ struct ExtensionScreenView: View {
                 markdown: detail.markdown, restoredOffset: restoredOffset,
                 noteScroll: { session?.noteScroll(.offset($0), on: token) })
         case .list, .grid, .detail:
-            empty(isLoading: session?.isLoading == true)
+            empty(isLoading: session?.isLoading == true, state: session?.emptyState)
         case .form:
             if let form = session?.form {
                 ExtensionFormView(form: form, openMenuCorner: openMenuCorner, openInputMenu: openInputMenu)
@@ -70,10 +70,19 @@ struct ExtensionScreenView: View {
         }
     }
 
-    private func empty(isLoading: Bool) -> some View {
-        EmptyResults(
-            text: isLoading ? String(localized: "Loading…") : String(localized: "No Results"),
-            systemImage: "puzzlepiece.extension")
+    private func empty(isLoading: Bool, state: ExtensionUI.EmptyState? = nil) -> some View {
+        let icon =
+            switch state?.kind {
+            case .noData: "tray"
+            case .noMatches: "magnifyingglass"
+            case .permissionDenied: "lock.shield"
+            case .failure: "exclamationmark.triangle"
+            case nil: "puzzlepiece.extension"
+            }
+        return EmptyResults(
+            text: state?.title
+                ?? (isLoading ? String(localized: "Loading…") : String(localized: "No Results")),
+            detail: state?.message, systemImage: icon)
     }
 
     private var restoredOffset: CGFloat? {

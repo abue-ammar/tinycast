@@ -34,9 +34,13 @@ nonisolated private extension ExtensionUI.List {
             let items = ExtensionUI.matches(section.items, query, title: \.title, subtitle: \.subtitle)
             return items.isEmpty ? nil : Section(title: section.title, items: items)
         }
+        let emptyState = emptyState.flatMap { state in
+            state.kind == .noMatches || self.sections.allSatisfy(\.items.isEmpty) ? state : nil
+        }
         return Self(
             sections: sections, isLoading: isLoading, handlesSearch: handlesSearch,
-            searchPlaceholder: searchPlaceholder)
+            searchPlaceholder: searchPlaceholder, usesPagination: usesPagination, filter: filter,
+            emptyState: emptyState)
     }
 }
 
@@ -46,8 +50,12 @@ nonisolated private extension ExtensionUI.Grid {
             let items = ExtensionUI.matches(section.items, query, title: \.title, subtitle: \.subtitle)
             return items.isEmpty ? nil : Section(title: section.title, items: items)
         }
+        let emptyState = emptyState.flatMap { state in
+            state.kind == .noMatches || self.sections.allSatisfy(\.items.isEmpty) ? state : nil
+        }
         return Self(
             sections: sections, columns: columns, isLoading: isLoading, handlesSearch: handlesSearch,
-            searchPlaceholder: searchPlaceholder)
+            searchPlaceholder: searchPlaceholder, usesPagination: usesPagination, filter: filter,
+            emptyState: emptyState)
     }
 }

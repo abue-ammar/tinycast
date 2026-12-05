@@ -20,7 +20,7 @@ struct ExtensionScreen: PaletteScreen {
     var rows: [ExtensionUI.Row] { ui?.rows ?? [] }
 
     var hidesSearchField: Bool { isForm }
-    var actsWithoutRows: Bool { isForm }
+    var actsWithoutRows: Bool { isForm || session?.emptyState?.action != nil }
 
     var primaryActionTitle: String {
         let last = max(rows.count - 1, 0)
@@ -29,6 +29,7 @@ struct ExtensionScreen: PaletteScreen {
 
     private func actionList(at selection: Int) -> [ExtensionUI.Action] {
         if case .form(let form)? = session?.ui { return form.actions }
+        if let action = session?.emptyState?.action { return [action] }
         let rows = rows
         return rows.indices.contains(selection) ? rows[selection].actions : []
     }

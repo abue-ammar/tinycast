@@ -151,6 +151,10 @@ struct RootPaletteView: View {
 
     private var menuOpen: Bool { openMenu != nil }
 
+    private var extensionSession: ExtensionScreenSession? {
+        vm.mode == .extensionCommand ? core.extensionCoordinator.shown?.screen : nil
+    }
+
     // MARK: - Popover menu content
 
     /// The clipboard type filter's rows; activating one is the only way the filter changes.
@@ -258,6 +262,20 @@ struct RootPaletteView: View {
             return headerMenu(emojiCategoryContent, width: metrics.size.emojiCategoryMenuWidth)
         case .dictionaryScope:
             return headerMenu(dictionaryScopeContent, width: metrics.size.fileSearchFilterMenuWidth)
+        case .extensionFilter:
+            guard let session = extensionSession, let filter = session.filter else { return nil }
+            let content = PopoverMenuContent(
+                header: filter.title,
+                items: filter.options.map { option in
+                    let current = option.id == session.filterID
+                    return PopoverMenuItem(
+                        title: option.title, icon: current ? .symbol("checkmark") : .blank,
+                        detail: current ? String(localized: "Current") : nil
+                    ) {
+                        session.selectFilter(option.id)
+                    }
+                })
+            return headerMenu(content, width: metrics.size.menuWidth)
         case .aiModel:
             return headerMenu(
                 AIModelMenu.models(coordinator: core.aiChatCoordinator, chat: quickAI),
@@ -422,6 +440,7 @@ struct RootPaletteView: View {
             }
             // A narrower list means the old index points at a different row, or at none.
             .onChange(of: vm.clipboardFilter) { land(restoringSelection: true) }
+            .onChange(of: extensionSession?.filter) { refreshMenu(.extensionFilter) }
             // The filter is part of the query, so narrowing re-runs it rather than thinning rows.
             .onChange(of: vm.fileSearchFilter) {
                 land()
@@ -796,6 +815,7 @@ struct RootPaletteView: View {
                     help: String(localized: "Dictionary or thesaurus  ⌘P"),
                     action: toggleDictionaryScope)
             }
+            if !isCollapsed { extensionFilterButton }
             if !isCollapsed, vm.mode == .ai {
                 headerGutter(width: metrics.spacing.md)
                 AIModelButton(
@@ -1054,12 +1074,41 @@ struct RootPaletteView: View {
         open(.fileSearchFilter, highlighting: active)
     }
 
+    @ViewBuilder
+    private var extensionFilterButton: some View {
+        if let session = extensionSession, let filter = session.filter,
+            let option = filter.options.first(where: { $0.id == session.filterID })
+        {
+            headerGutter(width: metrics.spacing.md)
+            HeaderMenuButton(
+                title: option.title, icon: .blank, isOpen: openMenu == .extensionFilter,
+                help: "\(filter.title)  ⌘P", action: toggleExtensionFilter
+            )
+            .accessibilityLabel(Text(filter.title))
+            .accessibilityValue(Text(option.title))
+            .frame(maxWidth: metrics.size.fileSearchFilterMenuWidth, alignment: .trailing)
+        }
+    }
+
+    private func toggleExtensionFilter() {
+        if openMenu == .extensionFilter {
+            closeMenus()
+            return
+        }
+        guard let session = extensionSession, let filter = session.filter else { return }
+        let active = filter.options.firstIndex(where: { $0.id == session.filterID }) ?? 0
+        open(.extensionFilter, highlighting: active)
+    }
+
     private func performFilterAction() -> Bool {
-        switch PaletteFilterAction.resolve(collapsed: isCollapsed, mode: vm.mode) {
+        switch PaletteFilterAction.resolve(
+            collapsed: isCollapsed, mode: vm.mode, hasExtensionFilter: extensionSession?.filter != nil)
+        {
         case .clipboardFilter: toggleClipboardFilter()
         case .fileSearchFilter: toggleFileSearchFilter()
         case .emojiCategory: toggleEmojiCategory()
         case .dictionaryScope: toggleDictionaryScope()
+        case .extensionFilter: toggleExtensionFilter()
         case .aiModel: toggleAIModel()
         case .ignored: return false
         }
@@ -1291,7 +1340,8 @@ struct RootPaletteView: View {
         case .actions: .bottomTrailing
         case .argumentOptions: .belowHeaderTrailing
         case .inputOptions(let corner): corner
-        case .clipboardFilter, .fileSearchFilter, .emojiCategory, .dictionaryScope, .aiModel,
+        case .clipboardFilter, .fileSearchFilter, .emojiCategory, .dictionaryScope, .extensionFilter,
+            .aiModel,
             .aiReasoning, .aiAttachments:
             .belowHeaderTrailing
         case nil: nil
@@ -1530,6 +1580,7 @@ private enum OpenMenu: Equatable {
     case fileSearchFilter
     case emojiCategory
     case dictionaryScope
+    case extensionFilter
     case aiModel
     case aiReasoning
     case aiAttachments

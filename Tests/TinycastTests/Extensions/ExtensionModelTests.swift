@@ -319,6 +319,21 @@ struct ExtensionModelTests {
         #expect(list.filtered(by: "paris") == list)
     }
 
+    @Test(arguments: [ExtensionUI.EmptyState.Kind.noData, .noMatches, .permissionDenied, .failure])
+    func narrowingLoadedRowsOnlyShowsAnEmptyStateForNoMatches(_ kind: ExtensionUI.EmptyState.Kind) {
+        let filter = ExtensionUI.Filter(title: "Profile", options: [.init(id: "work", title: "Work")])
+        let state = ExtensionUI.EmptyState(kind: kind, title: "Empty", action: Self.wave)
+        let list = ExtensionUI.list(
+            .init(sections: Self.cities.sections, filter: filter, emptyState: state))
+        let narrowed = list.filtered(by: "missing")
+        #expect(narrowed.filter == filter)
+        #expect(narrowed.rows.isEmpty)
+        #expect(narrowed.collectionEmptyState == (kind == .noMatches ? state : nil))
+
+        let empty = ExtensionUI.list(.init(sections: [], filter: filter, emptyState: state))
+        #expect(empty.filtered(by: "missing").collectionEmptyState == state)
+    }
+
     @Test func aGridKeepsTheItemsThatMatchAndItsColumns() {
         let grid = ExtensionUI.grid(
             ExtensionUI.Grid(

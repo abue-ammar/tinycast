@@ -11,6 +11,7 @@ final class ExtensionScreenSession {
     private struct Frame {
         let id: String?
         let query: String
+        let filterID: String?
         let selectedID: String?
         let selection: Int
         let scroll: ScrollAnchor?
@@ -24,6 +25,7 @@ final class ExtensionScreenSession {
     }
 
     let run: ExtensionSession
+    private(set) var filterID: String?
     private(set) var form: ExtensionFormSession? {
         didSet { palette.showsExtensionForm = form != nil }
     }
@@ -32,7 +34,7 @@ final class ExtensionScreenSession {
     private var backStack: [Frame] = []
     private var collection: ExtensionCollectionSession?
     @ObservationIgnored private var narrowed: (query: String, ui: ExtensionUI)?
-    @ObservationIgnored private var sentSearch: String? = ""
+    @ObservationIgnored private var sentSearch: (text: String, filterID: String?)? = ("", nil)
     @ObservationIgnored private var actionQueryGeneration: UInt64?
     @ObservationIgnored private var queryReset: QueryReset?
     @ObservationIgnored private var returning: Frame?
@@ -63,13 +65,25 @@ final class ExtensionScreenSession {
     }
 
     var isLoading: Bool {
-        if let collection { return collection.pending != nil }
+        if let collection {
+            return collection.queryGeneration != palette.queryGeneration || collection.pending != nil
+        }
         return ui?.isLoading == true
     }
 
     var nextPage: ExtensionWire.PageRequest? {
         guard collection?.queryGeneration == palette.queryGeneration else { return nil }
         return collection?.nextPage
+    }
+
+    var filter: ExtensionUI.Filter? {
+        guard run.state == .running, let filter = run.ui?.filter, !filter.options.isEmpty else { return nil }
+        return filter
+    }
+
+    var emptyState: ExtensionUI.EmptyState? {
+        guard !isLoading, nextPage == nil else { return nil }
+        return ui(matching: palette.query)?.collectionEmptyState
     }
 
     func ui(matching query: String) -> ExtensionUI? {
@@ -102,6 +116,21 @@ final class ExtensionScreenSession {
         if let returning, returning.query != text { self.returning = nil }
         actionQueryGeneration = nil
         sendSearch(text)
+    }
+
+    func selectFilter(_ id: String) {
+        guard palette.mode == .extensionCommand, id != filterID,
+            filter?.options.contains(where: { $0.id == id }) == true
+        else { return }
+        filterID = id
+        returning = nil
+        queryReset = nil
+        actionQueryGeneration = nil
+        scrollAnchor = nil
+        restoredScroll = nil
+        palette.selection = 0
+        palette.resetToken = UUID()
+        sendSearch(palette.query)
     }
 
     func loadNextPage(_ request: ExtensionWire.PageRequest) {
@@ -157,7 +186,7 @@ final class ExtensionScreenSession {
             let selection = ExtensionUI.restoredHighlight(id: nil, index: palette.selection, in: rows)
             backStack.append(
                 Frame(
-                    id: run.screen?.id, query: palette.query,
+                    id: run.screen?.id, query: palette.query, filterID: filterID,
                     selectedID: rows.indices.contains(selection) ? rows[selection].id : nil,
                     selection: selection, scroll: scrollAnchor, form: form,
                     pageCount: collection?.pageCount ?? 0))
@@ -175,6 +204,7 @@ final class ExtensionScreenSession {
         queryReset = nil
         sentSearch = nil
         returning = frame
+        filterID = frame?.filterID
         scrollAnchor = nil
         restoredScroll = nil
         palette.query = frame?.query ?? ""
@@ -187,6 +217,7 @@ final class ExtensionScreenSession {
         backStack.removeAll()
         collection = nil
         returning = nil
+        filterID = nil
         form = nil
         narrowed = nil
         actionQueryGeneration = nil
@@ -202,6 +233,12 @@ final class ExtensionScreenSession {
             return
         }
         narrowed = nil
+        let options = filter?.options ?? []
+        if !options.contains(where: { $0.id == filterID }), filterID != options.first?.id {
+            filterID = options.first?.id
+            queryReset = nil
+            actionQueryGeneration = nil
+        }
         let followsAction = actionQueryGeneration == palette.queryGeneration
         actionQueryGeneration = nil
         if palette.mode == .extensionCommand, let template = run.ui, template.usesPagination {
@@ -263,19 +300,26 @@ final class ExtensionScreenSession {
     }
 
     private func sendSearch(_ text: String) {
-        if let template = run.ui, template.usesPagination {
-            if collection?.queryGeneration != palette.queryGeneration { startPageSearch(using: template) }
+        guard let template = run.ui, template.isCollection else { return }
+        if template.usesPagination {
+            if collection?.queryGeneration != palette.queryGeneration
+                || collection?.firstRequest.filterID != filterID
+            {
+                startPageSearch(using: template)
+            }
             return
         }
-        guard run.ui?.handlesSearch == true, text != sentSearch else { return }
-        sentSearch = text
-        run.send(.search(text: text))
+        let changedFilter = filterID != sentSearch?.filterID
+        guard changedFilter || (template.handlesSearch && text != sentSearch?.text) else { return }
+        sentSearch = (text, filterID)
+        run.send(.search(text: text, filterID: filterID))
     }
 
     private func startPageSearch(using template: ExtensionUI) {
         guard run.state == .running else { return }
+        let previous = collection?.firstRequest.filterID == filterID ? collection?.ui : nil
         let collection = ExtensionCollectionSession(
-            template: template, previous: collection?.ui, query: palette.query,
+            template: template, previous: previous, query: palette.query, filterID: filterID,
             queryGeneration: palette.queryGeneration)
         self.collection = collection
         run.send(.loadPage(collection.firstRequest))

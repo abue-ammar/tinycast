@@ -9,19 +9,25 @@ nonisolated extension ExtensionUI {
         public let handlesSearch: Bool
         public let searchPlaceholder: String?
         public let usesPagination: Bool?
+        public let filter: Filter?
+        public let emptyState: EmptyState?
 
         public init(
             sections: [Section],
             isLoading: Bool = false,
             handlesSearch: Bool = false,
             searchPlaceholder: String? = nil,
-            usesPagination: Bool? = nil
+            usesPagination: Bool? = nil,
+            filter: Filter? = nil,
+            emptyState: EmptyState? = nil
         ) {
             self.sections = sections
             self.isLoading = isLoading
             self.handlesSearch = handlesSearch
             self.searchPlaceholder = searchPlaceholder
             self.usesPagination = usesPagination
+            self.filter = filter
+            self.emptyState = emptyState
         }
     }
 }
