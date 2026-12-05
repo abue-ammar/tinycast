@@ -23,6 +23,72 @@ struct ExtensionSessionTests {
         #expect(goneCount == 1)
     }
 
+    @Test func aRejectedFormSubmitKeepsItsDraftAndCanBeRetried() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub("recoverable-form") { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+        let form = try #require(screen.form)
+        form.set(.text("second"), for: "team")
+        form.set(.text("2026-11-01"), for: "day")
+        form.set(.text("02:30"), for: "time")
+        form.focusedField = "team"
+
+        screen.submitForm()
+        screen.submitForm()
+        screen.perform("save")
+        var reported = reports.makeAsyncIterator()
+        guard case .copy(let payload)? = await reported.next() else {
+            Issue.record("Expected the submitted values.")
+            return
+        }
+        let submitted = try JSONDecoder().decode([String: ExtensionWire.Value].self, from: Data(payload.utf8))
+        #expect(
+            submitted == [
+                "title": .text(""), "team": .text("second"), "day": .text("2026-11-01"),
+                "time": .text("02:30")
+            ])
+        #expect(form.isSubmitting)
+        #expect(form.values == submitted)
+
+        run.send(.action("invalid"))
+        #expect(await reported.next() == .copy(text: "invalid"))
+        #expect(!form.isSubmitting)
+        #expect(form.values == submitted)
+        #expect(form.focusedField == "title")
+        #expect(form.validation?.fieldErrors == ["title": "Enter a title."])
+        form.set(.text("Draft title"), for: "title")
+        #expect(form.validation?.fieldErrors.isEmpty == true)
+
+        screen.submitForm()
+        _ = await reported.next()
+        form.set(.text("Newer title"), for: "title")
+        run.send(.action("offline"))
+        #expect(await reported.next() == .copy(text: "offline"))
+        #expect(!form.isSubmitting)
+        #expect(form.validation?.message == "Couldn’t submit the form. Try again.")
+        #expect(form.text(of: "title") == "Newer title")
+        #expect(form.text(of: "team") == "second")
+
+        screen.submitForm()
+        _ = await reported.next()
+        run.send(.action("saved"))
+        #expect(await reported.next() == .copy(text: "saved"))
+        #expect(!form.isSubmitting)
+        #expect(form.validation == nil)
+        #expect(
+            form.values == [
+                "title": .text(""), "team": .text("first"), "day": .text("2026-03-08"),
+                "time": .text("01:30")
+            ])
+        screen.close()
+        await ends(run)
+    }
+
     @Test(arguments: ["preview-list", "preview-paged-list"])
     func aPreviewFollowsTheSelectedRowAndItsQuery(_ command: String) async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
@@ -532,20 +598,24 @@ struct ExtensionSessionTests {
 
     @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
     func aSubmittedFormRendersWhatWasEntered() async throws {
-        let session = session(running: try HelloBundle.executable(), command: "compose")
-        try session.launch()
-        await renders(1, in: session)
-        guard case .form(let tree)? = session.ui else {
-            Issue.record("compose rendered no form")
-            return
-        }
-        let form = ExtensionFormSession(tree)
+        let run = session(running: try HelloBundle.executable(), command: "compose")
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+        let form = try #require(screen.form)
         form.set(.text("Ada"), for: "name")
-        session.send(.submit(action: "write", values: form.values))
-        await renders(2, in: session)
-        #expect(try text(of: session.ui).contains("Ada"))
-        session.stop(.closed)
-        await ends(session)
+        screen.submitForm()
+        await renders(2, in: run)
+        #expect(try text(of: screen.ui).contains("Ada"))
+        #expect(screen.form == nil)
+        screen.perform("again")
+        await renders(3, in: run)
+        #expect(screen.form?.text(of: "name") == "")
+        screen.close()
+        await ends(run)
     }
 
     @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))

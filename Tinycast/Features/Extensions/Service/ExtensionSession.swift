@@ -38,6 +38,7 @@ final class ExtensionSession {
     @ObservationIgnored var onUIChange: ((_ previous: ExtensionUI?) -> Void)?
     @ObservationIgnored var onPage: ((ExtensionWire.PageReply) -> Void)?
     @ObservationIgnored var onPreview: ((ExtensionWire.PreviewReply) -> Void)?
+    @ObservationIgnored var onFormSubmission: ((ExtensionWire.FormSubmission) -> Void)?
     @ObservationIgnored var navigate: ((_ screen: String, _ replacing: Bool) -> Bool)?
     @ObservationIgnored var clearQuery: ((_ action: UUID) -> Bool)?
     @ObservationIgnored var onFinish: ((_ hud: String?) -> Void)?
@@ -168,6 +169,9 @@ final class ExtensionSession {
         case .preview(let preview):
             guard state == .running, preview.screenToken == screen?.token else { return }
             onPreview?(preview)
+        case .formSubmission(let reply):
+            guard state == .running, reply.screenToken == screen?.token else { return }
+            onFormSubmission?(reply)
         case .render(let render):
             guard !isInvalidated, state != .gone, render.revision > revision,
                 render.screenToken == screen?.token

@@ -15,12 +15,38 @@ nonisolated extension ExtensionUI {
 }
 
 nonisolated extension ExtensionUI.Form {
+    public struct Option: Codable, Sendable, Equatable, ExpressibleByStringLiteral {
+        public let value: String
+        public let title: String
+
+        public init(value: String, title: String) {
+            self.value = value
+            self.title = title
+        }
+
+        public init(stringLiteral value: String) {
+            self.init(value: value, title: value)
+        }
+    }
+
+    public struct Rejection: Error, Codable, Sendable, Equatable {
+        public let message: String?
+        public let fieldErrors: [String: String]
+
+        public init(message: String? = nil, fieldErrors: [String: String] = [:]) {
+            self.message = message
+            self.fieldErrors = fieldErrors
+        }
+    }
+
     public struct Field: Codable, Sendable, Equatable, Identifiable {
         public enum Kind: Sendable, Equatable {
             case text(value: String, placeholder: String? = nil)
             case textArea(value: String, placeholder: String? = nil)
             case checkbox(Bool)
-            case dropdown(options: [String], value: String?)
+            case dropdown(options: [Option], value: String?)
+            case date(value: String)
+            case time(value: String)
         }
 
         public let id: String
@@ -42,6 +68,7 @@ nonisolated extension ExtensionUI.Form {
             case textArea = "text-area"
             case checkbox
             case dropdown
+            case date, time
         }
 
         public init(from decoder: any Decoder) throws {
@@ -61,8 +88,12 @@ nonisolated extension ExtensionUI.Form {
                 kind = .checkbox(try container.decode(Bool.self, forKey: .value))
             case .dropdown:
                 kind = .dropdown(
-                    options: try container.decode([String].self, forKey: .options),
+                    options: try container.decode([Option].self, forKey: .options),
                     value: try container.decodeIfPresent(String.self, forKey: .value))
+            case .date:
+                kind = .date(value: try container.decode(String.self, forKey: .value))
+            case .time:
+                kind = .time(value: try container.decode(String.self, forKey: .value))
             }
         }
 
@@ -86,6 +117,12 @@ nonisolated extension ExtensionUI.Form {
                 try container.encode(Tag.dropdown, forKey: .type)
                 try container.encode(options, forKey: .options)
                 try container.encodeIfPresent(value, forKey: .value)
+            case .date(let value):
+                try container.encode(Tag.date, forKey: .type)
+                try container.encode(value, forKey: .value)
+            case .time(let value):
+                try container.encode(Tag.time, forKey: .type)
+                try container.encode(value, forKey: .value)
             }
         }
     }

@@ -67,6 +67,7 @@ let retried = false;
 let requestID = 20;
 let previewItems = ["a", "b", "c"];
 let oldPreview;
+let pendingSubmit;
 const isPaged = () => mode.includes("paged-");
 const isPreview = () => mode.startsWith("preview-");
 const isFiltered = () => mode.startsWith("filtered-");
@@ -91,6 +92,45 @@ const renderCollection = (screenToken) =>
         ui: { ...collection(), usesPagination: true, filter: isFiltered() ? filter : undefined }
     });
 const report = (text) => request(requestID++, { type: "copy", text });
+
+function renderForm(title = "") {
+    send({
+        type: "render", revision, ui: {
+            type: "form",
+            fields: [
+                { id: "title", title: "Title", type: "text", value: title },
+                { id: "team", title: "Team", type: "dropdown", value: "first", options: [
+                    { value: "first", title: "Product" }, { value: "second", title: "Product" }
+                ] },
+                { id: "day", title: "Day", type: "date", value: "2026-03-08" },
+                { id: "time", title: "Time", type: "time", value: "01:30" }
+            ],
+            actions: [{ id: "save", title: "Save" }]
+        }
+    });
+}
+
+function handleForm(event) {
+    const { type, action } = event.input;
+    if (type === "submit") {
+        pendingSubmit = event.actionToken;
+        ++revision;
+        renderForm("Suggested title");
+        send({ type: "form-submission", id: pendingSubmit, screenToken: "11111111-2222-3333-4444-555555555555" });
+        report(JSON.stringify(event.input.values));
+    } else if (pendingSubmit) {
+        let rejection;
+        if (action === "invalid") rejection = { fieldErrors: { title: "Enter a title." } };
+        if (action === "offline") rejection = { fieldErrors: {} };
+        if (action === "saved") {
+            ++revision;
+            renderForm();
+        }
+        send({ type: "form-submission", id: pendingSubmit, rejection });
+        pendingSubmit = undefined;
+        report(action);
+    }
+}
 
 function renderPreviewList() {
     const ui = collection(isPaged() ? [] : previewItems);
@@ -189,6 +229,8 @@ for (let message = receive(); message; message = receive()) {
             renderPreviewList();
         } else if (mode === "plain-list") {
             send({ type: "render", revision, ui: collection(previewItems) });
+        } else if (mode === "recoverable-form") {
+            renderForm();
         } else if (isPaged()) {
             renderCollection();
         } else {
@@ -215,6 +257,8 @@ for (let message = receive(); message; message = receive()) {
         }
         if (isPreview()) {
             handlePreview(message);
+        } else if (mode === "recoverable-form") {
+            handleForm(message);
         } else if (mode === "plain-list" && (message.input.type === "load-preview" || message.input.action)) {
             report(message.input.type);
         } else if (isFiltered()) {

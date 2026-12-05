@@ -144,6 +144,18 @@ nonisolated extension ExtensionWire {
         }
     }
 
+    public struct FormSubmission: Codable, Sendable, Equatable {
+        public let id: UUID
+        public let screenToken: UUID?
+        public let rejection: ExtensionUI.Form.Rejection?
+
+        public init(id: UUID, screenToken: UUID? = nil, rejection: ExtensionUI.Form.Rejection? = nil) {
+            self.id = id
+            self.screenToken = screenToken
+            self.rejection = rejection
+        }
+    }
+
     public enum Input: Codable, Sendable, Equatable {
         case search(text: String, filterID: String? = nil)
         case loadPage(PageRequest)

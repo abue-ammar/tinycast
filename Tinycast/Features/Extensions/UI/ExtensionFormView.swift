@@ -29,6 +29,21 @@ struct ExtensionFormView: View {
             .scrollClipDisabled()
             .edgeDissolve()
             .focusEffectDisabled()
+            .safeAreaInset(edge: .top, alignment: .leading, spacing: 0) {
+                if let message = form.validation?.message {
+                    errorText(message)
+                        .padding(.horizontal, metrics.spacing.xxxl * 2)
+                        .padding(.vertical, metrics.spacing.md)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if form.isSubmitting {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Submitting…")
+                        .padding(metrics.spacing.md)
+                }
+            }
             .task(id: FocusRequest(field: form.focusedField, token: palette.focusToken)) {
                 palette.noteEditingField(true)
                 let field = form.focusedField
@@ -45,47 +60,96 @@ struct ExtensionFormView: View {
             .onChange(of: focusedControl) { _, field in
                 if let field { focusedField = field }
             }
+            .onChange(of: form.validation?.id) {
+                guard let validation = form.validation,
+                    let message = form.fields.lazy.compactMap({ validation.fieldErrors[$0.id] }).first
+                        ?? validation.message
+                else { return }
+                AccessibilityNotification.Announcement(message).post()
+            }
             .onDisappear { palette.noteEditingField(false) }
         }
     }
 
     @ViewBuilder
     private func row(_ field: ExtensionUI.Form.Field) -> some View {
-        switch field.kind {
-        case .text(_, let placeholder):
-            FormRow(verbatim: field.title) {
-                FormTextInput(
-                    text: text(field.id), focused: focus(field.id), placeholder: placeholder ?? "",
-                    label: field.title, moveFocus: form.advanceFocus
-                )
-                .frame(height: metrics.size.dialogButtonHeight)
-                .formFieldChrome(focused: focusedField == field.id)
-            }
-        case .textArea(_, let placeholder):
-            FormRow(verbatim: field.title, alignment: .top) {
-                textArea(field, placeholder: placeholder)
-            }
-        case .checkbox:
-            FormRow {
-                Toggle(field.title, isOn: isOn(field.id))
-                    .toggleStyle(.checkbox)
-                    .focusable()
-                    .focused($focusedControl, equals: field.id)
-                    .onKeyPress(.space) {
-                        form.set(.bool(!form.isOn(field.id)), for: field.id)
-                        return .handled
-                    }
-            }
-        case .dropdown(let options, _):
-            FormRow(verbatim: field.title) {
-                ExtensionFormDropdown(
-                    field: field, options: options, selection: text(field.id),
-                    focusedControl: $focusedControl, openMenuCorner: openMenuCorner,
-                    openInputMenu: openInputMenu
-                )
-                .formFieldChrome(focused: focusedField == field.id)
+        if case .checkbox = field.kind {
+            FormRow { validatedField(field) }
+        } else {
+            FormRow(verbatim: field.title, alignment: rowAlignment(for: field)) {
+                validatedField(field)
             }
         }
+    }
+
+    private func rowAlignment(for field: ExtensionUI.Form.Field) -> VerticalAlignment {
+        if case .textArea = field.kind { return .top }
+        return form.validation?.fieldErrors[field.id] == nil ? .center : .top
+    }
+
+    private func validatedField(_ field: ExtensionUI.Form.Field) -> some View {
+        let error = form.validation?.fieldErrors[field.id]
+        return VStack(alignment: .leading, spacing: metrics.spacing.xs) {
+            control(field).accessibilityHint(Text(error ?? ""))
+            if let error { errorText(error) }
+        }
+    }
+
+    private func errorText(_ text: String) -> some View {
+        Text(text)
+            .font(metrics.typography.sectionHeader)
+            .foregroundStyle(Theme.Colors.destructive)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private func control(_ field: ExtensionUI.Form.Field) -> some View {
+        switch field.kind {
+        case .text(_, let placeholder):
+            FormTextInput(
+                text: text(field.id), focused: focus(field.id), placeholder: placeholder ?? "",
+                label: field.title, moveFocus: form.advanceFocus
+            )
+            .frame(height: metrics.size.dialogButtonHeight)
+            .formFieldChrome(focused: focusedField == field.id)
+        case .textArea(_, let placeholder):
+            textArea(field, placeholder: placeholder)
+        case .checkbox:
+            Toggle(field.title, isOn: isOn(field.id))
+                .toggleStyle(.checkbox)
+                .focusable()
+                .focused($focusedControl, equals: field.id)
+                .onKeyPress(.space) {
+                    form.set(.bool(!form.isOn(field.id)), for: field.id)
+                    return .handled
+                }
+        case .dropdown(let options, _):
+            ExtensionFormDropdown(
+                field: field, options: options, selection: text(field.id),
+                focusedControl: $focusedControl, openMenuCorner: openMenuCorner,
+                openInputMenu: openInputMenu
+            )
+            .formFieldChrome(focused: focusedField == field.id)
+        case .date:
+            datePicker(field, input: .date, components: .date)
+        case .time:
+            datePicker(field, input: .time, components: .hourAndMinute)
+        }
+    }
+
+    private func datePicker(
+        _ field: ExtensionUI.Form.Field, input: ExtensionFormSession.DateInput,
+        components: DatePickerComponents
+    ) -> some View {
+        let selection = Binding(
+            get: { input.date(from: form.text(of: field.id)) ?? Date(timeIntervalSince1970: 0) },
+            set: { form.set(.text(input.value(from: $0)), for: field.id) })
+        return DatePicker(field.title, selection: selection, displayedComponents: components)
+            .labelsHidden()
+            .datePickerStyle(.field)
+            .focused($focusedControl, equals: field.id)
+            .environment(\.calendar, ExtensionFormSession.DateInput.calendar)
+            .environment(\.timeZone, .gmt)
     }
 
     private func textArea(_ field: ExtensionUI.Form.Field, placeholder: String?) -> some View {
@@ -110,7 +174,7 @@ struct ExtensionFormView: View {
     private func isText(_ id: String?) -> Bool {
         switch form.fields.first(where: { $0.id == id })?.kind {
         case .text, .textArea: true
-        case .checkbox, .dropdown, nil: false
+        case .checkbox, .dropdown, .date, .time, nil: false
         }
     }
 
@@ -135,7 +199,7 @@ private struct ExtensionFormDropdown: View {
     @Environment(\.metrics) private var metrics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let field: ExtensionUI.Form.Field
-    let options: [String]
+    let options: [ExtensionUI.Form.Option]
     @Binding var selection: String
     let focusedControl: FocusState<String?>.Binding
     let openMenuCorner: MenuPanelCorner?
@@ -144,11 +208,12 @@ private struct ExtensionFormDropdown: View {
     @State private var frame: CGRect = .zero
 
     private var isOpen: Bool { openMenuCorner == .belowControl(frame) }
+    private var selectedIndex: Int? { options.firstIndex { $0.value == selection } }
 
     var body: some View {
         HStack {
-            Text(selection.isEmpty ? String(localized: "Choose…") : selection)
-                .foregroundStyle(selection.isEmpty ? Theme.Colors.textTertiary : Theme.Colors.textPrimary)
+            Text(selectedIndex.map { options[$0].title } ?? String(localized: "Choose…"))
+                .foregroundStyle(selectedIndex == nil ? Theme.Colors.textTertiary : Theme.Colors.textPrimary)
                 .lineLimit(1)
             Spacer()
             Image(systemName: "chevron.down")
@@ -175,7 +240,7 @@ private struct ExtensionFormDropdown: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(field.title)
-        .accessibilityValue(selection)
+        .accessibilityValue(selectedIndex.map { options[$0].title } ?? "")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }
     }
@@ -183,9 +248,9 @@ private struct ExtensionFormDropdown: View {
     private func open() {
         guard !options.isEmpty else { return }
         let items = options.map { option in
-            PopoverMenuItem(title: option, icon: .blank) { selection = option }
+            PopoverMenuItem(title: option.title, icon: .blank) { selection = option.value }
         }
         openInputMenu(
-            PopoverMenuContent(items: items), .belowControl(frame), options.firstIndex(of: selection) ?? 0)
+            PopoverMenuContent(items: items), .belowControl(frame), selectedIndex ?? 0)
     }
 }
