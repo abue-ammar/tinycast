@@ -37,9 +37,8 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) too. It covers notifications, spa
 - **A linked issue marked `approved`.** Put `Closes #<number>` in the PR description. Anyone may
   open the PR, not only the issue's author. Docs-only changes (`*.md`, `docs/`, `website/`) need no
   approved issue.
-- The whole bar in [`docs/testing.md`](docs/testing.md#definition-of-done) passes: tests, lint,
-  purity, a clean build. Engine changes come with new cases. There is no CI, so **run
-  the tests (`xcodebuild test`), `./Scripts/lint.sh` and a build locally**.
+- Complete the [definition of done](docs/testing.md#definition-of-done) for the change. Run the
+  tests, lint, purity checks and a clean build locally. Add cases for engine changes.
 - Leak-tested and memory-measured when the change can hold memory. Numbers in the PR.
 - You actually used the app, on your path and the ones next to it.
 - Rebased on `main`, squashed into logical commits.
@@ -54,6 +53,9 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) too. It covers notifications, spa
 
 ## Pull requests
 
+- Run the applicable formatter and `git diff --check` on the final PR diff. Reuse passing validation
+  when the code and test inputs match the tested revision. Rerun the checks affected by any changes
+  since validation.
 - Fill in the [PR template](.github/PULL_REQUEST_TEMPLATE.md): every section, or say why it doesn't
   apply.
 - **Visual change → side-by-side before/after video. Mandatory.** Same window size, same actions.
