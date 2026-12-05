@@ -56,6 +56,7 @@ final class ExtensionScreenSession {
         run.onUIChange = { [weak self] in self?.uiChanged(from: $0) }
         run.onPage = { [weak self] in self?.receivePage($0) }
         run.onPreview = { [weak self] in self?.receivePreview($0) }
+        run.onFormSubmission = { [weak self] in self?.form?.completeSubmission($0) }
         run.navigate = { [weak self] in self?.navigate(to: $0, replacing: $1) ?? false }
         run.clearQuery = { [weak self] in self?.clearQuery(for: $0) ?? false }
         uiChanged(from: nil)
@@ -125,6 +126,7 @@ final class ExtensionScreenSession {
         run.onUIChange = nil
         run.onPage = nil
         run.onPreview = nil
+        run.onFormSubmission = nil
         run.navigate = nil
         run.clearQuery = nil
         run.stop(.closed)
@@ -174,6 +176,13 @@ final class ExtensionScreenSession {
 
     func perform(_ action: String, fromPreview request: ExtensionWire.PreviewRequest? = nil) {
         guard run.state == .running, let ui = run.ui else { return }
+        if let form, case .form(let tree) = ui {
+            guard request == nil, tree.actions.contains(where: { $0.id == action }),
+                let id = form.beginSubmission()
+            else { return }
+            run.send(.submit(action: action, values: form.values), actionToken: id)
+            return
+        }
         let input: ExtensionWire.Input
         if let request {
             guard let preview, preview.request == request,
@@ -184,9 +193,7 @@ final class ExtensionScreenSession {
             input = .action(action)
         }
         actionQueryGeneration = palette.queryGeneration
-        if let form {
-            run.send(.submit(action: action, values: form.values))
-        } else if ui.isCollection {
+        if ui.isCollection {
             sendSearch(palette.query)
             let token = UUID()
             queryReset = QueryReset(action: token, generation: palette.queryGeneration)
@@ -229,6 +236,7 @@ final class ExtensionScreenSession {
     }
 
     private func present(_ id: String?, returningTo frame: Frame? = nil) {
+        form?.cancelSubmission()
         run.present(id)
         collection = nil
         previewLoad = nil
@@ -285,7 +293,7 @@ final class ExtensionScreenSession {
         }
         let previous = collection?.ui ?? previous
         collection = nil
-        updateForm(afterAction: followsAction)
+        updateForm()
         guard palette.mode == .extensionCommand else { return }
         if let returning {
             restore(returning)
@@ -296,10 +304,10 @@ final class ExtensionScreenSession {
         updatePreview()
     }
 
-    private func updateForm(afterAction: Bool) {
+    private func updateForm() {
         guard case .form(let tree)? = ui else { return form = nil }
         guard let draft = form ?? returning?.form else { return form = ExtensionFormSession(tree) }
-        if afterAction { draft.reset(to: tree) } else { draft.update(to: tree) }
+        draft.update(to: tree)
         if form == nil { form = draft }
     }
 
