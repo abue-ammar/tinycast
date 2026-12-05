@@ -20,6 +20,12 @@ struct KeychainSecretStore: Sendable {
         service = "\(bundleIdentifier ?? "com.abueammar.tinycast").\(scope)"
     }
 
+    private init(service: String) { self.service = service }
+
+    func scoped(to suffix: String) -> KeychainSecretStore {
+        KeychainSecretStore(service: "\(service).\(suffix)")
+    }
+
     func secret(for account: String) throws -> String? {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(
@@ -63,6 +69,15 @@ struct KeychainSecretStore: Sendable {
         }
     }
 
+    func removeAllSecrets() throws {
+        var query = serviceQuery
+        query[kSecMatchLimit as String] = kSecMatchLimitAll
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw StoreError.keychain(status)
+        }
+    }
+
     /// One JSON item per account; a failed read throws, a garbled item reads as none.
     func values(for account: String) throws -> [String: String] {
         guard let stored = try secret(for: account) else { return [:] }
@@ -77,12 +92,16 @@ struct KeychainSecretStore: Sendable {
         try setSecret(encoded, for: account)
     }
 
-    private func query(for account: String, returningData: Bool) -> [String: Any] {
-        var query: [String: Any] = [
+    private var serviceQuery: [String: Any] {
+        [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
+            kSecAttrService as String: service
         ]
+    }
+
+    private func query(for account: String, returningData: Bool) -> [String: Any] {
+        var query = serviceQuery
+        query[kSecAttrAccount as String] = account
         if returningData {
             query[kSecReturnData as String] = true
             query[kSecMatchLimit as String] = kSecMatchLimitOne

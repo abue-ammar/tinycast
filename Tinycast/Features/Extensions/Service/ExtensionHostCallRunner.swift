@@ -16,6 +16,7 @@ struct ExtensionHostCallRunner {
     enum Outcome {
         case reply(Reply)
         case interaction(Interaction)
+        case asyncReply(keepsVisible: Bool, @MainActor () async -> Reply)
     }
 
     let closePalette: () -> Void
@@ -28,6 +29,7 @@ struct ExtensionHostCallRunner {
     let showMessage: (String) -> Void
     let presentConfirmation: ConfirmationPresenter
     let deadlines: ExtensionDeadlineScheduler
+    let authorization: ExtensionAuthorizationManager
     let paste: (String) -> Void
     let selectedText: () -> String?
     var isAccessibilityTrusted: () -> Bool = Permissions.isAccessibilityTrusted
@@ -39,7 +41,7 @@ struct ExtensionHostCallRunner {
     /// `showsUI` is false for a run the user didn't start, which may not touch the screen.
     func perform(
         _ call: ExtensionWire.HostCall, from command: ExtensionCommandID, showsUI: Bool,
-        allowsNotifications: Bool = false
+        allowsNotifications: Bool = false, allowsNetwork: Bool = false
     ) -> Outcome {
         if !showsUI, let error = Self.backgroundDenial(for: call) {
             return .reply(.failure(error))
@@ -61,6 +63,31 @@ struct ExtensionHostCallRunner {
             return .interaction { onChoice in
                 presentConfirmation(title, message, destructiveLabel, onChoice)
             }
+        case .authorize(let configuration):
+            guard allowsNetwork else { return authorizationDisclosureFailure }
+            return .asyncReply(keepsVisible: true) {
+                do {
+                    let accepted = try await authorization.authorize(configuration, for: command.extensionID)
+                    return .success(.bool(accepted))
+                } catch { return authorizationFailure(error) }
+            }
+        case .accessToken(let configuration):
+            guard allowsNetwork else { return authorizationDisclosureFailure }
+            return .asyncReply(keepsVisible: false) {
+                do {
+                    let token = try await authorization.accessToken(
+                        for: configuration, of: command.extensionID)
+                    return .success(token.map(ExtensionWire.Value.text))
+                } catch is CancellationError {
+                    return .success(nil)
+                } catch { return authorizationFailure(error) }
+            }
+        case .signOut(let configuration):
+            guard allowsNetwork else { return authorizationDisclosureFailure }
+            do {
+                try authorization.signOut(of: configuration, for: command.extensionID)
+                return .reply(.success(nil))
+            } catch { return .reply(authorizationFailure(error)) }
         case .scheduleDeadline(let deadline):
             if deadline.notification != nil, !allowsNotifications {
                 return failure("Declare notifications in the extension manifest to post a deadline alert.")
@@ -121,13 +148,14 @@ struct ExtensionHostCallRunner {
 
     private static func backgroundDenial(for call: ExtensionWire.HostCall) -> ExtensionWire.HostCallError? {
         switch call {
-        case .confirm, .scheduleDeadline, .cancelDeadline, .requestDeadlineNotifications, .navigate,
-            .clearQuery:
+        case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
+            .requestDeadlineNotifications, .navigate, .clearQuery:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch(_, _, false):
             .failure(message: "A run the user didn't start shows no UI.")
-        case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar, .launch(_, _, true):
+        case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar,
+            .accessToken, .launch(_, _, true):
             nil
         }
     }
@@ -135,8 +163,8 @@ struct ExtensionHostCallRunner {
     private static func needsAccessibility(_ call: ExtensionWire.HostCall) -> Bool {
         switch call {
         case .paste, .selectedText: true
-        case .copy, .readClipboard, .showHUD, .confirm, .open, .closePalette, .openPermissionSettings,
-            .openSettings,
+        case .copy, .readClipboard, .showHUD, .confirm, .authorize, .accessToken, .signOut,
+            .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch, .setSubtitle, .invalidateMenuBar, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .clearQuery:
             false
@@ -152,6 +180,23 @@ struct ExtensionHostCallRunner {
         } catch {
             return failure("Tinycast couldn't save the deadline.")
         }
+    }
+
+    private var authorizationDisclosureFailure: Outcome {
+        failure("Declare network access in the extension manifest to use account authorization.")
+    }
+
+    private func authorizationFailure(_ error: any Error) -> Reply {
+        let message =
+            switch error as? MCPOAuth.Failure {
+            case .invalidMetadata: "The account's OAuth configuration is invalid."
+            case .signInRequired: "The authorization code expired or was rejected. Sign in again."
+            case .signInInProgress: "Another sign-in is still waiting. Finish it first."
+            case .listenerUnavailable: "Sign-in could not open loopback port 4962. Try again."
+            case .timedOut: "Sign-in timed out. Try again."
+            default: "The account authorization request failed. Try again."
+            }
+        return .failure(.failure(message: message))
     }
 
     /// Diagnostics for the extension, not text Tinycast shows, so they stay unlocalized.

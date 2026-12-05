@@ -47,7 +47,10 @@ final class ExtensionManager {
     func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
         isEnabled = enabled
-        if !enabled { stopRuns(where: { _ in true }) { $0.stop(.extensionsOff) } }
+        if !enabled {
+            hostCalls.authorization.cancel()
+            stopRuns(where: { _ in true }) { $0.stop(.extensionsOff) }
+        }
     }
 
     #if DEBUG
@@ -150,11 +153,14 @@ final class ExtensionManager {
             menuBarLastSuccess: lastSuccess)
         let showsUI = !Self.isBackground(reason)
         let allowsNotifications = bundle.manifest.permissions.contains(.notifications)
+        let allowsNetwork = bundle.manifest.permissions.contains(.network)
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
             timeLimit: reason == .user ? nil : Self.unwatchedTimeLimit,
             perform: { [hostCalls] in
-                hostCalls.perform($0, from: id, showsUI: showsUI, allowsNotifications: allowsNotifications)
+                hostCalls.perform(
+                    $0, from: id, showsUI: showsUI, allowsNotifications: allowsNotifications,
+                    allowsNetwork: allowsNetwork)
             })
         session.onFinish = { [weak self] hud in
             guard showsUI, let hud else { return }

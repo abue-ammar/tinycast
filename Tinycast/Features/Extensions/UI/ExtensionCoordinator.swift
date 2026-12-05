@@ -128,6 +128,7 @@ final class ExtensionCoordinator {
         guard let bundle = bundles[id] else { return }
         core.extensions.stop(id)
         try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder)
+        core.extensionAuthorization.cancel(for: id)
         core.extensionDeadlines.remove(extensionID: id)
         publish(bundles.values.filter { $0.id != id })
         // Items before snapshots, so a late render from its stopping run can't save them again.
@@ -283,10 +284,7 @@ final class ExtensionCoordinator {
             }
         if changed {
             core.extensions.invalidate(id)
-            core.extensionSnapshots.invalidateMenuBars(for: id)
-            for (command, item) in statusItems where command.extensionID == id {
-                item.clearSnapshot()
-            }
+            clearMenuBarSnapshots(for: id)
         }
         try installed.save(record, secrets: secrets, for: id)
         if changed {
@@ -295,6 +293,11 @@ final class ExtensionCoordinator {
                 item.refresh(.launch)
             }
         }
+    }
+
+    func clearMenuBarSnapshots(for id: String) {
+        core.extensionSnapshots.invalidateMenuBars(for: id)
+        for (command, item) in statusItems where command.extensionID == id { item.clearSnapshot() }
     }
 
     func invalidateMenuBarSnapshot(_ id: ExtensionCommandID) -> Bool {

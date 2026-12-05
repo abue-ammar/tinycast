@@ -20,6 +20,11 @@ final class ExtensionSession {
         var dismiss: ExtensionHostCallRunner.Dismiss?
     }
 
+    private struct PendingReply {
+        let keepsVisible: Bool
+        let task: Task<Void, Never>
+    }
+
     let extensionID: String
     let start: ExtensionWire.Start
     private(set) var state = State.spawning
@@ -61,6 +66,9 @@ final class ExtensionSession {
     @ObservationIgnored private var killTimer: Task<Void, Never>?
     @ObservationIgnored private var isInvalidated = false
     @ObservationIgnored private var pendingInteraction: PendingInteraction?
+    @ObservationIgnored private var pendingReplies: [Int: PendingReply] = [:]
+
+    var hasForegroundReply: Bool { pendingReplies.values.contains(where: \.keepsVisible) }
 
     private nonisolated static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
@@ -82,6 +90,7 @@ final class ExtensionSession {
 
     isolated deinit {
         pendingInteraction?.dismiss?()
+        for pending in pendingReplies.values { pending.task.cancel() }
     }
 
     /// Spawns the process and sends `start`; a failure ends the session before it throws.
@@ -142,6 +151,7 @@ final class ExtensionSession {
             idleTimer?.cancel()
             link?.send(.stop(ExtensionWire.Stop(reason: reason)))
             cancelInteraction()
+            cancelAsyncReplies()
             killTimer = Task { [weak self, stopTimeout] in
                 try? await Task.sleep(for: stopTimeout)
                 guard !Task.isCancelled, let self, state == .stopping else { return }
@@ -209,6 +219,37 @@ final class ExtensionSession {
         switch perform(request.call) {
         case .reply(let result): sendReply(result, to: request.id)
         case .interaction(let present): beginInteraction(for: request.id, present: present)
+        case .asyncReply(let keepsVisible, let operation):
+            beginAsyncReply(for: request.id, keepsVisible: keepsVisible, operation: operation)
+        }
+    }
+
+    private func beginAsyncReply(
+        for id: Int, keepsVisible: Bool,
+        operation: @escaping @MainActor () async -> ExtensionHostCallRunner.Reply
+    ) {
+        guard state == .running else {
+            return sendReply(.success(keepsVisible ? .bool(false) : nil), to: id)
+        }
+        guard pendingReplies[id] == nil else { return }
+        let task = Task { [weak self] in
+            let result = await operation()
+            guard !Task.isCancelled, let self else { return }
+            pendingReplies[id] = nil
+            lastActivity = .now
+            if keepsVisible { startLimitTimer() }
+            sendReply(result, to: id)
+        }
+        pendingReplies[id] = PendingReply(keepsVisible: keepsVisible, task: task)
+        if keepsVisible { startLimitTimer() }
+    }
+
+    private func cancelAsyncReplies() {
+        let pending = pendingReplies
+        pendingReplies.removeAll()
+        for (id, reply) in pending {
+            reply.task.cancel()
+            if state == .stopping { sendReply(.success(reply.keepsVisible ? .bool(false) : nil), to: id) }
         }
     }
 
@@ -266,6 +307,7 @@ final class ExtensionSession {
         guard state != .gone else { return }
         state = .gone
         cancelInteraction()
+        cancelAsyncReplies()
         idleTimer?.cancel()
         limitTimer?.cancel()
         killTimer?.cancel()
@@ -289,7 +331,7 @@ final class ExtensionSession {
         return hasVisibleSurface ? .now + idleDelay : lastActivity + idleDelay
     }
 
-    private var hasVisibleSurface: Bool { isShown || pendingInteraction != nil }
+    private var hasVisibleSurface: Bool { isShown || pendingInteraction != nil || hasForegroundReply }
 
     private func startLimitTimer() {
         limitTimer?.cancel()

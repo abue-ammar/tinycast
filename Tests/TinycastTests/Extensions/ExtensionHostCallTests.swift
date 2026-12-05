@@ -21,6 +21,7 @@ struct ExtensionHostCallTests {
     private let effects = Effects()
     private let scratch: ScratchDirectory
     private let deadlines: ExtensionDeadlineScheduler
+    private let authorization: ExtensionAuthorizationManager
 
     init() throws {
         scratch = try ScratchDirectory("extension-host-calls")
@@ -28,6 +29,14 @@ struct ExtensionHostCallTests {
             fileURL: scratch.url.appending(path: "deadlines.json"),
             notify: { _, _, _ in Issue.record("Unexpected notification") }, onChange: {})
         deadlines.setExtensions([Self.caller.extensionID: "Hello"])
+        authorization = ExtensionAuthorizationManager(
+            installed: InstalledExtensionStore(
+                fileURL: scratch.url.appending(path: "installed.json"),
+                keychain: KeychainSecretStore(scope: UUID().uuidString)),
+            openBrowser: { _ in
+                Issue.record("Unexpected authorization browser")
+                return false
+            }, onAccountChanged: { _ in })
     }
 
     private func runner(
@@ -50,6 +59,7 @@ struct ExtensionHostCallTests {
             showMessage: { [effects] in effects.messages.append($0) },
             presentConfirmation: presentConfirmation,
             deadlines: deadlines,
+            authorization: authorization,
             paste: { [effects] in effects.pasted.append($0) },
             selectedText: { [effects] in
                 effects.selectionReads += 1
@@ -69,6 +79,36 @@ struct ExtensionHostCallTests {
         }
         #expect(
             deadlines.date(for: .init(id: deadline.id, generation: 1), of: Self.caller.extensionID) == nil)
+    }
+
+    @Test func accountAuthorizationChecksForegroundAndNetworkDisclosure() async {
+        let account = ExtensionWire.Authorization(
+            provider: "fixture", account: "primary", clientID: "desktop-client",
+            authorizationEndpoint: URL(string: "https://oauth.example/authorize")!,
+            tokenEndpoint: URL(string: "https://oauth.example/token")!)
+        let runner = runner(trusted: false)
+        for call in [ExtensionWire.HostCall.authorize(account), .signOut(account)] {
+            let result = runner.perform(call, from: Self.caller, showsUI: false, allowsNetwork: true)
+            guard case .reply(.failure(.foregroundRequired)) = result else {
+                Issue.record("A background run cannot change an account grant")
+                continue
+            }
+        }
+        for call in [ExtensionWire.HostCall.authorize(account), .accessToken(account), .signOut(account)] {
+            let result = runner.perform(call, from: Self.caller, showsUI: true)
+            guard case .reply(.failure(.failure)) = result else {
+                Issue.record("An account host call requires a network disclosure")
+                continue
+            }
+        }
+        guard
+            case .asyncReply(false, let access) = runner.perform(
+                .accessToken(account), from: Self.caller, showsUI: false, allowsNetwork: true)
+        else {
+            Issue.record("A background run can read existing credentials without showing UI")
+            return
+        }
+        #expect(await access() == .success(nil))
     }
 
     @Test func notificationDenialLeavesTheCountdownUsable() async {
