@@ -108,6 +108,80 @@ struct ExtensionSessionTests {
         #expect(calls == [.copy(text: "closed")])
     }
 
+    @Test(arguments: ["filtered-paged-list", "filtered-paged-grid"])
+    func switchingIdenticallyNamedFiltersDropsOldPagesAndRetryKeepsTheSearch(_ command: String) async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub(command) { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        palette.query = "keep"
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "load:personal:keep:first"))
+        let choices = try #require(screen.filter?.options)
+        #expect(choices.prefix(2).map(\.title) == ["Local", "Local"])
+        #expect(screen.filterID == "personal")
+        let old = try #require(screen.nextPage)
+        screen.loadNextPage(old)
+        #expect(await reported.next() == .copy(text: "load:personal:keep:tail"))
+        screen.perform("reset-late")
+
+        screen.selectFilter("work")
+        screen.selectFilter("work")
+        screen.selectFilter("unknown")
+        #expect(screen.filterID == "work")
+        #expect(screen.ui?.rows.isEmpty == true)
+        #expect(screen.emptyState == nil)
+        #expect(await reported.next() == .copy(text: "load:work:keep:first"))
+        #expect(palette.query == "keep")
+        #expect(screen.ui?.rows.isEmpty == true)
+        #expect(screen.nextPage == nil)
+        #expect(screen.emptyState?.kind == .failure)
+
+        let retry = try #require(screen.emptyState?.action)
+        screen.perform(retry.id)
+        #expect(await reported.next() == .copy(text: "retry"))
+        #expect(await reported.next() == .copy(text: "load:work:keep:first"))
+        #expect(screen.emptyState == nil)
+        let tail = try #require(screen.nextPage)
+        #expect(tail.filterID == "work")
+        #expect(tail.generation != old.generation)
+        screen.loadNextPage(old)
+        screen.loadNextPage(tail)
+        #expect(await reported.next() == .copy(text: "load:work:keep:tail"))
+        #expect(screen.ui?.rows.map(\.id) == ["work", "work-next"])
+
+        palette.selection = 1
+        screen.perform("push")
+        await renders(3, in: run)
+        try #require(screen.pop())
+        #expect(await reported.next() == .copy(text: "load:work:keep:first"))
+        #expect(await reported.next() == .copy(text: "load:work:keep:tail"))
+        #expect(screen.filterID == "work")
+        #expect(palette.query == "keep")
+        #expect(palette.selection == 1)
+
+        palette.query = "missing"
+        screen.queryChanged(to: palette.query)
+        #expect(await reported.next() == .copy(text: "load:work:missing:first"))
+        #expect(screen.emptyState?.kind == .noMatches)
+        screen.selectFilter("empty")
+        #expect(await reported.next() == .copy(text: "load:empty:missing:first"))
+        #expect(screen.emptyState?.kind == .noData)
+        #expect(screen.emptyState?.action == nil)
+        screen.selectFilter("denied")
+        #expect(await reported.next() == .copy(text: "load:denied:missing:first"))
+        #expect(screen.emptyState?.kind == .permissionDenied)
+
+        screen.close()
+        await ends(run)
+        report.finish()
+        #expect(await reported.next() == nil)
+    }
+
     @Test func stoppingRetiresTheConfirmationAndKeepsDrainingOrdinaryCalls() async throws {
         let executable = try await stubExecutable()
         let (choices, presented) = AsyncStream.makeStream(of: (@MainActor (Bool) -> Void).self)
@@ -349,15 +423,32 @@ struct ExtensionSessionTests {
     }
 
     @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
-    func aSearchTheExtensionHandlesRendersItsResults() async throws {
-        let session = session(running: try HelloBundle.executable(), command: "symbols")
-        try session.launch()
-        await renders(1, in: session)
-        session.send(.search(text: "moon"))
-        await renders(2, in: session)
-        #expect(session.ui?.rows.map(\.id) == ["moon"])
-        session.stop(.closed)
-        await ends(session)
+    func aSearchAndFilterTheExtensionHandlesRenderTheirResults() async throws {
+        let run = session(running: try HelloBundle.executable(), command: "symbols")
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+        #expect(screen.filterID == "all")
+
+        palette.query = "moon"
+        screen.queryChanged(to: palette.query)
+        await renders(2, in: run)
+        #expect(screen.ui?.rows.map(\.id) == ["moon"])
+
+        screen.selectFilter("pictures")
+        await renders(3, in: run)
+        #expect(palette.query == "moon")
+        #expect(screen.emptyState?.kind == .noMatches)
+        screen.perform(try #require(screen.emptyState?.action).id)
+        await renders(4, in: run)
+        #expect(palette.query.isEmpty)
+        #expect(screen.filterID == "pictures")
+        #expect(screen.ui?.rows.map(\.id) == ["picture"])
+        screen.close()
+        await ends(run)
     }
 
     @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))

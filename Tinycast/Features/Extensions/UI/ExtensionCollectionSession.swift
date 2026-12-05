@@ -10,10 +10,13 @@ struct ExtensionCollectionSession {
     private var nextCursor: String?
     private var loadedCursors: Set<String> = []
 
-    init(template: ExtensionUI, previous: ExtensionUI?, query: String, queryGeneration: UInt64) {
+    init(
+        template: ExtensionUI, previous: ExtensionUI?, query: String, filterID: String?,
+        queryGeneration: UInt64
+    ) {
         self.template = template
         self.queryGeneration = queryGeneration
-        firstRequest = .init(query: query, generation: UUID())
+        firstRequest = .init(query: query, filterID: filterID, generation: UUID())
         pending = firstRequest
         switch (template, previous) {
         case (.list, .list?), (.grid, .grid?): ui = previous ?? template
@@ -22,7 +25,11 @@ struct ExtensionCollectionSession {
     }
 
     var nextPage: ExtensionWire.PageRequest? {
-        nextCursor.map { .init(query: firstRequest.query, generation: firstRequest.generation, cursor: $0) }
+        nextCursor.map {
+            .init(
+                query: firstRequest.query, filterID: firstRequest.filterID,
+                generation: firstRequest.generation, cursor: $0)
+        }
     }
 
     func isInLastRow(_ item: String) -> Bool {
@@ -66,14 +73,16 @@ struct ExtensionCollectionSession {
                 .init(
                     sections: append(batch.sections, to: replacing ? [] : list.sections, items: \.items) {
                         .init(title: $0.title, items: $1)
-                    }, handlesSearch: true, searchPlaceholder: list.searchPlaceholder, usesPagination: true))
+                    }, handlesSearch: true, searchPlaceholder: list.searchPlaceholder, usesPagination: true,
+                    filter: list.filter, emptyState: batch.emptyState ?? list.emptyState))
         case (.grid(let grid), .grid(let batch)):
             return .grid(
                 .init(
                     sections: append(batch.sections, to: replacing ? [] : grid.sections, items: \.items) {
                         .init(title: $0.title, items: $1)
                     }, columns: grid.columns, handlesSearch: true, searchPlaceholder: grid.searchPlaceholder,
-                    usesPagination: true))
+                    usesPagination: true, filter: grid.filter, emptyState: batch.emptyState ?? grid.emptyState
+                ))
         default:
             return nil
         }

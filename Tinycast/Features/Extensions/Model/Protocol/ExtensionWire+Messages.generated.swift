@@ -94,11 +94,13 @@ nonisolated extension ExtensionWire {
 
     public struct PageRequest: Codable, Sendable, Hashable {
         public let query: String
+        public let filterID: String?
         public let generation: UUID
         public let cursor: String?
 
-        public init(query: String, generation: UUID, cursor: String? = nil) {
+        public init(query: String, filterID: String? = nil, generation: UUID, cursor: String? = nil) {
             self.query = query
+            self.filterID = filterID
             self.generation = generation
             self.cursor = cursor
         }
@@ -117,7 +119,7 @@ nonisolated extension ExtensionWire {
     }
 
     public enum Input: Codable, Sendable, Equatable {
-        case search(text: String)
+        case search(text: String, filterID: String? = nil)
         case loadPage(PageRequest)
         case select(item: String?)
         case action(String)
@@ -126,7 +128,7 @@ nonisolated extension ExtensionWire {
         case submit(action: String, values: [String: Value])
 
         private enum CodingKeys: String, CodingKey {
-            case type, text, item, action, values
+            case type, text, filterID, item, action, values
         }
 
         private enum Tag: String, Codable {
@@ -139,7 +141,9 @@ nonisolated extension ExtensionWire {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             switch try container.decode(Tag.self, forKey: .type) {
             case .search:
-                self = .search(text: try container.decode(String.self, forKey: .text))
+                self = .search(
+                    text: try container.decode(String.self, forKey: .text),
+                    filterID: try container.decodeIfPresent(String.self, forKey: .filterID))
             case .loadPage:
                 self = .loadPage(try PageRequest(from: decoder))
             case .select:
@@ -158,9 +162,10 @@ nonisolated extension ExtensionWire {
         public func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             switch self {
-            case .search(let text):
+            case .search(let text, let filterID):
                 try container.encode(Tag.search, forKey: .type)
                 try container.encode(text, forKey: .text)
+                try container.encodeIfPresent(filterID, forKey: .filterID)
             case .loadPage(let request):
                 try container.encode(Tag.loadPage, forKey: .type)
                 try request.encode(to: encoder)

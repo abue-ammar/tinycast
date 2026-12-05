@@ -62,9 +62,18 @@ const confirmation = {
 let mode;
 let revision = 1;
 let latePage;
+let lateReset;
+let retried = false;
 let requestID = 20;
-const isPaged = () => mode === "paged-list" || mode === "paged-grid";
-const collection = (items = []) => mode === "paged-grid"
+const isPaged = () => mode.includes("paged-");
+const isFiltered = () => mode.startsWith("filtered-");
+const filter = {
+    title: "Profile", options: [
+        { id: "personal", title: "Local" }, { id: "work", title: "Local" },
+        { id: "empty", title: "Empty" }, { id: "denied", title: "Restricted" }
+    ]
+};
+const collection = (items = []) => mode.endsWith("grid")
     ? {
         type: "grid", columns: 4, isLoading: false, handlesSearch: false,
         sections: [{ items: items.map(id => ({ id, title: id, image: { type: "symbol", name: "photo" }, actions: [] })) }]
@@ -74,15 +83,56 @@ const collection = (items = []) => mode === "paged-grid"
         sections: [{ items: items.map(id => ({ id, title: id, actions: [] })) }]
     };
 const renderCollection = (screenToken) =>
-    send({ type: "render", revision, screenToken, ui: { ...collection(), usesPagination: true } });
+    send({
+        type: "render", revision, screenToken,
+        ui: { ...collection(), usesPagination: true, filter: isFiltered() ? filter : undefined }
+    });
 const report = (text) => request(requestID++, { type: "copy", text });
 
-function page(event, items, nextCursor) {
-    const { query, generation, cursor } = event.input;
+function page(event, items, nextCursor, emptyState) {
+    const { query, filterID, generation, cursor } = event.input;
     send({
-        type: "page", screenToken: event.screenToken, request: { query, generation, cursor },
-        page: { ui: collection(items), nextCursor }
+        type: "page", screenToken: event.screenToken, request: { query, filterID, generation, cursor },
+        page: { ui: { ...collection(items), emptyState }, nextCursor }
     });
+}
+
+function handleFiltered(event) {
+    const { type, action, query, filterID, cursor } = event.input;
+    if (action === "retry") {
+        report("retry");
+        retried = true;
+        ++revision;
+        renderCollection(event.screenToken);
+    } else if (action === "push") {
+        request(requestID++, { type: "navigate", screen: "preview", replacing: false, origin: event.screenToken });
+    } else if (action === "reset-late") {
+        lateReset = event.actionToken;
+    }
+    if (type !== "load-page") return;
+
+    if (filterID === "personal" && cursor) {
+        latePage = event;
+    } else if (filterID === "personal") {
+        page(event, ["personal"], "tail");
+    } else if (filterID === "empty") {
+        page(event, [], undefined, { kind: "no-data", title: "No Bookmarks" });
+    } else if (filterID === "denied") {
+        page(event, [], undefined, { kind: "permission-denied", title: "Profile Access Required" });
+    } else if (query === "missing") {
+        page(event, [], undefined, { kind: "no-matches", title: "No Matching Bookmarks" });
+    } else if (!retried) {
+        page(event, [], undefined, {
+            kind: "failure", title: "Profile Could Not Load", action: { id: "retry", title: "Try Again" }
+        });
+        if (latePage) page(latePage, ["obsolete"], "obsolete-cursor");
+        latePage = undefined;
+        if (lateReset) request(requestID++, { type: "clear-query", action: lateReset });
+        lateReset = undefined;
+    } else {
+        page(event, cursor ? ["work-next"] : ["work"], cursor ? undefined : "tail");
+    }
+    report(`load:${filterID}:${query}:${cursor ?? "first"}`);
 }
 
 for (let message = receive(); message; message = receive()) {
@@ -117,7 +167,9 @@ for (let message = receive(); message; message = receive()) {
                 });
             }
         }
-        if (isPaged()) {
+        if (isFiltered()) {
+            handleFiltered(message);
+        } else if (isPaged()) {
             const { type, action, query, cursor } = message.input;
             if (action === "reset") {
                 request(requestID++, { type: "clear-query", action: message.actionToken });

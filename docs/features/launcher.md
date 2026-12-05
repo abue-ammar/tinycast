@@ -660,11 +660,14 @@ sends `stop(closed)`, and a hidden palette keeps it until Pop to Root Search cha
 
 - **The rows and the drawing come from one tree**, `ExtensionScreenSession.ui(matching:)`. Tinycast
   filters regular collections locally and passes custom searches to the extension.
-- **Paged Lists and Grids load their first page on entry and on search edits.** Reaching the end requests
-  the next cursor once. Tinycast appends rows by stable ID and discards pages from older queries or
-  screens. Back reloads the pages needed to restore the saved selection and scroll position.
+- **⌘P opens a collection's filter.** Changing the selected option keeps the query. Back restores the
+  option by ID.
+- **Paged Lists and Grids load their first page on entry and when the search or filter changes.**
+  Reaching the end requests the next cursor once. Tinycast appends rows by stable ID and discards
+  pages from older searches or screens. Back reloads the pages needed to restore the saved selection
+  and scroll position.
 - **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
-  field's value.
+  field's value. A collection's empty state can offer an action through the same keys and footer.
 - **A render keeps what the user entered in a Form** unless it changed that field's value. The first
   render after an action starts the Form over.
 - **The highlight moves as the render arrives.** It follows its row by ID, and stays at the top while

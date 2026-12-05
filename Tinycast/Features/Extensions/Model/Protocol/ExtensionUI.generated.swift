@@ -52,6 +52,47 @@ nonisolated public enum ExtensionUI: Codable, Sendable, Equatable {
 }
 
 nonisolated extension ExtensionUI {
+    public struct Filter: Codable, Sendable, Equatable {
+        public struct Option: Codable, Sendable, Equatable, Identifiable {
+            public let id: String
+            public let title: String
+
+            public init(id: String, title: String) {
+                self.id = id
+                self.title = title
+            }
+        }
+
+        public let title: String
+        public let options: [Option]
+
+        public init(title: String, options: [Option]) {
+            self.title = title
+            self.options = options
+        }
+    }
+
+    public struct EmptyState: Codable, Sendable, Equatable {
+        public enum Kind: String, Codable, Sendable {
+            case noData = "no-data"
+            case noMatches = "no-matches"
+            case permissionDenied = "permission-denied"
+            case failure
+        }
+
+        public let kind: Kind
+        public let title: String
+        public let message: String?
+        public let action: Action?
+
+        public init(kind: Kind, title: String, message: String? = nil, action: Action? = nil) {
+            self.kind = kind
+            self.title = title
+            self.message = message
+            self.action = action
+        }
+    }
+
     public struct Page: Codable, Sendable, Equatable {
         public let ui: ExtensionUI
         public let nextCursor: String?

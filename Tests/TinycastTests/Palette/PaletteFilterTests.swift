@@ -46,4 +46,13 @@ struct PaletteFilterTests {
     func theCompactBarOpensNoFilter(_ mode: PaletteMode) {
         #expect(PaletteFilterAction.resolve(collapsed: true, mode: mode) == .ignored)
     }
+
+    @Test func anExtensionFilterUsesTheHeaderShortcut() {
+        #expect(
+            PaletteFilterAction.resolve(collapsed: false, mode: .extensionCommand, hasExtensionFilter: true)
+                == .extensionFilter)
+        #expect(
+            PaletteFilterAction.resolve(collapsed: true, mode: .extensionCommand, hasExtensionFilter: true)
+                == .ignored)
+    }
 }

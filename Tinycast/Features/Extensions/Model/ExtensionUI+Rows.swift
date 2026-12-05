@@ -46,6 +46,25 @@ nonisolated extension ExtensionUI {
         }
     }
 
+    var filter: Filter? {
+        switch self {
+        case .list(let list): list.filter
+        case .grid(let grid): grid.filter
+        case .detail, .form, .menuBar: nil
+        }
+    }
+
+    var collectionEmptyState: EmptyState? {
+        switch self {
+        case .list(let list):
+            list.emptyState.flatMap { list.sections.allSatisfy(\.items.isEmpty) ? $0 : nil }
+        case .grid(let grid):
+            grid.emptyState.flatMap { grid.sections.allSatisfy(\.items.isEmpty) ? $0 : nil }
+        case .detail, .form, .menuBar:
+            nil
+        }
+    }
+
     var isLoading: Bool {
         switch self {
         case .list(let list): list.isLoading
