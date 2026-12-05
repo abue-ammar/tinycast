@@ -16,7 +16,7 @@ struct ExtensionHostCallRunner {
     enum Outcome {
         case reply(Reply)
         case interaction(Interaction)
-        case asyncReply(keepsVisible: Bool, @MainActor () async -> Reply)
+        case asyncReply(keepsVisible: Bool, cancellation: Reply = .success(nil), @MainActor () async -> Reply)
     }
 
     let closePalette: () -> Void
@@ -30,6 +30,7 @@ struct ExtensionHostCallRunner {
     let presentConfirmation: ConfirmationPresenter
     let deadlines: ExtensionDeadlineScheduler
     let authorization: ExtensionAuthorizationManager
+    let files: ExtensionFileAccess
     let paste: (String) -> Void
     let selectedText: () -> String?
     var isAccessibilityTrusted: () -> Bool = Permissions.isAccessibilityTrusted
@@ -41,7 +42,7 @@ struct ExtensionHostCallRunner {
     /// `showsUI` is false for a run the user didn't start, which may not touch the screen.
     func perform(
         _ call: ExtensionWire.HostCall, from command: ExtensionCommandID, showsUI: Bool,
-        allowsNotifications: Bool = false, allowsNetwork: Bool = false
+        permissions: [ExtensionPermission] = [], dataFolder: URL? = nil
     ) -> Outcome {
         if !showsUI, let error = Self.backgroundDenial(for: call) {
             return .reply(.failure(error))
@@ -64,15 +65,15 @@ struct ExtensionHostCallRunner {
                 presentConfirmation(title, message, destructiveLabel, onChoice)
             }
         case .authorize(let configuration):
-            guard allowsNetwork else { return authorizationDisclosureFailure }
-            return .asyncReply(keepsVisible: true) {
+            guard permissions.contains(.network) else { return authorizationDisclosureFailure }
+            return .asyncReply(keepsVisible: true, cancellation: .success(.bool(false))) {
                 do {
                     let accepted = try await authorization.authorize(configuration, for: command.extensionID)
                     return .success(.bool(accepted))
                 } catch { return authorizationFailure(error) }
             }
         case .accessToken(let configuration):
-            guard allowsNetwork else { return authorizationDisclosureFailure }
+            guard permissions.contains(.network) else { return authorizationDisclosureFailure }
             return .asyncReply(keepsVisible: false) {
                 do {
                     let token = try await authorization.accessToken(
@@ -83,13 +84,13 @@ struct ExtensionHostCallRunner {
                 } catch { return authorizationFailure(error) }
             }
         case .signOut(let configuration):
-            guard allowsNetwork else { return authorizationDisclosureFailure }
+            guard permissions.contains(.network) else { return authorizationDisclosureFailure }
             do {
                 try authorization.signOut(of: configuration, for: command.extensionID)
                 return .reply(.success(nil))
             } catch { return .reply(authorizationFailure(error)) }
         case .scheduleDeadline(let deadline):
-            if deadline.notification != nil, !allowsNotifications {
+            if deadline.notification != nil, !permissions.contains(.notifications) {
                 return failure("Declare notifications in the extension manifest to post a deadline alert.")
             }
             return changeDeadline { try deadlines.schedule(deadline, for: command.extensionID) }
@@ -98,7 +99,7 @@ struct ExtensionHostCallRunner {
                 try deadlines.cancel(id: id, generation: generation, for: command.extensionID)
             }
         case .requestDeadlineNotifications:
-            guard allowsNotifications else {
+            guard permissions.contains(.notifications) else {
                 return failure("Declare notifications in the extension manifest to request authorization.")
             }
             return .interaction { complete in
@@ -111,6 +112,47 @@ struct ExtensionHostCallRunner {
         case .open(let url):
             guard url.scheme?.lowercased() == "https" else { return failure("Only https URLs open.") }
             return NSWorkspace.shared.open(url) ? .reply(.success(nil)) : failure("The URL didn't open.")
+        case .chooseFile(let kind, let selection):
+            guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
+            return fileReply(keepsVisible: true) {
+                try await files.choose(kind, named: selection, for: command.extensionID).map {
+                    .text($0.absoluteString)
+                }
+            }
+        case .finderSelection(let selection):
+            guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
+            return fileReply(keepsVisible: true) {
+                try await files.finderSelection(named: selection, for: command.extensionID).map {
+                    .text($0.absoluteString)
+                }
+            }
+        case .selectedFile(let target):
+            guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
+            return fileReply {
+                try await files.selected(target, for: command.extensionID).map { .text($0.absoluteString) }
+            }
+        case .fileOperation(let operation, let target):
+            guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
+            return fileReply(keepsVisible: operation == .trash) {
+                .bool(try await files.perform(operation, on: target, for: command.extensionID))
+            }
+        case .exportFile(let stagedName, let name):
+            guard permissions.contains(.fileAccess), let dataFolder else { return fileDisclosureFailure }
+            return fileReply(keepsVisible: true) {
+                try await files.export(stagedName, as: name, from: dataFolder).map {
+                    .text($0.absoluteString)
+                }
+            }
+        case .openInApplication(let bundleID, let target):
+            guard permissions.contains(.openApplications) else {
+                return failure("Declare open-applications in the extension manifest to open another app.")
+            }
+            if case .file = target, !permissions.contains(.fileAccess) { return fileDisclosureFailure }
+            return fileReply {
+                try await files.open(
+                    target, in: bundleID, for: command.extensionID, hidePalette: closePalette)
+                return nil
+            }
         case .closePalette:
             closePalette()
             return .reply(.success(nil))
@@ -149,13 +191,14 @@ struct ExtensionHostCallRunner {
     private static func backgroundDenial(for call: ExtensionWire.HostCall) -> ExtensionWire.HostCallError? {
         switch call {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
-            .requestDeadlineNotifications, .navigate, .clearQuery:
+            .requestDeadlineNotifications, .navigate, .clearQuery, .chooseFile, .finderSelection,
+            .fileOperation, .exportFile, .openInApplication:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch(_, _, false):
             .failure(message: "A run the user didn't start shows no UI.")
         case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar,
-            .accessToken, .launch(_, _, true):
+            .accessToken, .selectedFile, .launch(_, _, true):
             nil
         }
     }
@@ -164,7 +207,8 @@ struct ExtensionHostCallRunner {
         switch call {
         case .paste, .selectedText: true
         case .copy, .readClipboard, .showHUD, .confirm, .authorize, .accessToken, .signOut,
-            .open, .closePalette, .openPermissionSettings, .openSettings,
+            .open, .chooseFile, .finderSelection, .selectedFile, .fileOperation, .exportFile,
+            .openInApplication, .closePalette, .openPermissionSettings, .openSettings,
             .launch, .setSubtitle, .invalidateMenuBar, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .clearQuery:
             false
@@ -184,6 +228,35 @@ struct ExtensionHostCallRunner {
 
     private var authorizationDisclosureFailure: Outcome {
         failure("Declare network access in the extension manifest to use account authorization.")
+    }
+
+    private var fileDisclosureFailure: Outcome {
+        failure("Declare file-access in the extension manifest to use files outside its data folder.")
+    }
+
+    private func fileReply(
+        keepsVisible: Bool = false, _ operation: @escaping @MainActor () async throws -> ExtensionWire.Value?
+    ) -> Outcome {
+        .asyncReply(keepsVisible: keepsVisible) {
+            do { return .success(try await operation()) } catch is CancellationError {
+                return .success(nil)
+            } catch let error as ExtensionWire.HostCallError {
+                return .failure(error)
+            } catch {
+                let error = error as NSError
+                switch (error.domain, error.code) {
+                case (NSOSStatusErrorDomain, -1743), (NSOSStatusErrorDomain, -1744),
+                    (NSCocoaErrorDomain, NSFileReadNoPermissionError),
+                    (NSCocoaErrorDomain, NSFileWriteNoPermissionError):
+                    return .failure(.fileAccessDenied)
+                case (NSCocoaErrorDomain, NSFileReadNoSuchFileError),
+                    (NSCocoaErrorDomain, NSFileNoSuchFileError):
+                    return .failure(.fileUnavailable)
+                default:
+                    return .failure(.failure(message: "Tinycast couldn't finish the file operation."))
+                }
+            }
+        }
     }
 
     private func authorizationFailure(_ error: any Error) -> Reply {

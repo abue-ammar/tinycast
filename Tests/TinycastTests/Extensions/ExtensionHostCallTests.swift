@@ -22,6 +22,7 @@ struct ExtensionHostCallTests {
     private let scratch: ScratchDirectory
     private let deadlines: ExtensionDeadlineScheduler
     private let authorization: ExtensionAuthorizationManager
+    private let files: ExtensionFileAccess
 
     init() throws {
         scratch = try ScratchDirectory("extension-host-calls")
@@ -29,14 +30,23 @@ struct ExtensionHostCallTests {
             fileURL: scratch.url.appending(path: "deadlines.json"),
             notify: { _, _, _ in Issue.record("Unexpected notification") }, onChange: {})
         deadlines.setExtensions([Self.caller.extensionID: "Hello"])
+        let installed = InstalledExtensionStore(
+            fileURL: scratch.url.appending(path: "installed.json"),
+            keychain: KeychainSecretStore(scope: UUID().uuidString))
         authorization = ExtensionAuthorizationManager(
-            installed: InstalledExtensionStore(
-                fileURL: scratch.url.appending(path: "installed.json"),
-                keychain: KeychainSecretStore(scope: UUID().uuidString)),
+            installed: installed,
             openBrowser: { _ in
                 Issue.record("Unexpected authorization browser")
                 return false
             }, onAccountChanged: { _ in })
+        files = ExtensionFileAccess(
+            installed: installed,
+            pick: { _, _ in
+                Issue.record("Unexpected file picker")
+                return nil
+            },
+            readFinder: { throw NSError(domain: NSOSStatusErrorDomain, code: -1743) },
+            confirmTrash: { _ in false })
     }
 
     private func runner(
@@ -60,6 +70,7 @@ struct ExtensionHostCallTests {
             presentConfirmation: presentConfirmation,
             deadlines: deadlines,
             authorization: authorization,
+            files: files,
             paste: { [effects] in effects.pasted.append($0) },
             selectedText: { [effects] in
                 effects.selectionReads += 1
@@ -88,7 +99,7 @@ struct ExtensionHostCallTests {
             tokenEndpoint: URL(string: "https://oauth.example/token")!)
         let runner = runner(trusted: false)
         for call in [ExtensionWire.HostCall.authorize(account), .signOut(account)] {
-            let result = runner.perform(call, from: Self.caller, showsUI: false, allowsNetwork: true)
+            let result = runner.perform(call, from: Self.caller, showsUI: false, permissions: [.network])
             guard case .reply(.failure(.foregroundRequired)) = result else {
                 Issue.record("A background run cannot change an account grant")
                 continue
@@ -102,8 +113,8 @@ struct ExtensionHostCallTests {
             }
         }
         guard
-            case .asyncReply(false, let access) = runner.perform(
-                .accessToken(account), from: Self.caller, showsUI: false, allowsNetwork: true)
+            case .asyncReply(false, _, let access) = runner.perform(
+                .accessToken(account), from: Self.caller, showsUI: false, permissions: [.network])
         else {
             Issue.record("A background run can read existing credentials without showing UI")
             return
@@ -115,7 +126,8 @@ struct ExtensionHostCallTests {
         let runner = runner(trusted: false)
         guard
             case .interaction(let request) = runner.perform(
-                .requestDeadlineNotifications, from: Self.caller, showsUI: true, allowsNotifications: true)
+                .requestDeadlineNotifications, from: Self.caller, showsUI: true, permissions: [.notifications]
+            )
         else {
             Issue.record("Expected a notification authorization request")
             return
@@ -130,6 +142,30 @@ struct ExtensionHostCallTests {
         #expect(deadlines.date(for: countdown, of: Self.caller.extensionID) == deadline.at)
         #expect(reply(to: .cancelDeadline(id: deadline.id, generation: 1), trusted: false) == .success(nil))
         #expect(deadlines.date(for: countdown, of: Self.caller.extensionID) == nil)
+    }
+
+    @Test func filePickersAndExternalHandoffsRequireForegroundDisclosure() async {
+        let runner = runner(trusted: false)
+        let calls: [ExtensionWire.HostCall] = [
+            .chooseFile(kind: .file, selection: "input"), .finderSelection(selection: "input"),
+            .exportFile(stagedName: "report.txt", name: "report.txt"),
+            .fileOperation(.trash, target: .init(selection: "input")),
+            .openInApplication(bundleID: "com.microsoft.VSCode", target: .file(.init(selection: "input")))
+        ]
+        for call in calls {
+            guard
+                case .reply(.failure(.foregroundRequired)) = runner.perform(
+                    call, from: Self.caller, showsUI: false, permissions: [.fileAccess, .openApplications])
+            else { Issue.record("Background request reached a foreground file action"); continue }
+            guard case .reply(.failure(.failure)) = runner.perform(call, from: Self.caller, showsUI: true)
+            else { Issue.record("File action bypassed its manifest disclosure"); continue }
+        }
+        guard
+            case .asyncReply(true, _, let readFinder) = runner.perform(
+                .finderSelection(selection: "input"), from: Self.caller, showsUI: true,
+                permissions: [.fileAccess])
+        else { Issue.record("Expected a Finder request"); return }
+        #expect(await readFinder() == .failure(.fileAccessDenied))
     }
 
     @Test func notificationCallsRequireManifestDisclosure() {

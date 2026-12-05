@@ -60,6 +60,12 @@ nonisolated extension ExtensionWire {
         case accessToken(Authorization)
         case signOut(Authorization)
         case open(URL)
+        case chooseFile(kind: FileKind, selection: String)
+        case finderSelection(selection: String)
+        case selectedFile(FileTarget)
+        case fileOperation(FileOperation, target: FileTarget)
+        case exportFile(stagedName: String, name: String)
+        case openInApplication(bundleID: String, target: ApplicationTarget)
         case closePalette
         case navigate(screen: String, replacing: Bool, origin: UUID?)
         case clearQuery(action: UUID)
@@ -80,6 +86,7 @@ nonisolated extension ExtensionWire {
         private enum CodingKeys: String, CodingKey {
             case type, text, title, message, destructiveLabel, url, command, context, background
             case id, generation, screen, replacing, origin, action, authorization
+            case kind, selection, file, operation, stagedName, name, bundleID, target
         }
 
         private enum Tag: String, Codable {
@@ -92,6 +99,12 @@ nonisolated extension ExtensionWire {
             case accessToken = "access-token"
             case signOut = "sign-out"
             case open
+            case chooseFile = "choose-file"
+            case finderSelection = "finder-selection"
+            case selectedFile = "selected-file"
+            case fileOperation = "file-operation"
+            case exportFile = "export-file"
+            case openInApplication = "open-in-application"
             case closePalette = "close-palette"
             case navigate
             case clearQuery = "clear-query"
@@ -125,6 +138,26 @@ nonisolated extension ExtensionWire {
             case .signOut:
                 self = .signOut(try container.decode(Authorization.self, forKey: .authorization))
             case .open: self = .open(try container.decode(URL.self, forKey: .url))
+            case .chooseFile:
+                self = .chooseFile(
+                    kind: try container.decode(FileKind.self, forKey: .kind),
+                    selection: try container.decode(String.self, forKey: .selection))
+            case .finderSelection:
+                self = .finderSelection(selection: try container.decode(String.self, forKey: .selection))
+            case .selectedFile:
+                self = .selectedFile(try container.decode(FileTarget.self, forKey: .file))
+            case .fileOperation:
+                self = .fileOperation(
+                    try container.decode(FileOperation.self, forKey: .operation),
+                    target: try container.decode(FileTarget.self, forKey: .file))
+            case .exportFile:
+                self = .exportFile(
+                    stagedName: try container.decode(String.self, forKey: .stagedName),
+                    name: try container.decode(String.self, forKey: .name))
+            case .openInApplication:
+                self = .openInApplication(
+                    bundleID: try container.decode(String.self, forKey: .bundleID),
+                    target: try container.decode(ApplicationTarget.self, forKey: .target))
             case .closePalette: self = .closePalette
             case .navigate:
                 self = .navigate(
@@ -187,6 +220,28 @@ nonisolated extension ExtensionWire {
             case .open(let url):
                 try container.encode(Tag.open, forKey: .type)
                 try container.encode(url, forKey: .url)
+            case .chooseFile(let kind, let selection):
+                try container.encode(Tag.chooseFile, forKey: .type)
+                try container.encode(kind, forKey: .kind)
+                try container.encode(selection, forKey: .selection)
+            case .finderSelection(let selection):
+                try container.encode(Tag.finderSelection, forKey: .type)
+                try container.encode(selection, forKey: .selection)
+            case .selectedFile(let file):
+                try container.encode(Tag.selectedFile, forKey: .type)
+                try container.encode(file, forKey: .file)
+            case .fileOperation(let operation, let file):
+                try container.encode(Tag.fileOperation, forKey: .type)
+                try container.encode(operation, forKey: .operation)
+                try container.encode(file, forKey: .file)
+            case .exportFile(let stagedName, let name):
+                try container.encode(Tag.exportFile, forKey: .type)
+                try container.encode(stagedName, forKey: .stagedName)
+                try container.encode(name, forKey: .name)
+            case .openInApplication(let bundleID, let target):
+                try container.encode(Tag.openInApplication, forKey: .type)
+                try container.encode(bundleID, forKey: .bundleID)
+                try container.encode(target, forKey: .target)
             case .closePalette:
                 try container.encode(Tag.closePalette, forKey: .type)
             case .navigate(let screen, let replacing, let origin):
@@ -268,6 +323,10 @@ nonisolated extension ExtensionWire {
     public enum HostCallError: Error, Codable, Sendable, Equatable {
         case permissionOff
         case foregroundRequired
+        case fileUnavailable
+        case fileAccessDenied
+        case applicationUnavailable
+        case destinationExists
         case failure(message: String)
 
         private enum CodingKeys: String, CodingKey {
@@ -277,6 +336,10 @@ nonisolated extension ExtensionWire {
         private enum Tag: String, Codable {
             case permissionOff = "permission-off"
             case foregroundRequired = "foreground-required"
+            case fileUnavailable = "file-unavailable"
+            case fileAccessDenied = "file-access-denied"
+            case applicationUnavailable = "application-unavailable"
+            case destinationExists = "destination-exists"
             case failure
         }
 
@@ -285,6 +348,10 @@ nonisolated extension ExtensionWire {
             switch try container.decode(Tag.self, forKey: .type) {
             case .permissionOff: self = .permissionOff
             case .foregroundRequired: self = .foregroundRequired
+            case .fileUnavailable: self = .fileUnavailable
+            case .fileAccessDenied: self = .fileAccessDenied
+            case .applicationUnavailable: self = .applicationUnavailable
+            case .destinationExists: self = .destinationExists
             case .failure: self = .failure(message: try container.decode(String.self, forKey: .message))
             }
         }
@@ -296,6 +363,14 @@ nonisolated extension ExtensionWire {
                 try container.encode(Tag.permissionOff, forKey: .type)
             case .foregroundRequired:
                 try container.encode(Tag.foregroundRequired, forKey: .type)
+            case .fileUnavailable:
+                try container.encode(Tag.fileUnavailable, forKey: .type)
+            case .fileAccessDenied:
+                try container.encode(Tag.fileAccessDenied, forKey: .type)
+            case .applicationUnavailable:
+                try container.encode(Tag.applicationUnavailable, forKey: .type)
+            case .destinationExists:
+                try container.encode(Tag.destinationExists, forKey: .type)
             case .failure(let message):
                 try container.encode(Tag.failure, forKey: .type)
                 try container.encode(message, forKey: .message)

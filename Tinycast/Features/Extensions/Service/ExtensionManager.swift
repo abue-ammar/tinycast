@@ -152,15 +152,14 @@ final class ExtensionManager {
             arguments: arguments.isEmpty ? nil : arguments, launchContext: launchContext,
             menuBarLastSuccess: lastSuccess)
         let showsUI = !Self.isBackground(reason)
-        let allowsNotifications = bundle.manifest.permissions.contains(.notifications)
-        let allowsNetwork = bundle.manifest.permissions.contains(.network)
+        let permissions = bundle.manifest.permissions
+        let dataFolder = start.dataFolder
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
             timeLimit: reason == .user ? nil : Self.unwatchedTimeLimit,
             perform: { [hostCalls] in
                 hostCalls.perform(
-                    $0, from: id, showsUI: showsUI, allowsNotifications: allowsNotifications,
-                    allowsNetwork: allowsNetwork)
+                    $0, from: id, showsUI: showsUI, permissions: permissions, dataFolder: dataFolder)
             })
         session.onFinish = { [weak self] hud in
             guard showsUI, let hud else { return }

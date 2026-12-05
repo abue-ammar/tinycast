@@ -13,6 +13,11 @@ final class InstalledExtensionStore {
     private(set) var records: [String: ExtensionRecord]
     private let fileURL: URL
     private let keychain: KeychainSecretStore
+    private let selectionsURL: URL
+    @ObservationIgnored private lazy var selections: [String: [String: ExtensionFileBookmark]] =
+        (try? JSONDecoder().decode(
+            [String: [String: ExtensionFileBookmark]].self, from: Data(contentsOf: selectionsURL)))
+        ?? [:]
 
     init(
         fileURL: URL = AppPaths.applicationSupport()
@@ -21,6 +26,7 @@ final class InstalledExtensionStore {
     ) {
         self.fileURL = fileURL
         self.keychain = keychain
+        selectionsURL = fileURL.deletingLastPathComponent().appending(path: "extension-file-selections.json")
         records =
             (try? Data(contentsOf: fileURL))
             .flatMap { try? JSONDecoder().decode([String: ExtensionRecord].self, from: $0) } ?? [:]
@@ -46,9 +52,25 @@ final class InstalledExtensionStore {
     }
 
     func remove(_ id: String) throws {
+        if selections[id] != nil { try writeSelections(selections.filter { $0.key != id }) }
         try authorizationKeychain(for: id).removeAllSecrets()
         try keychain.removeSecret(for: id)
         try write(records.filter { $0.key != id })
+    }
+
+    func selectedFile(_ name: String, for id: String) -> ExtensionFileBookmark? {
+        selections[id]?[name]
+    }
+
+    func saveSelectedFile(_ file: ExtensionFileBookmark, named name: String, for id: String) throws {
+        var updated = selections
+        updated[id, default: [:]][name] = file
+        try writeSelections(updated)
+    }
+
+    private func writeSelections(_ updated: [String: [String: ExtensionFileBookmark]]) throws {
+        try JSONEncoder().encode(updated).write(to: selectionsURL, options: .atomic)
+        selections = updated
     }
 
     func authorization(for account: ExtensionAccountID) throws -> Authorization? {

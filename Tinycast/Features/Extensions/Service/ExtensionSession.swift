@@ -22,6 +22,7 @@ final class ExtensionSession {
 
     private struct PendingReply {
         let keepsVisible: Bool
+        let cancellation: ExtensionHostCallRunner.Reply
         let task: Task<Void, Never>
     }
 
@@ -219,18 +220,17 @@ final class ExtensionSession {
         switch perform(request.call) {
         case .reply(let result): sendReply(result, to: request.id)
         case .interaction(let present): beginInteraction(for: request.id, present: present)
-        case .asyncReply(let keepsVisible, let operation):
-            beginAsyncReply(for: request.id, keepsVisible: keepsVisible, operation: operation)
+        case .asyncReply(let keepsVisible, let cancellation, let operation):
+            beginAsyncReply(
+                for: request.id, keepsVisible: keepsVisible, cancellation: cancellation, operation: operation)
         }
     }
 
     private func beginAsyncReply(
-        for id: Int, keepsVisible: Bool,
+        for id: Int, keepsVisible: Bool, cancellation: ExtensionHostCallRunner.Reply,
         operation: @escaping @MainActor () async -> ExtensionHostCallRunner.Reply
     ) {
-        guard state == .running else {
-            return sendReply(.success(keepsVisible ? .bool(false) : nil), to: id)
-        }
+        guard state == .running else { return sendReply(cancellation, to: id) }
         guard pendingReplies[id] == nil else { return }
         let task = Task { [weak self] in
             let result = await operation()
@@ -240,7 +240,7 @@ final class ExtensionSession {
             if keepsVisible { startLimitTimer() }
             sendReply(result, to: id)
         }
-        pendingReplies[id] = PendingReply(keepsVisible: keepsVisible, task: task)
+        pendingReplies[id] = PendingReply(keepsVisible: keepsVisible, cancellation: cancellation, task: task)
         if keepsVisible { startLimitTimer() }
     }
 
@@ -249,7 +249,7 @@ final class ExtensionSession {
         pendingReplies.removeAll()
         for (id, reply) in pending {
             reply.task.cancel()
-            if state == .stopping { sendReply(.success(reply.keepsVisible ? .bool(false) : nil), to: id) }
+            if state == .stopping { sendReply(reply.cancellation, to: id) }
         }
     }
 

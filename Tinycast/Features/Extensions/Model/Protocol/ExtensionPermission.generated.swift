@@ -8,4 +8,6 @@ nonisolated public enum ExtensionPermission: String, Codable, Sendable, CaseIter
     case paste
     case accessibility
     case notifications
+    case fileAccess = "file-access"
+    case openApplications = "open-applications"
 }
