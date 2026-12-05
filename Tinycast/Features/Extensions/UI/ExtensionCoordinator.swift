@@ -54,13 +54,15 @@ final class ExtensionCoordinator {
             refreshTask?.cancel()
             refreshTask = nil
             core.extensionDeadlines.disable()
+            core.extensionPower.disable()
             publish([])
             return
         }
         #if DEBUG
             if !isDeveloperModeOn {
-                core.extensionDeadlines.setExtensions(
-                    bundles.filter { $0.value.origin != .developer }.mapValues(\.manifest.name))
+                let storeBundles = bundles.filter { $0.value.origin != .developer }
+                core.extensionDeadlines.setExtensions(storeBundles.mapValues(\.manifest.name))
+                if storeBundles.count != bundles.count { applyPowerExtensions(storeBundles) }
             }
         #endif
         refresh()
@@ -101,9 +103,20 @@ final class ExtensionCoordinator {
         if listed != bundles { bundles = listed }
         if ProcessRole.current == .main {
             core.extensionDeadlines.setExtensions(listed.mapValues(\.manifest.name))
+            if settings.extensionsEnabled { applyPowerExtensions(listed) }
         }
         if let shown, bundles[shown.id.extensionID] == nil { leaveScreen() }
         publishRows()
+    }
+
+    private func applyPowerExtensions(_ bundles: [String: ExtensionBundle]) {
+        let eligible = bundles.values.compactMap { bundle -> String? in
+            guard bundle.manifest.permissions.contains(.powerAssertions),
+                let api = bundle.manifest.api, ExtensionAPIVersion.current.canRun(api)
+            else { return nil }
+            return bundle.id
+        }
+        core.extensionPower.setExtensions(Set(eligible))
     }
 
     private func publishRows() {
@@ -127,7 +140,9 @@ final class ExtensionCoordinator {
     func uninstall(_ id: String) throws {
         guard let bundle = bundles[id] else { return }
         core.extensions.stop(id)
-        try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder)
+        try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder) {
+            core.extensionPower.remove(extensionID: id)
+        }
         core.extensionAuthorization.cancel(for: id)
         core.extensionDeadlines.remove(extensionID: id)
         publish(bundles.values.filter { $0.id != id })

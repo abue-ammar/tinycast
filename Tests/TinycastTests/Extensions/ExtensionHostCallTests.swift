@@ -21,6 +21,7 @@ struct ExtensionHostCallTests {
     private let effects = Effects()
     private let scratch: ScratchDirectory
     private let deadlines: ExtensionDeadlineScheduler
+    private let power: ExtensionPowerScheduler
     private let authorization: ExtensionAuthorizationManager
     private let files: ExtensionFileAccess
 
@@ -30,6 +31,10 @@ struct ExtensionHostCallTests {
             fileURL: scratch.url.appending(path: "deadlines.json"),
             notify: { _, _, _ in Issue.record("Unexpected notification") }, onChange: {})
         deadlines.setExtensions([Self.caller.extensionID: "Hello"])
+        power = ExtensionPowerScheduler(
+            fileURL: scratch.url.appending(path: "power.json"), runningBundleIDs: { [] },
+            acquire: { _, _ in 1 }, release: { _ in }, observePower: { _ in nil })
+        power.setExtensions([Self.caller.extensionID])
         let installed = InstalledExtensionStore(
             fileURL: scratch.url.appending(path: "installed.json"),
             keychain: KeychainSecretStore(scope: UUID().uuidString))
@@ -69,6 +74,7 @@ struct ExtensionHostCallTests {
             showMessage: { [effects] in effects.messages.append($0) },
             presentConfirmation: presentConfirmation,
             deadlines: deadlines,
+            power: power,
             authorization: authorization,
             files: files,
             paste: { [effects] in effects.pasted.append($0) },
@@ -77,6 +83,42 @@ struct ExtensionHostCallTests {
                 return selection
             },
             isAccessibilityTrusted: { trusted }, authorizeDeadlineNotifications: { false })
+    }
+
+    @Test func powerChangesRequireForegroundAndEveryPowerCallRequiresDisclosure() throws {
+        let runner = runner(trusted: false)
+        let generation = try power.status(for: Self.caller.extensionID).generation
+        let assertion = ExtensionWire.PowerAssertion(id: UUID(), reason: "Test", trigger: .manual())
+        let foreground: [ExtensionWire.HostCall] = [
+            .powerApplications, .setPowerAssertion(assertion, generation: generation),
+            .releasePowerAssertion(id: assertion.id, generation: generation)
+        ]
+        for call in foreground {
+            guard
+                case .reply(.failure(.foregroundRequired)) = runner.perform(
+                    call, from: Self.caller, showsUI: false, permissions: [.powerAssertions])
+            else {
+                Issue.record("A background run cannot list apps or change a power assertion")
+                continue
+            }
+        }
+        for call in foreground + [.powerStatus] {
+            guard case .reply(.failure(.failure)) = runner.perform(call, from: Self.caller, showsUI: true)
+            else {
+                Issue.record("A power call requires the power-assertions disclosure")
+                continue
+            }
+        }
+        guard
+            case .reply(.success(.text(let result))) = runner.perform(
+                .powerStatus, from: Self.caller, showsUI: false, permissions: [.powerAssertions])
+        else {
+            Issue.record("A background run can read its own assertion status")
+            return
+        }
+        let status = try JSONDecoder().decode(ExtensionWire.PowerStatus.self, from: Data(result.utf8))
+        #expect(status.generation == generation)
+        #expect(status.assertions.isEmpty)
     }
 
     @Test func deadlineCallsRequireAForegroundRun() {

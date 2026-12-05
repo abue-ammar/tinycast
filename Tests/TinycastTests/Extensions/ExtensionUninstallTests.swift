@@ -65,11 +65,28 @@ struct ExtensionUninstallTests {
         #expect(FileManager.default.fileExists(atPath: build.path))
     }
 
+    @Test func bundleRemovalIsReportedEvenWhenTrashingDataFails() throws {
+        let bundle = try ExtensionBundle.load(at: pack(in: "Extensions"), origin: .store)
+        try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
+        var bundleRemoved = false
+        let failing = ExtensionUninstallRunner {
+            if $0 == dataFolder { throw TrashFailure() }
+        }
+        #expect(throws: TrashFailure.self) {
+            try failing.remove(bundle, dataFolder: dataFolder) { bundleRemoved = true }
+        }
+        #expect(bundleRemoved)
+    }
+
     @Test func aBundleThatCannotBeTrashedKeepsItsData() throws {
         let bundle = try ExtensionBundle.load(at: pack(in: "Extensions"), origin: .store)
         try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)
         let failing = ExtensionUninstallRunner { _ in throw TrashFailure() }
-        #expect(throws: TrashFailure.self) { try failing.remove(bundle, dataFolder: dataFolder) }
+        var bundleRemoved = false
+        #expect(throws: TrashFailure.self) {
+            try failing.remove(bundle, dataFolder: dataFolder) { bundleRemoved = true }
+        }
+        #expect(!bundleRemoved)
         #expect(FileManager.default.fileExists(atPath: dataFolder.path))
     }
 }

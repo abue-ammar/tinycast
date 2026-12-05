@@ -324,6 +324,7 @@ final class AppCore {
                     title: title, message: message, destructiveLabel: destructiveLabel, onChoice: onChoice)
             },
             deadlines: extensionDeadlines,
+            power: extensionPower,
             authorization: extensionAuthorization,
             files: extensionFiles,
             paste: { [unowned self] in extensionCoordinator.paste($0) },
@@ -337,6 +338,12 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var extensionDeadlines = ExtensionDeadlineScheduler { [weak self] in
         self?.extensionCoordinator.updateCountdowns()
     }
+    @ObservationIgnored private(set) lazy var extensionPower: ExtensionPowerScheduler = {
+        let power = ExtensionPowerScheduler(
+            runningBundleIDs: { [runningApps] in runningApps.runningBundleIDs })
+        runningApps.onBundleIDsChange = { [weak power] in power?.reconcile() }
+        return power
+    }()
     /// Both processes: Settings lists the commands, and only the main app runs them.
     @ObservationIgnored private(set) lazy var extensionCoordinator = ExtensionCoordinator(
         settings: settings, appIndex: appIndex, palette: palette,
@@ -765,6 +772,7 @@ final class AppCore {
         clipboardTextIndexer?.stop()
         // Caps Lock first: its remap is the one teardown that outlives the process.
         hyperKey.prepareForTermination()
+        extensionPower.stop()
         windowLayoutCoordinator.prepareForTermination()
         roomCoordinator.prepareForTermination()
         inputSourceSwitcher.endSession()

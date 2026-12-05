@@ -29,6 +29,7 @@ struct ExtensionHostCallRunner {
     let showMessage: (String) -> Void
     let presentConfirmation: ConfirmationPresenter
     let deadlines: ExtensionDeadlineScheduler
+    let power: ExtensionPowerScheduler
     let authorization: ExtensionAuthorizationManager
     let files: ExtensionFileAccess
     let paste: (String) -> Void
@@ -102,6 +103,21 @@ struct ExtensionHostCallRunner {
                 try authorization.signOut(of: configuration, for: command.extensionID)
                 return .reply(.success(nil))
             } catch { return .reply(authorizationFailure(error)) }
+        case .powerStatus:
+            return powerReply(permissions) { try power.status(for: command.extensionID) }
+        case .powerApplications:
+            return powerReply(permissions) {
+                try power.requireEnabled(command.extensionID)
+                return ExtensionPowerSystem.applications()
+            }
+        case .setPowerAssertion(let assertion, let generation):
+            return powerReply(permissions) {
+                try power.set(assertion, generation: generation, for: command.extensionID)
+            }
+        case .releasePowerAssertion(let id, let generation):
+            return powerReply(permissions) {
+                try power.release(id: id, generation: generation, for: command.extensionID)
+            }
         case .scheduleDeadline(let deadline):
             if deadline.notification != nil, !permissions.contains(.notifications) {
                 return failure("Declare notifications in the extension manifest to post a deadline alert.")
@@ -223,13 +239,14 @@ struct ExtensionHostCallRunner {
         switch call {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .clearQuery, .chooseFile, .finderSelection,
-            .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG, .automationTarget(_, true):
+            .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG, .automationTarget(_, true),
+            .powerApplications, .setPowerAssertion, .releasePowerAssertion:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch(_, _, false):
             .failure(message: "A run the user didn't start shows no UI.")
         case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar,
-            .accessToken, .selectedFile, .launch(_, _, true), .automationTarget(_, false):
+            .accessToken, .selectedFile, .launch(_, _, true), .automationTarget(_, false), .powerStatus:
             nil
         }
     }
@@ -242,8 +259,25 @@ struct ExtensionHostCallRunner {
             .open, .chooseFile, .finderSelection, .selectedFile, .fileOperation, .exportFile,
             .openInApplication, .closePalette, .openPermissionSettings, .openSettings,
             .launch, .setSubtitle, .invalidateMenuBar, .scheduleDeadline, .cancelDeadline,
-            .requestDeadlineNotifications, .navigate, .clearQuery, .automationTarget:
+            .requestDeadlineNotifications, .navigate, .clearQuery, .automationTarget,
+            .powerStatus, .powerApplications, .setPowerAssertion, .releasePowerAssertion:
             false
+        }
+    }
+
+    private func powerReply<Value: Encodable>(
+        _ permissions: [ExtensionPermission], _ perform: () throws -> Value
+    ) -> Outcome {
+        guard permissions.contains(.powerAssertions) else {
+            return failure("Declare power-assertions in the extension manifest to manage power assertions.")
+        }
+        do {
+            let data = try JSONEncoder().encode(perform())
+            return .reply(.success(.text(String(decoding: data, as: UTF8.self))))
+        } catch let error as ExtensionWire.HostCallError {
+            return .reply(.failure(error))
+        } catch {
+            return failure("Tinycast couldn't save the power assertion.")
         }
     }
 

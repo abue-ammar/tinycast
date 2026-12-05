@@ -10,13 +10,14 @@ nonisolated extension ExtensionPermission {
         case .notifications: String(localized: "Posts deadline notifications")
         case .fileAccess: String(localized: "Accesses files and folders you select")
         case .openApplications: String(localized: "Opens items in other applications")
+        case .powerAssertions: String(localized: "Keeps your Mac awake")
         }
     }
 
     var needsAccessibility: Bool {
         switch self {
         case .paste, .accessibility: true
-        case .network, .clipboardRead, .notifications, .fileAccess, .openApplications: false
+        case .network, .clipboardRead, .notifications, .fileAccess, .openApplications, .powerAssertions: false
         }
     }
 }

@@ -97,11 +97,16 @@ nonisolated extension ExtensionWire {
         case scheduleDeadline(Deadline)
         case cancelDeadline(id: UUID, generation: UInt64)
         case requestDeadlineNotifications
+        case powerStatus
+        case powerApplications
+        case setPowerAssertion(PowerAssertion, generation: UUID)
+        case releasePowerAssertion(id: UUID, generation: UUID)
 
         private enum CodingKeys: String, CodingKey {
             case type, text, title, message, destructiveLabel, url, command, context, background
             case id, generation, screen, replacing, origin, action, authorization
             case kind, selection, file, operation, stagedName, name, bundleID, target, requestPermission
+            case assertion
         }
 
         private enum Tag: String, Codable {
@@ -135,6 +140,10 @@ nonisolated extension ExtensionWire {
             case scheduleDeadline = "schedule-deadline"
             case cancelDeadline = "cancel-deadline"
             case requestDeadlineNotifications = "request-deadline-notifications"
+            case powerStatus = "power-status"
+            case powerApplications = "power-applications"
+            case setPowerAssertion = "set-power-assertion"
+            case releasePowerAssertion = "release-power-assertion"
         }
 
         public init(from decoder: any Decoder) throws {
@@ -211,6 +220,16 @@ nonisolated extension ExtensionWire {
                     generation: try container.decode(UInt64.self, forKey: .generation))
             case .requestDeadlineNotifications:
                 self = .requestDeadlineNotifications
+            case .powerStatus: self = .powerStatus
+            case .powerApplications: self = .powerApplications
+            case .setPowerAssertion:
+                self = .setPowerAssertion(
+                    try container.decode(PowerAssertion.self, forKey: .assertion),
+                    generation: try container.decode(UUID.self, forKey: .generation))
+            case .releasePowerAssertion:
+                self = .releasePowerAssertion(
+                    id: try container.decode(UUID.self, forKey: .id),
+                    generation: try container.decode(UUID.self, forKey: .generation))
             }
         }
 
@@ -313,6 +332,18 @@ nonisolated extension ExtensionWire {
                 try container.encode(generation, forKey: .generation)
             case .requestDeadlineNotifications:
                 try container.encode(Tag.requestDeadlineNotifications, forKey: .type)
+            case .powerStatus:
+                try container.encode(Tag.powerStatus, forKey: .type)
+            case .powerApplications:
+                try container.encode(Tag.powerApplications, forKey: .type)
+            case .setPowerAssertion(let assertion, let generation):
+                try container.encode(Tag.setPowerAssertion, forKey: .type)
+                try container.encode(assertion, forKey: .assertion)
+                try container.encode(generation, forKey: .generation)
+            case .releasePowerAssertion(let id, let generation):
+                try container.encode(Tag.releasePowerAssertion, forKey: .type)
+                try container.encode(id, forKey: .id)
+                try container.encode(generation, forKey: .generation)
             }
         }
     }

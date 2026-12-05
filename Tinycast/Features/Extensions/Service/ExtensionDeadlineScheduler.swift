@@ -1,4 +1,4 @@
-import AppKit
+import Foundation
 import UserNotifications
 import os
 
@@ -25,9 +25,7 @@ final class ExtensionDeadlineScheduler {
     private let onChange: () -> Void
     private var entries: Entries
     private var extensionNames: [String: String] = [:]
-    private var timer: Timer?
-    private var wake: NotificationCenter.ObservationToken?
-    private var clockChange: NotificationCenter.ObservationToken?
+    private lazy var wakeup = ExtensionTimeWakeup(now: now) { [weak self] in self?.reconcile() }
 
     init(
         fileURL: URL = AppPaths.applicationSupport()
@@ -44,11 +42,6 @@ final class ExtensionDeadlineScheduler {
         entries =
             (try? Data(contentsOf: fileURL))
             .flatMap { try? JSONDecoder().decode(Entries.self, from: $0) } ?? [:]
-    }
-
-    isolated deinit {
-        timer?.invalidate()
-        stopObservingTime()
     }
 
     func setExtensions(_ names: [String: String]) {
@@ -137,7 +130,7 @@ final class ExtensionDeadlineScheduler {
                 next = min(next ?? retry, retry)
             }
         }
-        arm(at: next)
+        wakeup.arm(at: next, observesChanges: next != nil)
         onChange()
     }
 
@@ -160,35 +153,6 @@ final class ExtensionDeadlineScheduler {
             entries = updated
             Self.logger.error("Extension deadlines couldn't be removed from disk: \(error, privacy: .public)")
         }
-    }
-
-    private func arm(at date: Date?) {
-        timer?.invalidate()
-        timer = nil
-        guard let date else { return stopObservingTime() }
-        let delay = max(0, date.timeIntervalSince(now()))
-        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reconcile() }
-        }
-        RunLoop.main.add(timer, forMode: .common)
-        self.timer = timer
-        guard wake == nil else { return }
-        let workspace = NSWorkspace.shared
-        wake = workspace.notificationCenter.addObserver(of: workspace, for: .didWake) { [weak self] _ in
-            self?.reconcile()
-        }
-        clockChange = NotificationCenter.default.addObserver(
-            of: Date.self, for: .systemClockDidChange
-        ) { [weak self] _ in
-            self?.reconcile()
-        }
-    }
-
-    private func stopObservingTime() {
-        if let wake { NSWorkspace.shared.notificationCenter.removeObserver(wake) }
-        if let clockChange { NotificationCenter.default.removeObserver(clockChange) }
-        wake = nil
-        clockChange = nil
     }
 
     private static func postNotification(identifier: String, name: String, message: String) {

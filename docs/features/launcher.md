@@ -643,9 +643,14 @@ prompting, and replies `permissionOff` while it is off.
 `ExtensionCoordinator.run` is the one funnel for a row, a shortcut and a link. A view command opens the
 `.extensionCommand` palette screen; a second press of its shortcut closes it. A no-view command closes
 the palette first, and its HUD shows only because the user started it. It opens the screen only to
-say that a permission is off. A menu-bar command runs the same
-way for now: no item draws its snapshot yet, so it exits after the idle delay. Leaving the screen any way
-sends `stop(closed)`, and a hidden palette keeps it until Pop to Root Search changes the mode.
+say that a permission is off. A status item draws its latest snapshot and stops its worker after
+the menu closes. Leaving the extension screen sends `stop(closed)`. A hidden palette keeps the
+screen until Pop to Root Search changes the mode.
+
+The main app owns power assertions declared by an installed extension. It releases them on expiry,
+when the watched app's last instance quits, when Extensions is turned off, or on uninstall. Closing
+or hiding the extension menu leaves its assertions active without a worker. One-shot reasons are
+retired on disable. Recurring schedules are evaluated again when Extensions is enabled.
 
 ### The extension screen
 
