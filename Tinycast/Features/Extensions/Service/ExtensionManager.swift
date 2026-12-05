@@ -105,6 +105,10 @@ final class ExtensionManager {
         return waiting[extensionID]?.contains { $0.session.start.command == command } ?? false
     }
 
+    var workerProcessIdentifiers: Set<pid_t> {
+        Set(running.values.compactMap { $0.session.processIdentifier })
+    }
+
     func stop(_ extensionID: String) {
         stopRuns(where: { $0.bundle.id == extensionID }) { $0.stop(.closed) }
     }

@@ -305,7 +305,7 @@ final class AppCore {
     @ObservationIgnored private lazy var extensionClipboard = ExtensionClipboard(
         pasteboard: .general, directory: AppPaths.caches().appending(path: "ExtensionClipboard"))
     /// Main app only: Settings' process reads the switches but never runs an extension.
-    @ObservationIgnored private(set) lazy var extensions = ExtensionManager(
+    @ObservationIgnored private(set) lazy var extensions: ExtensionManager = ExtensionManager(
         installed: installedExtensions,
         snapshots: extensionSnapshots,
         hostCalls: ExtensionHostCallRunner(
@@ -329,7 +329,18 @@ final class AppCore {
             files: extensionFiles,
             paste: { [unowned self] in extensionCoordinator.paste($0) },
             selectedText: { [unowned self] in extensionCoordinator.selectedText },
-            clipboard: extensionClipboard),
+            clipboard: extensionClipboard,
+            processes: ExtensionProcessController(
+                protectedProcessIDs: { [weak self] in self?.extensions.workerProcessIdentifiers ?? [] },
+                confirm: { [unowned self] title, targets, action in
+                    await dialogs.choose(
+                        title: title, message: targets, symbol: nil, tone: .danger,
+                        options: [
+                            DialogAction(title: action, role: .destructive),
+                            DialogAction(title: String(localized: "Cancel"), role: .cancel)
+                        ],
+                        defaultIndex: 1) == 0
+                })),
         openSettings: { [unowned self] in openExtensionSettings($0) },
         showMessage: { [unowned self] in showMessage($0, tone: $1) })
     /// Both processes read the launcher subtitles; only the main app writes.

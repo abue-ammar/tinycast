@@ -97,6 +97,7 @@ nonisolated extension ExtensionWire {
         case scheduleDeadline(Deadline)
         case cancelDeadline(id: UUID, generation: UInt64)
         case requestDeadlineNotifications
+        case processAction(ProcessAction, targets: [ProcessInstance])
         case powerStatus
         case powerApplications
         case setPowerAssertion(PowerAssertion, generation: UUID)
@@ -106,7 +107,7 @@ nonisolated extension ExtensionWire {
             case type, text, title, message, destructiveLabel, url, command, context, background
             case id, generation, screen, replacing, origin, action, authorization
             case kind, selection, file, operation, stagedName, name, bundleID, target, requestPermission
-            case assertion
+            case assertion, targets
         }
 
         private enum Tag: String, Codable {
@@ -140,6 +141,7 @@ nonisolated extension ExtensionWire {
             case scheduleDeadline = "schedule-deadline"
             case cancelDeadline = "cancel-deadline"
             case requestDeadlineNotifications = "request-deadline-notifications"
+            case processAction = "process-action"
             case powerStatus = "power-status"
             case powerApplications = "power-applications"
             case setPowerAssertion = "set-power-assertion"
@@ -220,6 +222,10 @@ nonisolated extension ExtensionWire {
                     generation: try container.decode(UInt64.self, forKey: .generation))
             case .requestDeadlineNotifications:
                 self = .requestDeadlineNotifications
+            case .processAction:
+                self = .processAction(
+                    try container.decode(ProcessAction.self, forKey: .operation),
+                    targets: try container.decode([ProcessInstance].self, forKey: .targets))
             case .powerStatus: self = .powerStatus
             case .powerApplications: self = .powerApplications
             case .setPowerAssertion:
@@ -332,6 +338,10 @@ nonisolated extension ExtensionWire {
                 try container.encode(generation, forKey: .generation)
             case .requestDeadlineNotifications:
                 try container.encode(Tag.requestDeadlineNotifications, forKey: .type)
+            case .processAction(let action, let targets):
+                try container.encode(Tag.processAction, forKey: .type)
+                try container.encode(action, forKey: .operation)
+                try container.encode(targets, forKey: .targets)
             case .powerStatus:
                 try container.encode(Tag.powerStatus, forKey: .type)
             case .powerApplications:

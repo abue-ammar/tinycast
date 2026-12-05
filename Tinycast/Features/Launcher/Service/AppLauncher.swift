@@ -10,6 +10,17 @@ enum AppLauncher {
     }
 
     @MainActor
+    static func openNewInstance(at url: URL) async throws -> NSRunningApplication {
+        try Task.checkCancellation()
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.allowsRunningApplicationSubstitution = false
+        configuration.createsNewApplicationInstance = true
+        configuration.promptsUserIfNeeded = false
+        configuration.activates = false
+        return try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+    }
+
+    @MainActor
     static func open(_ url: URL) {
         NSWorkspace.shared.open(url)
     }
@@ -145,7 +156,11 @@ enum AppLauncher {
     private static func quitAwaitingExit(_ apps: [NSRunningApplication]) async -> Bool {
         guard !Task.isCancelled else { return false }
         for app in apps { app.terminate() }
+        return await waitForExit(of: apps)
+    }
 
+    @MainActor
+    static func waitForExit(of apps: [NSRunningApplication]) async -> Bool {
         let deadline = ContinuousClock.now + exitGrace
         while apps.contains(where: { !$0.isTerminated }) {
             guard !Task.isCancelled, ContinuousClock.now < deadline else { return false }

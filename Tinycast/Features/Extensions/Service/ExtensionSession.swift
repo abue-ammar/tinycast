@@ -36,6 +36,7 @@ final class ExtensionSession {
 
     let extensionID: String
     let start: ExtensionWire.Start
+    var processIdentifier: pid_t? { link?.childProcessIdentifier }
     private(set) var state = State.spawning
     private(set) var ui: ExtensionUI?
     private(set) var revision = 0

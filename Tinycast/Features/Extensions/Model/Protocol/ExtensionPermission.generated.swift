@@ -11,4 +11,5 @@ nonisolated public enum ExtensionPermission: String, Codable, Sendable, CaseIter
     case fileAccess = "file-access"
     case openApplications = "open-applications"
     case powerAssertions = "power-assertions"
+    case processControl = "process-control"
 }

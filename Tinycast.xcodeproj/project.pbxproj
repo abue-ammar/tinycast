@@ -811,6 +811,7 @@
 		B0A5AB846EE4E6E37161898C /* MathLayoutEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E9F62FD5537ABE16C1DC132 /* MathLayoutEngine.swift */; };
 		B0C6CC15CF97BF7739EB5938 /* TextDiffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 297BCDE3A58DFD38D2D5563E /* TextDiffTests.swift */; };
 		B0E9395C5F527D05D7E2C218 /* ClipboardTests+Colors.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1849DFB7D099C3F87DE1943 /* ClipboardTests+Colors.swift */; };
+		B105794EBBA79155E4EE5BA0 /* ExtensionProcessController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAA9C1529205B449C7A18C17 /* ExtensionProcessController.swift */; };
 		B11EFB5B8F119CD821E2D384 /* BackupManifest.swift in Sources */ = {isa = PBXBuildFile; fileRef = C912B42A1A02481AFD95B2D6 /* BackupManifest.swift */; };
 		B15CF5D63FED5BC8AF375400 /* MenuSearchItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90DEF8D0211CA35DF44537B2 /* MenuSearchItem.swift */; };
 		B1776EAE15A721C8139955D6 /* ExtensionSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8F5ABF4BAC1B1B58B9CFC5 /* ExtensionSession.swift */; };
@@ -829,6 +830,7 @@
 		B568B2DB072831116AA95767 /* WindowLayoutsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF202236034AB044CA846B60 /* WindowLayoutsSection.swift */; };
 		B56F252262AA1BD3E2631F0C /* FileSearchQuery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 391B8024E8719506361B45F7 /* FileSearchQuery.swift */; };
 		B589C3ECFF03C790102361D4 /* SupportReminderSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E393E2CA842C5B344C6B499 /* SupportReminderSchedule.swift */; };
+		B5D780F8D212FC2EB7120F64 /* ExtensionProcessControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65D06C22E683B2909C178D7B /* ExtensionProcessControllerTests.swift */; };
 		B6525300EEDACE4F9DC3179E /* CalcCurrency.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B0F5891A80B604FBE21897B /* CalcCurrency.swift */; };
 		B6B547205D91C65258A06829 /* InstalledExtensionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E46C4BDF494B603A5A6A3A50 /* InstalledExtensionStore.swift */; };
 		B6C39F046F6B09CD7AA53F6B /* MeetingSpan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09511B0502D1B67F10604D3C /* MeetingSpan.swift */; };
@@ -939,6 +941,7 @@
 		CEE0B612FFDB0AFFEF23A8A1 /* SearchScopesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADC45597561DCD90F51506F7 /* SearchScopesSection.swift */; };
 		CF109F05BBA91E434687F6ED /* MenuSearchCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4515F099338A535A8736AE0 /* MenuSearchCoordinator.swift */; };
 		CFAC92920F69461FA653AEDA /* CameraView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB44DCF1B6B9C9846CFB053D /* CameraView.swift */; };
+		CFAEE691E82C0B1CE83E003B /* ExtensionWire+Processes.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96C7D99ED811137B9BAAF862 /* ExtensionWire+Processes.generated.swift */; };
 		CFB516312C4694DDFD99DBCA /* SettingsRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68952539C0BD045BA175CBB6 /* SettingsRootView.swift */; };
 		CFBD94098A1F79035DD53ED4 /* SelectionFollowing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2702F140F8DBF373D2ED11A5 /* SelectionFollowing.swift */; };
 		CFC056846A8B413C0B0CC9B6 /* SyncSettingScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46FFA6CFB5EA795DA8FE2F48 /* SyncSettingScope.swift */; };
@@ -984,6 +987,7 @@
 		DB4FA89092EB75B7CCD0EDAB /* AppURLScheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 142EE14C0BB59FD904238B96 /* AppURLScheme.swift */; };
 		DB6B294B3D15B0AABCE5427E /* PaletteScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 445B0374FD5D74DBE23243CD /* PaletteScreen.swift */; };
 		DB6DD4D14260500D36E18315 /* HotKeySettingsFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D56AE79EFBE8B3D79CAF6A4 /* HotKeySettingsFile.swift */; };
+		DB7A63A9673A01DE9833C0F6 /* ExtensionProcessSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BAFBBCCB8DC68E06977F292 /* ExtensionProcessSystem.swift */; };
 		DB93E6F861E03778A2EA878D /* ScratchDefaults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5481D2A2EF76C75C0E8F6D0E /* ScratchDefaults.swift */; };
 		DC0295A12EF56EF4C8378623 /* WindowCycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4B1949D20DAEA3F80649D17 /* WindowCycle.swift */; };
 		DC97A18F64BB1E4171C104B2 /* PipeFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4ADD9229CF3C0D876ED507C /* PipeFraming.swift */; };
@@ -1637,6 +1641,7 @@
 		5B330ABFC83721904159DDF2 /* MeetingEvent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingEvent.swift; sourceTree = "<group>"; };
 		5B883E55507FA5BE11A31B54 /* MCPServerConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPServerConnection.swift; sourceTree = "<group>"; };
 		5BA971B2C770866F611163C6 /* CalcPixelDensity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalcPixelDensity.swift; sourceTree = "<group>"; };
+		5BAFBBCCB8DC68E06977F292 /* ExtensionProcessSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionProcessSystem.swift; sourceTree = "<group>"; };
 		5BB75B347B833B81ACBEAF1E /* OnboardingIntro.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingIntro.swift; sourceTree = "<group>"; };
 		5BBDB6A6CE9564ADA2D16F53 /* AppDisplayName.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDisplayName.swift; sourceTree = "<group>"; };
 		5C2E13EA78A8A8C9648E8C54 /* SnippetEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnippetEditorView.swift; sourceTree = "<group>"; };
@@ -1683,6 +1688,7 @@
 		64E4C6445202F80D6756AF1A /* AppleShortcutRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleShortcutRunner.swift; sourceTree = "<group>"; };
 		64EC07E163CE4F3D11FE7225 /* SymbolImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SymbolImage.swift; sourceTree = "<group>"; };
 		65BCE97EB19D934F786DFAA0 /* DictionaryEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryEntryView.swift; sourceTree = "<group>"; };
+		65D06C22E683B2909C178D7B /* ExtensionProcessControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionProcessControllerTests.swift; sourceTree = "<group>"; };
 		65D4EEE2968877B45565C85F /* WindowTarget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowTarget.swift; sourceTree = "<group>"; };
 		65F1010FAC9C0EC4DBDE58A8 /* AIRequestBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIRequestBody.swift; sourceTree = "<group>"; };
 		6621A88681E993D49EEF07A3 /* tinycast.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = tinycast.icon; sourceTree = "<group>"; };
@@ -1909,6 +1915,7 @@
 		95C2F7AE05BF02E8465E426B /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		95E1C2AD9D1D83F90048FD8A /* AIToolLoopProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIToolLoopProvider.swift; sourceTree = "<group>"; };
 		961C7057ACEFDF9CACBF7AF7 /* MainAppLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainAppLink.swift; sourceTree = "<group>"; };
+		96C7D99ED811137B9BAAF862 /* ExtensionWire+Processes.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ExtensionWire+Processes.generated.swift"; sourceTree = "<group>"; };
 		9729579F3C1422C5D9C8F974 /* AppearanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppearanceTests.swift; sourceTree = "<group>"; };
 		97417CCF63932E89CFEFBEDC /* CalcTests+NumberFormat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CalcTests+NumberFormat.swift"; sourceTree = "<group>"; };
 		974CC87BDA9F9744B5F68A33 /* DictationWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationWire.swift; sourceTree = "<group>"; };
@@ -2288,6 +2295,7 @@
 		E9D41B9E6F2C617D28C83AFF /* ShortcutRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutRecorder.swift; sourceTree = "<group>"; };
 		EA16A82218236B882496E6DD /* SettingsFileIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsFileIdentity.swift; sourceTree = "<group>"; };
 		EA9A0079D05A5D9B21A1CFCE /* FocusRelease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusRelease.swift; sourceTree = "<group>"; };
+		EAA9C1529205B449C7A18C17 /* ExtensionProcessController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionProcessController.swift; sourceTree = "<group>"; };
 		EAC662BDA6856590DCF96B94 /* AIChatState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIChatState.swift; sourceTree = "<group>"; };
 		EB04C48AC0B673355E131C11 /* ExtensionAuthorizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionAuthorizationTests.swift; sourceTree = "<group>"; };
 		EB06487AEF4E7369A8EDDFF8 /* AIChatTests+Attachments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIChatTests+Attachments.swift"; sourceTree = "<group>"; };
@@ -4530,6 +4538,7 @@
 				8C373999FC937E335AFBBAE2 /* ExtensionWire+HostCall.generated.swift */,
 				B3CF909492D2FA798F8E8172 /* ExtensionWire+Messages.generated.swift */,
 				B57C3A148CF2A7BC1E365310 /* ExtensionWire+Power.generated.swift */,
+				96C7D99ED811137B9BAAF862 /* ExtensionWire+Processes.generated.swift */,
 			);
 			path = Protocol;
 			sourceTree = "<group>";
@@ -4736,6 +4745,8 @@
 				DD8CDDBAC59480E1A7559278 /* ExtensionManager.swift */,
 				89B2F6DDC3A42076611314DD /* ExtensionPowerScheduler.swift */,
 				821E6EDF2DCE1F9F3B06D795 /* ExtensionPowerSystem.swift */,
+				EAA9C1529205B449C7A18C17 /* ExtensionProcessController.swift */,
+				5BAFBBCCB8DC68E06977F292 /* ExtensionProcessSystem.swift */,
 				7E6A8B1D6E78DCC95DE722C4 /* ExtensionRefreshScheduler.swift */,
 				ED8F5ABF4BAC1B1B58B9CFC5 /* ExtensionSession.swift */,
 				84B8D3FE4710AD6A78251762 /* ExtensionSignatureService.swift */,
@@ -4759,6 +4770,7 @@
 				1E17533291DF31EEDCB9127A /* ExtensionHostCallTests.swift */,
 				612FBA808D6BC086EAA58521 /* ExtensionModelTests.swift */,
 				A872A3E645642D30F129D796 /* ExtensionPowerSchedulerTests.swift */,
+				65D06C22E683B2909C178D7B /* ExtensionProcessControllerTests.swift */,
 				CD359C705F86BAAA890E72B8 /* ExtensionRecordTests.swift */,
 				501F7570F36523C23840A426 /* ExtensionRefreshSchedulerTests.swift */,
 				80D070029A1AA58740AA98BB /* ExtensionSessionTests.swift */,
@@ -5709,6 +5721,8 @@
 				8C63CAAFC8422F3AD7EDB68C /* ExtensionPowerSchedule.swift in Sources */,
 				4EED8A36365A637C1E757000 /* ExtensionPowerScheduler.swift in Sources */,
 				603385BACA2226B4C90D8B62 /* ExtensionPowerSystem.swift in Sources */,
+				B105794EBBA79155E4EE5BA0 /* ExtensionProcessController.swift in Sources */,
+				DB7A63A9673A01DE9833C0F6 /* ExtensionProcessSystem.swift in Sources */,
 				D645C86A3CDF5FE2633D14BA /* ExtensionRecord.swift in Sources */,
 				1E828FB3D317CDE8F8AD9F03 /* ExtensionRefreshScheduler.swift in Sources */,
 				F51785CF5A6EC0B87D6802C9 /* ExtensionScreen.swift in Sources */,
@@ -5736,6 +5750,7 @@
 				D9D4FEDAF6A3743652D0E06C /* ExtensionWire+HostCall.generated.swift in Sources */,
 				5F7FD56663E2FF967A3E6781 /* ExtensionWire+Messages.generated.swift in Sources */,
 				5BD375DF188B91D93FCE2BEC /* ExtensionWire+Power.generated.swift in Sources */,
+				CFAEE691E82C0B1CE83E003B /* ExtensionWire+Processes.generated.swift in Sources */,
 				99F7F7F42F9AF1B8BDE49B80 /* ExtensionWire.generated.swift in Sources */,
 				330540BBA991E36DD4C4BF53 /* ExtensionsSettingsView.swift in Sources */,
 				0E2C10EDA6444D3ACF8F6F71 /* Fallback.swift in Sources */,
@@ -6378,6 +6393,7 @@
 				8D922757C278B512F200655E /* ExtensionHostCallTests.swift in Sources */,
 				DF1DA8141150F96C87A6DCF5 /* ExtensionModelTests.swift in Sources */,
 				8A75B9839C94D3D0417DB7C8 /* ExtensionPowerSchedulerTests.swift in Sources */,
+				B5D780F8D212FC2EB7120F64 /* ExtensionProcessControllerTests.swift in Sources */,
 				6427273ECDD26188BB3E81FB /* ExtensionRecordTests.swift in Sources */,
 				F49AF20CF87261435DA48B5A /* ExtensionRefreshSchedulerTests.swift in Sources */,
 				7301D00138D19F69264D358C /* ExtensionSessionTests.swift in Sources */,

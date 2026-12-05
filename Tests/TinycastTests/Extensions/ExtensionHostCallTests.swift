@@ -85,6 +85,30 @@ struct ExtensionHostCallTests {
             isAccessibilityTrusted: { trusted }, authorizeDeadlineNotifications: { false })
     }
 
+    @Test func processControlRequiresForegroundAndDisclosure() {
+        let runner = runner(trusted: false)
+        let call = ExtensionWire.HostCall.processAction(.forceTerminate, targets: [])
+        guard
+            case .reply(.failure(.foregroundRequired)) = runner.perform(
+                call, from: Self.caller, showsUI: false, permissions: [.processControl])
+        else {
+            Issue.record("Process control requires a foreground run")
+            return
+        }
+        guard case .reply(.failure(.failure)) = runner.perform(call, from: Self.caller, showsUI: true)
+        else {
+            Issue.record("Process control requires a manifest disclosure")
+            return
+        }
+        guard
+            case .asyncReply = runner.perform(
+                call, from: Self.caller, showsUI: true, permissions: [.processControl])
+        else {
+            Issue.record("Process control must be cancellable with its run")
+            return
+        }
+    }
+
     @Test func powerChangesRequireForegroundAndEveryPowerCallRequiresDisclosure() throws {
         let runner = runner(trusted: false)
         let generation = try power.status(for: Self.caller.extensionID).generation

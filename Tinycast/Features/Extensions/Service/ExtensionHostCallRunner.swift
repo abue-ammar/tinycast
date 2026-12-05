@@ -35,6 +35,7 @@ struct ExtensionHostCallRunner {
     let paste: (String) -> Void
     let selectedText: () -> String?
     var clipboard: ExtensionClipboard?
+    var processes = ExtensionProcessController()
     var automationTarget: @MainActor (String, Bool) async throws -> ExtensionWire.AutomationTarget =
         ExtensionAutomationAccess.target
     var isAccessibilityTrusted: () -> Bool = Permissions.isAccessibilityTrusted
@@ -103,6 +104,26 @@ struct ExtensionHostCallRunner {
                 try authorization.signOut(of: configuration, for: command.extensionID)
                 return .reply(.success(nil))
             } catch { return .reply(authorizationFailure(error)) }
+        case .processAction(let action, let targets):
+            guard permissions.contains(.processControl) else {
+                return failure(
+                    "Declare process-control in the extension manifest to control running processes.")
+            }
+            return .asyncReply(keepsVisible: true) {
+                do {
+                    guard let results = try await processes.perform(action, on: targets) else {
+                        return .success(nil)
+                    }
+                    let data = try JSONEncoder().encode(results)
+                    return .success(.text(String(decoding: data, as: UTF8.self)))
+                } catch is CancellationError {
+                    return .success(nil)
+                } catch let error as ExtensionWire.HostCallError {
+                    return .failure(error)
+                } catch {
+                    return .failure(.failure(message: "The process action couldn't be completed."))
+                }
+            }
         case .powerStatus:
             return powerReply(permissions) { try power.status(for: command.extensionID) }
         case .powerApplications:
@@ -240,7 +261,7 @@ struct ExtensionHostCallRunner {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .clearQuery, .chooseFile, .finderSelection,
             .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG, .automationTarget(_, true),
-            .powerApplications, .setPowerAssertion, .releasePowerAssertion:
+            .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch(_, _, false):
@@ -260,7 +281,7 @@ struct ExtensionHostCallRunner {
             .openInApplication, .closePalette, .openPermissionSettings, .openSettings,
             .launch, .setSubtitle, .invalidateMenuBar, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .clearQuery, .automationTarget,
-            .powerStatus, .powerApplications, .setPowerAssertion, .releasePowerAssertion:
+            .powerStatus, .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction:
             false
         }
     }
