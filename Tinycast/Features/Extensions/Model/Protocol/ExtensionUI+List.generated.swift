@@ -38,10 +38,12 @@ nonisolated extension ExtensionUI {
 nonisolated extension ExtensionUI.List {
     public struct Section: Codable, Sendable, Equatable {
         public let title: String?
+        public let subtitle: String?
         public let items: [Item]
 
-        public init(title: String? = nil, items: [Item]) {
+        public init(title: String? = nil, subtitle: String? = nil, items: [Item]) {
             self.title = title
+            self.subtitle = subtitle
             self.items = items
         }
     }
@@ -52,7 +54,8 @@ nonisolated extension ExtensionUI.List {
         public let title: String
         public let subtitle: String?
         public let image: ExtensionUI.Image?
-        public let accessory: String?
+        public let accessories: [Accessory]?
+        public let keywords: [String]?
         public let actions: [ExtensionUI.Action]
 
         public init(
@@ -60,15 +63,70 @@ nonisolated extension ExtensionUI.List {
             title: String,
             subtitle: String? = nil,
             image: ExtensionUI.Image? = nil,
-            accessory: String? = nil,
+            accessories: [Accessory]? = nil,
+            keywords: [String]? = nil,
             actions: [ExtensionUI.Action] = []
         ) {
             self.id = id
             self.title = title
             self.subtitle = subtitle
             self.image = image
-            self.accessory = accessory
+            self.accessories = accessories
+            self.keywords = keywords
             self.actions = actions
+        }
+    }
+
+    public enum Accessory: Codable, Sendable, Equatable {
+        case text(String)
+        case tag(String, color: ExtensionUI.Color)
+        case date(Date)
+        case icon(ExtensionUI.Image, tooltip: String)
+
+        private enum CodingKeys: String, CodingKey {
+            case type, text, color, date, image, tooltip
+        }
+
+        private enum Tag: String, Codable {
+            case text, tag, date, icon
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            switch try container.decode(Tag.self, forKey: .type) {
+            case .text:
+                self = .text(try container.decode(String.self, forKey: .text))
+            case .tag:
+                self = .tag(
+                    try container.decode(String.self, forKey: .text),
+                    color: try container.decode(ExtensionUI.Color.self, forKey: .color))
+            case .date:
+                self = .date(try container.decode(Date.self, forKey: .date))
+            case .icon:
+                self = .icon(
+                    try container.decode(ExtensionUI.Image.self, forKey: .image),
+                    tooltip: try container.decode(String.self, forKey: .tooltip))
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            switch self {
+            case .text(let text):
+                try container.encode(Tag.text, forKey: .type)
+                try container.encode(text, forKey: .text)
+            case .tag(let text, let color):
+                try container.encode(Tag.tag, forKey: .type)
+                try container.encode(text, forKey: .text)
+                try container.encode(color, forKey: .color)
+            case .date(let date):
+                try container.encode(Tag.date, forKey: .type)
+                try container.encode(date, forKey: .date)
+            case .icon(let image, let tooltip):
+                try container.encode(Tag.icon, forKey: .type)
+                try container.encode(image, forKey: .image)
+                try container.encode(tooltip, forKey: .tooltip)
+            }
         }
     }
 }

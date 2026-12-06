@@ -78,7 +78,7 @@ struct ExtensionCollectionSession {
             return .list(
                 .init(
                     sections: append(batch.sections, to: replacing ? [] : list.sections, items: \.items) {
-                        .init(title: $0.title, items: $1)
+                        .init(title: $0.title, subtitle: $0.subtitle, items: $1)
                     }, handlesSearch: true, searchPlaceholder: list.searchPlaceholder, usesPagination: true,
                     filter: list.filter, emptyState: batch.emptyState ?? list.emptyState,
                     showsPreview: list.showsPreview))

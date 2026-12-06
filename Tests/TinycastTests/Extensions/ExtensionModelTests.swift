@@ -290,6 +290,27 @@ struct ExtensionModelTests {
         #expect(ExtensionUI.list(Self.cities).filtered(by: "france").rows.map(\.id) == ["lyon", "paris"])
     }
 
+    @Test(arguments: ["4231", "/applications/cafe.app"])
+    func keywordMatchesKeepTheSectionSubtitleAndOriginalItem(_ query: String) {
+        let item = ExtensionUI.List.Item(
+            id: "cafe", title: "Editor", accessories: [.tag("Unresponsive", color: .red)],
+            keywords: ["4231", "/Applications/Café.app"], actions: [Self.wave])
+        let list = ExtensionUI.list(
+            .init(sections: [
+                .init(
+                    title: "Applications", subtitle: "Running locally",
+                    items: [
+                        .init(id: "other", title: "Other"), item
+                    ])
+            ]))
+
+        guard case .list(let result) = list.filtered(by: query) else {
+            Issue.record("filtering changed the tree's type")
+            return
+        }
+        #expect(result.sections == [.init(title: "Applications", subtitle: "Running locally", items: [item])])
+    }
+
     @Test func aSectionLeftEmptyIsDropped() {
         guard case .list(let list) = ExtensionUI.list(Self.cities).filtered(by: "lima") else {
             Issue.record("filtering changed the tree's type")

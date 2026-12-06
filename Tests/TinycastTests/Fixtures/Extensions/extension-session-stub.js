@@ -85,7 +85,7 @@ const collection = (items = []) => mode.endsWith("grid")
     }
     : {
         type: "list", isLoading: false, handlesSearch: false,
-        sections: [{ items: items.map(id => ({ id, title: id, actions: [] })) }]
+        sections: [{ subtitle: items[0], items: items.map(id => ({ id, title: id, actions: [] })) }]
     };
 const renderCollection = (screenToken) =>
     send({

@@ -314,6 +314,9 @@ struct ExtensionSessionTests {
         screen.loadNextPage(tail)
         #expect(await reported.next() == .copy(text: "load::tail"))
         #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2", "new-3"])
+        if case .list(let list) = screen.ui {
+            #expect(list.sections.map(\.subtitle) == ["new-1", "new-2"])
+        }
         screen.loadNextPage(try #require(screen.nextPage))
         #expect(await reported.next() == .copy(text: "load::end"))
         #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2", "new-3"])
