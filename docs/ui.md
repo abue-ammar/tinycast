@@ -658,10 +658,12 @@ alike.
   `HUDPresenter.dismiss()` runs; the caller owns that, and `QuickActionCoordinator.produce` pairs the
   two with a `defer` so a throw or a cancellation cannot strand it.
 - **Extension toasts** use the same pill. The owning command can update progress to a success or
-  failure and add a labeled action, then wait for it separately. A press closes the toast and answers
-  that wait once. Replacing the toast or changing its action ends the wait, and closing a command or
-  losing its worker dismisses its toast. `AppCore` presents them through `ExtensionHostCallRunner`.
-  When a no-view command finishes normally, its result without a button can finish its dwell.
+  failure and add a labeled action, then wait for it separately. A press closes the toast and is
+  remembered if the command starts waiting afterward. Replacing the toast or changing its action ends
+  an active wait. Closing a command or losing its worker dismisses its toast.
+  `AppCore` presents them through `ExtensionHostCallRunner`.
+  A menu action can finish reporting after its menu closes. A result without a button stays visible
+  for its normal dwell when a no-view command or a menu action finishes.
   A result with a button stays for six seconds to give the user time to act.
   Tinycast posts an accessibility announcement when the toast content changes.
 - **`RoomHUDController`'s pill** shows through the message pill's presenter, so it takes the same

@@ -73,7 +73,7 @@ struct ExtensionSessionTests {
         await renders(1, in: run)
 
         run.send(.action("late"))
-        run.stop(.closed, reportsActionFailuresWhileStopping: true)
+        run.stop(.closed, finishingMenuAction: true)
         run.invalidate(.extensionsOff)
         await ends(run)
         #expect(failures == 0)
@@ -587,6 +587,23 @@ struct ExtensionSessionTests {
         #expect(dismissals == 1)
     }
 
+    @Test(arguments: [false, true])
+    func aClosingMenuActionCanShowItsResultUntilAnotherRunTakesOver(_ superseded: Bool) async throws {
+        let pill = ToastPill()
+        let run = session(
+            running: try await stubExecutable(), command: "menu-toast", presentToast: pill.present)
+        try run.launch()
+        await renders(1, in: run)
+        run.send(.action("save"))
+        run.stop(.closed, finishingMenuAction: true)
+        if superseded { run.stop(.anotherCommand) }
+        await ends(run)
+
+        #expect(run.ui == .detail(.init(markdown: String(!superseded))))
+        #expect(pill.messages == (superseded ? [] : ["Saved"]))
+        #expect(pill.dismissals == 0)
+    }
+
     @Test func aToastWaitEndsOnAPressAChangedActionOrAStop() async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let pill = ToastPill()
@@ -607,12 +624,18 @@ struct ExtensionSessionTests {
         run.send(.action("late"))
         #expect(await reported.next() == .copy(text: "6:false"))
         #expect(await reported.next() == .copy(text: "7:false"))
+        run.send(.action("early"))
+        #expect(await reported.next() == .copy(text: "8:true"))
+        pill.press()
+        run.send(.action("collect"))
+        #expect(await reported.next() == .copy(text: "9:true"))
+        #expect(await reported.next() == .copy(text: "10:false"))
         run.send(.action("again"))
         #expect(await reported.next() == .copy(text: "8:true"))
         run.stop(.closed)
         #expect(pill.dismissals == 1)
         await ends(run)
-        #expect(pill.messages == ["Importing…", "Importing 50%…", "Import failed", "Retrying…"])
+        #expect(pill.messages == ["Importing…", "Importing 50%…", "Import failed", "Retrying…", "Retrying…"])
     }
 
     @Test func aWorkerExitReleasesItsStackAndAnOldScreenCannotRender() async throws {

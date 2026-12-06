@@ -220,9 +220,12 @@ function handleToast(event) {
     } else if (action === "late") {
         request(6, { type: "wait-for-toast-action", id: first });
         request(7, { type: "update-toast", id: first, toast: toast("Imported", "success") });
-    } else if (action === "again") {
+    } else if (action === "again" || action === "early") {
         request(8, { type: "show-toast", id: second, toast: toast("Retrying…", "progress", "Cancel") });
+        if (action === "again") request(9, { type: "wait-for-toast-action", id: second });
+    } else if (action === "collect") {
         request(9, { type: "wait-for-toast-action", id: second });
+        request(10, { type: "wait-for-toast-action", id: second });
     }
 }
 
@@ -322,6 +325,8 @@ for (let message = receive(); message; message = receive()) {
             handleForm(message);
         } else if (mode === "toast") {
             handleToast(message);
+        } else if (mode === "menu-toast" && message.input.action === "save") {
+            request(1, { type: "show-toast", id: toastIDs[0], toast: toast("Saved", "success") });
         } else if (mode === "plain-list" && (message.input.type === "load-preview" || message.input.action)) {
             report(message.input.type);
         } else if (mode === "controlled-list") {
@@ -392,6 +397,7 @@ for (let message = receive(); message; message = receive()) {
         }
         break;
     case "stop":
+        if (mode === "menu-toast") break;
         if (isPaged() && latePage) page(latePage, ["stopped"]);
         if (mode === "farewell") render(2, "after stop");
         if (mode === "invalidated") {
@@ -412,6 +418,10 @@ for (let message = receive(); message; message = receive()) {
         else if (mode !== "stubborn") process.exit(0);
         break;
     case "reply":
+        if (mode === "menu-toast" && message.id === 1) {
+            render(++revision, String(message.confirmed));
+            process.exit(0);
+        }
         if (mode === "toast" && message.id < 20) {
             report(`${message.id}:${message.confirmed ?? message.error?.type ?? "empty"}`);
         }

@@ -28,6 +28,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private var actionGeneration = UUID()
     /// Until its run ends.
     private var session: ExtensionSession?
+    private weak var actionSession: ExtensionSession?
     private var isOpen = false
     private var countdownTimer: Timer?
 
@@ -108,7 +109,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
             let transient = started.start.arguments != nil || started.start.launchContext != nil
             show(snapshot, transientRun: transient ? ObjectIdentifier(started) : nil)
             if !isOpen, !snapshot.isLoading {
-                started.stop(.closed, reportsActionFailuresWhileStopping: true)
+                started.stop(.closed, finishingMenuAction: actionSession === started)
             }
         }
     }
@@ -148,7 +149,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         guard let session else { return }
         session.isShown = false
         if case .menuBar(let shown)? = session.ui, !shown.isLoading {
-            session.stop(.closed, reportsActionFailuresWhileStopping: true)
+            session.stop(.closed, finishingMenuAction: actionSession === session)
         }
     }
 
@@ -159,15 +160,21 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         }
         let isRightClick = NSApp.currentEvent?.type == .rightMouseUp
         let input: ExtensionWire.Input = isRightClick ? .rightClick(action: action.id) : .action(action.id)
+        let selected: ExtensionSession
         if let session, session.state == .spawning || session.state == .running,
             session.start.reason == .user || session.start.reason == .menuOpened,
             action.run == nil || action.run == ObjectIdentifier(session)
         {
-            return session.send(input)
+            selected = session
+        } else {
+            guard action.run == nil, let started = run(.user, [:], nil), started.state != .gone else {
+                return
+            }
+            follow(started)
+            selected = started
         }
-        guard action.run == nil, let started = run(.user, [:], nil), started.state != .gone else { return }
-        follow(started)
-        started.send(input)
+        actionSession = selected
+        selected.send(input)
     }
 
     // MARK: - Drawing
