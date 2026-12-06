@@ -164,9 +164,12 @@ final class ExtensionSession {
     }
 
     /// Carries the revision of the render the user saw; one sent before launch follows `start`.
-    func send(_ input: ExtensionWire.Input, actionToken: UUID? = nil) {
+    func send(
+        _ input: ExtensionWire.Input, actionToken: UUID? = nil, retainedPageGeneration: UUID? = nil
+    ) {
         let event = ExtensionWire.Event(
-            revision: revision, input: input, screenToken: screen?.token, actionToken: actionToken)
+            revision: revision, input: input, screenToken: screen?.token, actionToken: actionToken,
+            retainedPageGeneration: retainedPageGeneration)
         switch state {
         case .spawning:
             eventsBeforeLaunch.append(event)

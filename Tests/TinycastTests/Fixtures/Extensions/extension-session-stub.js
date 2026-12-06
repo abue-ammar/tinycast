@@ -295,6 +295,7 @@ for (let message = receive(); message; message = receive()) {
                 else if (!cursor) {
                     page(message, ["new-1", "new-2"], "tail");
                     if (latePage) {
+                        report(`retained:${message.retainedPageGeneration?.toLowerCase() ?? "none"}`);
                         page(latePage, ["obsolete"], "obsolete-cursor");
                         latePage = undefined;
                     }

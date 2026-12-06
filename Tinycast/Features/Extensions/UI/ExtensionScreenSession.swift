@@ -433,10 +433,10 @@ final class ExtensionScreenSession {
         }
         retirePreview()
         let collection = ExtensionCollectionSession(
-            template: template, previous: previous?.ui, query: palette.query, filterID: filterID,
+            template: template, previous: previous, query: palette.query, filterID: filterID,
             queryGeneration: palette.queryGeneration)
         self.collection = collection
-        run.send(.loadPage(collection.firstRequest))
+        run.send(.loadPage(collection.firstRequest), retainedPageGeneration: collection.displayedGeneration)
     }
 
     private func receivePage(_ reply: ExtensionWire.PageReply) {

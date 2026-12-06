@@ -302,6 +302,7 @@ struct ExtensionSessionTests {
         screen.loadNextPage(old)
         #expect(screen.isLoading)
         screen.perform("reset")
+        #expect(await reported.next() == .copy(text: "retained:\(old.generation.uuidString.lowercased())"))
         #expect(await reported.next() == .copy(text: "load::first"))
         #expect(palette.query.isEmpty)
         #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2"])
