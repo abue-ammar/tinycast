@@ -61,9 +61,7 @@ struct ExtensionScreenView: View {
             ExtensionGridView(
                 grid: grid, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
-                noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage
-            )
-            .id(grid.handlesSearch || grid.usesPagination == true ? nil : vm.queryGeneration)
+                noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage)
         case .detail(let detail) where !detail.markdown.isEmpty || detail.metadata?.isEmpty == false:
             ExtensionDetailView(
                 detail: detail, restoredOffset: restoredOffset,
