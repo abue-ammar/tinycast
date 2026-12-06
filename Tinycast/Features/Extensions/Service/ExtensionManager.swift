@@ -1,12 +1,5 @@
 import AppKit
 
-#if DEBUG
-    nonisolated struct ExtensionDeveloperLog: Codable, Equatable, Sendable {
-        let commandTitle: String
-        let output: String
-    }
-#endif
-
 /// Every extension process: one per extension, each checked before it spawns, and none while off.
 @MainActor
 final class ExtensionManager {
