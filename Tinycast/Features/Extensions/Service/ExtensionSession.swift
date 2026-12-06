@@ -52,6 +52,7 @@ final class ExtensionSession {
         let id: UUID
         let presentationID = UUID()
         let content: ExtensionWire.Toast
+        var dismiss: ExtensionHostCallRunner.Dismiss?
     }
 
     private struct ImageLoad {
@@ -92,7 +93,7 @@ final class ExtensionSession {
 
     @ObservationIgnored private let executable: URL
     @ObservationIgnored private let perform: Perform
-    @ObservationIgnored private let messageHUD: MessageHUDController?
+    @ObservationIgnored private let presentToast: ExtensionHostCallRunner.ToastPresenter?
     @ObservationIgnored private let idleDelay: Duration
     /// How long actions received before `stop` may take before the process is killed.
     @ObservationIgnored private let stopTimeout: Duration
@@ -111,6 +112,7 @@ final class ExtensionSession {
     @ObservationIgnored private var pendingInteraction: PendingInteraction?
     @ObservationIgnored private var pendingReplies: [Int: PendingReply] = [:]
     @ObservationIgnored private var presentedToast: PresentedToast?
+    @ObservationIgnored private var toastActionWaits: [Int] = []
     @ObservationIgnored private var imageLoads: [ImageLoad] = []
 
     var hasForegroundReply: Bool { pendingReplies.values.contains(where: \.keepsVisible) }
@@ -126,7 +128,7 @@ final class ExtensionSession {
         extensionID: String, executable: URL, start: ExtensionWire.Start,
         idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(30),
         timeLimit: Duration? = nil, standardErrorLimit: Int = 16 << 10,
-        messageHUD: MessageHUDController? = nil, perform: @escaping Perform
+        presentToast: ExtensionHostCallRunner.ToastPresenter? = nil, perform: @escaping Perform
     ) {
         self.extensionID = extensionID
         self.executable = executable
@@ -135,7 +137,7 @@ final class ExtensionSession {
         self.stopTimeout = stopTimeout
         self.timeLimit = timeLimit
         self.standardErrorLimit = standardErrorLimit
-        self.messageHUD = messageHUD
+        self.presentToast = presentToast
         self.perform = perform
     }
 
@@ -349,7 +351,7 @@ final class ExtensionSession {
                 return sendReply(.failure(.foregroundRequired), to: request.id)
             }
             return sendReply(.success(.bool(clearQuery(action))), to: request.id)
-        case .showToast, .updateToast, .dismissToast:
+        case .showToast, .updateToast, .waitForToastAction, .dismissToast:
             return handleToast(request)
         default:
             break
@@ -364,7 +366,7 @@ final class ExtensionSession {
     }
 
     private func handleToast(_ request: ExtensionWire.Request) {
-        guard let messageHUD else {
+        guard let presentToast else {
             return sendReply(.failure(.foregroundRequired), to: request.id)
         }
         guard state == .running else { return sendReply(.success(.bool(false)), to: request.id) }
@@ -374,6 +376,9 @@ final class ExtensionSession {
             toast = PresentedToast(id: id, content: content)
         case .updateToast(let id, let content) where id == presentedToast?.id:
             toast = PresentedToast(id: id, content: content)
+        case .waitForToastAction(let id)
+        where id == presentedToast?.id && presentedToast?.content.action != nil:
+            return toastActionWaits.append(request.id)
         case .dismissToast(let id):
             if id == presentedToast?.id { dismissToast() }
             return sendReply(.success(nil), to: request.id)
@@ -381,28 +386,33 @@ final class ExtensionSession {
             return sendReply(.success(.bool(false)), to: request.id)
         }
 
-        let announce = presentedToast?.content != toast.content
-        presentedToast = toast
-        let token = toast.presentationID
-        let requestID = request.id
-        let waitsForAction = toast.content.action != nil
-        messageHUD.showToast(toast.content, id: token, announce: announce) { [weak self] selected in
-            guard let self else { return }
-            if presentedToast?.presentationID == token {
-                presentedToast = nil
-                lastActivity = .now
-                startLimitTimer()
-            }
-            if waitsForAction, state != .gone {
-                sendReply(.success(.bool(selected)), to: requestID)
-            }
+        if toast.id != presentedToast?.id || toast.content.action != presentedToast?.content.action {
+            finishToastActionWaits(actionSelected: false)
         }
-        if !waitsForAction { sendReply(.success(.bool(true)), to: requestID) }
+        let announce = presentedToast?.content != toast.content
+        let token = toast.presentationID
+        presentedToast = toast
+        let dismiss = presentToast(toast.content, announce) { [weak self] selected in
+            guard let self, presentedToast?.presentationID == token else { return }
+            presentedToast = nil
+            lastActivity = .now
+            startLimitTimer()
+            finishToastActionWaits(actionSelected: selected)
+        }
+        presentedToast?.dismiss = dismiss
+        sendReply(.success(.bool(true)), to: request.id)
         startLimitTimer()
     }
 
+    private func finishToastActionWaits(actionSelected: Bool) {
+        let waits = toastActionWaits
+        toastActionWaits.removeAll()
+        guard state != .gone else { return }
+        for id in waits { sendReply(.success(.bool(actionSelected)), to: id) }
+    }
+
     private func dismissToast() {
-        if let presentedToast { messageHUD?.dismissToast(presentedToast.presentationID) }
+        presentedToast?.dismiss?()
     }
 
     private func beginAsyncReply(

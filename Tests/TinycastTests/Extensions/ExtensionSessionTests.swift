@@ -587,6 +587,34 @@ struct ExtensionSessionTests {
         #expect(dismissals == 1)
     }
 
+    @Test func aToastWaitEndsOnAPressAChangedActionOrAStop() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let pill = ToastPill()
+        let run = session(
+            running: try await stubExecutable(), command: "toast", presentToast: pill.present,
+            record: { report.yield($0) })
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "1:true"))
+        run.send(.action("keep"))
+        #expect(await reported.next() == .copy(text: "3:true"))
+        run.send(.action("change"))
+        #expect(await reported.next() == .copy(text: "2:false"))
+        #expect(await reported.next() == .copy(text: "4:true"))
+        pill.press()
+        #expect(await reported.next() == .copy(text: "5:true"))
+        run.send(.action("late"))
+        #expect(await reported.next() == .copy(text: "6:false"))
+        #expect(await reported.next() == .copy(text: "7:false"))
+        run.send(.action("again"))
+        #expect(await reported.next() == .copy(text: "8:true"))
+        run.stop(.closed)
+        #expect(pill.dismissals == 1)
+        await ends(run)
+        #expect(pill.messages == ["Importing…", "Importing 50%…", "Import failed", "Retrying…"])
+    }
+
     @Test func aWorkerExitReleasesItsStackAndAnOldScreenCannotRender() async throws {
         let run = try await stub("navigation")
         let palette = PaletteState()
@@ -1048,7 +1076,7 @@ struct ExtensionSessionTests {
     private func session(
         running executable: URL, command: String, reason: ExtensionWire.Start.Reason = .user,
         idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(5), timeLimit: Duration? = nil,
-        perform: ExtensionSession.Perform? = nil,
+        presentToast: ExtensionHostCallRunner.ToastPresenter? = nil, perform: ExtensionSession.Perform? = nil,
         record: @escaping (ExtensionWire.HostCall) -> Void = { _ in }
     ) -> ExtensionSession {
         let start = ExtensionWire.Start(
@@ -1056,7 +1084,7 @@ struct ExtensionSessionTests {
             locale: "en-US", appearance: .dark)
         return ExtensionSession(
             extensionID: "hello", executable: executable, start: start, idleDelay: idleDelay,
-            stopTimeout: stopTimeout, timeLimit: timeLimit,
+            stopTimeout: stopTimeout, timeLimit: timeLimit, presentToast: presentToast,
             perform: perform ?? { call in
                 record(call)
                 return .reply(.success(nil))
@@ -1103,5 +1131,39 @@ struct ExtensionSessionTests {
         default: actions = []
         }
         return try #require(actions.first { $0.title == title }).id
+    }
+}
+
+/// One pill at a time, as `HUDPresenter` shows them: a new one closes the last without a press.
+@MainActor
+private final class ToastPill {
+    private(set) var messages: [String] = []
+    private(set) var dismissals = 0
+    private var shown: (id: Int, onDismiss: @MainActor (Bool) -> Void)?
+    private var count = 0
+
+    func present(
+        _ toast: ExtensionWire.Toast, announce: Bool, onDismiss: @escaping @MainActor (Bool) -> Void
+    ) -> ExtensionHostCallRunner.Dismiss {
+        close(actionSelected: false)
+        count += 1
+        let id = count
+        shown = (id, onDismiss)
+        messages.append(toast.message)
+        return { [weak self] in
+            guard let self, shown?.id == id else { return }
+            dismissals += 1
+            close(actionSelected: false)
+        }
+    }
+
+    func press() {
+        close(actionSelected: true)
+    }
+
+    private func close(actionSelected: Bool) {
+        let closed = shown
+        shown = nil
+        closed?.onDismiss(actionSelected)
     }
 }

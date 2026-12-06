@@ -101,6 +101,7 @@ nonisolated extension ExtensionWire {
         case showHUD(String)
         case showToast(id: UUID, content: Toast, origin: UUID?)
         case updateToast(id: UUID, content: Toast)
+        case waitForToastAction(id: UUID)
         case dismissToast(id: UUID)
         case confirm(title: String, message: String, destructiveLabel: String)
         case authorize(Authorization)
@@ -167,6 +168,7 @@ nonisolated extension ExtensionWire {
             case hud
             case showToast = "show-toast"
             case updateToast = "update-toast"
+            case waitForToastAction = "wait-for-toast-action"
             case dismissToast = "dismiss-toast"
             case confirm
             case authorize
@@ -244,6 +246,8 @@ nonisolated extension ExtensionWire {
                 self = .updateToast(
                     id: try container.decode(UUID.self, forKey: .id),
                     content: try container.decode(Toast.self, forKey: .toast))
+            case .waitForToastAction:
+                self = .waitForToastAction(id: try container.decode(UUID.self, forKey: .id))
             case .dismissToast:
                 self = .dismissToast(id: try container.decode(UUID.self, forKey: .id))
             case .confirm:
@@ -397,6 +401,9 @@ nonisolated extension ExtensionWire {
                 try container.encode(Tag.updateToast, forKey: .type)
                 try container.encode(id, forKey: .id)
                 try container.encode(toast, forKey: .toast)
+            case .waitForToastAction(let id):
+                try container.encode(Tag.waitForToastAction, forKey: .type)
+                try container.encode(id, forKey: .id)
             case .dismissToast(let id):
                 try container.encode(Tag.dismissToast, forKey: .type)
                 try container.encode(id, forKey: .id)

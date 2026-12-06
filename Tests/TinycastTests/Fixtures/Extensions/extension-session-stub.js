@@ -84,6 +84,8 @@ const groupedFilter = { title: filter.title, groups: [
         ...filterOptions.slice(2)
     ] }
 ] };
+const toastIDs = ["33333333-2222-3333-4444-555555555555", "44444444-2222-3333-4444-555555555555"];
+const toast = (message, style, action) => ({ message, style, action });
 const collection = (items = []) => mode.endsWith("grid")
     ? {
         type: "grid", columns: 4, isLoading: false, handlesSearch: false,
@@ -207,6 +209,23 @@ function handleRecovery(event) {
     report(`${query}:${cursor ?? "first"}:${retryID ? "retry" : "load"}`);
 }
 
+function handleToast(event) {
+    const [first, second] = toastIDs;
+    const { action } = event.input;
+    if (action === "keep") {
+        request(3, { type: "update-toast", id: first, toast: toast("Importing 50%…", "progress", "Cancel") });
+    } else if (action === "change") {
+        request(4, { type: "update-toast", id: first, toast: toast("Import failed", "failure", "Retry") });
+        request(5, { type: "wait-for-toast-action", id: first });
+    } else if (action === "late") {
+        request(6, { type: "wait-for-toast-action", id: first });
+        request(7, { type: "update-toast", id: first, toast: toast("Imported", "success") });
+    } else if (action === "again") {
+        request(8, { type: "show-toast", id: second, toast: toast("Retrying…", "progress", "Cancel") });
+        request(9, { type: "wait-for-toast-action", id: second });
+    }
+}
+
 function renderControlled(items, controls) {
     send({ type: "render", revision, ui: { ...collection(items), handlesSearch: true, controls } });
 }
@@ -265,6 +284,10 @@ for (let message = receive(); message; message = receive()) {
             renderControlled(["a", "b"], { searchText: "seed", selectedItemID: "b" });
         } else if (mode === "recoverable-form") {
             renderForm();
+        } else if (mode === "toast") {
+            render(1, "one");
+            request(1, { type: "show-toast", id: toastIDs[0], toast: toast("Importing…", "progress", "Cancel") });
+            request(2, { type: "wait-for-toast-action", id: toastIDs[0] });
         } else if (isPaged()) {
             renderCollection();
         } else {
@@ -297,6 +320,8 @@ for (let message = receive(); message; message = receive()) {
             handlePreview(message);
         } else if (mode === "recoverable-form") {
             handleForm(message);
+        } else if (mode === "toast") {
+            handleToast(message);
         } else if (mode === "plain-list" && (message.input.type === "load-preview" || message.input.action)) {
             report(message.input.type);
         } else if (mode === "controlled-list") {
@@ -387,6 +412,9 @@ for (let message = receive(); message; message = receive()) {
         else if (mode !== "stubborn") process.exit(0);
         break;
     case "reply":
+        if (mode === "toast" && message.id < 20) {
+            report(`${message.id}:${message.confirmed ?? message.error?.type ?? "empty"}`);
+        }
         if (mode === "confirm") {
             render(++revision, `${message.id}:${message.confirmed ?? message.error?.type ?? "empty"}`);
             if (message.id === 4) process.exit(0);

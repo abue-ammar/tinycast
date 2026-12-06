@@ -658,8 +658,9 @@ alike.
   `HUDPresenter.dismiss()` runs; the caller owns that, and `QuickActionCoordinator.produce` pairs the
   two with a `defer` so a throw or a cancellation cannot strand it.
 - **Extension toasts** use the same pill. The owning command can update progress to a success or
-  failure and add a labeled action. A press closes the toast and returns the choice once. Replacing
-  a toast ends its pending choice, and closing a command or losing its worker dismisses its toast.
+  failure and add a labeled action, then wait for it separately. A press closes the toast and answers
+  that wait once. Replacing the toast or changing its action ends the wait, and closing a command or
+  losing its worker dismisses its toast. `AppCore` presents them through `ExtensionHostCallRunner`.
   When a no-view command finishes normally, its result without a button can finish its dwell.
   A result with a button stays for six seconds to give the user time to act.
   Tinycast posts an accessibility announcement when the toast content changes.

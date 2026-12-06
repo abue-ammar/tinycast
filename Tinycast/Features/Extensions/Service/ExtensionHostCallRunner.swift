@@ -13,6 +13,11 @@ struct ExtensionHostCallRunner {
             _ title: String, _ message: String, _ destructiveLabel: String,
             _ onChoice: @escaping @MainActor (Bool) -> Void
         ) -> Dismiss?
+    typealias ToastPresenter =
+        @MainActor (
+            _ toast: ExtensionWire.Toast, _ announce: Bool,
+            _ onDismiss: @escaping @MainActor (_ actionSelected: Bool) -> Void
+        ) -> Dismiss
 
     enum Outcome {
         case reply(Reply)
@@ -29,6 +34,7 @@ struct ExtensionHostCallRunner {
     let invalidateMenuBar: (_ command: ExtensionCommandID) -> Bool
     let showMessage: (String) -> Void
     let presentConfirmation: ConfirmationPresenter
+    let presentToast: ToastPresenter
     let deadlines: ExtensionDeadlineScheduler
     let power: ExtensionPowerScheduler
     let authorization: ExtensionAuthorizationManager
@@ -289,7 +295,8 @@ struct ExtensionHostCallRunner {
         case .closePalette:
             closePalette()
             return .reply(.success(nil))
-        case .navigate, .popScreen, .clearQuery, .showToast, .updateToast, .dismissToast:
+        case .navigate, .popScreen, .clearQuery, .showToast, .updateToast, .waitForToastAction,
+            .dismissToast:
             return .reply(.failure(.foregroundRequired))
         case .openPermissionSettings:
             openPermissionSettings()
@@ -337,7 +344,7 @@ struct ExtensionHostCallRunner {
             .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
             .sampleColor, .audioOutputs, .setAudioOutput, .requestReminderAccess, .createReminder,
             .completeReminder, .recognizeScreenRegion, .recognizeClipboardImage, .createQRCode, .convertImage,
-            .recognizeImage, .showToast, .updateToast, .dismissToast:
+            .recognizeImage, .showToast, .updateToast, .waitForToastAction, .dismissToast:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch(_, _, false):

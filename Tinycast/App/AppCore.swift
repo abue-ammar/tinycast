@@ -323,6 +323,11 @@ final class AppCore {
                 dialogs.presentDestructiveConfirmation(
                     title: title, message: message, destructiveLabel: destructiveLabel, onChoice: onChoice)
             },
+            presentToast: { [unowned self] toast, announce, onDismiss in
+                let id = UUID()
+                messageHUD.showToast(toast, id: id, announce: announce, onDismiss: onDismiss)
+                return { [unowned self] in messageHUD.dismissToast(id) }
+            },
             deadlines: extensionDeadlines,
             power: extensionPower,
             authorization: extensionAuthorization,
@@ -342,8 +347,7 @@ final class AppCore {
                         defaultIndex: 1) == 0
                 })),
         openSettings: { [unowned self] in openExtensionSettings($0) },
-        showMessage: { [unowned self] in showMessage($0, tone: $1) },
-        messageHUD: messageHUD)
+        showMessage: { [unowned self] in showMessage($0, tone: $1) })
     /// Both processes read the launcher subtitles; only the main app writes.
     @ObservationIgnored private(set) lazy var extensionSnapshots = ExtensionSnapshotStore(
         readOnly: ProcessRole.current == .settings)
