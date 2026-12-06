@@ -176,7 +176,16 @@ struct ExtensionScreen: PaletteScreen {
                 path: url.path,
                 stamp: image.revision ?? modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
         case .deferred:
-            return .blank
+            guard let run = session?.run else { return .blank }
+            let token = run.screen?.token
+            let loadImage: @MainActor (String) async -> String? = { [weak run] key in
+                await run?.loadImage(key, on: token)
+            }
+            return .custom { side in
+                AnyView(
+                    ExtensionImageView(
+                        image: image, bundle: bundle, side: side, symbolStyle: .glyph, loadImage: loadImage))
+            }
         case .fileIcon(let path):
             return .file(path: path)
         }

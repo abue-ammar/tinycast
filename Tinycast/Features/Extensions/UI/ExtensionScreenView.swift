@@ -42,12 +42,15 @@ struct ExtensionScreenView: View {
         let noteItem: (String?) -> Void = { id in
             session?.noteScroll(id.map(ExtensionScreenSession.ScrollAnchor.item), on: token)
         }
+        let loadImage: (String) async -> String? = { [weak run = session?.run] key in
+            await run?.loadImage(key, on: token)
+        }
         switch ui {
         case .list(let list) where pageEnd != nil || !list.sections.allSatisfy(\.items.isEmpty):
             let rows = ExtensionListView(
                 list: list, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
-                noteScroll: noteItem, pageEnd: pageEnd)
+                noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage)
             if list.showsPreview == true {
                 listWithPreview(rows)
             } else {
@@ -57,8 +60,7 @@ struct ExtensionScreenView: View {
             ExtensionGridView(
                 grid: grid, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
-                noteScroll: noteItem, pageEnd: pageEnd,
-                loadImage: { await session?.run.loadImage($0, on: token) })
+                noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage)
         case .detail(let detail) where !detail.markdown.isEmpty || detail.metadata?.isEmpty == false:
             ExtensionDetailView(
                 detail: detail, restoredOffset: restoredOffset,

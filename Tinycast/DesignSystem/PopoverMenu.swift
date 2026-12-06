@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum PopoverMenuIcon: Equatable {
+enum PopoverMenuIcon: Sendable {
     case symbol(String)
     case asset(String)
     case file(path: String)
@@ -8,6 +8,7 @@ enum PopoverMenuIcon: Equatable {
     case image(path: String, stamp: Int)
     /// A picture's own preview, decoded once per id: a staged file's row shows what it removes.
     case thumbnail(id: UUID, data: Data)
+    case custom(@MainActor (CGFloat) -> AnyView)
     /// No glyph and no slot: a run of rows under one repeated icon says more without it.
     case blank
 
@@ -423,6 +424,8 @@ private struct PopoverMenuRow: View {
                             .frame(width: metrics.size.menuIcon, height: metrics.size.menuIcon)
                     case .thumbnail(let id, let data):
                         MenuThumbnail(id: id, data: data)
+                    case .custom(let view):
+                        view(metrics.size.menuIcon)
                     }
                 }
                 Text(item.title)

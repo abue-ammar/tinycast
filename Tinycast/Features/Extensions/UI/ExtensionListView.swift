@@ -11,6 +11,7 @@ struct ExtensionListView: View {
     let onActions: (Int) -> Void
     let noteScroll: (String?) -> Void
     let pageEnd: ExtensionPageTrigger?
+    let loadImage: (String) async -> String?
 
     private enum Row: Identifiable {
         case header(section: Int, title: String)
@@ -59,7 +60,7 @@ struct ExtensionListView: View {
                         case .item(let item, let index):
                             ExtensionListRow(
                                 item: item, bundle: bundle, showsImage: showsImages,
-                                selected: index == selection
+                                selected: index == selection, loadImage: loadImage
                             )
                             .selectionFrame(index == selection)
                             .contentShape(Rectangle())
@@ -102,6 +103,7 @@ private struct ExtensionListRow: View {
     let bundle: ExtensionBundle?
     let showsImage: Bool
     let selected: Bool
+    let loadImage: (String) async -> String?
     @State private var hovered = false
 
     private var fill: Color {
@@ -144,7 +146,8 @@ private struct ExtensionListRow: View {
     private var icon: some View {
         let side = metrics.size.resultRowIcon
         if let image = item.image {
-            ExtensionImageView(image: image, bundle: bundle, side: side, symbolStyle: .tile)
+            ExtensionImageView(
+                image: image, bundle: bundle, side: side, symbolStyle: .tile, loadImage: loadImage)
         } else {
             Color.clear.frame(width: side, height: side)
         }
