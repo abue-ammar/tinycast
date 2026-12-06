@@ -66,3 +66,44 @@ extension ExtensionUI.Shortcut {
         }
     }
 }
+
+nonisolated struct ExtensionActionShortcut: Hashable, Sendable {
+    private let key: String
+    private let modifierBits: UInt
+
+    init?(_ shortcut: ExtensionUI.Shortcut) {
+        self.init(key: shortcut.key, modifiers: shortcut.modifierMask)
+    }
+
+    @MainActor init?(_ event: NSEvent) {
+        guard !event.isARepeat,
+            let key = ASCIIKeyboardLayout.character(for: event) ?? event.charactersIgnoringModifiers
+        else { return nil }
+        self.init(key: key, modifiers: event.modifierFlags)
+    }
+
+    init?(key: String, modifiers: NSEvent.ModifierFlags) {
+        let key = key.lowercased()
+        let modifiers = modifiers.intersection([.command, .control, .option, .shift])
+        guard key.utf8.count == 1, let byte = key.utf8.first, (0x21...0x7E).contains(byte),
+            !modifiers.isDisjoint(with: [.command, .control]),
+            !Self.isReserved(key, modifiers: modifiers)
+        else { return nil }
+        self.key = key
+        modifierBits = modifiers.rawValue
+    }
+
+    private static func isReserved(_ key: String, modifiers: NSEvent.ModifierFlags) -> Bool {
+        if modifiers.contains(.command), key == "k" || key == "p" { return true }
+        if modifiers.contains(.control), key == "n" || key == "p" { return true }
+        if modifiers == .command { return "achmqvwxz,.".contains(key) }
+        if modifiers == [.command, .shift], key == "z" { return true }
+        if modifiers == .control { return "abdefhktuw".contains(key) }
+        return false
+    }
+
+    var label: String {
+        KeyShortcut.modifierSymbols(from: NSEvent.ModifierFlags(rawValue: modifierBits)).joined()
+            + key.uppercased()
+    }
+}

@@ -15,7 +15,7 @@ struct ExtensionScreenView: View {
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
     /// What ⌘K lists for the highlighted row.
-    let actions: ExtensionScreen.AvailableActions
+    let actions: ExtensionScreenSession.Actions
     let onActionsChange: () -> Void
     let scrollToFollow: () -> Void
 

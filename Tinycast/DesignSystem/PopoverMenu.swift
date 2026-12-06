@@ -18,6 +18,11 @@ enum PopoverMenuIcon: Equatable {
 }
 
 struct PopoverMenuItem {
+    struct Submenu {
+        let id: String
+        let content: PopoverMenuContent
+    }
+
     let title: String
     let icon: PopoverMenuIcon
     let isLoading: Bool
@@ -28,6 +33,7 @@ struct PopoverMenuItem {
     /// A value the row states rather than a chord it runs — what a "Copy as" row copies.
     var detail: String?
     var isDestructive: Bool = false
+    let submenu: Submenu?
     let action: () -> Void
 
     /// What the keyboard and pointer may land on; a loading or disabled row only states itself.
@@ -36,7 +42,8 @@ struct PopoverMenuItem {
     init(
         title: String, icon: PopoverMenuIcon, isLoading: Bool = false, isEnabled: Bool = true,
         sectionTitle: String? = nil, startsSection: Bool = false, shortcut: String? = nil,
-        detail: String? = nil, isDestructive: Bool = false, action: @escaping () -> Void
+        detail: String? = nil, isDestructive: Bool = false, submenu: Submenu? = nil,
+        action: @escaping () -> Void = {}
     ) {
         self.title = title
         self.icon = icon
@@ -47,6 +54,7 @@ struct PopoverMenuItem {
         self.shortcut = shortcut
         self.detail = detail
         self.isDestructive = isDestructive
+        self.submenu = submenu
         self.action = action
     }
 
@@ -66,6 +74,16 @@ struct PopoverMenuItem {
 struct PopoverMenuContent {
     var header: String?
     let items: [PopoverMenuItem]
+
+    func submenu(at path: [String]) -> Self? {
+        var content = self
+        for id in path {
+            let matches = content.items.filter { $0.isSelectable && $0.submenu?.id == id }
+            guard matches.count == 1, let next = matches.first?.submenu else { return nil }
+            content = next.content
+        }
+        return content
+    }
 }
 
 /// The palette's own menu, hosted by `MenuPanelController` in a window of its own.
@@ -112,6 +130,7 @@ struct PopoverMenu: View {
     var attachment = Attachment.none
     let search: Search
     var extraRowsHeight: CGFloat = 0
+    var onBack: (() -> Void)?
 
     /// The palette arms this only once the pointer has moved of its own accord.
     @Environment(PaletteState.self) private var palette
@@ -204,15 +223,32 @@ struct PopoverMenu: View {
     }
 
     private func headerLabel(_ text: String) -> some View {
-        Text(text)
-            .font(metrics.typography.sectionHeader)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .frame(height: metrics.size.menuSectionHeader, alignment: .leading)
-            .padding(.horizontal, metrics.spacing.lg)
-            .padding(.top, metrics.spacing.xs)
-            .padding(.bottom, metrics.spacing.xs / 2)
+        Group {
+            if let onBack {
+                Button(action: onBack) {
+                    HStack(spacing: metrics.spacing.xs) {
+                        SymbolImage(
+                            name: "chevron.left", size: metrics.scaled(Theme.Typography.menuSymbolSize)
+                        )
+                        .accessibilityHidden(true)
+                        Text(text)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Back"))
+                .accessibilityValue(Text(text))
+            } else {
+                Text(text)
+            }
+        }
+        .font(metrics.typography.sectionHeader)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .truncationMode(.tail)
+        .frame(height: metrics.size.menuSectionHeader, alignment: .leading)
+        .padding(.horizontal, metrics.spacing.lg)
+        .padding(.top, metrics.spacing.xs)
+        .padding(.bottom, metrics.spacing.xs / 2)
     }
 
     /// The title and rows move as one surface, while row IDs still drive keyboard reveal.
@@ -350,7 +386,7 @@ private struct PopoverMenuRow: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Button(action: onActivate) {
+        Button(role: item.isDestructive ? .destructive : nil, action: onActivate) {
             HStack(spacing: metrics.spacing.md) {
                 if item.isLoading {
                     ProgressView()
@@ -410,6 +446,11 @@ private struct PopoverMenuRow: View {
                         }
                     }
                 }
+                if item.submenu != nil {
+                    SymbolImage(name: "chevron.right", size: metrics.scaled(Theme.Typography.menuSymbolSize))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, metrics.spacing.md)
             // Stated, not padded: the height maths above counts rows, so a row is one exact height.
@@ -426,6 +467,8 @@ private struct PopoverMenuRow: View {
         }
         .buttonStyle(.plain)
         .disabled(!item.isSelectable)
+        .accessibilityHint(item.submenu != nil ? Text("Opens a list of choices") : Text(verbatim: ""))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

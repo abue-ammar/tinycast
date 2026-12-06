@@ -643,16 +643,31 @@ struct ExtensionSessionTests {
 
     @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
     func aViewCommandRendersAgainAfterAnEventAndEndsOnStop() async throws {
-        let session = session(running: try HelloBundle.executable(), command: "greet")
-        try session.launch()
-        await renders(1, in: session)
-        #expect(try text(of: session.ui).contains("Waves: 0"))
-        session.send(.action(try action("Wave", itemID: "hello", in: session.ui)))
-        await renders(2, in: session)
-        #expect(try text(of: session.ui).contains("Waves: 1"))
-        session.stop(.closed)
-        await ends(session)
-        #expect(session.state == .gone)
+        let run = session(running: try HelloBundle.executable(), command: "greet")
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+        #expect(try text(of: run.ui).contains("Waves: 0"))
+        let shortcut = try #require(ExtensionActionShortcut(key: "g", modifiers: [.command, .shift]))
+        let target = try #require(screen.target(for: shortcut))
+        #expect(target.action.title == "Wave")
+        screen.perform(target)
+        await renders(2, in: run)
+        #expect(try text(of: run.ui).contains("Waves: 1"))
+
+        let more = try #require(screen.actions(at: 0).row.firstLeaf(where: { $0.title == "Wave Twice" }))
+        screen.perform(.init(action: more, preview: nil))
+        await renders(3, in: run)
+        #expect(try text(of: run.ui).contains("Waves: 3"))
+        palette.selection = 1
+        #expect(screen.target(for: shortcut) == nil)
+
+        screen.close()
+        await ends(run)
+        #expect(run.state == .gone)
     }
 
     @Test(

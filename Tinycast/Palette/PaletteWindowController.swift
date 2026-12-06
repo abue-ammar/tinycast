@@ -465,6 +465,14 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         // Handled at the panel: the field editor or a missing main menu eats these first.
         panel.onCommandShortcut = { [weak self] event in
             guard let self else { return false }
+            if core.palette.mode == .extensionCommand, !core.palette.menuOpen, !core.palette.isComposing,
+                !core.isDimmingPaletteForDialog, let shortcut = ExtensionActionShortcut(event),
+                let session = core.extensionCoordinator.shown?.screen,
+                let target = session.target(for: shortcut)
+            {
+                session.perform(target)
+                return true
+            }
             if core.palette.showsForm,
                 event.keyCode == kVK_Return || event.keyCode == kVK_ANSI_KeypadEnter,
                 event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
