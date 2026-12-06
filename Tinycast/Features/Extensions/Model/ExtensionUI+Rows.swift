@@ -53,6 +53,14 @@ nonisolated extension ExtensionUI {
         }
     }
 
+    var collectionControls: CollectionControls? {
+        switch self {
+        case .list(let list): list.controls
+        case .grid(let grid): grid.controls
+        case .detail, .form, .menuBar: nil
+        }
+    }
+
     var collectionEmptyState: EmptyState? {
         switch self {
         case .list(let list):
@@ -73,14 +81,9 @@ nonisolated extension ExtensionUI {
         }
     }
 
-    /// Nothing carries over from `previous`: another kind of tree, or rows it shared none of.
     func isAnotherScreen(than previous: ExtensionUI) -> Bool {
         switch (self, previous) {
-        case (.list, .list), (.list, .grid), (.grid, .list), (.grid, .grid):
-            let ids = Set(previous.rows.map(\.id))
-            let rows = rows
-            return !ids.isEmpty && !rows.isEmpty && !rows.contains { ids.contains($0.id) }
-        case (.detail, .detail), (.form, .form), (.menuBar, .menuBar):
+        case (.list, .list), (.grid, .grid), (.detail, .detail), (.form, .form), (.menuBar, .menuBar):
             return false
         default:
             return true
@@ -89,8 +92,8 @@ nonisolated extension ExtensionUI {
 
     /// The highlighted row's new index, or the same index once that row is gone.
     static func highlight(_ index: Int, from previous: [Row], to rows: [Row]) -> Int {
-        guard previous.indices.contains(index) else { return index }
-        return rows.firstIndex { $0.id == previous[index].id } ?? index
+        let id = previous.indices.contains(index) ? previous[index].id : nil
+        return restoredHighlight(id: id, index: index, in: rows)
     }
 
     static func restoredHighlight(id: String?, index: Int, in rows: [Row]) -> Int {
@@ -99,6 +102,11 @@ nonisolated extension ExtensionUI {
     }
 
     private static let detailRowID = "detail"
+}
+
+nonisolated extension ExtensionUI.Filter {
+    var optionGroups: [Group] { groups ?? [.init(options: options)] }
+    var choices: [Option] { groups?.flatMap(\.options) ?? options }
 }
 
 nonisolated extension Array where Element == ExtensionUI.Action {

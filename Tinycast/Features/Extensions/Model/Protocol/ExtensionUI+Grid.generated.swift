@@ -12,6 +12,7 @@ nonisolated extension ExtensionUI {
         public let usesPagination: Bool?
         public let filter: Filter?
         public let emptyState: EmptyState?
+        public var controls: CollectionControls?
 
         public init(
             sections: [Section],
@@ -21,7 +22,8 @@ nonisolated extension ExtensionUI {
             searchPlaceholder: String? = nil,
             usesPagination: Bool? = nil,
             filter: Filter? = nil,
-            emptyState: EmptyState? = nil
+            emptyState: EmptyState? = nil,
+            controls: CollectionControls? = nil
         ) {
             self.sections = sections
             self.columns = columns
@@ -31,6 +33,7 @@ nonisolated extension ExtensionUI {
             self.usesPagination = usesPagination
             self.filter = filter
             self.emptyState = emptyState
+            self.controls = controls
         }
     }
 }

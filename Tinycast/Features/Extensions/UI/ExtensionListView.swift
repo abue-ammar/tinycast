@@ -10,7 +10,7 @@ struct ExtensionListView: View {
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
     let noteScroll: (String?) -> Void
-    let pageEnd: ExtensionPageTrigger?
+    let pageEnd: ExtensionPageFooter?
     let loadImage: (String) async -> String?
 
     private enum Row: Identifiable {

@@ -13,6 +13,7 @@ struct ExtensionImageView: View {
     let side: CGFloat
     let symbolStyle: SymbolStyle
     var loadImage: ((String) async -> String?)?
+    var tracksScrollVisibility = true
 
     var body: some View {
         content
@@ -51,7 +52,7 @@ struct ExtensionImageView: View {
     private func dataPicture(_ source: ExtensionDataPicture.Source, in bundle: ExtensionBundle) -> some View {
         ExtensionDataPicture(
             source: source, root: bundle.dataFolder, revision: image.revision,
-            side: side, tint: tint, loadImage: loadImage)
+            side: side, tint: tint, loadImage: loadImage, tracksScrollVisibility: tracksScrollVisibility)
     }
 
     private var tint: Color? {
@@ -87,6 +88,7 @@ private struct ExtensionDataPicture: View {
     let side: CGFloat
     let tint: Color?
     let loadImage: ((String) async -> String?)?
+    let tracksScrollVisibility: Bool
     @State private var isVisible = false
     @State private var result: (request: Request, image: CGImage)?
 
@@ -94,9 +96,9 @@ private struct ExtensionDataPicture: View {
         let request = Request(
             source: source, root: root, revision: revision,
             maxPixel: Int((side * displayScale).rounded(.up)))
-        let visibleRequest = isVisible ? request : nil
+        let visibleRequest = isVisible || !tracksScrollVisibility ? request : nil
         Group {
-            if isVisible, let result, result.request == request {
+            if let visibleRequest, let result, result.request == visibleRequest {
                 Image(decorative: result.image, scale: displayScale)
                     .renderingMode(tint == nil ? .original : .template)
                     .resizable()

@@ -11,6 +11,7 @@ nonisolated extension ExtensionUI {
         public let usesPagination: Bool?
         public let filter: Filter?
         public let emptyState: EmptyState?
+        public var controls: CollectionControls?
         public let showsPreview: Bool?
 
         public init(
@@ -21,7 +22,8 @@ nonisolated extension ExtensionUI {
             usesPagination: Bool? = nil,
             filter: Filter? = nil,
             emptyState: EmptyState? = nil,
-            showsPreview: Bool? = nil
+            showsPreview: Bool? = nil,
+            controls: CollectionControls? = nil
         ) {
             self.sections = sections
             self.isLoading = isLoading
@@ -30,6 +32,7 @@ nonisolated extension ExtensionUI {
             self.usesPagination = usesPagination
             self.filter = filter
             self.emptyState = emptyState
+            self.controls = controls
             self.showsPreview = showsPreview
         }
     }

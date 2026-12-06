@@ -242,15 +242,15 @@ struct ExtensionModelTests {
     private static let emptyForm = ExtensionUI.form(ExtensionUI.Form(fields: [], actions: []))
 
     @Test(arguments: [
-        (list("a", "b"), list("c", "d")), (list("a"), grid("b")), (list("a"), detail),
+        (list("a"), grid("a")), (list("a"), grid("b")), (list("a"), detail),
         (list("a"), emptyForm), (emptyForm, list("a")), (detail, list("a"))
     ])
-    func aTreeThatSharesNothingIsAnotherScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {
+    func aChangeInTreeKindIsAnotherScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {
         #expect(next.isAnotherScreen(than: previous))
     }
 
     @Test(arguments: [
-        (list("a", "b"), list("b", "c")), (list("a"), grid("a")), (list(), list("a")),
+        (list("a", "b"), list("b", "c")), (list("a", "b"), list("c", "d")), (list(), list("a")),
         (list("a"), list()), (detail, detail), (emptyForm, emptyForm)
     ])
     func aTreeThatCarriesOnIsTheSameScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {

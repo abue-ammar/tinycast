@@ -664,14 +664,15 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
 | Form   | `ExtensionFormView`   | Tab between fields, ⌘↵ for the first action, Escape to leave      |
 
 - **The rows and the drawing come from one tree**, `ExtensionScreenSession.ui(matching:)`. Tinycast
-  filters regular collections locally and passes custom searches to the extension.
-- **⌘P opens a collection's filter.** Changing the selected option keeps the query. Back restores the
-  option by ID.
+  filters regular collections locally and passes custom searches to the extension. A command can
+  request a new query or highlight a loaded row by ID.
+- **⌘P opens a collection's filter.** Options may have groups, subtitles and icons. Changing the
+  selected option keeps the query. Back restores the option by ID.
 - **Paged Lists and Grids load their first page on entry and when the search or filter changes.**
   Reaching the end requests the next cursor once. Tinycast appends rows by stable ID and discards
   pages from older searches or screens. Rows that stay visible during a refresh keep their actions
-  until the replacement arrives. Back reloads the pages needed to restore the saved selection and
-  scroll position.
+  until the replacement arrives. On failure, Retry in the list or in ⌘K requests the same cursor and
+  keeps the existing results. Back reloads the pages needed to restore the saved selection and scroll.
 - **A List can preview its selected row.** Tinycast requests the row's Markdown and labeled metadata
   as selection changes, then places the preview below the List when space is tight. Its actions join
   ⌘K after the row's actions and apply to the item and query that produced the preview.
@@ -679,7 +680,8 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
   can load four images at a time across those surfaces. Scrolling an image out of view or closing its
   surface cancels the load.
 - **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
-  field's value. A collection's empty state can offer an action through the same keys and footer.
+  field's value. A collection's empty state can show its own icon and offer an action through the
+  same keys and footer.
 - **A Form sends one submit at a time.** A successful reply resets the form to the latest defaults
   and keeps edits made during the submit. A rejected reply keeps the draft and focuses and announces
   the first applicable field error. Dropdowns submit the selected value, and date and time fields
@@ -689,8 +691,8 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
 - **Push saves the current screen and replace uses its stack position.** Escape dismisses a presented
   control, then returns one screen at a time in the same worker, then closes the palette at the command
   root. Back restores the query, highlighted row and scroll against the latest tree. A removed row
-  falls back to the closest remaining index. Commands using only their root tree retain their existing
-  landing behavior when a render changes view type or replaces the results.
+  falls back to the closest remaining index. An ordinary List or Grid refresh keeps the query on
+  the current screen even when every result changes.
 - **An action can clear its collection query on success** while the same screen and query are still
   current. The extension hears the new search text for a List or Grid that handles search.
 - **Closing a command with a back stack releases its screens and stops the worker.** A process that

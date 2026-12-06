@@ -78,6 +78,13 @@ const filter = {
         { id: "empty", title: "Empty" }, { id: "denied", title: "Restricted" }
     ]
 };
+const groupedFilter = { title: filter.title, options: [], groups: [
+    { title: "Personal", options: [filter.options[0]] },
+    { title: "Work", options: [
+        { ...filter.options[1], subtitle: "Assigned bookmarks", image: { type: "symbol", name: "briefcase" } },
+        ...filter.options.slice(2)
+    ] }
+] };
 const collection = (items = []) => mode.endsWith("grid")
     ? {
         type: "grid", columns: 4, isLoading: false, handlesSearch: false,
@@ -90,7 +97,10 @@ const collection = (items = []) => mode.endsWith("grid")
 const renderCollection = (screenToken) =>
     send({
         type: "render", revision, screenToken,
-        ui: { ...collection(), usesPagination: true, filter: isFiltered() ? filter : undefined }
+        ui: {
+            ...collection(), usesPagination: true,
+            filter: isFiltered() ? (mode.endsWith("grid") ? groupedFilter : filter) : undefined
+        }
     });
 const report = (text) => request(requestID++, { type: "copy", text });
 
@@ -173,11 +183,30 @@ function handlePreview(event) {
 }
 
 function page(event, items, nextCursor, emptyState) {
-    const { query, filterID, generation, cursor } = event.input;
+    const { query, filterID, generation, cursor, retryID } = event.input;
     send({
-        type: "page", screenToken: event.screenToken, request: { query, filterID, generation, cursor },
-        page: { ui: { ...collection(items), emptyState }, nextCursor }
+        type: "page", screenToken: event.screenToken, request: { query, filterID, generation, cursor, retryID },
+        page: items ? { ui: { ...collection(items), emptyState }, nextCursor } : undefined
     });
+}
+
+function handleRecovery(event) {
+    const { type, query, cursor, retryID } = event.input;
+    if (type !== "load-page") return;
+    if (!cursor && query !== "offline") {
+        page(event, ["first", "second"], "tail");
+    } else if (!retryID) {
+        latePage = event;
+        page(event);
+    } else {
+        page(latePage, ["obsolete"]);
+        page(event, [cursor ? "third" : "recovered"]);
+    }
+    report(`${query}:${cursor ?? "first"}:${retryID ? "retry" : "load"}`);
+}
+
+function renderControlled(items, controls) {
+    send({ type: "render", revision, ui: { ...collection(items), handlesSearch: true, controls } });
 }
 
 function handleFiltered(event) {
@@ -230,6 +259,8 @@ for (let message = receive(); message; message = receive()) {
             renderPreviewList();
         } else if (mode === "plain-list") {
             send({ type: "render", revision, ui: collection(previewItems) });
+        } else if (mode === "controlled-list") {
+            renderControlled(["a", "b"], { searchText: "seed", selectedItemID: "b" });
         } else if (mode === "recoverable-form") {
             renderForm();
         } else if (isPaged()) {
@@ -266,6 +297,16 @@ for (let message = receive(); message; message = receive()) {
             handleForm(message);
         } else if (mode === "plain-list" && (message.input.type === "load-preview" || message.input.action)) {
             report(message.input.type);
+        } else if (mode === "controlled-list") {
+            const { type, text, action } = message.input;
+            if (type === "search") report(text);
+            if (action === "refresh") {
+                ++revision;
+                renderControlled(["c", "d"], { searchText: "seed", selectedItemID: "b" });
+            } else if (action === "request") {
+                ++revision;
+                renderControlled(["c", "d"], { searchText: "preset", selectedItemID: "c" });
+            }
         } else if (mode === "grid-images") {
             const { type, id, key, action } = message.input;
             if (type === "load-image" && key) {
@@ -283,6 +324,8 @@ for (let message = receive(); message; message = receive()) {
             }
         } else if (isFiltered()) {
             handleFiltered(message);
+        } else if (mode.startsWith("recovery-")) {
+            handleRecovery(message);
         } else if (isPaged()) {
             const { type, action, query, cursor } = message.input;
             if (action === "reset") {

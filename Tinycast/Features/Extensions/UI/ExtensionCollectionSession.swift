@@ -4,9 +4,11 @@ struct ExtensionCollectionSession {
     let template: ExtensionUI
     let queryGeneration: UInt64
     let firstRequest: ExtensionWire.PageRequest
+    let keepsSelection: Bool
     private(set) var ui: ExtensionUI
     private(set) var displayedGeneration: UUID?
     private(set) var pending: ExtensionWire.PageRequest?
+    private(set) var failedRequest: ExtensionWire.PageRequest?
     private(set) var pageCount = 0
     private var nextCursor: String?
     private var loadedCursors: Set<String> = []
@@ -19,17 +21,22 @@ struct ExtensionCollectionSession {
         self.queryGeneration = queryGeneration
         firstRequest = .init(query: query, filterID: filterID, generation: UUID())
         pending = firstRequest
-        switch (template, previous?.ui) {
-        case (.list, .list?), (.grid, .grid?):
-            ui = previous?.ui ?? template
-            displayedGeneration = previous?.displayedGeneration
-        default:
+        if let previous, !template.isAnotherScreen(than: previous.ui) {
+            ui = previous.ui
+            displayedGeneration = previous.displayedGeneration
+            keepsSelection =
+                previous.queryGeneration == queryGeneration
+                && (previous.displayedGeneration == previous.firstRequest.generation
+                    || previous.keepsSelection)
+        } else {
             ui = template
+            keepsSelection = false
         }
     }
 
     var nextPage: ExtensionWire.PageRequest? {
-        nextCursor.map {
+        guard failedRequest == nil else { return nil }
+        return nextCursor.map {
             .init(
                 query: firstRequest.query, filterID: firstRequest.filterID,
                 generation: firstRequest.generation, cursor: $0)
@@ -55,21 +62,31 @@ struct ExtensionCollectionSession {
         return true
     }
 
-    mutating func receive(_ reply: ExtensionWire.PageReply) {
+    mutating func retry(_ failed: ExtensionWire.PageRequest) -> ExtensionWire.PageRequest? {
+        guard pending == nil, failedRequest == failed else { return nil }
+        let request = ExtensionWire.PageRequest(
+            query: failed.query, filterID: failed.filterID, generation: failed.generation,
+            cursor: failed.cursor, retryID: UUID())
+        failedRequest = nil
+        pending = request
+        return request
+    }
+
+    mutating func receive(_ reply: ExtensionWire.PageReply) -> Bool {
+        guard pending == reply.request else { return false }
         pending = nil
-        nextCursor = nil
         let isFirst = reply.request.cursor == nil
         let base = isFirst ? template : ui
         guard let page = reply.page, let updated = joining(page.ui, to: base, replacing: isFirst) else {
-            ui = base
-            if isFirst { displayedGeneration = nil }
-            return
+            failedRequest = reply.request
+            return false
         }
         ui = updated
         displayedGeneration = reply.request.generation
         pageCount += 1
         if let cursor = reply.request.cursor { loadedCursors.insert(cursor) }
-        if let cursor = page.nextCursor, !loadedCursors.contains(cursor) { nextCursor = cursor }
+        nextCursor = page.nextCursor.flatMap { loadedCursors.contains($0) ? nil : $0 }
+        return true
     }
 
     private func joining(_ page: ExtensionUI, to previous: ExtensionUI, replacing: Bool) -> ExtensionUI? {

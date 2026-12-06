@@ -34,6 +34,7 @@ struct PopoverMenuItem {
     /// A value the row states rather than a chord it runs — what a "Copy as" row copies.
     var detail: String?
     var isDestructive: Bool = false
+    let isCurrent: Bool
     let submenu: Submenu?
     let action: () -> Void
 
@@ -43,7 +44,7 @@ struct PopoverMenuItem {
     init(
         title: String, icon: PopoverMenuIcon, isLoading: Bool = false, isEnabled: Bool = true,
         sectionTitle: String? = nil, startsSection: Bool = false, shortcut: String? = nil,
-        detail: String? = nil, isDestructive: Bool = false, submenu: Submenu? = nil,
+        detail: String? = nil, isDestructive: Bool = false, isCurrent: Bool = false, submenu: Submenu? = nil,
         action: @escaping () -> Void = {}
     ) {
         self.title = title
@@ -55,6 +56,7 @@ struct PopoverMenuItem {
         self.shortcut = shortcut
         self.detail = detail
         self.isDestructive = isDestructive
+        self.isCurrent = isCurrent
         self.submenu = submenu
         self.action = action
     }
@@ -454,6 +456,11 @@ private struct PopoverMenuRow: View {
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                 }
+                if item.isCurrent {
+                    SymbolImage(name: "checkmark", size: metrics.scaled(Theme.Typography.menuSymbolSize))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, metrics.spacing.md)
             // Stated, not padded: the height maths above counts rows, so a row is one exact height.
@@ -470,6 +477,7 @@ private struct PopoverMenuRow: View {
         }
         .buttonStyle(.plain)
         .disabled(!item.isSelectable)
+        .accessibilityValue(item.isCurrent ? Text("Current") : Text(verbatim: ""))
         .accessibilityHint(item.submenu != nil ? Text("Opens a list of choices") : Text(verbatim: ""))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

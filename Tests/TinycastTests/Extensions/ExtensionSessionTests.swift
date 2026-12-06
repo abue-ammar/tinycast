@@ -370,8 +370,13 @@ struct ExtensionSessionTests {
 
         var reported = reports.makeAsyncIterator()
         #expect(await reported.next() == .copy(text: "load:personal:keep:first"))
-        let choices = try #require(screen.filter?.options)
+        let choices = try #require(screen.filter?.choices)
         #expect(choices.prefix(2).map(\.title) == ["Local", "Local"])
+        if command.hasSuffix("grid") {
+            #expect(screen.filter?.optionGroups.map(\.title) == ["Personal", "Work"])
+            #expect(choices[1].subtitle == "Assigned bookmarks")
+            #expect(choices[1].image == .symbol("briefcase"))
+        }
         #expect(screen.filterID == "personal")
         let old = try #require(screen.nextPage)
         screen.loadNextPage(old)
@@ -429,6 +434,84 @@ struct ExtensionSessionTests {
         await ends(run)
         report.finish()
         #expect(await reported.next() == nil)
+    }
+
+    @Test(arguments: ["recovery-paged-list", "recovery-paged-grid"])
+    func aFailedPageRetriesInPlaceAndRejectsAnOlderAttempt(_ command: String) async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub(command) { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: ":first:load"))
+        let tail = try #require(screen.nextPage)
+        palette.selection = 1
+        screen.loadNextPage(tail)
+        #expect(await reported.next() == .copy(text: ":tail:load"))
+        #expect(screen.ui?.rows.map(\.id) == ["first", "second"])
+        #expect(screen.failedPage == tail)
+        #expect(screen.nextPage == nil)
+        #expect(!screen.isLoading)
+        screen.select("second")
+        screen.loadNextPage(tail)
+        screen.retryPage(tail)
+        screen.retryPage(tail)
+        #expect(await reported.next() == .copy(text: ":tail:retry"))
+        #expect(screen.ui?.rows.map(\.id) == ["first", "second", "third"])
+        #expect(palette.selection == 1)
+        #expect(screen.failedPage == nil)
+
+        palette.query = "offline"
+        screen.queryChanged(to: palette.query)
+        #expect(await reported.next() == .copy(text: "offline:first:load"))
+        let first = try #require(screen.failedPage)
+        #expect(first.cursor == nil)
+        #expect(screen.ui?.rows.map(\.id) == ["first", "second", "third"])
+        screen.retryPage(tail)
+        screen.retryPage(first)
+        #expect(await reported.next() == .copy(text: "offline:first:retry"))
+        #expect(screen.ui?.rows.map(\.id) == ["recovered"])
+        #expect(palette.query == "offline")
+        #expect(screen.failedPage == nil)
+
+        screen.close()
+        await ends(run)
+    }
+
+    @Test func collectionControlsLandOnceAndAReplacementKeepsTheUsersQuery() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub("controlled-list") { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "seed"))
+        #expect(palette.query == "seed")
+        #expect(palette.selection == 1)
+
+        palette.query = "typed"
+        screen.queryChanged(to: palette.query)
+        #expect(await reported.next() == .copy(text: "typed"))
+        screen.perform("refresh")
+        await renders(2, in: run)
+        #expect(screen.ui?.rows.map(\.id) == ["c", "d"])
+        #expect(palette.query == "typed")
+        #expect(palette.selection == 1)
+
+        screen.perform("request")
+        #expect(await reported.next() == .copy(text: "preset"))
+        #expect(palette.query == "preset")
+        #expect(palette.selection == 0)
+
+        screen.close()
+        await ends(run)
     }
 
     @Test func stoppingRetiresTheConfirmationAndKeepsDrainingOrdinaryCalls() async throws {

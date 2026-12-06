@@ -44,7 +44,7 @@ nonisolated private extension ExtensionUI.List {
         return Self(
             sections: sections, isLoading: isLoading, handlesSearch: handlesSearch,
             searchPlaceholder: searchPlaceholder, usesPagination: usesPagination, filter: filter,
-            emptyState: emptyState, showsPreview: showsPreview)
+            emptyState: emptyState, showsPreview: showsPreview, controls: controls)
     }
 }
 
@@ -60,6 +60,6 @@ nonisolated private extension ExtensionUI.Grid {
         return Self(
             sections: sections, columns: columns, isLoading: isLoading, handlesSearch: handlesSearch,
             searchPlaceholder: searchPlaceholder, usesPagination: usesPagination, filter: filter,
-            emptyState: emptyState)
+            emptyState: emptyState, controls: controls)
     }
 }

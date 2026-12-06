@@ -268,17 +268,7 @@ struct RootPaletteView: View {
             return headerMenu(dictionaryScopeContent, width: metrics.size.fileSearchFilterMenuWidth)
         case .extensionFilter:
             guard let session = extensionSession, let filter = session.filter else { return nil }
-            let content = PopoverMenuContent(
-                header: filter.title,
-                items: filter.options.map { option in
-                    let current = option.id == session.filterID
-                    return PopoverMenuItem(
-                        title: option.title, icon: current ? .symbol("checkmark") : .blank,
-                        detail: current ? String(localized: "Current") : nil
-                    ) {
-                        session.selectFilter(option.id)
-                    }
-                })
+            let content = extensionFilterContent(filter, in: session)
             return headerMenu(content, width: metrics.size.menuWidth)
         case .aiModel:
             return headerMenu(
@@ -483,7 +473,7 @@ struct RootPaletteView: View {
             // `prepare` may change nothing else, so this still lands the list as freshly opened.
             .onChange(of: vm.resetToken) {
                 if menuOpen { closeMenus() }
-                land()
+                land(restoringSelection: vm.mode == .extensionCommand)
             }
             // ⌘. arrives as a token rather than a key press. See `PaletteState.pinChordToken`.
             .onChange(of: vm.pinChordToken) { performShortcut(.pin) }
@@ -1084,16 +1074,54 @@ struct RootPaletteView: View {
     @ViewBuilder
     private var extensionFilterButton: some View {
         if let session = extensionSession, let filter = session.filter,
-            let option = filter.options.first(where: { $0.id == session.filterID })
+            let option = filter.choices.first(where: { $0.id == session.filterID })
         {
             headerGutter(width: metrics.spacing.md)
             HeaderMenuButton(
-                title: option.title, icon: .blank, isOpen: openMenu == .extensionFilter,
+                title: option.title, icon: extensionFilterIcon(option.image, in: session, inMenu: false),
+                isOpen: openMenu == .extensionFilter,
                 help: "\(filter.title)  ⌘P", action: toggleExtensionFilter
             )
             .accessibilityLabel(Text(filter.title))
             .accessibilityValue(Text(option.title))
             .frame(maxWidth: metrics.size.fileSearchFilterMenuWidth, alignment: .trailing)
+        }
+    }
+
+    private func extensionFilterContent(
+        _ filter: ExtensionUI.Filter, in session: ExtensionScreenSession
+    ) -> PopoverMenuContent {
+        var items: [PopoverMenuItem] = []
+        for group in filter.optionGroups {
+            let followsGroup = !items.isEmpty
+            for (index, option) in group.options.enumerated() {
+                items.append(
+                    PopoverMenuItem(
+                        title: option.title,
+                        icon: extensionFilterIcon(option.image, in: session, inMenu: true),
+                        sectionTitle: index == 0 ? group.title : nil,
+                        startsSection: index == 0 && followsGroup,
+                        detail: option.subtitle, isCurrent: option.id == session.filterID
+                    ) { session.selectFilter(option.id) })
+            }
+        }
+        return PopoverMenuContent(header: filter.title, items: items)
+    }
+
+    private func extensionFilterIcon(
+        _ image: ExtensionUI.Image?, in session: ExtensionScreenSession, inMenu: Bool
+    ) -> PopoverMenuIcon {
+        guard let image, let bundle = core.extensionCoordinator.shown?.bundle else { return .blank }
+        let run = session.run
+        let token = run.screen?.token
+        return .custom { [weak run] side in
+            AnyView(
+                ExtensionImageView(
+                    image: image, bundle: bundle, side: side, symbolStyle: .glyph,
+                    loadImage: { [weak run] key in await run?.loadImage(key, on: token) },
+                    tracksScrollVisibility: inMenu
+                )
+                .accessibilityHidden(true))
         }
     }
 
@@ -1103,7 +1131,7 @@ struct RootPaletteView: View {
             return
         }
         guard let session = extensionSession, let filter = session.filter else { return }
-        let active = filter.options.firstIndex(where: { $0.id == session.filterID }) ?? 0
+        let active = filter.choices.firstIndex(where: { $0.id == session.filterID }) ?? 0
         open(.extensionFilter, highlighting: active)
     }
 
