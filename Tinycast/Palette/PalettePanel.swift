@@ -229,7 +229,7 @@ final class PalettePanel: NSPanel, AnimatedPanel {
         }
         // The controller owns the chords the field editor or a missing main menu would eat.
         if event.type == .keyDown,
-            !event.modifierFlags.isDisjoint(with: [.command, .control]),
+            event.modifierFlags.contains(.command),
             onCommandShortcut?(event) == true
         {
             return
