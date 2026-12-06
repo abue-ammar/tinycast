@@ -667,7 +667,8 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
   filters regular collections locally and passes custom searches to the extension. A command can
   request a new query or highlight a loaded row by ID.
 - **⌘P opens a collection's filter.** Options may have groups, subtitles and icons. Changing the
-  selected option keeps the query. Back restores the option by ID.
+  selected option keeps the query. Back restores the option by ID. Slow loads show progress beside
+  the search field, with the filter anchored at the trailing edge.
 - **Paged Lists and Grids load their first page on entry and when the search or filter changes.**
   Reaching the end requests the next cursor once. Tinycast appends rows by stable ID and discards
   pages from older searches or screens. Rows that stay visible during a refresh keep their actions

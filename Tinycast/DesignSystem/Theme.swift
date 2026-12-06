@@ -336,6 +336,7 @@ enum Theme {
         static let tooltip: TimeInterval = 0.15
         static let dropGuide: TimeInterval = 0.24
         static let tooltipDelay: TimeInterval = 0.4
+        static let extensionProgressDelay: TimeInterval = 0.15
         static let hover: TimeInterval = 0.12
         static let menuChevron: TimeInterval = 0.34
         static let copyFeedback: TimeInterval = 1.2

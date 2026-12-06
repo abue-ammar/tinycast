@@ -814,7 +814,10 @@ struct RootPaletteView: View {
                     help: String(localized: "Dictionary or thesaurus  ⌘P"),
                     action: toggleDictionaryScope)
             }
-            if !isCollapsed { extensionFilterButton }
+            if !isCollapsed, vm.mode == .extensionCommand {
+                ExtensionHeaderProgress(isLoading: vm.isVisible && extensionSession?.isLoading == true)
+                extensionFilterButton
+            }
             if !isCollapsed, vm.mode == .ai {
                 headerGutter(width: metrics.spacing.md)
                 AIModelButton(
@@ -829,10 +832,6 @@ struct RootPaletteView: View {
                         isOpen: openMenu == .aiReasoning,
                         action: toggleAIReasoning)
                 }
-            }
-            if vm.mode == .extensionCommand, core.extensionCoordinator.shown?.screen.isLoading == true {
-                headerGutter(width: metrics.spacing.md)
-                ProgressView().controlSize(.small)
             }
             if isCollapsed { UpdatePill() }
             // The slack above and below, so the pill stays concentric with the capsule.

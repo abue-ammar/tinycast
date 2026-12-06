@@ -156,3 +156,31 @@ struct ExtensionScreenView: View {
         return nil
     }
 }
+
+struct ExtensionHeaderProgress: View {
+    let isLoading: Bool
+    @Environment(\.metrics) private var metrics
+    @State private var isVisible = false
+
+    var body: some View {
+        Color.clear
+            .frame(width: metrics.size.headerIconSlot, height: metrics.size.headerIconSlot)
+            .overlay {
+                if isLoading, isVisible {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Loading…")
+                }
+            }
+            .allowsHitTesting(false)
+            .task(id: isLoading) {
+                guard isLoading else {
+                    isVisible = false
+                    return
+                }
+                try? await Task.sleep(for: .seconds(Theme.Duration.extensionProgressDelay))
+                guard !Task.isCancelled else { return }
+                isVisible = true
+            }
+    }
+}
