@@ -680,7 +680,7 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
   ⌘K after the row's actions and apply to the item and query that produced the preview.
 - **Deferred images load when visible** in List rows, Grid cells and the Actions menu. Each command
   can load four images at a time across those surfaces. Scrolling an image out of view or closing its
-  surface cancels the load.
+  surface cancels the load. Remote artwork requires the extension's `network` permission.
 - **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
   field's value. A collection's empty state can show its own icon and offer an action through the
   same keys and footer.

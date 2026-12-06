@@ -39,6 +39,15 @@ struct ExtensionBundleImageTests {
         #expect(Self.bundle.nsImage(.asset("missing.png"), side: 16) == nil)
     }
 
+    @Test func remoteImagesRequireNetworkPermissionAndHTTPS() throws {
+        let https = try #require(URL(string: "https://example.com/cover.png"))
+        let http = try #require(URL(string: "http://example.com/cover.png"))
+        #expect(!ExtensionDataImage.allowsDownload(https, permissions: []))
+        #expect(!ExtensionDataImage.allowsDownload(https, permissions: [.fileAccess]))
+        #expect(ExtensionDataImage.allowsDownload(https, permissions: [.network]))
+        #expect(!ExtensionDataImage.allowsDownload(http, permissions: [.network]))
+    }
+
     @Test func dataImageDecodingRejectsInvalidBytesAndOversizedDimensions() async throws {
         let folder = try ScratchDirectory("extension-image")
         let url = folder.url.appending(path: "preview.png")

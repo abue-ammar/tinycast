@@ -49,7 +49,7 @@ struct ExtensionImageView: View {
         case .deferred(let key):
             if let bundle { picture(.deferred(key, root: bundle.dataFolder)) }
         case .remote(let url):
-            picture(.remote(url))
+            picture(.remote(url, permissions: bundle?.manifest.permissions ?? []))
         case .fileIcon(let path):
             Image(nsImage: NSWorkspace.shared.icon(forFile: path))
                 .resizable()
@@ -115,7 +115,7 @@ private struct ExtensionPicture: View {
         case asset(URL)
         case file(String, root: URL)
         case deferred(String, root: URL)
-        case remote(URL)
+        case remote(URL, permissions: [ExtensionPermission])
     }
 
     private struct Request: Equatable {
@@ -204,9 +204,9 @@ private struct ExtensionPicture: View {
             } else {
                 frames = nil
             }
-        case .remote(let url):
+        case .remote(let url, let permissions):
             frames = await ExtensionDataImage.load(
-                url, maxPixel: request.maxPixel, animated: request.animated)
+                url, permissions: permissions, maxPixel: request.maxPixel, animated: request.animated)
         }
         guard !Task.isCancelled else { return }
         guard let frames else {

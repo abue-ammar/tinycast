@@ -50,8 +50,10 @@ nonisolated enum ExtensionDataImage {
         }
     }
 
-    @concurrent static func load(_ url: URL, maxPixel: Int, animated: Bool) async -> [Frame]? {
-        guard allowsDownload(url), !Task.isCancelled else { return nil }
+    @concurrent static func load(
+        _ url: URL, permissions: [ExtensionPermission], maxPixel: Int, animated: Bool
+    ) async -> [Frame]? {
+        guard allowsDownload(url, permissions: permissions), !Task.isCancelled else { return nil }
         let cancellation = Cancellation()
         let (images, output) = AsyncStream.makeStream(of: [Frame].self, bufferingPolicy: .bufferingNewest(1))
         let task = session.downloadTask(with: url)
@@ -70,7 +72,11 @@ nonisolated enum ExtensionDataImage {
         }
     }
 
-    private static func allowsDownload(_ url: URL) -> Bool {
+    static func allowsDownload(_ url: URL, permissions: [ExtensionPermission]) -> Bool {
+        permissions.contains(.network) && isValidDownloadURL(url)
+    }
+
+    private static func isValidDownloadURL(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "https" && url.host()?.isEmpty == false && url.user() == nil
             && url.password() == nil
     }
@@ -88,7 +94,7 @@ nonisolated enum ExtensionDataImage {
             _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
             newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
         ) {
-            completionHandler(request.url.map(allowsDownload) == true ? request : nil)
+            completionHandler(request.url.map(isValidDownloadURL) == true ? request : nil)
         }
 
         func urlSession(
