@@ -48,6 +48,12 @@ final class ExtensionSession {
         let task: Task<Void, Never>
     }
 
+    private struct PresentedToast {
+        let id: UUID
+        let presentationID = UUID()
+        let content: ExtensionWire.Toast
+    }
+
     private struct ImageLoad {
         let id: UUID
         let key: String
@@ -86,6 +92,7 @@ final class ExtensionSession {
 
     @ObservationIgnored private let executable: URL
     @ObservationIgnored private let perform: Perform
+    @ObservationIgnored private let messageHUD: MessageHUDController?
     @ObservationIgnored private let idleDelay: Duration
     /// How long actions received before `stop` may take before the process is killed.
     @ObservationIgnored private let stopTimeout: Duration
@@ -103,6 +110,7 @@ final class ExtensionSession {
     @ObservationIgnored private var reportsActionFailuresWhileStopping = false
     @ObservationIgnored private var pendingInteraction: PendingInteraction?
     @ObservationIgnored private var pendingReplies: [Int: PendingReply] = [:]
+    @ObservationIgnored private var presentedToast: PresentedToast?
     @ObservationIgnored private var imageLoads: [ImageLoad] = []
 
     var hasForegroundReply: Bool { pendingReplies.values.contains(where: \.keepsVisible) }
@@ -117,7 +125,8 @@ final class ExtensionSession {
     init(
         extensionID: String, executable: URL, start: ExtensionWire.Start,
         idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(30),
-        timeLimit: Duration? = nil, standardErrorLimit: Int = 16 << 10, perform: @escaping Perform
+        timeLimit: Duration? = nil, standardErrorLimit: Int = 16 << 10,
+        messageHUD: MessageHUDController? = nil, perform: @escaping Perform
     ) {
         self.extensionID = extensionID
         self.executable = executable
@@ -126,10 +135,12 @@ final class ExtensionSession {
         self.stopTimeout = stopTimeout
         self.timeLimit = timeLimit
         self.standardErrorLimit = standardErrorLimit
+        self.messageHUD = messageHUD
         self.perform = perform
     }
 
     isolated deinit {
+        dismissToast()
         pendingInteraction?.dismiss?()
         for pending in pendingReplies.values { pending.task.cancel() }
         for load in imageLoads { load.waiter?.resume(returning: nil) }
@@ -182,6 +193,7 @@ final class ExtensionSession {
     }
 
     func present(_ id: String?) {
+        dismissToast()
         cancelImageLoads(keepingSent: true)
         let screen = ExtensionWire.Screen(id: id, token: UUID())
         self.screen = screen
@@ -198,6 +210,7 @@ final class ExtensionSession {
             state = .stopping
             idleTimer?.cancel()
             link?.send(.stop(ExtensionWire.Stop(reason: reason)))
+            dismissToast()
             cancelInteraction()
             cancelAsyncReplies()
             cancelImageLoads()
@@ -249,6 +262,9 @@ final class ExtensionSession {
             onUIChange?(previous)
         case .finish(let finish):
             guard state == .running else { return }
+            if let toast = presentedToast, toast.content.style != .progress, toast.content.action == nil {
+                presentedToast = nil
+            }
             onFinish?(finish.hud)
             stop(.closed)
         }
@@ -333,6 +349,8 @@ final class ExtensionSession {
                 return sendReply(.failure(.foregroundRequired), to: request.id)
             }
             return sendReply(.success(.bool(clearQuery(action))), to: request.id)
+        case .showToast, .updateToast, .dismissToast:
+            return handleToast(request)
         default:
             break
         }
@@ -343,6 +361,48 @@ final class ExtensionSession {
             beginAsyncReply(
                 for: request.id, keepsVisible: keepsVisible, cancellation: cancellation, operation: operation)
         }
+    }
+
+    private func handleToast(_ request: ExtensionWire.Request) {
+        guard let messageHUD else {
+            return sendReply(.failure(.foregroundRequired), to: request.id)
+        }
+        guard state == .running else { return sendReply(.success(.bool(false)), to: request.id) }
+        let toast: PresentedToast
+        switch request.call {
+        case .showToast(let id, let content, let origin) where origin == screen?.token:
+            toast = PresentedToast(id: id, content: content)
+        case .updateToast(let id, let content) where id == presentedToast?.id:
+            toast = PresentedToast(id: id, content: content)
+        case .dismissToast(let id):
+            if id == presentedToast?.id { dismissToast() }
+            return sendReply(.success(nil), to: request.id)
+        default:
+            return sendReply(.success(.bool(false)), to: request.id)
+        }
+
+        let announce = presentedToast?.content != toast.content
+        presentedToast = toast
+        let token = toast.presentationID
+        let requestID = request.id
+        let waitsForAction = toast.content.action != nil
+        messageHUD.showToast(toast.content, id: token, announce: announce) { [weak self] selected in
+            guard let self else { return }
+            if presentedToast?.presentationID == token {
+                presentedToast = nil
+                lastActivity = .now
+                startLimitTimer()
+            }
+            if waitsForAction, state != .gone {
+                sendReply(.success(.bool(selected)), to: requestID)
+            }
+        }
+        if !waitsForAction { sendReply(.success(.bool(true)), to: requestID) }
+        startLimitTimer()
+    }
+
+    private func dismissToast() {
+        if let presentedToast { messageHUD?.dismissToast(presentedToast.presentationID) }
     }
 
     private func beginAsyncReply(
@@ -426,6 +486,7 @@ final class ExtensionSession {
         guard state != .gone else { return }
         state = .gone
         standardError = nil
+        dismissToast()
         cancelInteraction()
         cancelAsyncReplies()
         cancelImageLoads()
@@ -452,7 +513,9 @@ final class ExtensionSession {
         return hasVisibleSurface ? .now + idleDelay : lastActivity + idleDelay
     }
 
-    private var hasVisibleSurface: Bool { isShown || pendingInteraction != nil || hasForegroundReply }
+    private var hasVisibleSurface: Bool {
+        isShown || pendingInteraction != nil || hasForegroundReply || presentedToast != nil
+    }
 
     private func startLimitTimer() {
         limitTimer?.cancel()

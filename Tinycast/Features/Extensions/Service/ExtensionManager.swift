@@ -28,12 +28,14 @@ final class ExtensionManager {
     private let dataFolder: (ExtensionBundle) -> URL
     private let openSettings: (_ extensionID: String) -> Void
     private let showMessage: (String, DialogTone) -> Void
+    private let messageHUD: MessageHUDController?
 
     init(
         installed: InstalledExtensionStore, snapshots: ExtensionSnapshotStore,
         hostCalls: ExtensionHostCallRunner,
         openSettings: @escaping (_ extensionID: String) -> Void,
         showMessage: @escaping (String, DialogTone) -> Void,
+        messageHUD: MessageHUDController? = nil,
         signatures: ExtensionSignatureService = ExtensionSignatureService(),
         dataFolder: @escaping (ExtensionBundle) -> URL = { $0.dataFolder }
     ) {
@@ -43,6 +45,7 @@ final class ExtensionManager {
         self.dataFolder = dataFolder
         self.openSettings = openSettings
         self.showMessage = showMessage
+        self.messageHUD = messageHUD
         self.signatures = signatures
     }
 
@@ -174,6 +177,7 @@ final class ExtensionManager {
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
             timeLimit: reason == .user ? nil : Self.unwatchedTimeLimit,
+            messageHUD: showsUI ? messageHUD : nil,
             perform: { [hostCalls] in
                 hostCalls.perform(
                     $0, from: id, showsUI: showsUI, permissions: permissions, dataFolder: dataFolder,

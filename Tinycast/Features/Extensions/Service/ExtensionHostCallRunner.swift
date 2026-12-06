@@ -289,7 +289,7 @@ struct ExtensionHostCallRunner {
         case .closePalette:
             closePalette()
             return .reply(.success(nil))
-        case .navigate, .popScreen, .clearQuery:
+        case .navigate, .popScreen, .clearQuery, .showToast, .updateToast, .dismissToast:
             return .reply(.failure(.foregroundRequired))
         case .openPermissionSettings:
             openPermissionSettings()
@@ -337,7 +337,7 @@ struct ExtensionHostCallRunner {
             .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
             .sampleColor, .audioOutputs, .setAudioOutput, .requestReminderAccess, .createReminder,
             .completeReminder, .recognizeScreenRegion, .recognizeClipboardImage, .createQRCode, .convertImage,
-            .recognizeImage:
+            .recognizeImage, .showToast, .updateToast, .dismissToast:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch(_, _, false):

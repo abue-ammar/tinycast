@@ -13,6 +13,22 @@ nonisolated extension ExtensionWire {
         }
     }
 
+    public struct Toast: Codable, Sendable, Equatable {
+        public enum Style: String, Codable, Sendable {
+            case progress, success, failure
+        }
+
+        public let message: String
+        public let style: Style
+        public let action: String?
+
+        public init(message: String, style: Style, action: String? = nil) {
+            self.message = message
+            self.style = style
+            self.action = action
+        }
+    }
+
     public struct Deadline: Codable, Sendable, Equatable {
         public let id: UUID
         public let generation: UInt64
@@ -83,6 +99,9 @@ nonisolated extension ExtensionWire {
         case batteryStatus
         case paste(text: String)
         case showHUD(String)
+        case showToast(id: UUID, content: Toast, origin: UUID?)
+        case updateToast(id: UUID, content: Toast)
+        case dismissToast(id: UUID)
         case confirm(title: String, message: String, destructiveLabel: String)
         case authorize(Authorization)
         case accessToken(Authorization)
@@ -122,7 +141,7 @@ nonisolated extension ExtensionWire {
             case type, text, title, message, destructiveLabel, url, command, context, background
             case id, generation, screen, replacing, origin, action, authorization
             case kind, selection, file, operation, stagedName, name, bundleID, target, requestPermission
-            case assertion, targets, uid, list, due, format
+            case assertion, targets, uid, list, due, format, toast
         }
 
         private enum Tag: String, Codable {
@@ -146,6 +165,9 @@ nonisolated extension ExtensionWire {
             case readClipboard = "read-clipboard"
             case paste
             case hud
+            case showToast = "show-toast"
+            case updateToast = "update-toast"
+            case dismissToast = "dismiss-toast"
             case confirm
             case authorize
             case accessToken = "access-token"
@@ -213,6 +235,17 @@ nonisolated extension ExtensionWire {
             case .readClipboard: self = .readClipboard
             case .paste: self = .paste(text: try container.decode(String.self, forKey: .text))
             case .hud: self = .showHUD(try container.decode(String.self, forKey: .text))
+            case .showToast:
+                self = .showToast(
+                    id: try container.decode(UUID.self, forKey: .id),
+                    content: try container.decode(Toast.self, forKey: .toast),
+                    origin: try container.decodeIfPresent(UUID.self, forKey: .origin))
+            case .updateToast:
+                self = .updateToast(
+                    id: try container.decode(UUID.self, forKey: .id),
+                    content: try container.decode(Toast.self, forKey: .toast))
+            case .dismissToast:
+                self = .dismissToast(id: try container.decode(UUID.self, forKey: .id))
             case .confirm:
                 self = .confirm(
                     title: try container.decode(String.self, forKey: .title),
@@ -355,6 +388,18 @@ nonisolated extension ExtensionWire {
             case .showHUD(let text):
                 try container.encode(Tag.hud, forKey: .type)
                 try container.encode(text, forKey: .text)
+            case .showToast(let id, let toast, let origin):
+                try container.encode(Tag.showToast, forKey: .type)
+                try container.encode(id, forKey: .id)
+                try container.encode(toast, forKey: .toast)
+                try container.encodeIfPresent(origin, forKey: .origin)
+            case .updateToast(let id, let toast):
+                try container.encode(Tag.updateToast, forKey: .type)
+                try container.encode(id, forKey: .id)
+                try container.encode(toast, forKey: .toast)
+            case .dismissToast(let id):
+                try container.encode(Tag.dismissToast, forKey: .type)
+                try container.encode(id, forKey: .id)
             case .confirm(let title, let message, let destructiveLabel):
                 try container.encode(Tag.confirm, forKey: .type)
                 try container.encode(title, forKey: .title)

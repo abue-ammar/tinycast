@@ -342,7 +342,8 @@ final class AppCore {
                         defaultIndex: 1) == 0
                 })),
         openSettings: { [unowned self] in openExtensionSettings($0) },
-        showMessage: { [unowned self] in showMessage($0, tone: $1) })
+        showMessage: { [unowned self] in showMessage($0, tone: $1) },
+        messageHUD: messageHUD)
     /// Both processes read the launcher subtitles; only the main app writes.
     @ObservationIgnored private(set) lazy var extensionSnapshots = ExtensionSnapshotStore(
         readOnly: ProcessRole.current == .settings)
