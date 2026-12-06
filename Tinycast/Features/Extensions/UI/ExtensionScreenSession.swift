@@ -58,6 +58,7 @@ final class ExtensionScreenSession {
         run.onPreview = { [weak self] in self?.receivePreview($0) }
         run.onFormSubmission = { [weak self] in self?.form?.completeSubmission($0) }
         run.navigate = { [weak self] in self?.navigate(to: $0, replacing: $1) ?? false }
+        run.popScreen = { [weak self] in self?.pop() ?? false }
         run.clearQuery = { [weak self] in self?.clearQuery(for: $0) ?? false }
         uiChanged(from: nil)
     }
@@ -128,6 +129,7 @@ final class ExtensionScreenSession {
         run.onPreview = nil
         run.onFormSubmission = nil
         run.navigate = nil
+        run.popScreen = nil
         run.clearQuery = nil
         run.stop(.closed)
         run.isShown = false

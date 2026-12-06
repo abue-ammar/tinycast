@@ -107,9 +107,9 @@ final class ProcessLink<Outgoing: Encodable & Sendable, Incoming: Decodable & Se
         let (messages, continuation) = AsyncThrowingStream.makeStream(of: Incoming.self)
         reader.async {
             do {
-                while let message = try PipeFraming.read(
-                    Incoming.self, from: reading, maximum: maximumFrameBytes)
-                {
+                while let message = try autoreleasepool(invoking: {
+                    try PipeFraming.read(Incoming.self, from: reading, maximum: maximumFrameBytes)
+                }) {
                     if case .terminated = continuation.yield(message) { return }
                 }
                 continuation.finish()

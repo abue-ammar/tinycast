@@ -289,7 +289,7 @@ struct ExtensionHostCallRunner {
         case .closePalette:
             closePalette()
             return .reply(.success(nil))
-        case .navigate, .clearQuery:
+        case .navigate, .popScreen, .clearQuery:
             return .reply(.failure(.foregroundRequired))
         case .openPermissionSettings:
             openPermissionSettings()
@@ -324,7 +324,7 @@ struct ExtensionHostCallRunner {
     private static func backgroundDenial(for call: ExtensionWire.HostCall) -> ExtensionWire.HostCallError? {
         switch call {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
-            .requestDeadlineNotifications, .navigate, .clearQuery, .chooseFile, .finderSelection,
+            .requestDeadlineNotifications, .navigate, .popScreen, .clearQuery, .chooseFile, .finderSelection,
             .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG, .automationTarget(_, true),
             .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
             .sampleColor, .audioOutputs, .setAudioOutput, .requestReminderAccess, .createReminder,
@@ -349,7 +349,7 @@ struct ExtensionHostCallRunner {
             .open, .chooseFile, .finderSelection, .selectedFile, .fileOperation, .exportFile,
             .openInApplication, .closePalette, .openPermissionSettings, .openSettings,
             .launch, .setSubtitle, .invalidateMenuBar, .scheduleDeadline, .cancelDeadline,
-            .requestDeadlineNotifications, .navigate, .clearQuery, .automationTarget,
+            .requestDeadlineNotifications, .navigate, .popScreen, .clearQuery, .automationTarget,
             .powerStatus, .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
             .sampleColor, .audioOutputs, .setAudioOutput, .batteryStatus, .requestReminderAccess,
             .reminderLists, .reminders, .createReminder, .completeReminder, .recognizeScreenRegion,

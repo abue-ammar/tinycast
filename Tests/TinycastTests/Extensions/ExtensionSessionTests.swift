@@ -609,7 +609,7 @@ struct ExtensionSessionTests {
         try session.launch()
         await renders(1, in: session)
         #expect(try text(of: session.ui).contains("Waves: 0"))
-        session.send(.action("wave"))
+        session.send(.action(try action("Wave", itemID: "hello", in: session.ui)))
         await renders(2, in: session)
         #expect(try text(of: session.ui).contains("Waves: 1"))
         session.stop(.closed)
@@ -693,19 +693,29 @@ struct ExtensionSessionTests {
         palette.query = "Sample Task"
         palette.selection = try #require(screen.ui(matching: palette.query)?.rows.firstIndex { $0.id == "8" })
         screen.noteScroll(.item("5"), on: nil)
-        screen.perform("detail:8")
+        screen.perform(try action("View Task", itemID: "8", in: screen.ui))
         await renders(2, in: run)
+        let detailID = try #require(run.screen?.id)
         screen.noteScroll(.offset(54), on: run.screen?.token)
-        screen.perform("edit:8")
+        screen.perform(try action("Edit Task", in: screen.ui))
         await renders(3, in: run)
-        #expect(screen.form != nil)
+        let editorID = try #require(run.screen?.id)
         #expect(palette.query.isEmpty)
-        try #require(screen.pop())
+        let editor = try #require(screen.form)
+        editor.set(.text("Unsubmitted draft"), for: "title")
+        screen.perform(try action("Preview Draft", in: screen.ui))
         await renders(4, in: run)
-        #expect(run.screen?.id == "detail:8")
+        #expect(try text(of: screen.ui).contains("Unsubmitted draft"))
+        screen.perform(try action("Back to Editor", in: screen.ui))
+        await renders(5, in: run)
+        #expect(run.screen?.id == editorID)
+        #expect(screen.form?.text(of: "title") == "Unsubmitted draft")
+        try #require(screen.pop())
+        await renders(6, in: run)
+        #expect(run.screen?.id == detailID)
         #expect(screen.scrollToRestore == .offset(54))
         try #require(screen.pop())
-        await renders(5, in: run)
+        await renders(7, in: run)
         #expect(run.screen?.id == nil)
         #expect(run.state == .running)
         #expect(palette.query == "Sample Task")
@@ -731,22 +741,24 @@ struct ExtensionSessionTests {
         let initialRows = try #require(screen.ui(matching: palette.query)?.rows)
         let originalIndex = try #require(initialRows.firstIndex { $0.id == "8" })
         palette.selection = originalIndex
-        screen.perform("detail:8")
+        screen.perform(try action("View Task", itemID: "8", in: screen.ui))
         await renders(2, in: run)
+        let detailID = try #require(run.screen?.id)
 
         if removesSelected {
-            screen.perform("complete:8")
+            screen.perform(try action("Complete Task", in: screen.ui))
             await renders(3, in: run)
         } else {
-            screen.perform("edit:8")
+            screen.perform(try action("Edit Task", in: screen.ui))
             await renders(3, in: run)
             screen.form?.set(.text("Sample Task Renamed"), for: "title")
             screen.submitForm()
             await renders(4, in: run)
-            #expect(run.screen?.id == "detail:8")
+            #expect(run.screen?.id != detailID)
+            #expect(try text(of: screen.ui).contains("Sample Task Renamed"))
             try #require(screen.pop())
             await renders(5, in: run)
-            #expect(run.screen?.id == "detail:8")
+            #expect(run.screen?.id == detailID)
         }
         let revision = run.revision
         try #require(screen.pop())
@@ -786,13 +798,16 @@ struct ExtensionSessionTests {
         try run.launch()
         await renders(1, in: run)
         palette.query = "Sample Task"
-        screen.perform("complete:8")
+        let removedRowAction = try action("View Task", itemID: "8", in: screen.ui)
+        screen.perform(try action("Complete Task", itemID: "8", in: screen.ui))
         let choose = try #require(await callbacks.next())
         for edit in edits { palette.query = edit }
         choose(true)
         await renders(2, in: run)
-        screen.perform("detail:2")
+        screen.perform(removedRowAction)
+        screen.perform(try action("View Task", itemID: "2", in: screen.ui))
         await renders(3, in: run)
+        #expect(try text(of: screen.ui).contains("# Sample Task 2"))
         try #require(screen.pop())
         await renders(4, in: run)
         #expect(palette.query == edits.last ?? "")
@@ -926,5 +941,17 @@ struct ExtensionSessionTests {
 
     private func text(of ui: ExtensionUI?) throws -> String {
         String(decoding: try JSONEncoder().encode(try #require(ui)), as: UTF8.self)
+    }
+
+    private func action(_ title: String, itemID: String? = nil, in ui: ExtensionUI?) throws -> String {
+        let actions: [ExtensionUI.Action]
+        switch ui {
+        case .list(let list):
+            actions = try #require(list.sections.lazy.flatMap(\.items).first { $0.id == itemID }).actions
+        case .detail(let detail): actions = detail.actions
+        case .form(let form): actions = form.actions
+        default: actions = []
+        }
+        return try #require(actions.first { $0.title == title }).id
     }
 }

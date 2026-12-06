@@ -55,6 +55,7 @@ final class ExtensionSession {
     @ObservationIgnored var onPreview: ((ExtensionWire.PreviewReply) -> Void)?
     @ObservationIgnored var onFormSubmission: ((ExtensionWire.FormSubmission) -> Void)?
     @ObservationIgnored var navigate: ((_ screen: String, _ replacing: Bool) -> Bool)?
+    @ObservationIgnored var popScreen: (() -> Bool)?
     @ObservationIgnored var clearQuery: ((_ action: UUID) -> Bool)?
     @ObservationIgnored var onFinish: ((_ hud: String?) -> Void)?
     @ObservationIgnored var onActionFailure: (() -> Void)?
@@ -286,6 +287,11 @@ final class ExtensionSession {
             }
             let accepted = origin == screen?.token && navigate(id, replacing)
             return sendReply(.success(.bool(accepted)), to: request.id)
+        case .popScreen(let origin):
+            guard state == .running, isShown, let popScreen else {
+                return sendReply(.failure(.foregroundRequired), to: request.id)
+            }
+            return sendReply(.success(.bool(origin == screen?.token && popScreen())), to: request.id)
         case .clearQuery(let action):
             guard state == .running, isShown, let clearQuery else {
                 return sendReply(.failure(.foregroundRequired), to: request.id)
