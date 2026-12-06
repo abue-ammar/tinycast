@@ -88,7 +88,9 @@ const groupedFilter = { title: filter.title, options: [], groups: [
 const collection = (items = []) => mode.endsWith("grid")
     ? {
         type: "grid", columns: 4, isLoading: false, handlesSearch: false,
-        sections: [{ items: items.map(id => ({ id, title: id, image: { type: "symbol", name: "photo" }, actions: [] })) }]
+        sections: [{ subtitle: items[0], items: items.map(id => ({
+            id, title: id, image: { type: "symbol", name: "photo" }, actions: []
+        })) }]
     }
     : {
         type: "list", isLoading: false, handlesSearch: false,
@@ -99,6 +101,7 @@ const renderCollection = (screenToken) =>
         type: "render", revision, screenToken,
         ui: {
             ...collection(), usesPagination: true,
+            layout: mode.endsWith("grid") ? { aspectRatio: 1.5, contentMode: "fill", inset: 6 } : undefined,
             filter: isFiltered() ? (mode.endsWith("grid") ? groupedFilter : filter) : undefined
         }
     });

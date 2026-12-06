@@ -182,6 +182,9 @@ struct ExtensionScreen: PaletteScreen {
 
     private func icon(for image: ExtensionUI.Image?) -> PopoverMenuIcon {
         guard let image, let bundle = coordinator.shown?.bundle else { return .blank }
+        if image.darkSource != nil || image.animated == true {
+            return renderedIcon(image, bundle: bundle)
+        }
         switch image.source {
         case .symbol(let name):
             return .symbol(name)
@@ -194,19 +197,21 @@ struct ExtensionScreen: PaletteScreen {
             return .image(
                 path: url.path,
                 stamp: image.revision ?? modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
-        case .deferred:
-            guard let run = session?.run else { return .blank }
-            let token = run.screen?.token
-            let loadImage: @MainActor (String) async -> String? = { [weak run] key in
-                await run?.loadImage(key, on: token)
-            }
-            return .custom { side in
-                AnyView(
-                    ExtensionImageView(
-                        image: image, bundle: bundle, side: side, symbolStyle: .glyph, loadImage: loadImage))
-            }
+        case .deferred, .remote:
+            return renderedIcon(image, bundle: bundle)
         case .fileIcon(let path):
             return .file(path: path)
+        }
+    }
+
+    private func renderedIcon(_ image: ExtensionUI.Image, bundle: ExtensionBundle) -> PopoverMenuIcon {
+        let run = session?.run
+        let token = run?.screen?.token
+        return .custom { [weak run] side in
+            AnyView(
+                ExtensionImageView(
+                    image: image, bundle: bundle, side: side, symbolStyle: .glyph,
+                    loadImage: { [weak run] key in await run?.loadImage(key, on: token) }))
         }
     }
 }

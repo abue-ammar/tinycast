@@ -103,9 +103,11 @@ struct ExtensionCollectionSession {
             return .grid(
                 .init(
                     sections: append(batch.sections, to: replacing ? [] : grid.sections, items: \.items) {
-                        .init(title: $0.title, items: $1)
+                        .init(title: $0.title, subtitle: $0.subtitle, items: $1)
                     }, columns: grid.columns, handlesSearch: true, searchPlaceholder: grid.searchPlaceholder,
-                    usesPagination: true, filter: grid.filter, emptyState: batch.emptyState ?? grid.emptyState
+                    usesPagination: true, filter: grid.filter,
+                    emptyState: batch.emptyState ?? grid.emptyState,
+                    layout: grid.layout
                 ))
         default:
             return nil

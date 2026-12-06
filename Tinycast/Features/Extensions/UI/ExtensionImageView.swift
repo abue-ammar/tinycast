@@ -1,62 +1,83 @@
 import SwiftUI
 
-/// An extension's image, fitted into a square: an SF Symbol as `symbol` draws it, or its own picture.
+extension EnvironmentValues {
+    @Entry var extensionMediaVisible = true
+}
+
 struct ExtensionImageView: View {
     enum SymbolStyle {
-        /// Among a list's rows, where every symbol is the icon pack's tile.
-        case tile
-        case glyph
-        case control
+        case tile, glyph, control
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let image: ExtensionUI.Image
     let bundle: ExtensionBundle?
-    let side: CGFloat
+    let size: CGSize
     let symbolStyle: SymbolStyle
+    var contentMode: ContentMode = .fit
+    var showsPlaceholder = false
     var loadImage: ((String) async -> String?)?
     var tracksScrollVisibility = true
 
+    private var side: CGFloat { min(size.width, size.height) }
+
     var body: some View {
         content
-            .frame(width: side, height: side)
+            .frame(width: size.width, height: size.height)
             .clipShape(clip)
     }
 
     @ViewBuilder
     private var content: some View {
-        switch image.source {
+        switch image.source(for: colorScheme) {
         case .symbol(let name):
-            switch symbolStyle {
-            case .tile:
-                IconTile(
-                    symbol: name, tint: SettingsTab.extensions.tint, extent: IconCache.appIconBody)
-            case .glyph:
-                SymbolImage(name: name, size: side).foregroundStyle(tint ?? Theme.Colors.textPrimary)
-            case .control:
-                SymbolImage(name: name, size: side, monochrome: true, fitsBounds: true)
-                    .foregroundStyle(tint ?? Theme.Colors.textSecondary)
-            }
+            symbol(name)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: image.altText ?? ""))
+                .accessibilityAddTraits(.isImage)
+                .accessibilityHidden(image.altText == nil)
         case .asset(let path):
             if let bundle {
-                ExtensionPicture(url: bundle.assetsURL.appending(path: path), side: side, tint: tint)
+                picture(
+                    image.animated == true
+                        ? .file(path, root: bundle.assetsURL)
+                        : .asset(bundle.assetsURL.appending(path: path)))
             }
         case .dataFile(let path):
-            if let bundle {
-                dataPicture(.file(path), in: bundle)
-            }
+            if let bundle { picture(.file(path, root: bundle.dataFolder)) }
         case .deferred(let key):
-            if let bundle, loadImage != nil {
-                dataPicture(.deferred(key), in: bundle)
-            }
+            if let bundle { picture(.deferred(key, root: bundle.dataFolder)) }
+        case .remote(let url):
+            picture(.remote(url))
         case .fileIcon(let path):
-            Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().scaledToFit()
+            Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+                .resizable()
+                .aspectRatio(contentMode: contentMode)
+                .accessibilityLabel(Text(verbatim: image.altText ?? ""))
+                .accessibilityHidden(image.altText == nil)
         }
     }
 
-    private func dataPicture(_ source: ExtensionDataPicture.Source, in bundle: ExtensionBundle) -> some View {
-        ExtensionDataPicture(
-            source: source, root: bundle.dataFolder, revision: image.revision,
-            side: side, tint: tint, loadImage: loadImage, tracksScrollVisibility: tracksScrollVisibility)
+    @ViewBuilder
+    private func symbol(_ name: String) -> some View {
+        switch symbolStyle {
+        case .tile:
+            IconTile(symbol: name, tint: SettingsTab.extensions.tint, extent: IconCache.appIconBody)
+        case .glyph:
+            SymbolImage(name: name, size: side).foregroundStyle(tint ?? Theme.Colors.textPrimary)
+        case .control:
+            SymbolImage(name: name, size: side, monochrome: true, fitsBounds: true)
+                .foregroundStyle(tint ?? Theme.Colors.textSecondary)
+        }
+    }
+
+    private func picture(_ source: ExtensionPicture.Source) -> some View {
+        ExtensionPicture(
+            source: source, revision: image.revision, size: size, contentMode: contentMode, tint: tint,
+            altText: image.altText, showsPlaceholder: showsPlaceholder,
+            animated: image.animated == true && Motion.isEnabled && !reduceMotion,
+            loadImage: loadImage, tracksScrollVisibility: tracksScrollVisibility)
     }
 
     private var tint: Color? {
@@ -72,46 +93,78 @@ struct ExtensionImageView: View {
     }
 }
 
-private struct ExtensionDataPicture: View {
+extension ExtensionImageView {
+    init(
+        image: ExtensionUI.Image, bundle: ExtensionBundle?, side: CGFloat, symbolStyle: SymbolStyle,
+        loadImage: ((String) async -> String?)? = nil, tracksScrollVisibility: Bool = true
+    ) {
+        self.init(
+            image: image, bundle: bundle, size: CGSize(width: side, height: side), symbolStyle: symbolStyle,
+            loadImage: loadImage, tracksScrollVisibility: tracksScrollVisibility)
+    }
+}
+
+extension ExtensionUI.Image {
+    func source(for scheme: ColorScheme) -> Source {
+        scheme == .dark ? darkSource ?? source : source
+    }
+}
+
+private struct ExtensionPicture: View {
     enum Source: Equatable {
-        case file(String)
-        case deferred(String)
+        case asset(URL)
+        case file(String, root: URL)
+        case deferred(String, root: URL)
+        case remote(URL)
     }
 
     private struct Request: Equatable {
         let source: Source
-        let root: URL
         let revision: Int?
         let maxPixel: Int
+        let animated: Bool
     }
 
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.extensionMediaVisible) private var surfaceVisible
     let source: Source
-    let root: URL
     let revision: Int?
-    let side: CGFloat
+    let size: CGSize
+    let contentMode: ContentMode
     let tint: Color?
+    let altText: String?
+    let showsPlaceholder: Bool
+    let animated: Bool
     let loadImage: ((String) async -> String?)?
     let tracksScrollVisibility: Bool
     @State private var isVisible = false
-    @State private var result: (request: Request, image: CGImage)?
+    @State private var result: (request: Request, image: Image?)?
 
     var body: some View {
         let request = Request(
-            source: source, root: root, revision: revision,
-            maxPixel: Int((side * displayScale).rounded(.up)))
-        let visibleRequest = isVisible || !tracksScrollVisibility ? request : nil
+            source: source, revision: revision,
+            maxPixel: Int((max(size.width, size.height) * displayScale).rounded(.up)), animated: animated)
+        let visibleRequest = surfaceVisible && (isVisible || !tracksScrollVisibility) ? request : nil
         Group {
             if let visibleRequest, let result, result.request == visibleRequest {
-                Image(decorative: result.image, scale: displayScale)
-                    .renderingMode(tint == nil ? .original : .template)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(tint ?? .primary)
+                if let image = result.image {
+                    image
+                        .renderingMode(tint == nil ? .original : .template)
+                        .resizable()
+                        .aspectRatio(contentMode: contentMode)
+                        .foregroundStyle(tint ?? .primary)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: altText ?? ""))
+                        .accessibilityAddTraits(.isImage)
+                        .accessibilityHidden(altText == nil)
+                } else if showsPlaceholder {
+                    placeholder
+                }
             } else {
-                Color.clear
+                Color.clear.accessibilityHidden(true)
             }
         }
+        .frame(width: size.width, height: size.height)
         .onScrollVisibilityChange(threshold: 0.1) { visible in isVisible = visible }
         .onDisappear {
             isVisible = false
@@ -120,43 +173,53 @@ private struct ExtensionDataPicture: View {
         .task(id: visibleRequest) {
             guard !Task.isCancelled else { return }
             result = nil
-            guard let request = visibleRequest else { return }
-            let path =
-                switch request.source {
-                case .file(let path): path
-                case .deferred(let key): await loadImage?(key)
-                }
-            guard let path, !Task.isCancelled,
-                let image = await ExtensionDataImage.thumbnail(
-                    path, in: request.root, maxPixel: request.maxPixel),
-                !Task.isCancelled
-            else { return }
-            result = (request, image)
+            if let visibleRequest { await show(visibleRequest) }
         }
     }
-}
 
-private struct ExtensionPicture: View {
-    @Environment(\.displayScale) private var displayScale
-    let url: URL
-    let side: CGFloat
-    let tint: Color?
-    @State private var image: NSImage?
+    private var placeholder: some View {
+        SymbolImage(name: "photo", size: min(size.width, size.height) * 0.36)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Image unavailable")
+            .accessibilityValue(Text(verbatim: altText ?? ""))
+            .accessibilityAddTraits(.isImage)
+    }
 
-    var body: some View {
-        Group {
-            if let image, let tint {
-                Image(nsImage: image).renderingMode(.template).resizable().scaledToFit().foregroundStyle(tint)
-            } else if let image {
-                Image(nsImage: image).resizable().scaledToFit()
+    private func show(_ request: Request) async {
+        let frames: [ExtensionDataImage.Frame]?
+        switch request.source {
+        case .asset(let url):
+            let picture = await ImageThumbnail.loadAsync(url, maxPixel: CGFloat(request.maxPixel))
+            guard !Task.isCancelled else { return }
+            result = (request, picture.map(Image.init(nsImage:)))
+            return
+        case .file(let path, let root):
+            frames = await ExtensionDataImage.load(
+                path, in: root, maxPixel: request.maxPixel, animated: request.animated)
+        case .deferred(let key, let root):
+            if let path = await loadImage?(key), !Task.isCancelled {
+                frames = await ExtensionDataImage.load(
+                    path, in: root, maxPixel: request.maxPixel, animated: request.animated)
             } else {
-                Color.clear
+                frames = nil
             }
+        case .remote(let url):
+            frames = await ExtensionDataImage.load(
+                url, maxPixel: request.maxPixel, animated: request.animated)
         }
-        .task(id: url) {
-            let maxPixel = side * displayScale
-            image = ImageThumbnail.cached(url, maxPixel: maxPixel)
-            if image == nil { image = await ImageThumbnail.loadAsync(url, maxPixel: maxPixel) }
+        guard !Task.isCancelled else { return }
+        guard let frames else {
+            result = (request, nil)
+            return
         }
+        repeat {
+            for frame in frames {
+                guard !Task.isCancelled else { return }
+                result = (request, Image(decorative: frame.image, scale: displayScale))
+                guard frames.count > 1 else { return }
+                do { try await Task.sleep(for: frame.duration) } catch { return }
+            }
+        } while !Task.isCancelled
     }
 }

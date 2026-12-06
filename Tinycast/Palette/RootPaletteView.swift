@@ -1112,6 +1112,7 @@ struct RootPaletteView: View {
     ) -> PopoverMenuIcon {
         guard let image else { return .blank }
         if case .symbol(let name) = image.source, image.tint == nil, image.mask == nil,
+            image.darkSource == nil,
             NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
         {
             return .symbol(name)

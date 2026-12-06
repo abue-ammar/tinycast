@@ -355,21 +355,26 @@ struct ExtensionModelTests {
         #expect(empty.filtered(by: "missing").collectionEmptyState == state)
     }
 
-    @Test func aGridKeepsTheItemsThatMatchAndItsColumns() {
+    @Test func aGridMatchesKeywordsAndKeepsItsLayoutAndSectionSubtitle() {
+        let layout = ExtensionUI.Grid.Layout(aspectRatio: 0.75, contentMode: .fill, inset: 6)
         let grid = ExtensionUI.grid(
             ExtensionUI.Grid(
                 sections: [
-                    ExtensionUI.Grid.Section(items: [
-                        ExtensionUI.Grid.Item(id: "star", image: .symbol("star"), title: "Star"),
-                        ExtensionUI.Grid.Item(id: "untitled", image: .symbol("moon"))
-                    ])
-                ], columns: 3))
-        guard case .grid(let filtered) = grid.filtered(by: "star") else {
+                    ExtensionUI.Grid.Section(
+                        title: "Night", subtitle: "Sky",
+                        items: [
+                            ExtensionUI.Grid.Item(id: "star", image: .symbol("star"), title: "Star"),
+                            ExtensionUI.Grid.Item(id: "untitled", image: .symbol("moon"), keywords: ["Luna"])
+                        ])
+                ], columns: 3, layout: layout))
+        guard case .grid(let filtered) = grid.filtered(by: "luna") else {
             Issue.record("filtering changed the tree's type")
             return
         }
-        #expect(filtered.sections.flatMap(\.items).map(\.id) == ["star"])
+        #expect(filtered.sections.flatMap(\.items).map(\.id) == ["untitled"])
+        #expect(filtered.sections.map(\.subtitle) == ["Sky"])
         #expect(filtered.columns == 3)
+        #expect(filtered.layout == layout)
     }
 
     @Test func aDetailIsNotFiltered() {

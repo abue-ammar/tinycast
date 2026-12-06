@@ -27,6 +27,7 @@ struct ExtensionScreenView: View {
     var body: some View {
         content
             .id(session?.run.screen?.token)
+            .environment(\.extensionMediaVisible, vm.isVisible)
             .onChange(of: vm.queryGeneration, initial: true) { session?.queryChanged(to: vm.query) }
             .onChange(of: selectedRow) { session?.select(selectedRow) }
             .onChange(of: actions) { onActionsChange() }
@@ -60,7 +61,9 @@ struct ExtensionScreenView: View {
             ExtensionGridView(
                 grid: grid, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
-                noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage)
+                noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage
+            )
+            .id(grid.handlesSearch || grid.usesPagination == true ? nil : vm.queryGeneration)
         case .detail(let detail) where !detail.markdown.isEmpty || detail.metadata?.isEmpty == false:
             ExtensionDetailView(
                 detail: detail, restoredOffset: restoredOffset,

@@ -13,6 +13,7 @@ nonisolated extension ExtensionUI {
         public let filter: Filter?
         public let emptyState: EmptyState?
         public var controls: CollectionControls?
+        public let layout: Layout?
 
         public init(
             sections: [Section],
@@ -23,7 +24,8 @@ nonisolated extension ExtensionUI {
             usesPagination: Bool? = nil,
             filter: Filter? = nil,
             emptyState: EmptyState? = nil,
-            controls: CollectionControls? = nil
+            controls: CollectionControls? = nil,
+            layout: Layout? = nil
         ) {
             self.sections = sections
             self.columns = columns
@@ -34,17 +36,36 @@ nonisolated extension ExtensionUI {
             self.filter = filter
             self.emptyState = emptyState
             self.controls = controls
+            self.layout = layout
         }
     }
 }
 
 nonisolated extension ExtensionUI.Grid {
+    public struct Layout: Codable, Sendable, Equatable {
+        public enum ContentMode: String, Codable, Sendable {
+            case fit, fill
+        }
+
+        public let aspectRatio: Double
+        public let contentMode: ContentMode
+        public let inset: Double
+
+        public init(aspectRatio: Double = 1, contentMode: ContentMode = .fit, inset: Double = 0) {
+            self.aspectRatio = aspectRatio
+            self.contentMode = contentMode
+            self.inset = inset
+        }
+    }
+
     public struct Section: Codable, Sendable, Equatable {
         public let title: String?
+        public let subtitle: String?
         public let items: [Item]
 
-        public init(title: String? = nil, items: [Item]) {
+        public init(title: String? = nil, subtitle: String? = nil, items: [Item]) {
             self.title = title
+            self.subtitle = subtitle
             self.items = items
         }
     }
@@ -55,6 +76,8 @@ nonisolated extension ExtensionUI.Grid {
         public let image: ExtensionUI.Image
         public let title: String?
         public let subtitle: String?
+        public let badge: String?
+        public let keywords: [String]?
         public let actions: [ExtensionUI.Action]
 
         public init(
@@ -62,12 +85,16 @@ nonisolated extension ExtensionUI.Grid {
             image: ExtensionUI.Image,
             title: String? = nil,
             subtitle: String? = nil,
+            badge: String? = nil,
+            keywords: [String]? = nil,
             actions: [ExtensionUI.Action] = []
         ) {
             self.id = id
             self.image = image
             self.title = title
             self.subtitle = subtitle
+            self.badge = badge
+            self.keywords = keywords
             self.actions = actions
         }
     }

@@ -1,46 +1,191 @@
+import Foundation
 import ImageIO
 import Synchronization
 import UniformTypeIdentifiers
 
 nonisolated enum ExtensionDataImage {
+    struct Frame: Sendable {
+        let image: CGImage
+        let duration: Duration
+    }
+
     private static let maximumBytes = 8 << 20
     private static let maximumSide = 4096
     private static let maximumPixels = 4 << 20
+    private static let maximumAnimationBytes = 1 << 20
+    private static let maximumAnimationFrames = 160
     private static let thumbnailQueue = DispatchQueue(label: "com.abueammar.tinycast.extensions.images")
     private static let formats = [
         UTType.png.identifier, UTType.jpeg.identifier, UTType.gif.identifier, UTType.webP.identifier
     ]
     private static let invalidImage = ExtensionWire.HostCallError.failure(
         message: "Use a complete image within Tinycast's size limits.")
+    private static let session: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpMaximumConnectionsPerHost = 4
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 30
+        return URLSession(configuration: configuration)
+    }()
 
-    @concurrent static func thumbnail(_ path: String, in root: URL, maxPixel: Int) async -> CGImage? {
+    @concurrent static func load(
+        _ path: String, in root: URL, maxPixel: Int, animated: Bool = false
+    ) async -> [Frame]? {
         let cancellation = Cancellation()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 thumbnailQueue.async {
-                    guard !cancellation.flag.withLock({ $0 }) else {
-                        continuation.resume(returning: nil)
-                        return
-                    }
-                    continuation.resume(returning: try? decodeThumbnail(path, in: root, maxPixel: maxPixel))
+                    continuation.resume(
+                        returning: try? frames(
+                            at: path, in: root, maxPixel: maxPixel, animated: animated,
+                            cancellation: cancellation))
                 }
             }
         } onCancel: {
-            cancellation.flag.withLock { $0 = true }
+            cancellation.cancel()
         }
+    }
+
+    @concurrent static func load(_ url: URL, maxPixel: Int, animated: Bool) async -> [Frame]? {
+        guard allowsDownload(url), !Task.isCancelled else { return nil }
+        let cancellation = Cancellation()
+        let (images, output) = AsyncStream.makeStream(of: [Frame].self, bufferingPolicy: .bufferingNewest(1))
+        let task = session.downloadTask(with: url)
+        task.delegate = ImageDownload(output: output) { file in
+            try? frames(
+                at: file.lastPathComponent, in: file.deletingLastPathComponent(),
+                maxPixel: maxPixel, animated: animated, cancellation: cancellation)
+        }
+        return await withTaskCancellationHandler {
+            task.resume()
+            var iterator = images.makeAsyncIterator()
+            return await iterator.next()
+        } onCancel: {
+            cancellation.cancel()
+            task.cancel()
+        }
+    }
+
+    private static func allowsDownload(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" && url.host()?.isEmpty == false && url.user() == nil
+            && url.password() == nil
+    }
+
+    private final class ImageDownload: NSObject, URLSessionDownloadDelegate, Sendable {
+        private let output: AsyncStream<[Frame]>.Continuation
+        private let decode: @Sendable (URL) -> [Frame]?
+
+        init(output: AsyncStream<[Frame]>.Continuation, decode: @escaping @Sendable (URL) -> [Frame]?) {
+            self.output = output
+            self.decode = decode
+        }
+
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+            newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+        ) {
+            completionHandler(request.url.map(allowsDownload) == true ? request : nil)
+        }
+
+        func urlSession(
+            _ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+            totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64
+        ) {
+            if max(totalBytesWritten, totalBytesExpectedToWrite) > Int64(maximumBytes) {
+                downloadTask.cancel()
+            }
+        }
+
+        func urlSession(
+            _ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL
+        ) {
+            guard let response = downloadTask.response as? HTTPURLResponse,
+                (200..<300).contains(response.statusCode), let images = decode(location)
+            else { return }
+            output.yield(images)
+        }
+
+        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?)
+        {
+            output.finish()
+        }
+    }
+
+    private static func frames(
+        at path: String, in root: URL, maxPixel: Int, animated: Bool, cancellation: Cancellation
+    ) throws -> [Frame] {
+        guard !cancellation.isCancelled else { throw CancellationError() }
+        let data = try ExtensionStagedFile.read(path, in: root, maximumBytes: maximumBytes)
+        let source = try source(for: data)
+        guard !cancellation.isCancelled else { throw CancellationError() }
+        if animated, let frames = try animation(in: source, maxPixel: maxPixel, cancellation: cancellation) {
+            return frames
+        }
+        return [Frame(image: try thumbnail(in: source, at: 0, maxPixel: maxPixel), duration: .zero)]
+    }
+
+    private static func animation(
+        in source: CGImageSource, maxPixel: Int, cancellation: Cancellation
+    ) throws -> [Frame]? {
+        let count = CGImageSourceGetCount(source)
+        guard (2...maximumAnimationFrames).contains(count) else { return nil }
+        let keys: (dictionary: CFString, unclampedDelay: CFString, delay: CFString)
+        switch CGImageSourceGetType(source) as String? {
+        case UTType.gif.identifier:
+            keys = (
+                kCGImagePropertyGIFDictionary, kCGImagePropertyGIFUnclampedDelayTime,
+                kCGImagePropertyGIFDelayTime
+            )
+        case UTType.png.identifier:
+            keys = (
+                kCGImagePropertyPNGDictionary, kCGImagePropertyAPNGUnclampedDelayTime,
+                kCGImagePropertyAPNGDelayTime
+            )
+        case UTType.webP.identifier:
+            keys = (
+                kCGImagePropertyWebPDictionary, kCGImagePropertyWebPUnclampedDelayTime,
+                kCGImagePropertyWebPDelayTime
+            )
+        default: return nil
+        }
+        let edge = min(maxPixel, Int(sqrt(Double(maximumAnimationBytes / 4 / count))))
+        var frames: [Frame] = []
+        frames.reserveCapacity(count)
+        var bytes = 0
+        for index in 0..<count {
+            guard !cancellation.isCancelled else { throw CancellationError() }
+            guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
+                fits(properties, width: kCGImagePropertyPixelWidth, height: kCGImagePropertyPixelHeight),
+                let image = try? thumbnail(in: source, at: index, maxPixel: edge)
+            else { return nil }
+            bytes += image.bytesPerRow * image.height
+            guard bytes <= maximumAnimationBytes else { return nil }
+            let timing = properties[keys.dictionary] as? [CFString: Any]
+            let delay = timing?[keys.unclampedDelay] as? Double ?? timing?[keys.delay] as? Double ?? 0.1
+            let seconds = delay.isFinite ? min(max(delay, 0.04), 60) : 0.1
+            frames.append(Frame(image: image, duration: .seconds(seconds)))
+        }
+        return frames
     }
 
     static func decodeThumbnail(_ path: String, in root: URL, maxPixel: Int) throws -> CGImage {
         let data = try ExtensionStagedFile.read(path, in: root, maximumBytes: maximumBytes)
-        let source = try source(for: data)
+        return try thumbnail(in: source(for: data), at: 0, maxPixel: maxPixel)
+    }
+
+    private static func thumbnail(in source: CGImageSource, at index: Int, maxPixel: Int) throws -> CGImage {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: max(1, min(512, maxPixel))
         ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
-            CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary),
+            CGImageSourceGetStatusAtIndex(source, index) == .statusComplete
         else { throw invalidImage }
         return image
     }
@@ -105,6 +250,9 @@ nonisolated enum ExtensionDataImage {
     }
 
     private final class Cancellation: Sendable {
-        let flag = Mutex(false)
+        private let flag = Mutex(false)
+        var isCancelled: Bool { flag.withLock { $0 } }
+
+        func cancel() { flag.withLock { $0 = true } }
     }
 }

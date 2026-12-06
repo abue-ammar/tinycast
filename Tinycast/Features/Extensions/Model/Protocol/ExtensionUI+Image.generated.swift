@@ -4,13 +4,14 @@ import Foundation
 nonisolated extension ExtensionUI {
     /// What to draw, in an optional colour and shape.
     public struct Image: Codable, Sendable, Equatable {
-        public enum Source: Sendable, Equatable {
+        public enum Source: Codable, Sendable, Equatable {
             case symbol(String)
             /// Relative to the extension's `assets/`.
             case asset(String)
             /// Relative to the extension's data folder, such as a picture it downloaded.
             case dataFile(String)
             case deferred(String)
+            case remote(URL)
             /// The icon Finder shows for the file, folder or app at an absolute path.
             case fileIcon(String)
         }
@@ -25,12 +26,21 @@ nonisolated extension ExtensionUI {
         public let tint: Color?
         public let mask: Mask?
         public let revision: Int?
+        public let darkSource: Source?
+        public let altText: String?
+        public let animated: Bool?
 
-        public init(_ source: Source, tint: Color? = nil, mask: Mask? = nil, revision: Int? = nil) {
+        public init(
+            _ source: Source, tint: Color? = nil, mask: Mask? = nil, revision: Int? = nil,
+            darkSource: Source? = nil, altText: String? = nil, animated: Bool? = nil
+        ) {
             self.source = source
             self.tint = tint
             self.mask = mask
             self.revision = revision
+            self.darkSource = darkSource
+            self.altText = altText
+            self.animated = animated
         }
 
         public static func symbol(_ name: String, tint: Color? = nil) -> Image {
@@ -42,67 +52,29 @@ nonisolated extension ExtensionUI {
         }
 
         private enum CodingKeys: String, CodingKey {
-            case type, name, path, key, tint, mask, revision
-        }
-
-        private enum Tag: String, Codable {
-            case symbol, asset, deferred
-            case dataFile = "data-file"
-            case fileIcon = "file-icon"
+            case tint, mask, revision, darkSource, altText, animated
         }
 
         public init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            switch try container.decode(Tag.self, forKey: .type) {
-            case .symbol: source = .symbol(try container.decode(String.self, forKey: .name))
-            case .asset: source = .asset(try Self.relativePath(in: container))
-            case .dataFile: source = .dataFile(try Self.relativePath(in: container))
-            case .deferred: source = .deferred(try container.decode(String.self, forKey: .key))
-            case .fileIcon:
-                let path = try container.decode(String.self, forKey: .path)
-                guard path.hasPrefix("/") else {
-                    throw DecodingError.dataCorruptedError(
-                        forKey: .path, in: container, debugDescription: "\(path) isn't absolute.")
-                }
-                source = .fileIcon(path)
-            }
+            source = try Source(from: decoder)
             tint = try container.decodeIfPresent(Color.self, forKey: .tint)
             mask = try container.decodeIfPresent(Mask.self, forKey: .mask)
             revision = try container.decodeIfPresent(Int.self, forKey: .revision)
+            darkSource = try container.decodeIfPresent(Source.self, forKey: .darkSource)
+            altText = try container.decodeIfPresent(String.self, forKey: .altText)
+            animated = try container.decodeIfPresent(Bool.self, forKey: .animated)
         }
 
         public func encode(to encoder: any Encoder) throws {
+            try source.encode(to: encoder)
             var container = encoder.container(keyedBy: CodingKeys.self)
-            switch source {
-            case .symbol(let name):
-                try container.encode(Tag.symbol, forKey: .type)
-                try container.encode(name, forKey: .name)
-            case .asset(let path):
-                try container.encode(Tag.asset, forKey: .type)
-                try container.encode(path, forKey: .path)
-            case .dataFile(let path):
-                try container.encode(Tag.dataFile, forKey: .type)
-                try container.encode(path, forKey: .path)
-            case .deferred(let key):
-                try container.encode(Tag.deferred, forKey: .type)
-                try container.encode(key, forKey: .key)
-            case .fileIcon(let path):
-                try container.encode(Tag.fileIcon, forKey: .type)
-                try container.encode(path, forKey: .path)
-            }
             try container.encodeIfPresent(tint, forKey: .tint)
             try container.encodeIfPresent(mask, forKey: .mask)
             try container.encodeIfPresent(revision, forKey: .revision)
-        }
-
-        /// A path that stays inside the folder it is relative to.
-        private static func relativePath(in container: KeyedDecodingContainer<CodingKeys>) throws -> String {
-            let path = try container.decode(String.self, forKey: .path)
-            guard !path.isEmpty, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
-                throw DecodingError.dataCorruptedError(
-                    forKey: .path, in: container, debugDescription: "\(path) leaves its folder.")
-            }
-            return path
+            try container.encodeIfPresent(darkSource, forKey: .darkSource)
+            try container.encodeIfPresent(altText, forKey: .altText)
+            try container.encodeIfPresent(animated, forKey: .animated)
         }
     }
 
@@ -133,5 +105,69 @@ nonisolated extension ExtensionUI {
         public init(red: UInt8, green: UInt8, blue: UInt8) {
             rawValue = "#" + [red, green, blue].map { String(format: "%02X", $0) }.joined()
         }
+    }
+}
+
+nonisolated extension ExtensionUI.Image.Source {
+    private enum CodingKeys: String, CodingKey {
+        case type, name, path, key, url
+    }
+
+    private enum Tag: String, Codable {
+        case symbol, asset, deferred, remote
+        case dataFile = "data-file"
+        case fileIcon = "file-icon"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        switch try container.decode(Tag.self, forKey: .type) {
+        case .symbol: self = .symbol(try container.decode(String.self, forKey: .name))
+        case .asset: self = .asset(try Self.relativePath(in: container))
+        case .dataFile: self = .dataFile(try Self.relativePath(in: container))
+        case .deferred: self = .deferred(try container.decode(String.self, forKey: .key))
+        case .remote: self = .remote(try container.decode(URL.self, forKey: .url))
+        case .fileIcon:
+            let path = try container.decode(String.self, forKey: .path)
+            guard path.hasPrefix("/") else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .path, in: container, debugDescription: "\(path) isn't absolute.")
+            }
+            self = .fileIcon(path)
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        switch self {
+        case .symbol(let name):
+            try container.encode(Tag.symbol, forKey: .type)
+            try container.encode(name, forKey: .name)
+        case .asset(let path):
+            try container.encode(Tag.asset, forKey: .type)
+            try container.encode(path, forKey: .path)
+        case .dataFile(let path):
+            try container.encode(Tag.dataFile, forKey: .type)
+            try container.encode(path, forKey: .path)
+        case .deferred(let key):
+            try container.encode(Tag.deferred, forKey: .type)
+            try container.encode(key, forKey: .key)
+        case .remote(let url):
+            try container.encode(Tag.remote, forKey: .type)
+            try container.encode(url, forKey: .url)
+        case .fileIcon(let path):
+            try container.encode(Tag.fileIcon, forKey: .type)
+            try container.encode(path, forKey: .path)
+        }
+    }
+
+    /// A path that stays inside the folder it is relative to.
+    private static func relativePath(in container: KeyedDecodingContainer<CodingKeys>) throws -> String {
+        let path = try container.decode(String.self, forKey: .path)
+        guard !path.isEmpty, !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .path, in: container, debugDescription: "\(path) leaves its folder.")
+        }
+        return path
     }
 }
