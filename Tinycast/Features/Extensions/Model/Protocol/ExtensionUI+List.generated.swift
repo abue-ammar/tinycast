@@ -11,7 +11,7 @@ nonisolated extension ExtensionUI {
         public let usesPagination: Bool?
         public let filter: Filter?
         public let emptyState: EmptyState?
-        public var controls: CollectionControls?
+        public let controls: CollectionControls?
         public let showsPreview: Bool?
 
         public init(

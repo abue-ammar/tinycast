@@ -88,19 +88,15 @@ nonisolated extension ExtensionUI {
         }
 
         public let title: String
-        public let options: [Option]
-        public let groups: [Group]?
+        public let groups: [Group]
 
         public init(title: String, options: [Option]) {
-            self.title = title
-            self.options = options
-            groups = nil
+            self.init(title: title, groups: [Group(options: options)])
         }
 
         public init(title: String, groups: [Group]) {
             self.title = title
             self.groups = groups
-            options = []
         }
     }
 

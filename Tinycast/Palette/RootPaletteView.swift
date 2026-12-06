@@ -1091,7 +1091,7 @@ struct RootPaletteView: View {
         _ filter: ExtensionUI.Filter, in session: ExtensionScreenSession
     ) -> PopoverMenuContent {
         var items: [PopoverMenuItem] = []
-        for group in filter.optionGroups {
+        for group in filter.groups {
             let followsGroup = !items.isEmpty
             for (index, option) in group.options.enumerated() {
                 items.append(

@@ -105,8 +105,7 @@ nonisolated extension ExtensionUI {
 }
 
 nonisolated extension ExtensionUI.Filter {
-    var optionGroups: [Group] { groups ?? [.init(options: options)] }
-    var choices: [Option] { groups?.flatMap(\.options) ?? options }
+    var choices: [Option] { groups.flatMap(\.options) }
 }
 
 nonisolated extension Array where Element == ExtensionUI.Action {

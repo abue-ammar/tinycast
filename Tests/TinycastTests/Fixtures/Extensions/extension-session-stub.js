@@ -72,17 +72,16 @@ const imageLoads = new Map();
 const isPaged = () => mode.includes("paged-");
 const isPreview = () => mode.startsWith("preview-");
 const isFiltered = () => mode.startsWith("filtered-");
-const filter = {
-    title: "Profile", options: [
-        { id: "personal", title: "Local" }, { id: "work", title: "Local" },
-        { id: "empty", title: "Empty" }, { id: "denied", title: "Restricted" }
-    ]
-};
-const groupedFilter = { title: filter.title, options: [], groups: [
-    { title: "Personal", options: [filter.options[0]] },
+const filterOptions = [
+    { id: "personal", title: "Local" }, { id: "work", title: "Local" },
+    { id: "empty", title: "Empty" }, { id: "denied", title: "Restricted" }
+];
+const filter = { title: "Profile", groups: [{ options: filterOptions }] };
+const groupedFilter = { title: filter.title, groups: [
+    { title: "Personal", options: [filterOptions[0]] },
     { title: "Work", options: [
-        { ...filter.options[1], subtitle: "Assigned bookmarks", image: { type: "symbol", name: "briefcase" } },
-        ...filter.options.slice(2)
+        { ...filterOptions[1], subtitle: "Assigned bookmarks", image: { type: "symbol", name: "briefcase" } },
+        ...filterOptions.slice(2)
     ] }
 ] };
 const collection = (items = []) => mode.endsWith("grid")

@@ -376,7 +376,7 @@ struct ExtensionSessionTests {
         let choices = try #require(screen.filter?.choices)
         #expect(choices.prefix(2).map(\.title) == ["Local", "Local"])
         if command.hasSuffix("grid") {
-            #expect(screen.filter?.optionGroups.map(\.title) == ["Personal", "Work"])
+            #expect(screen.filter?.groups.map(\.title) == ["Personal", "Work"])
             #expect(choices[1].subtitle == "Assigned bookmarks")
             #expect(choices[1].image == .symbol("briefcase"))
         }
