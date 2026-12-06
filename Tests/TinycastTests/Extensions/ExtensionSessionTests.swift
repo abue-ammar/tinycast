@@ -419,7 +419,7 @@ struct ExtensionSessionTests {
         let oldChoice = try #require(await callbacks.next())
         await renders(2, in: first)
         #expect(firstReplies == ["2:empty"])
-        first.stop(.extensionsOff)
+        first.stop(.closed)
         #expect(dismissals == 1)
         await ends(first)
         #expect(firstReplies == ["2:empty", "1:false", "3:empty", "4:false"])
@@ -437,7 +437,7 @@ struct ExtensionSessionTests {
         second.stop(.closed)
         await ends(second)
         #expect(second.revision == 5)
-        #expect(copies == ["while pending", "extensions-off", "while pending", "closed"])
+        #expect(copies == ["while pending", "closed", "while pending", "closed"])
         #expect(dismissals == 1)
     }
 
@@ -926,8 +926,7 @@ struct ExtensionSessionTests {
         let stub = try await NodeScript(
             "Extensions/extension-session-stub.js", in: scratch, named: "extension-session-stub")
         let launcher = scratch.url.appending(path: "extension")
-        try Data("#!/bin/sh\nexec '\(stub.node.path)' '\(stub.executable.path)'\n".utf8).write(to: launcher)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcher.path)
+        try stub.writeLauncher(to: launcher)
         return launcher
     }
 

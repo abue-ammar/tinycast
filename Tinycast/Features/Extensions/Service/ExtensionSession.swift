@@ -179,9 +179,9 @@ final class ExtensionSession {
         }
     }
 
-    func invalidate() {
+    func invalidate(_ reason: ExtensionWire.Stop.Reason = .anotherCommand) {
         isInvalidated = true
-        stop(.anotherCommand)
+        stop(reason)
     }
 
     private func receive(_ message: ExtensionWire.ToMainApp) {

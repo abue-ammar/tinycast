@@ -88,6 +88,57 @@ struct ExtensionHostCallTests {
             isAccessibilityTrusted: { trusted }, authorizeDeadlineNotifications: { false })
     }
 
+    #if DEBUG
+        @Test(.timeLimit(.minutes(1)), arguments: [ExtensionWire.Stop.Reason.extensionsOff, .closed])
+        func disablingRevokesHostCallsAndDropsQueuedRuns(_ reason: ExtensionWire.Stop.Reason) async throws {
+            let url = scratch.url.appending(path: "revoke.tcext", directoryHint: .isDirectory)
+            let manifest = ExtensionManifest(
+                api: .current, id: "revoke", name: "Revoke", version: "1.0.0", description: "Test bundle",
+                author: .init(name: "Test", github: "test"), categories: [], icon: "assets/icon.png",
+                permissions: [], preferences: [],
+                commands: [
+                    .init(name: "revoke", title: "Revoke", mode: .view),
+                    .init(name: "queued", title: "Queued", mode: .noView)
+                ])
+            let bundle = ExtensionBundle(
+                url: url, location: url, manifest: manifest, origin: .developer, iconStamp: 0)
+            let executable = bundle.executableURL
+            try FileManager.default.createDirectory(
+                at: executable.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let stub = try await NodeScript(
+                "Extensions/extension-session-stub.js", in: scratch, named: "revoke")
+            try stub.writeLauncher(to: executable)
+
+            let manager = ExtensionManager(
+                installed: InstalledExtensionStore(fileURL: scratch.url.appending(path: "installed.json")),
+                snapshots: ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json")),
+                hostCalls: runner(trusted: false), openSettings: { _ in }, showMessage: { _, _ in },
+                dataFolder: { [scratch] _ in scratch.url.appending(path: "data") })
+            manager.setEnabled(true)
+            manager.setDeveloperMode(true)
+            let running = try #require(manager.run(bundle, command: "revoke", reason: .user))
+            defer { manager.setEnabled(false) }
+            for await settled in Observations({ running.revision > 0 || running.state == .gone })
+            where settled { break }
+            try #require(running.state == .running)
+            let queued = try #require(manager.run(bundle, command: "queued", reason: .command))
+            #expect(queued.state == .spawning)
+
+            if reason == .extensionsOff {
+                manager.setEnabled(false)
+            } else {
+                manager.setDeveloperMode(false)
+                #expect(manager.isEnabled)
+            }
+
+            #expect(manager.run(bundle, command: "revoke", reason: .user) == nil)
+            #expect(queued.state == .gone)
+            for await state in Observations({ running.state }) where state == .gone { break }
+            #expect(effects.messages.isEmpty)
+            #expect(manager.workerProcessIdentifiers.isEmpty)
+        }
+    #endif
+
     @Test func deviceCallsCheckForegroundAndDisclosuresBeforeAccess() {
         let runner = runner(trusted: false)
         for call: ExtensionWire.HostCall in [.sampleColor, .audioOutputs, .setAudioOutput(uid: "missing")] {

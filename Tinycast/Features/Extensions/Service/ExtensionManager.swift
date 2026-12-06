@@ -25,6 +25,7 @@ final class ExtensionManager {
     private let installed: InstalledExtensionStore
     private let snapshots: ExtensionSnapshotStore
     private let hostCalls: ExtensionHostCallRunner
+    private let dataFolder: (ExtensionBundle) -> URL
     private let openSettings: (_ extensionID: String) -> Void
     private let showMessage: (String, DialogTone) -> Void
 
@@ -33,11 +34,13 @@ final class ExtensionManager {
         hostCalls: ExtensionHostCallRunner,
         openSettings: @escaping (_ extensionID: String) -> Void,
         showMessage: @escaping (String, DialogTone) -> Void,
-        signatures: ExtensionSignatureService = ExtensionSignatureService()
+        signatures: ExtensionSignatureService = ExtensionSignatureService(),
+        dataFolder: @escaping (ExtensionBundle) -> URL = { $0.dataFolder }
     ) {
         self.installed = installed
         self.snapshots = snapshots
         self.hostCalls = hostCalls
+        self.dataFolder = dataFolder
         self.openSettings = openSettings
         self.showMessage = showMessage
         self.signatures = signatures
@@ -49,7 +52,7 @@ final class ExtensionManager {
         isEnabled = enabled
         if !enabled {
             hostCalls.authorization.cancel()
-            stopRuns(where: { _ in true }) { $0.stop(.extensionsOff) }
+            stopRuns(where: { _ in true }) { $0.invalidate(.extensionsOff) }
         }
     }
 
@@ -57,7 +60,7 @@ final class ExtensionManager {
         func setDeveloperMode(_ on: Bool) {
             guard on != isDeveloperModeOn else { return }
             isDeveloperModeOn = on
-            if !on { stopRuns(where: { $0.bundle.origin == .developer }) { $0.stop(.closed) } }
+            if !on { stopRuns(where: { $0.bundle.origin == .developer }) { $0.invalidate(.closed) } }
         }
     #endif
 
@@ -148,9 +151,10 @@ final class ExtensionManager {
         let lastSuccess =
             command.mode == .menuBar && arguments.isEmpty && launchContext == nil
             ? snapshots.menuBar(for: id)?.lastSuccess : nil
+        let dataFolder = self.dataFolder(bundle)
         let start = ExtensionWire.Start(
             api: .current, command: command.name, reason: reason, preferences: preferences,
-            dataFolder: bundle.dataFolder,
+            dataFolder: dataFolder,
             locale: Locale.current.identifier(.bcp47),
             appearance: NSApp.effectiveAppearance.isDark ? .dark : .light,
             arguments: arguments.isEmpty ? nil : arguments, launchContext: launchContext,
@@ -158,7 +162,6 @@ final class ExtensionManager {
         let showsUI = !Self.isBackground(reason)
         let permissions = bundle.manifest.permissions
         let automationTargets = bundle.manifest.automationTargets ?? []
-        let dataFolder = start.dataFolder
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
             timeLimit: reason == .user ? nil : Self.unwatchedTimeLimit,

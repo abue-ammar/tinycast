@@ -328,6 +328,10 @@ for (let message = receive(); message; message = receive()) {
             request(7, { type: "invalidate-menu-bar", command: "meetings" });
             break;
         }
+        if (mode === "revoke") {
+            request(7, { type: "hud", text: message.reason });
+            break;
+        }
         if (mode === "confirm") {
             request(3, { type: "copy", text: message.reason });
             request(4, confirmation);
@@ -341,7 +345,7 @@ for (let message = receive(); message; message = receive()) {
             render(++revision, `${message.id}:${message.confirmed ?? message.error?.type ?? "empty"}`);
             if (message.id === 4) process.exit(0);
         }
-        if ((mode === "late" || mode === "invalidated") && message.id === 7) process.exit(0);
+        if ((mode === "late" || mode === "invalidated" || mode === "revoke") && message.id === 7) process.exit(0);
         break;
     }
 }
