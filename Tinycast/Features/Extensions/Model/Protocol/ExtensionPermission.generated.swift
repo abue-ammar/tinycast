@@ -3,6 +3,8 @@ import Foundation
 
 /// What an extension tells the user it uses.
 nonisolated public enum ExtensionPermission: String, Codable, Sendable, CaseIterable {
+    case reminders
+    case screenCapture = "screen-capture"
     case network
     case clipboardRead = "clipboard-read"
     case paste
@@ -11,5 +13,7 @@ nonisolated public enum ExtensionPermission: String, Codable, Sendable, CaseIter
     case fileAccess = "file-access"
     case openApplications = "open-applications"
     case powerAssertions = "power-assertions"
+    case audioOutput = "audio-output"
+    case powerTelemetry = "power-telemetry"
     case processControl = "process-control"
 }

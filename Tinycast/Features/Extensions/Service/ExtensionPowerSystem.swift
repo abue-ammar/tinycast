@@ -16,6 +16,39 @@ enum ExtensionPowerSystem {
         return source as String == kIOPSACPowerValue
     }
 
+    @concurrent static func batteryStatus() async throws -> ExtensionWire.BatteryStatus? {
+        let unavailable = ExtensionWire.HostCallError.failure(message: "Battery status is unavailable.")
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+            let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef]
+        else { throw unavailable }
+        for source in sources {
+            guard
+                let fields = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue()
+                    as? [String: Any]
+            else { throw unavailable }
+            if let battery = try batteryStatus(fields) { return battery }
+        }
+        return nil
+    }
+
+    nonisolated static func batteryStatus(_ fields: [String: Any]) throws -> ExtensionWire.BatteryStatus? {
+        guard fields[kIOPSTypeKey] as? String == kIOPSInternalBatteryType,
+            fields[kIOPSIsPresentKey] as? Bool != false
+        else { return nil }
+        guard let current = fields[kIOPSCurrentCapacityKey] as? Int,
+            let maximum = fields[kIOPSMaxCapacityKey] as? Int, maximum > 0, (0...maximum).contains(current),
+            let state = fields[kIOPSPowerSourceStateKey] as? String,
+            state == kIOPSACPowerValue || state == kIOPSBatteryPowerValue,
+            let charging = fields[kIOPSIsChargingKey] as? Bool
+        else { throw ExtensionWire.HostCallError.failure(message: "Battery status is unavailable.") }
+        let onAC = state == kIOPSACPowerValue
+        let minutes = fields[charging ? kIOPSTimeToFullChargeKey : kIOPSTimeToEmptyKey] as? Int
+        return .init(
+            percentage: Int((Double(current) / Double(maximum) * 100).rounded()),
+            onACPower: onAC, isCharging: charging,
+            minutesRemaining: minutes.flatMap { $0 > 0 && (charging || !onAC) ? $0 : nil })
+    }
+
     static func acquire(_ mode: ExtensionWire.PowerMode, extensionID: String) -> UInt32? {
         let type =
             switch mode {

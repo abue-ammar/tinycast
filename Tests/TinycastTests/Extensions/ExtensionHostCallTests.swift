@@ -1,5 +1,8 @@
 import AppKit
 import Carbon.HIToolbox
+import CoreAudio
+import EventKit
+import IOKit.ps
 import Testing
 
 @testable import Tinycast
@@ -83,6 +86,185 @@ struct ExtensionHostCallTests {
                 return selection
             },
             isAccessibilityTrusted: { trusted }, authorizeDeadlineNotifications: { false })
+    }
+
+    @Test func deviceCallsCheckForegroundAndDisclosuresBeforeAccess() {
+        let runner = runner(trusted: false)
+        for call: ExtensionWire.HostCall in [.sampleColor, .audioOutputs, .setAudioOutput(uid: "missing")] {
+            guard
+                case .reply(.failure(.foregroundRequired)) = runner.perform(
+                    call, from: Self.caller, showsUI: false, permissions: [.audioOutput])
+            else { Issue.record("Background device interaction: \(call)"); continue }
+        }
+        for call: ExtensionWire.HostCall in [.audioOutputs, .setAudioOutput(uid: "missing"), .batteryStatus] {
+            guard case .reply(.failure(.failure)) = runner.perform(call, from: Self.caller, showsUI: true)
+            else { Issue.record("Undisclosed device call: \(call)"); continue }
+        }
+        guard
+            case .asyncReply(keepsVisible: false, _, _) = runner.perform(
+                .batteryStatus, from: Self.caller, showsUI: false, permissions: [.powerTelemetry])
+        else { Issue.record("A menu can read battery status"); return }
+    }
+
+    @Test func missingAndDeniedAudioOutputsHaveDifferentOutcomes() async {
+        let runner = runner(trusted: false)
+        guard
+            case .asyncReply(_, let cancellation, let operation) = runner.perform(
+                .setAudioOutput(uid: UUID().uuidString), from: Self.caller, showsUI: true,
+                permissions: [.audioOutput])
+        else { Issue.record("Expected a device lookup"); return }
+        #expect(await operation() == .failure(.deviceUnavailable))
+        guard case .failure = cancellation else {
+            Issue.record("A cancelled change cannot report success"); return
+        }
+        #expect(
+            ExtensionAudioOutput.failure(AudioHardwareError(kAudioDevicePermissionsError)) == .permissionOff)
+    }
+
+    @Test func sampledColorsAreRoundedInSRGB() {
+        #expect(ExtensionColorSampler.hex(NSColor(srgbRed: 0, green: 0.5, blue: 1, alpha: 1)) == "#0080FF")
+        let wide = NSColor(displayP3Red: 0.5, green: 0.25, blue: 0.75, alpha: 1)
+        #expect(ExtensionColorSampler.hex(wide) == "#893BC6")
+    }
+
+    @Test func stoppingASampleReleasesItsProcessAndAllowsAnotherSample() async throws {
+        var child: pid_t?
+        let sampler = ExtensionColorSampler {
+            let link = try ExtensionColorSampler.Link.spawn(URL(filePath: "/bin/sleep"), arguments: ["60"])
+            child = link.childProcessIdentifier
+            return link
+        }
+        for _ in 0..<2 {
+            child = nil
+            let pending = Task { try await sampler.sample() }
+            defer { pending.cancel() }
+            let deadline = ContinuousClock.now + .seconds(3)
+            while child == nil, ContinuousClock.now < deadline { await Task.yield() }
+            let pid = try #require(child)
+            await #expect(
+                throws: ExtensionWire.HostCallError.failure(message: "A color sample is already in progress.")
+            ) {
+                try await sampler.sample()
+            }
+            pending.cancel()
+            await #expect(throws: CancellationError.self) { try await pending.value }
+            while kill(pid, 0) == 0, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(kill(pid, 0) == -1 && errno == ESRCH)
+        }
+    }
+
+    @Test func batteryEstimateUsesTheCurrentPowerState() throws {
+        var fields: [String: Any] = [
+            kIOPSTypeKey: kIOPSInternalBatteryType, kIOPSCurrentCapacityKey: 20, kIOPSMaxCapacityKey: 80,
+            kIOPSIsChargingKey: true, kIOPSPowerSourceStateKey: kIOPSACPowerValue,
+            kIOPSTimeToFullChargeKey: 45, kIOPSTimeToEmptyKey: 120
+        ]
+        #expect(
+            try ExtensionPowerSystem.batteryStatus(fields)
+                == .init(
+                    percentage: 25, onACPower: true,
+                    isCharging: true, minutesRemaining: 45))
+        fields[kIOPSIsChargingKey] = false
+        #expect(try ExtensionPowerSystem.batteryStatus(fields)?.minutesRemaining == nil)
+        fields[kIOPSPowerSourceStateKey] = kIOPSBatteryPowerValue
+        #expect(try ExtensionPowerSystem.batteryStatus(fields)?.minutesRemaining == 120)
+        fields[kIOPSTimeToEmptyKey] = -1
+        #expect(try ExtensionPowerSystem.batteryStatus(fields)?.minutesRemaining == nil)
+        fields[kIOPSMaxCapacityKey] = 0
+        #expect(throws: ExtensionWire.HostCallError.self) { try ExtensionPowerSystem.batteryStatus(fields) }
+        fields[kIOPSIsPresentKey] = false
+        #expect(try ExtensionPowerSystem.batteryStatus(fields) == nil)
+        #expect(try ExtensionPowerSystem.batteryStatus([kIOPSTypeKey: kIOPSUPSType]) == nil)
+    }
+
+    @Test func remindersAndCaptureCheckGrantsBeforeStartingOperations() throws {
+        let calls = runner(trusted: false)
+        for call: ExtensionWire.HostCall in [
+            .requestReminderAccess, .createReminder(list: "B", title: "Milk", due: nil),
+            .completeReminder(list: "B", id: "1"), .recognizeScreenRegion, .recognizeClipboardImage
+        ] {
+            guard
+                case .reply(.failure(.foregroundRequired)) = calls.perform(
+                    call, from: Self.caller, showsUI: false,
+                    permissions: [.reminders, .screenCapture, .clipboardRead])
+            else { Issue.record("Unexpected background access"); continue }
+        }
+        for call: ExtensionWire.HostCall in [
+            .reminderLists, .reminders(list: "A"), .recognizeScreenRegion, .recognizeClipboardImage
+        ] {
+            guard case .reply(.failure) = calls.perform(call, from: Self.caller, showsUI: true)
+            else { Issue.record("Undeclared capability"); continue }
+        }
+        for state: EKAuthorizationStatus in [.notDetermined, .restricted, .denied, .writeOnly] {
+            #expect(throws: ExtensionWire.HostCallError.permissionOff) {
+                try ExtensionReminders.requireAccess(state)
+            }
+        }
+        try ExtensionReminders.requireAccess(.fullAccess)
+        let date = try ExtensionReminders.dateComponents("2026-03-08")
+        #expect(
+            date.year == 2026 && date.month == 3 && date.day == 8 && date.hour == nil && date.timeZone == nil)
+        for invalid in ["2026-02-30", "2026-3-08", "0000-01-01"] {
+            #expect(throws: ExtensionWire.HostCallError.self) {
+                try ExtensionReminders.dateComponents(invalid)
+            }
+        }
+    }
+
+    @Test func screenRecognitionDenialAndCancellation() async throws {
+        await #expect(throws: ExtensionWire.HostCallError.permissionOff) {
+            try await ExtensionImageOperations.recognizeRegion(hasAccess: { false }) { _ in
+                Issue.record("Started capture without permission")
+                return false
+            }
+        }
+        let selection = AsyncStream<URL>.makeStream()
+        let result = try await ExtensionImageOperations.recognizeRegion(hasAccess: { true }) { url in
+            try Data().write(to: url)
+            selection.continuation.yield(url)
+            selection.continuation.finish()
+            return false
+        }
+        #expect(result == nil)
+        for await url in selection.stream {
+            #expect(!FileManager.default.fileExists(atPath: url.deletingLastPathComponent().path))
+        }
+    }
+
+    @Test func convertingTransparentPNGPreservesAlpha() async throws {
+        let pixel = try #require(
+            NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 1, pixelsHigh: 1, bitsPerSample: 8, samplesPerPixel: 4,
+                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 4, bitsPerPixel: 32)
+        )
+        pixel.setColor(.clear, atX: 0, y: 0)
+        let input = try #require(pixel.representation(using: .png, properties: [:]))
+        let root = scratch.url
+        try input.write(to: root.appending(path: "alpha.png"))
+        let name = try await ExtensionImageOperations.convert("alpha.png", in: root, to: .png)
+        let output = try Data(contentsOf: root.appending(path: name))
+        let decoded = try #require(NSBitmapImageRep(data: output))
+        #expect(decoded.colorAt(x: 0, y: 0)?.alphaComponent == 0)
+    }
+
+    @Test func qrConversionReadsCurrentBytesAndPreservesItsInput() async throws {
+        let root = scratch.url
+        let path = try await ExtensionImageOperations.qrCode("Tinycast ✓", in: root)
+        let file = root.appending(path: path)
+        let original = try Data(contentsOf: file)
+        let jpeg = try await ExtensionImageOperations.convert(path, in: root, to: .jpeg)
+        let data = try Data(contentsOf: root.appending(path: jpeg))
+        #expect(data.prefix(2) == Data([0xFF, 0xD8]))
+        #expect(try Data(contentsOf: file) == original)
+        try Data("corrupt".utf8).write(to: file, options: .atomic)
+        await #expect(throws: ExtensionWire.HostCallError.self) {
+            try await ExtensionImageOperations.convert(path, in: root, to: .png)
+        }
+        await #expect(throws: ExtensionWire.HostCallError.self) {
+            try await ExtensionImageOperations.qrCode(String(repeating: "x", count: 2049), in: root)
+        }
     }
 
     @Test func processControlRequiresForegroundAndDisclosure() {

@@ -36,6 +36,13 @@ final class ExtensionClipboard {
         try write(data, as: .png)
     }
 
+    func recognizeImage() async throws -> String? {
+        guard let type = pasteboard.availableType(from: [.png, .tiff]),
+            let data = pasteboard.data(forType: type)
+        else { return nil }
+        return try await ExtensionImageOperations.recognize(data)
+    }
+
     private func beginCopy(_ name: String) throws {
         try Task.checkCancellation()
         guard ExtensionFileBookmark.isFilename(name), name.utf8.count <= 255 else {

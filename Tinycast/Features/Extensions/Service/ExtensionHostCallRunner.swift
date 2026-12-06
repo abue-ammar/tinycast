@@ -1,4 +1,5 @@
 import AppKit
+import CoreAudio
 import UserNotifications
 
 /// What an extension asks the main app to do, checked against Tinycast's permissions each time.
@@ -35,6 +36,7 @@ struct ExtensionHostCallRunner {
     let paste: (String) -> Void
     let selectedText: () -> String?
     var clipboard: ExtensionClipboard?
+    var colorSampler = ExtensionColorSampler()
     var processes = ExtensionProcessController()
     var automationTarget: @MainActor (String, Bool) async throws -> ExtensionWire.AutomationTarget =
         ExtensionAutomationAccess.target
@@ -104,6 +106,69 @@ struct ExtensionHostCallRunner {
                 try authorization.signOut(of: configuration, for: command.extensionID)
                 return .reply(.success(nil))
             } catch { return .reply(authorizationFailure(error)) }
+        case .requestReminderAccess:
+            return reminderReply(permissions, keepsVisible: true) {
+                .bool(try await ExtensionReminders.requestAccess())
+            }
+        case .reminderLists:
+            return reminderReply(permissions) { try Self.encodedValue(await ExtensionReminders.lists()) }
+        case .reminders(let list):
+            return reminderReply(permissions) {
+                try Self.encodedValue(await ExtensionReminders.reminders(in: list))
+            }
+        case .createReminder(let list, let title, let due):
+            return reminderReply(permissions) {
+                try Self.encodedValue(await ExtensionReminders.create(in: list, title: title, due: due))
+            }
+        case .completeReminder(let list, let id):
+            return reminderReply(permissions) {
+                try Self.encodedValue(await ExtensionReminders.complete(id, in: list))
+            }
+        case .recognizeClipboardImage:
+            guard permissions.contains(.clipboardRead), let clipboard else {
+                return failure("Declare clipboard-read to recognize a clipboard image.")
+            }
+            return nativeReply { try await clipboard.recognizeImage().map(ExtensionWire.Value.text) }
+        case .recognizeScreenRegion:
+            guard permissions.contains(.screenCapture) else {
+                return failure("Declare screen-capture to select a screen region.")
+            }
+            return nativeReply(keepsVisible: true, cancellation: .success(nil)) {
+                try await ExtensionImageOperations.recognizeRegion().map(ExtensionWire.Value.text)
+            }
+        case .createQRCode(let text):
+            guard let dataFolder else { return .reply(.failure(.fileUnavailable)) }
+            return nativeReply { .text(try await ExtensionImageOperations.qrCode(text, in: dataFolder)) }
+        case .convertImage(let name, let format):
+            guard let dataFolder else { return .reply(.failure(.fileUnavailable)) }
+            return nativeReply {
+                .text(try await ExtensionImageOperations.convert(name, in: dataFolder, to: format))
+            }
+        case .recognizeImage(let name):
+            guard let dataFolder else { return .reply(.failure(.fileUnavailable)) }
+            return nativeReply { .text(try await ExtensionImageOperations.recognize(name, in: dataFolder)) }
+        case .sampleColor:
+            return nativeReply(keepsVisible: true, cancellation: .success(nil)) {
+                try await colorSampler.sample().map(ExtensionWire.Value.text)
+            }
+        case .audioOutputs, .setAudioOutput:
+            guard permissions.contains(.audioOutput) else {
+                return failure("Declare audio-output in the extension manifest to use audio output devices.")
+            }
+            return nativeReply(keepsVisible: true) {
+                if case .setAudioOutput(let uid) = call {
+                    try await ExtensionAudioOutput.select(uid: uid)
+                    return nil
+                }
+                return try Self.encodedValue(await ExtensionAudioOutput.devices())
+            }
+        case .batteryStatus:
+            guard permissions.contains(.powerTelemetry) else {
+                return failure("Declare power-telemetry in the extension manifest to read battery status.")
+            }
+            return nativeReply {
+                try await ExtensionPowerSystem.batteryStatus().map(Self.encodedValue)
+            }
         case .processAction(let action, let targets):
             guard permissions.contains(.processControl) else {
                 return failure(
@@ -261,13 +326,17 @@ struct ExtensionHostCallRunner {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .clearQuery, .chooseFile, .finderSelection,
             .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG, .automationTarget(_, true),
-            .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction:
+            .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
+            .sampleColor, .audioOutputs, .setAudioOutput, .requestReminderAccess, .createReminder,
+            .completeReminder, .recognizeScreenRegion, .recognizeClipboardImage, .createQRCode, .convertImage,
+            .recognizeImage:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
             .launch(_, _, false):
             .failure(message: "A run the user didn't start shows no UI.")
         case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar,
-            .accessToken, .selectedFile, .launch(_, _, true), .automationTarget(_, false), .powerStatus:
+            .accessToken, .selectedFile, .launch(_, _, true), .automationTarget(_, false), .powerStatus,
+            .batteryStatus, .reminderLists, .reminders:
             nil
         }
     }
@@ -281,8 +350,51 @@ struct ExtensionHostCallRunner {
             .openInApplication, .closePalette, .openPermissionSettings, .openSettings,
             .launch, .setSubtitle, .invalidateMenuBar, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .clearQuery, .automationTarget,
-            .powerStatus, .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction:
+            .powerStatus, .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
+            .sampleColor, .audioOutputs, .setAudioOutput, .batteryStatus, .requestReminderAccess,
+            .reminderLists, .reminders, .createReminder, .completeReminder, .recognizeScreenRegion,
+            .recognizeClipboardImage, .createQRCode, .convertImage, .recognizeImage:
             false
+        }
+    }
+
+    nonisolated private static func encodedValue(_ value: some Encodable) throws -> ExtensionWire.Value {
+        let data = try JSONEncoder().encode(value)
+        guard data.count <= (ExtensionWire.maximumFrameBytes - 4096) / 2 else {
+            throw ExtensionWire.HostCallError.failure(
+                message: "The result is too large to send to the extension.")
+        }
+        return .text(String(decoding: data, as: UTF8.self))
+    }
+
+    private func reminderReply(
+        _ permissions: [ExtensionPermission], keepsVisible: Bool = false,
+        _ operation: @escaping @MainActor () async throws -> ExtensionWire.Value?
+    ) -> Outcome {
+        guard permissions.contains(.reminders) else {
+            return failure("Declare reminders in the extension manifest.")
+        }
+        return nativeReply(keepsVisible: keepsVisible, operation)
+    }
+
+    private func nativeReply(
+        keepsVisible: Bool = false,
+        cancellation: Reply = .failure(.failure(message: "The request was canceled.")),
+        _ operation: @escaping @MainActor () async throws -> ExtensionWire.Value?
+    ) -> Outcome {
+        .asyncReply(keepsVisible: keepsVisible, cancellation: cancellation) {
+            do {
+                try Task.checkCancellation()
+                return .success(try await operation())
+            } catch is CancellationError {
+                return cancellation
+            } catch let error as ExtensionWire.HostCallError {
+                return .failure(error)
+            } catch let error as AudioHardwareError {
+                return .failure(ExtensionAudioOutput.failure(error))
+            } catch {
+                return .failure(.failure(message: "Tinycast could not complete the request."))
+            }
         }
     }
 

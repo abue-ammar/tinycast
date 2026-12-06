@@ -58,10 +58,11 @@ nonisolated enum ExtensionDataImage {
         return data
     }
 
-    private static func source(for data: Data) throws -> CGImageSource {
+    static func source(for data: Data, allowsTIFF: Bool = false) throws -> CGImageSource {
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let source = CGImageSourceCreateWithData(data as CFData, options),
-            let type = CGImageSourceGetType(source), formats.contains(type as String),
+            let type = CGImageSourceGetType(source),
+            (formats.contains(type as String) || (allowsTIFF && type == UTType.tiff.identifier as CFString)),
             CGImageSourceGetStatus(source) == .statusComplete,
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any],
             Self.fits(properties, width: kCGImagePropertyPixelWidth, height: kCGImagePropertyPixelHeight)

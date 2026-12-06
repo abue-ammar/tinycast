@@ -67,6 +67,20 @@ nonisolated extension ExtensionWire {
         case copyFile(stagedName: String)
         case copyPNG(stagedName: String)
         case readClipboard
+        case requestReminderAccess
+        case reminderLists
+        case reminders(list: String)
+        case createReminder(list: String, title: String, due: String?)
+        case completeReminder(list: String, id: String)
+        case convertImage(stagedName: String, format: ImageFormat)
+        case createQRCode(text: String)
+        case recognizeImage(stagedName: String)
+        case recognizeClipboardImage
+        case recognizeScreenRegion
+        case sampleColor
+        case audioOutputs
+        case setAudioOutput(uid: String)
+        case batteryStatus
         case paste(text: String)
         case showHUD(String)
         case confirm(title: String, message: String, destructiveLabel: String)
@@ -107,13 +121,27 @@ nonisolated extension ExtensionWire {
             case type, text, title, message, destructiveLabel, url, command, context, background
             case id, generation, screen, replacing, origin, action, authorization
             case kind, selection, file, operation, stagedName, name, bundleID, target, requestPermission
-            case assertion, targets
+            case assertion, targets, uid, list, due, format
         }
 
         private enum Tag: String, Codable {
             case copy
             case copyFile = "copy-file"
             case copyPNG = "copy-png"
+            case requestReminderAccess = "request-reminder-access"
+            case reminderLists = "reminder-lists"
+            case reminders = "reminders"
+            case createReminder = "create-reminder"
+            case completeReminder = "complete-reminder"
+            case convertImage = "convert-image"
+            case createQRCode = "create-qr-code"
+            case recognizeImage = "recognize-image"
+            case recognizeClipboardImage = "recognize-clipboard-image"
+            case recognizeScreenRegion = "recognize-screen-region"
+            case sampleColor = "sample-color"
+            case audioOutputs = "audio-outputs"
+            case setAudioOutput = "set-audio-output"
+            case batteryStatus = "battery-status"
             case readClipboard = "read-clipboard"
             case paste
             case hud
@@ -155,6 +183,31 @@ nonisolated extension ExtensionWire {
             case .copyFile:
                 self = .copyFile(stagedName: try container.decode(String.self, forKey: .stagedName))
             case .copyPNG: self = .copyPNG(stagedName: try container.decode(String.self, forKey: .stagedName))
+            case .requestReminderAccess: self = .requestReminderAccess
+            case .reminderLists: self = .reminderLists
+            case .reminders: self = .reminders(list: try container.decode(String.self, forKey: .list))
+            case .createReminder:
+                self = .createReminder(
+                    list: try container.decode(String.self, forKey: .list),
+                    title: try container.decode(String.self, forKey: .title),
+                    due: try container.decodeIfPresent(String.self, forKey: .due))
+            case .completeReminder:
+                self = .completeReminder(
+                    list: try container.decode(String.self, forKey: .list),
+                    id: try container.decode(String.self, forKey: .id))
+            case .convertImage:
+                self = .convertImage(
+                    stagedName: try container.decode(String.self, forKey: .stagedName),
+                    format: try container.decode(ImageFormat.self, forKey: .format))
+            case .createQRCode: self = .createQRCode(text: try container.decode(String.self, forKey: .text))
+            case .recognizeImage:
+                self = .recognizeImage(stagedName: try container.decode(String.self, forKey: .stagedName))
+            case .recognizeClipboardImage: self = .recognizeClipboardImage
+            case .recognizeScreenRegion: self = .recognizeScreenRegion
+            case .sampleColor: self = .sampleColor
+            case .audioOutputs: self = .audioOutputs
+            case .setAudioOutput: self = .setAudioOutput(uid: try container.decode(String.self, forKey: .uid))
+            case .batteryStatus: self = .batteryStatus
             case .readClipboard: self = .readClipboard
             case .paste: self = .paste(text: try container.decode(String.self, forKey: .text))
             case .hud: self = .showHUD(try container.decode(String.self, forKey: .text))
@@ -251,6 +304,45 @@ nonisolated extension ExtensionWire {
             case .copyPNG(let stagedName):
                 try container.encode(Tag.copyPNG, forKey: .type)
                 try container.encode(stagedName, forKey: .stagedName)
+            case .requestReminderAccess:
+                try container.encode(Tag.requestReminderAccess, forKey: .type)
+            case .reminderLists:
+                try container.encode(Tag.reminderLists, forKey: .type)
+            case .reminders(let list):
+                try container.encode(Tag.reminders, forKey: .type)
+                try container.encode(list, forKey: .list)
+            case .createReminder(let list, let title, let due):
+                try container.encode(Tag.createReminder, forKey: .type)
+                try container.encode(list, forKey: .list)
+                try container.encode(title, forKey: .title)
+                try container.encodeIfPresent(due, forKey: .due)
+            case .completeReminder(let list, let id):
+                try container.encode(Tag.completeReminder, forKey: .type)
+                try container.encode(list, forKey: .list)
+                try container.encode(id, forKey: .id)
+            case .convertImage(let stagedName, let format):
+                try container.encode(Tag.convertImage, forKey: .type)
+                try container.encode(stagedName, forKey: .stagedName)
+                try container.encode(format, forKey: .format)
+            case .createQRCode(let text):
+                try container.encode(Tag.createQRCode, forKey: .type)
+                try container.encode(text, forKey: .text)
+            case .recognizeImage(let stagedName):
+                try container.encode(Tag.recognizeImage, forKey: .type)
+                try container.encode(stagedName, forKey: .stagedName)
+            case .recognizeClipboardImage:
+                try container.encode(Tag.recognizeClipboardImage, forKey: .type)
+            case .recognizeScreenRegion:
+                try container.encode(Tag.recognizeScreenRegion, forKey: .type)
+            case .sampleColor:
+                try container.encode(Tag.sampleColor, forKey: .type)
+            case .audioOutputs:
+                try container.encode(Tag.audioOutputs, forKey: .type)
+            case .setAudioOutput(let uid):
+                try container.encode(Tag.setAudioOutput, forKey: .type)
+                try container.encode(uid, forKey: .uid)
+            case .batteryStatus:
+                try container.encode(Tag.batteryStatus, forKey: .type)
             case .readClipboard:
                 try container.encode(Tag.readClipboard, forKey: .type)
             case .paste(let text):
@@ -401,6 +493,7 @@ nonisolated extension ExtensionWire {
         case foregroundRequired
         case fileUnavailable
         case fileAccessDenied
+        case deviceUnavailable
         case applicationUnavailable
         case destinationExists
         case failure(message: String)
@@ -414,6 +507,7 @@ nonisolated extension ExtensionWire {
             case foregroundRequired = "foreground-required"
             case fileUnavailable = "file-unavailable"
             case fileAccessDenied = "file-access-denied"
+            case deviceUnavailable = "device-unavailable"
             case applicationUnavailable = "application-unavailable"
             case destinationExists = "destination-exists"
             case failure
@@ -426,6 +520,7 @@ nonisolated extension ExtensionWire {
             case .foregroundRequired: self = .foregroundRequired
             case .fileUnavailable: self = .fileUnavailable
             case .fileAccessDenied: self = .fileAccessDenied
+            case .deviceUnavailable: self = .deviceUnavailable
             case .applicationUnavailable: self = .applicationUnavailable
             case .destinationExists: self = .destinationExists
             case .failure: self = .failure(message: try container.decode(String.self, forKey: .message))
@@ -443,6 +538,8 @@ nonisolated extension ExtensionWire {
                 try container.encode(Tag.fileUnavailable, forKey: .type)
             case .fileAccessDenied:
                 try container.encode(Tag.fileAccessDenied, forKey: .type)
+            case .deviceUnavailable:
+                try container.encode(Tag.deviceUnavailable, forKey: .type)
             case .applicationUnavailable:
                 try container.encode(Tag.applicationUnavailable, forKey: .type)
             case .destinationExists:

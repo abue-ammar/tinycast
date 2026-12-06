@@ -296,6 +296,65 @@
         }
       }
     },
+    "NSRemindersFullAccessUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Tinycast können Erweiterungen Erinnerungen lesen und ausgewählte Listen bearbeiten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast lets extensions read reminders and update the lists you choose."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast permite que las extensiones lean recordatorios y actualicen las listas que elijas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast permet aux extensions de lire les rappels et de modifier les listes de votre choix."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast は機能拡張によるリマインダーの読み取りと選択したリストの更新を許可します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast는 확장 프로그램이 미리 알림을 읽고 선택한 목록을 업데이트할 수 있게 합니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Tinycast permite que as extensões leiam lembretes e atualizem as listas que você escolher."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast позволяет расширениям читать напоминания и обновлять выбранные вами списки."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast 允许扩展读取提醒事项并更新你选择的列表。"
+          }
+        }
+      }
+    },
     "Tinycast Backup" : {
       "localizations" : {
         "de" : {
