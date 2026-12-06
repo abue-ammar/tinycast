@@ -348,8 +348,7 @@ struct RootPaletteView: View {
                             pillLabel: pillLabel,
                             formPrimaryShortcut: screen.hidesSearchField && screen.actsWithoutRows,
                             primaryActionEnabled: screen.isPrimaryActionEnabled(at: sel),
-                            destructivePrimary: vm.mode == .uninstall
-                                || screen.isPrimaryActionDestructive(at: sel),
+                            destructivePrimary: screen.isPrimaryActionDestructive(at: sel),
                             showActions: canAct && screen.hasActions(at: sel))
                     }
                 }
