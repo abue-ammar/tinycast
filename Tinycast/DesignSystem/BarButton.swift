@@ -15,7 +15,8 @@ private struct HeaderMenuSymbol: View {
         .withSymbolConfiguration(configuration) {
             Image(nsImage: image)
                 .renderingMode(.template)
-                .frame(width: size, height: size)
+                .frame(minWidth: size)
+                .frame(height: size)
         }
     }
 }

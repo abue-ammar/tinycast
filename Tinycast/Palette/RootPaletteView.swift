@@ -1111,7 +1111,13 @@ struct RootPaletteView: View {
     private func extensionFilterIcon(
         _ image: ExtensionUI.Image?, in session: ExtensionScreenSession, inMenu: Bool
     ) -> PopoverMenuIcon {
-        guard let image, let bundle = core.extensionCoordinator.shown?.bundle else { return .blank }
+        guard let image else { return .blank }
+        if case .symbol(let name) = image.source, image.tint == nil, image.mask == nil,
+            NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+        {
+            return .symbol(name)
+        }
+        guard let bundle = core.extensionCoordinator.shown?.bundle else { return .blank }
         let run = session.run
         let token = run.screen?.token
         let iconSize = metrics.scaled(Theme.Typography.menuSymbolSize)
