@@ -4,7 +4,7 @@ struct ExtensionCollectionSession {
     let template: ExtensionUI
     let queryGeneration: UInt64
     let firstRequest: ExtensionWire.PageRequest
-    let keepsSelection: Bool
+    private(set) var keepsSelection: Bool
     private(set) var ui: ExtensionUI
     private(set) var displayedGeneration: UUID?
     private(set) var pending: ExtensionWire.PageRequest?
@@ -79,6 +79,11 @@ struct ExtensionCollectionSession {
         let base = isFirst ? template : ui
         guard let page = reply.page, let updated = joining(page.ui, to: base, replacing: isFirst) else {
             failedRequest = reply.request
+            if isFirst {
+                ui = template
+                displayedGeneration = nil
+                keepsSelection = false
+            }
             return false
         }
         ui = updated
