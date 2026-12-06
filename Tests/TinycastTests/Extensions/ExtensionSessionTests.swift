@@ -14,6 +14,30 @@ struct ExtensionSessionTests {
 
     // MARK: Against a stub
 
+    @Test func standardErrorKeepsOnlyTheLatestBytes() {
+        var tail = ExtensionSession.StandardErrorTail(limit: 5)
+        tail.append(Data("1234".utf8))
+        tail.append(Data("567".utf8))
+        #expect(tail.text == "34567")
+
+        tail.append(Data("an oversized chunk".utf8))
+        #expect(tail.text == "chunk")
+    }
+
+    @Test func standardErrorDecodesUTF8AcrossWritesAndAtTheCutoff() {
+        var tail = ExtensionSession.StandardErrorTail(limit: 6)
+        let emoji = Data("🙂".utf8)
+        tail.append(Data("x".utf8) + emoji.prefix(1))
+        tail.append(Data(emoji.dropFirst()))
+        #expect(tail.text == "x🙂")
+
+        tail.append(Data("new".utf8))
+        #expect(tail.text == "new")
+
+        tail.append(Data([0xFF, 0x59]))
+        #expect(tail.text == "new�Y")
+    }
+
     @Test func aFailedSpawnEndsTheSessionOnce() {
         let session = session(running: URL(filePath: "/nonexistent/extension"), command: "greet")
         var goneCount = 0

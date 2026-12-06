@@ -14,6 +14,28 @@ final class ExtensionSession {
     typealias Perform = @MainActor (ExtensionWire.HostCall) -> ExtensionHostCallRunner.Outcome
     private typealias Link = ProcessLink<ExtensionWire.ToExtension, ExtensionWire.ToMainApp>
 
+    nonisolated struct StandardErrorTail: Sendable {
+        let limit: Int
+        private var bytes = Data()
+
+        init(limit: Int) {
+            self.limit = limit
+        }
+
+        mutating func append(_ chunk: Data) {
+            if chunk.count >= limit {
+                bytes = Data(chunk.suffix(limit))
+                return
+            }
+            bytes.removeFirst(max(0, bytes.count + chunk.count - limit))
+            bytes.append(chunk)
+        }
+
+        var text: String {
+            String(decoding: bytes.drop(while: { $0 & 0xC0 == 0x80 }), as: UTF8.self)
+        }
+    }
+
     private struct PendingInteraction {
         let requestID: Int
         let token = UUID()
@@ -70,6 +92,7 @@ final class ExtensionSession {
     /// However busy it is, a run with a limit stops once nothing has shown it for that long.
     @ObservationIgnored private let timeLimit: Duration?
     @ObservationIgnored private let standardErrorLimit: Int
+    @ObservationIgnored private var standardError: OSAllocatedUnfairLock<StandardErrorTail>?
     @ObservationIgnored private var link: Link?
     @ObservationIgnored private var eventsBeforeLaunch: [ExtensionWire.Event] = []
     @ObservationIgnored private var lastActivity = ContinuousClock.now
@@ -83,6 +106,10 @@ final class ExtensionSession {
     @ObservationIgnored private var imageLoads: [ImageLoad] = []
 
     var hasForegroundReply: Bool { pendingReplies.values.contains(where: \.keepsVisible) }
+
+    #if DEBUG
+        var standardErrorOutput: String? { standardError?.withLock(\.self).text }
+    #endif
 
     private nonisolated static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
@@ -121,7 +148,8 @@ final class ExtensionSession {
             end()
             throw error
         }
-        Self.keepTail(of: errors.fileHandleForReading, limit: standardErrorLimit, extensionID: extensionID)
+        standardError = Self.keepTail(
+            of: errors.fileHandleForReading, limit: standardErrorLimit, extensionID: extensionID)
         self.link = link
         link.onReceive = { [weak self] in self?.receive($0) }
         link.onClose = { [weak self] _ in self?.end() }
@@ -183,6 +211,7 @@ final class ExtensionSession {
 
     func invalidate(_ reason: ExtensionWire.Stop.Reason = .anotherCommand) {
         isInvalidated = true
+        standardError = nil
         stop(reason)
     }
 
@@ -393,6 +422,7 @@ final class ExtensionSession {
     private func end() {
         guard state != .gone else { return }
         state = .gone
+        standardError = nil
         cancelInteraction()
         cancelAsyncReplies()
         cancelImageLoads()
@@ -431,23 +461,21 @@ final class ExtensionSession {
         }
     }
 
-    /// Read as it comes, holding no thread while a helper keeps the pipe open; logs only the end.
-    private nonisolated static func keepTail(of handle: FileHandle, limit: Int, extensionID: String) {
-        let tail = OSAllocatedUnfairLock(initialState: Data())
+    private nonisolated static func keepTail(
+        of handle: FileHandle, limit: Int, extensionID: String
+    ) -> OSAllocatedUnfairLock<StandardErrorTail> {
+        let tail = OSAllocatedUnfairLock(initialState: StandardErrorTail(limit: limit))
         handle.readabilityHandler = { _ in
             let chunk = handle.availableData
             guard chunk.isEmpty else {
-                return tail.withLock { tail in
-                    tail.append(chunk)
-                    if tail.count > limit { tail.removeFirst(tail.count - limit) }
-                }
+                tail.withLock { $0.append(chunk) }
+                return
             }
             handle.readabilityHandler = nil
-            var text = tail.withLock(\.self)
-            // The cut can land inside a character; its continuation bytes go with it.
-            while let first = text.first, first & 0xC0 == 0x80 { text.removeFirst() }
-            guard let text = String(bytes: text, encoding: .utf8), !text.isEmpty else { return }
+            let text = tail.withLock(\.self).text
+            guard !text.isEmpty else { return }
             logger.debug("\(extensionID, privacy: .public) wrote: \(text, privacy: .private)")
         }
+        return tail
     }
 }

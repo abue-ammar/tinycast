@@ -1,5 +1,12 @@
 import AppKit
 
+#if DEBUG
+    nonisolated struct ExtensionDeveloperLog: Codable, Equatable, Sendable {
+        let commandTitle: String
+        let output: String
+    }
+#endif
+
 /// Every extension process: one per extension, each checked before it spawns, and none while off.
 @MainActor
 final class ExtensionManager {
@@ -61,6 +68,15 @@ final class ExtensionManager {
             guard on != isDeveloperModeOn else { return }
             isDeveloperModeOn = on
             if !on { stopRuns(where: { $0.bundle.origin == .developer }) { $0.invalidate(.closed) } }
+        }
+
+        func developerLog(for extensionID: String) -> ExtensionDeveloperLog? {
+            guard isEnabled, isDeveloperModeOn, let run = running[extensionID],
+                run.bundle.origin == .developer, let output = run.session.standardErrorOutput
+            else { return nil }
+            let command = run.session.start.command
+            let title = run.bundle.manifest.commands.first { $0.name == command }?.title ?? command
+            return ExtensionDeveloperLog(commandTitle: title, output: output)
         }
     #endif
 

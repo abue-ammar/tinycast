@@ -121,6 +121,7 @@ struct ExtensionHostCallTests {
             for await settled in Observations({ running.revision > 0 || running.state == .gone })
             where settled { break }
             try #require(running.state == .running)
+            #expect(manager.developerLog(for: bundle.id)?.commandTitle == "Revoke")
             let queued = try #require(manager.run(bundle, command: "queued", reason: .command))
             #expect(queued.state == .spawning)
 
@@ -131,8 +132,12 @@ struct ExtensionHostCallTests {
                 #expect(manager.isEnabled)
             }
 
+            #expect(manager.developerLog(for: bundle.id) == nil)
             #expect(manager.run(bundle, command: "revoke", reason: .user) == nil)
             #expect(queued.state == .gone)
+            manager.setEnabled(true)
+            manager.setDeveloperMode(true)
+            #expect(manager.developerLog(for: bundle.id) == nil)
             for await state in Observations({ running.state }) where state == .gone { break }
             #expect(effects.messages.isEmpty)
             #expect(manager.workerProcessIdentifiers.isEmpty)

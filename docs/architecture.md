@@ -274,9 +274,9 @@ and nothing is copied.
   layout, iCloud Sync, the file index, dictation models, the settings file, updates and Support. MCP
   edits, authentication, backup operations and an extension's settings use the same request and reply
   lifecycle. Losing the
-  connection finishes all pending requests. What only the main app knows comes back as
-  `MainAppStatus`, rebuilt under observation and sent when it changes. Panes reach both through
-  `MainAppLink` in the environment.
+  connection finishes all pending requests. Status comes back as `MainAppStatus`, rebuilt under
+  observation and sent when it changes. While the log is visible, Developer Mode requests the
+  selected run's current standard error. Panes use `MainAppLink` for both.
 - **Shortcut recording** pauses the main app's engines through `HotKeyManager.isRecordingInSettings`; the
   child's own `HotKeyManager` is loaded but never activated, so it registers nothing.
 
