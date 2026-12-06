@@ -57,6 +57,7 @@ final class ExtensionSession {
     @ObservationIgnored var navigate: ((_ screen: String, _ replacing: Bool) -> Bool)?
     @ObservationIgnored var clearQuery: ((_ action: UUID) -> Bool)?
     @ObservationIgnored var onFinish: ((_ hud: String?) -> Void)?
+    @ObservationIgnored var onActionFailure: (() -> Void)?
     /// Once, whichever way the session ends.
     @ObservationIgnored var onGone: (() -> Void)?
 
@@ -198,6 +199,9 @@ final class ExtensionSession {
         case .formSubmission(let reply):
             guard state == .running, reply.screenToken == screen?.token else { return }
             onFormSubmission?(reply)
+        case .actionFailure(let screenToken):
+            guard state == .running, screenToken == screen?.token else { return }
+            onActionFailure?()
         case .render(let render):
             guard !isInvalidated, state != .gone, render.revision > revision,
                 render.screenToken == screen?.token

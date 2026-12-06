@@ -23,6 +23,24 @@ struct ExtensionSessionTests {
         #expect(goneCount == 1)
     }
 
+    @Test func actionFailuresAreDeliveredOnlyToTheCurrentScreenWhileRunning() async throws {
+        let run = try await stub("action-failure")
+        var failures = 0
+        run.onActionFailure = { failures += 1 }
+        try run.launch()
+        await renders(1, in: run)
+
+        run.present("detail")
+        await renders(2, in: run)
+        #expect(failures == 1)
+
+        run.send(.action("late"))
+        run.stop(.closed)
+        await ends(run)
+        #expect(run.revision == 3)
+        #expect(failures == 1)
+    }
+
     @Test func aRejectedFormSubmitKeepsItsDraftAndCanBeRetried() async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let run = try await stub("recoverable-form") { report.yield($0) }

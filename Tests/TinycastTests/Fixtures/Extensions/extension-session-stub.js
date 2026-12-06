@@ -243,6 +243,10 @@ for (let message = receive(); message; message = receive()) {
         }
         break;
     case "event":
+        if (mode === "action-failure") {
+            send({ type: "action-failure", screenToken: message.screenToken });
+            render(++revision, "late action", message.screenToken);
+        }
         if (mode === "echo") {
             const { revision, input } = message;
             request(1, { type: "copy", text: JSON.stringify({ revision, input }) });
@@ -301,6 +305,11 @@ for (let message = receive(); message; message = receive()) {
         }
         break;
     case "screen":
+        if (mode === "action-failure") {
+            send({ type: "action-failure" });
+            send({ type: "action-failure", screenToken: message.token });
+            render(++revision, message.id, message.token);
+        }
         if (mode === "navigation") {
             render(++revision, message.id, message.token);
             render(revision + 1, "stale screen");

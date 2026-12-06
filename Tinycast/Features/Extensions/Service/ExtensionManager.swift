@@ -171,6 +171,10 @@ final class ExtensionManager {
             guard showsUI, let hud else { return }
             self?.showMessage(hud, .success)
         }
+        session.onActionFailure = { [weak self] in
+            guard showsUI else { return }
+            self?.showMessage(String(localized: "Couldn’t complete the action."), .danger)
+        }
         session.onGone = { [weak self, weak session] in
             guard let self, let session else { return }
             ended(session)
