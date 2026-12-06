@@ -323,6 +323,11 @@ final class AppCore {
                 dialogs.presentDestructiveConfirmation(
                     title: title, message: message, destructiveLabel: destructiveLabel, onChoice: onChoice)
             },
+            presentToast: { [unowned self] toast, announce, onDismiss in
+                let id = UUID()
+                messageHUD.showToast(toast, id: id, announce: announce, onDismiss: onDismiss)
+                return { [unowned self] in messageHUD.dismissToast(id) }
+            },
             deadlines: extensionDeadlines,
             power: extensionPower,
             authorization: extensionAuthorization,

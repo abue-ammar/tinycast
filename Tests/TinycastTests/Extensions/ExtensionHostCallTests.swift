@@ -76,6 +76,7 @@ struct ExtensionHostCallTests {
             },
             showMessage: { [effects] in effects.messages.append($0) },
             presentConfirmation: presentConfirmation,
+            presentToast: { _, _, _ in {} },
             deadlines: deadlines,
             power: power,
             authorization: authorization,

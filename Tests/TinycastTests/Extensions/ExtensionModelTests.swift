@@ -242,15 +242,15 @@ struct ExtensionModelTests {
     private static let emptyForm = ExtensionUI.form(ExtensionUI.Form(fields: [], actions: []))
 
     @Test(arguments: [
-        (list("a", "b"), list("c", "d")), (list("a"), grid("b")), (list("a"), detail),
+        (list("a"), grid("a")), (list("a"), grid("b")), (list("a"), detail),
         (list("a"), emptyForm), (emptyForm, list("a")), (detail, list("a"))
     ])
-    func aTreeThatSharesNothingIsAnotherScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {
+    func aChangeInTreeKindIsAnotherScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {
         #expect(next.isAnotherScreen(than: previous))
     }
 
     @Test(arguments: [
-        (list("a", "b"), list("b", "c")), (list("a"), grid("a")), (list(), list("a")),
+        (list("a", "b"), list("b", "c")), (list("a", "b"), list("c", "d")), (list(), list("a")),
         (list("a"), list()), (detail, detail), (emptyForm, emptyForm)
     ])
     func aTreeThatCarriesOnIsTheSameScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {
@@ -288,6 +288,27 @@ struct ExtensionModelTests {
 
     @Test func aSubtitleMatchesToo() {
         #expect(ExtensionUI.list(Self.cities).filtered(by: "france").rows.map(\.id) == ["lyon", "paris"])
+    }
+
+    @Test(arguments: ["4231", "/applications/cafe.app"])
+    func keywordMatchesKeepTheSectionSubtitleAndOriginalItem(_ query: String) {
+        let item = ExtensionUI.List.Item(
+            id: "cafe", title: "Editor", accessories: [.tag("Unresponsive", color: .red)],
+            keywords: ["4231", "/Applications/Café.app"], actions: [Self.wave])
+        let list = ExtensionUI.list(
+            .init(sections: [
+                .init(
+                    title: "Applications", subtitle: "Running locally",
+                    items: [
+                        .init(id: "other", title: "Other"), item
+                    ])
+            ]))
+
+        guard case .list(let result) = list.filtered(by: query) else {
+            Issue.record("filtering changed the tree's type")
+            return
+        }
+        #expect(result.sections == [.init(title: "Applications", subtitle: "Running locally", items: [item])])
     }
 
     @Test func aSectionLeftEmptyIsDropped() {
@@ -334,21 +355,26 @@ struct ExtensionModelTests {
         #expect(empty.filtered(by: "missing").collectionEmptyState == state)
     }
 
-    @Test func aGridKeepsTheItemsThatMatchAndItsColumns() {
+    @Test func aGridMatchesKeywordsAndKeepsItsLayoutAndSectionSubtitle() {
+        let layout = ExtensionUI.Grid.Layout(aspectRatio: 0.75, contentMode: .fill, inset: 6)
         let grid = ExtensionUI.grid(
             ExtensionUI.Grid(
                 sections: [
-                    ExtensionUI.Grid.Section(items: [
-                        ExtensionUI.Grid.Item(id: "star", image: .symbol("star"), title: "Star"),
-                        ExtensionUI.Grid.Item(id: "untitled", image: .symbol("moon"))
-                    ])
-                ], columns: 3))
-        guard case .grid(let filtered) = grid.filtered(by: "star") else {
+                    ExtensionUI.Grid.Section(
+                        title: "Night", subtitle: "Sky",
+                        items: [
+                            ExtensionUI.Grid.Item(id: "star", image: .symbol("star"), title: "Star"),
+                            ExtensionUI.Grid.Item(id: "untitled", image: .symbol("moon"), keywords: ["Luna"])
+                        ])
+                ], columns: 3, layout: layout))
+        guard case .grid(let filtered) = grid.filtered(by: "luna") else {
             Issue.record("filtering changed the tree's type")
             return
         }
-        #expect(filtered.sections.flatMap(\.items).map(\.id) == ["star"])
+        #expect(filtered.sections.flatMap(\.items).map(\.id) == ["untitled"])
+        #expect(filtered.sections.map(\.subtitle) == ["Sky"])
         #expect(filtered.columns == 3)
+        #expect(filtered.layout == layout)
     }
 
     @Test func aDetailIsNotFiltered() {

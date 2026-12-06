@@ -174,6 +174,7 @@ final class ExtensionManager {
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
             timeLimit: reason == .user ? nil : Self.unwatchedTimeLimit,
+            presentToast: showsUI ? hostCalls.presentToast : nil,
             perform: { [hostCalls] in
                 hostCalls.perform(
                     $0, from: id, showsUI: showsUI, permissions: permissions, dataFolder: dataFolder,

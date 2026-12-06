@@ -1,17 +1,39 @@
 import SwiftUI
 
-struct ExtensionPageTrigger: View {
-    let request: ExtensionWire.PageRequest
-    let load: (ExtensionWire.PageRequest) -> Void
+struct ExtensionPageFooter: View {
+    @Environment(\.metrics) private var metrics
+    let session: ExtensionScreenSession
 
     var body: some View {
-        Color.clear
-            .frame(height: 1)
-            .accessibilityHidden(true)
-            .onScrollVisibilityChange { visible in
-                if visible { load(request) }
+        if let failed = session.failedPage {
+            HStack(spacing: metrics.spacing.sm) {
+                Text(
+                    failed.cursor == nil
+                        ? String(localized: "Couldn’t load results.")
+                        : String(localized: "Couldn’t load more results.")
+                )
+                .font(metrics.typography.rowTrailing)
+                .foregroundStyle(.secondary)
+                BarButton(action: { session.retryPage(failed) }) {
+                    Text("Retry").font(metrics.typography.bar)
+                }
             }
-            .id(request)
+            .frame(maxWidth: .infinity)
+        } else if session.isRetryingPage {
+            ProgressView()
+                .controlSize(.small)
+                .frame(maxWidth: .infinity)
+                .frame(height: metrics.size.barButtonHeight)
+                .accessibilityLabel("Loading…")
+        } else if let request = session.nextPage {
+            Color.clear
+                .frame(height: 1)
+                .accessibilityHidden(true)
+                .onScrollVisibilityChange { visible in
+                    if visible { session.loadNextPage(request) }
+                }
+                .id(request)
+        }
     }
 }
 

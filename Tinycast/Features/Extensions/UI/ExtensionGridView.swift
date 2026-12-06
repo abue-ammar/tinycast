@@ -10,17 +10,17 @@ struct ExtensionGridView: View {
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
     let noteScroll: (String?) -> Void
-    let pageEnd: ExtensionPageTrigger?
+    let pageEnd: ExtensionPageFooter?
     let loadImage: (String) async -> String?
 
     private enum Element: Identifiable {
-        case header(section: Int, title: String)
+        case header(section: Int, title: String?, subtitle: String?)
         /// `start` is its first cell's flat selection index.
         case row(id: String, start: Int, items: [ExtensionUI.Grid.Item])
 
         var id: String {
             switch self {
-            case .header(let section, _): "header-\(section)"
+            case .header(let section, _, _): "header-\(section)"
             case .row(let id, _, _): id
             }
         }
@@ -31,7 +31,9 @@ struct ExtensionGridView: View {
         var elements: [Element] = []
         var start = 0
         for (section, content) in grid.sections.enumerated() {
-            if let title = content.title { elements.append(.header(section: section, title: title)) }
+            if content.title != nil || content.subtitle != nil {
+                elements.append(.header(section: section, title: content.title, subtitle: content.subtitle))
+            }
             for offset in stride(from: 0, to: content.items.count, by: grid.columnCount) {
                 let items = Array(content.items[offset...].prefix(grid.columnCount))
                 elements.append(.row(id: "row-" + content.items[offset].id, start: start, items: items))
@@ -54,12 +56,16 @@ struct ExtensionGridView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(elements) { element in
                         switch element {
-                        case .header(_, let title):
-                            SectionHeader(title: title, isFirst: element.id == elements.first?.id)
-                                .padding(.horizontal, -metrics.spacing.md)
+                        case .header(_, let title, let subtitle):
+                            SectionHeader(
+                                title: title, subtitle: subtitle, isFirst: element.id == elements.first?.id
+                            )
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isHeader)
+                            .padding(.horizontal, -metrics.spacing.md)
                         case .row(_, let start, let items):
                             ExtensionGridRow(
-                                items: items, columns: grid.columnCount, bundle: bundle,
+                                items: items, columns: grid.columnCount, layout: grid.layout, bundle: bundle,
                                 selected: holdsSelection(element) ? selection - start : nil,
                                 onSelect: { onSelect(start + $0) },
                                 onActivate: { onActivate(start + $0) },
@@ -106,6 +112,7 @@ private struct ExtensionGridRow: View {
     @Environment(\.metrics) private var metrics
     let items: [ExtensionUI.Grid.Item]
     let columns: Int
+    let layout: ExtensionUI.Grid.Layout?
     let bundle: ExtensionBundle?
     let selected: Int?
     let onSelect: (Int) -> Void
@@ -127,7 +134,8 @@ private struct ExtensionGridRow: View {
         HStack(alignment: .top, spacing: spacing) {
             ForEach(Array(items.enumerated()), id: \.element.id) { column, item in
                 ExtensionGridCell(
-                    item: item, bundle: bundle, width: cellWidth, selected: column == selected,
+                    item: item, bundle: bundle, width: cellWidth, layout: layout,
+                    selected: column == selected,
                     hovered: column == hovered, loadImage: loadImage)
             }
         }
@@ -141,9 +149,11 @@ private struct ExtensionGridRow: View {
 /// Pure content: the row owns every gesture and the hover.
 private struct ExtensionGridCell: View {
     @Environment(\.metrics) private var metrics
+    @Environment(\.colorScheme) private var colorScheme
     let item: ExtensionUI.Grid.Item
     let bundle: ExtensionBundle?
     let width: CGFloat
+    let layout: ExtensionUI.Grid.Layout?
     let selected: Bool
     let hovered: Bool
     let loadImage: (String) async -> String?
@@ -154,23 +164,55 @@ private struct ExtensionGridCell: View {
         return Theme.Colors.emojiCell
     }
 
-    private var height: CGFloat { min(width, metrics.size.extensionGridCellMaxHeight) }
+    private var tileSize: CGSize {
+        let maximumHeight = metrics.size.extensionGridCellMaxHeight
+        guard let layout else { return CGSize(width: width, height: min(width, maximumHeight)) }
+        let ratio = layout.aspectRatio.isFinite && layout.aspectRatio > 0 ? layout.aspectRatio : 1
+        let boundedRatio = min(max(ratio, 0.25), 4)
+        let height = min(width / boundedRatio, maximumHeight)
+        return CGSize(width: height * boundedRatio, height: height)
+    }
 
-    private var imageSide: CGFloat {
-        switch item.image.source {
-        case .symbol: height * 0.4
-        case .asset, .dataFile, .deferred, .fileIcon: height - metrics.spacing.lg * 2
+    private func imageSize(in tile: CGSize) -> CGSize {
+        let side = min(tile.width, tile.height)
+        let available: CGSize
+        if let layout {
+            let inset = layout.inset.isFinite ? layout.inset : 0
+            let padding = min(max(metrics.scaled(inset), 0), side / 4) * 2
+            available = CGSize(width: tile.width - padding, height: tile.height - padding)
+        } else {
+            let edge = max(1, side - metrics.spacing.lg * 2)
+            available = CGSize(width: edge, height: edge)
         }
+        if case .symbol = item.image.source(for: colorScheme) {
+            let size = side * 0.4
+            return CGSize(width: size, height: size)
+        }
+        return available
     }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: metrics.radius.emojiCell, style: .continuous)
+        let tile = tileSize
         VStack(spacing: metrics.spacing.xxs) {
             ExtensionImageView(
-                image: item.image, bundle: bundle, side: imageSide, symbolStyle: .glyph, loadImage: loadImage
+                image: item.image, bundle: bundle, size: imageSize(in: tile), symbolStyle: .glyph,
+                contentMode: layout?.contentMode == .fill ? .fill : .fit, showsPlaceholder: true,
+                loadImage: loadImage
             )
-            .frame(width: width, height: height)
+            .frame(width: tile.width, height: tile.height)
             .background(fill, in: shape)
+            .overlay(alignment: .topTrailing) {
+                if let badge = item.badge, !badge.isEmpty {
+                    Text(badge)
+                        .font(metrics.typography.keyCap)
+                        .padding(.horizontal, metrics.spacing.sm)
+                        .padding(.vertical, metrics.spacing.xxs)
+                        .background(.regularMaterial, in: Capsule())
+                        .padding(metrics.spacing.xs)
+                }
+            }
+            .clipShape(shape)
             .overlay {
                 if selected { shape.strokeBorder(Theme.Colors.emojiSelectionBorder, lineWidth: 2) }
             }
@@ -184,5 +226,7 @@ private struct ExtensionGridCell: View {
         }
         .lineLimit(1)
         .frame(width: width)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

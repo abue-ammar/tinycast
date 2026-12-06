@@ -20,27 +20,33 @@ struct ExtensionScreen: PaletteScreen {
     var rows: [ExtensionUI.Row] { ui?.rows ?? [] }
 
     var hidesSearchField: Bool { isForm }
-    var actsWithoutRows: Bool { isForm || session?.emptyState?.action != nil }
+    var actsWithoutRows: Bool { isForm || session?.emptyState?.action != nil || session?.failedPage != nil }
 
     var primaryActionTitle: String {
-        actionList(at: vm.selection).primary?.action.title ?? ""
+        actionList(at: vm.selection).primary?.action.title
+            ?? (session?.failedPage == nil ? "" : String(localized: "Retry"))
     }
 
     private func actionList(at selection: Int) -> ExtensionScreenSession.Actions {
         session?.actions(at: selection) ?? .init()
     }
 
-    func hasPrimaryAction(at selection: Int) -> Bool { actionList(at: selection).primary != nil }
+    func hasPrimaryAction(at selection: Int) -> Bool {
+        actionList(at: selection).primary != nil || session?.failedPage != nil
+    }
 
     func isPrimaryActionEnabled(at selection: Int) -> Bool {
-        session?.form?.isSubmitting != true && actionList(at: selection).primary?.action.isEnabled == true
+        guard session?.form?.isSubmitting != true else { return false }
+        return actionList(at: selection).primary?.action.isEnabled ?? (session?.failedPage != nil)
     }
 
     func isPrimaryActionDestructive(at selection: Int) -> Bool {
         actionList(at: selection).primary?.action.role == .destructive
     }
 
-    func hasActions(at selection: Int) -> Bool { actionList(at: selection).hasMenuRows }
+    func hasActions(at selection: Int) -> Bool {
+        actionList(at: selection).hasMenuRows || session?.failedPage != nil
+    }
 
     func ownsVerticalKeys(at selection: Int) -> Bool { isForm }
 
@@ -52,7 +58,8 @@ struct ExtensionScreen: PaletteScreen {
 
     func actions(at selection: Int) -> PopoverMenuContent? {
         let actions = actionList(at: selection)
-        guard actions.hasMenuRows else { return nil }
+        let session = session
+        guard actions.hasMenuRows || session?.failedPage != nil else { return nil }
         let primary = actions.primary
         var shortcuts: Set<ExtensionActionShortcut> = []
         let row = menuItems(
@@ -62,7 +69,16 @@ struct ExtensionScreen: PaletteScreen {
             actions.preview, scope: "preview:\(actions.request?.id.uuidString ?? "")",
             preview: actions.request,
             primaryID: primary?.preview == nil ? nil : primary?.action.id, shortcuts: &shortcuts)
-        return PopoverMenuContent(items: row + preview)
+        var items = row + preview
+        if let failed = session?.failedPage {
+            let retry = PopoverMenuItem(
+                title: String(localized: "Retry"), systemImage: "arrow.clockwise"
+            ) { [weak session] in
+                session?.retryPage(failed)
+            }
+            items.append(retry)
+        }
+        return PopoverMenuContent(items: items)
     }
 
     private func menuItems(
@@ -124,8 +140,11 @@ struct ExtensionScreen: PaletteScreen {
     }
 
     func activate(at selection: Int) {
-        guard let target = actionList(at: selection).primary else { return }
-        session?.perform(target)
+        if let target = actionList(at: selection).primary {
+            session?.perform(target)
+        } else if let failed = session?.failedPage {
+            session?.retryPage(failed)
+        }
     }
 
     func secondary(at selection: Int) -> Bool { false }
@@ -163,6 +182,9 @@ struct ExtensionScreen: PaletteScreen {
 
     private func icon(for image: ExtensionUI.Image?) -> PopoverMenuIcon {
         guard let image, let bundle = coordinator.shown?.bundle else { return .blank }
+        if image.darkSource != nil || image.animated == true {
+            return renderedIcon(image, bundle: bundle)
+        }
         switch image.source {
         case .symbol(let name):
             return .symbol(name)
@@ -175,10 +197,21 @@ struct ExtensionScreen: PaletteScreen {
             return .image(
                 path: url.path,
                 stamp: image.revision ?? modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
-        case .deferred:
-            return .blank
+        case .deferred, .remote:
+            return renderedIcon(image, bundle: bundle)
         case .fileIcon(let path):
             return .file(path: path)
+        }
+    }
+
+    private func renderedIcon(_ image: ExtensionUI.Image, bundle: ExtensionBundle) -> PopoverMenuIcon {
+        let run = session?.run
+        let token = run?.screen?.token
+        return .custom { [weak run] side in
+            AnyView(
+                ExtensionImageView(
+                    image: image, bundle: bundle, side: side, symbolStyle: .glyph,
+                    loadImage: { [weak run] key in await run?.loadImage(key, on: token) }))
         }
     }
 }

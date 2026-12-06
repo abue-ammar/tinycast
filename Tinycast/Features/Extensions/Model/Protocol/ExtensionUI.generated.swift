@@ -52,23 +52,51 @@ nonisolated public enum ExtensionUI: Codable, Sendable, Equatable {
 }
 
 nonisolated extension ExtensionUI {
+    public struct CollectionControls: Codable, Sendable, Equatable {
+        public let searchText: String?
+        public let selectedItemID: String?
+
+        public init(searchText: String? = nil, selectedItemID: String? = nil) {
+            self.searchText = searchText
+            self.selectedItemID = selectedItemID
+        }
+    }
+
     public struct Filter: Codable, Sendable, Equatable {
         public struct Option: Codable, Sendable, Equatable, Identifiable {
             public let id: String
             public let title: String
+            public let subtitle: String?
+            public let image: Image?
 
-            public init(id: String, title: String) {
+            public init(id: String, title: String, subtitle: String? = nil, image: Image? = nil) {
                 self.id = id
                 self.title = title
+                self.subtitle = subtitle
+                self.image = image
+            }
+        }
+
+        public struct Group: Codable, Sendable, Equatable {
+            public let title: String?
+            public let options: [Option]
+
+            public init(title: String? = nil, options: [Option]) {
+                self.title = title
+                self.options = options
             }
         }
 
         public let title: String
-        public let options: [Option]
+        public let groups: [Group]
 
         public init(title: String, options: [Option]) {
+            self.init(title: title, groups: [Group(options: options)])
+        }
+
+        public init(title: String, groups: [Group]) {
             self.title = title
-            self.options = options
+            self.groups = groups
         }
     }
 
@@ -84,12 +112,16 @@ nonisolated extension ExtensionUI {
         public let title: String
         public let message: String?
         public let action: Action?
+        public let image: Image?
 
-        public init(kind: Kind, title: String, message: String? = nil, action: Action? = nil) {
+        public init(
+            kind: Kind, title: String, message: String? = nil, action: Action? = nil, image: Image? = nil
+        ) {
             self.kind = kind
             self.title = title
             self.message = message
             self.action = action
+            self.image = image
         }
     }
 

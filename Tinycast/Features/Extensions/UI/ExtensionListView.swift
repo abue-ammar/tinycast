@@ -10,15 +10,16 @@ struct ExtensionListView: View {
     let onActivate: (Int) -> Void
     let onActions: (Int) -> Void
     let noteScroll: (String?) -> Void
-    let pageEnd: ExtensionPageTrigger?
+    let pageEnd: ExtensionPageFooter?
+    let loadImage: (String) async -> String?
 
     private enum Row: Identifiable {
-        case header(section: Int, title: String)
+        case header(section: Int, title: String?, subtitle: String?)
         case item(ExtensionUI.List.Item, index: Int)
 
         var id: String {
             switch self {
-            case .header(let section, _): "header-\(section)"
+            case .header(let section, _, _): "header-\(section)"
             case .item(let item, _): "item-" + item.id
             }
         }
@@ -28,7 +29,9 @@ struct ExtensionListView: View {
         var rows: [Row] = []
         var index = 0
         for (section, content) in list.sections.enumerated() {
-            if let title = content.title { rows.append(.header(section: section, title: title)) }
+            if content.title != nil || content.subtitle != nil {
+                rows.append(.header(section: section, title: content.title, subtitle: content.subtitle))
+            }
             for item in content.items {
                 rows.append(.item(item, index: index))
                 index += 1
@@ -54,12 +57,14 @@ struct ExtensionListView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(rows) { row in
                         switch row {
-                        case .header(_, let title):
-                            SectionHeader(title: title, isFirst: row.id == rows.first?.id)
+                        case .header(_, let title, let subtitle):
+                            SectionHeader(title: title, subtitle: subtitle, isFirst: row.id == rows.first?.id)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityAddTraits(.isHeader)
                         case .item(let item, let index):
                             ExtensionListRow(
                                 item: item, bundle: bundle, showsImage: showsImages,
-                                selected: index == selection
+                                selected: index == selection, loadImage: loadImage
                             )
                             .selectionFrame(index == selection)
                             .contentShape(Rectangle())
@@ -102,6 +107,7 @@ private struct ExtensionListRow: View {
     let bundle: ExtensionBundle?
     let showsImage: Bool
     let selected: Bool
+    let loadImage: (String) async -> String?
     @State private var hovered = false
 
     private var fill: Color {
@@ -124,11 +130,16 @@ private struct ExtensionListRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: metrics.spacing.lg)
-            if let accessory = item.accessory {
-                Text(accessory)
-                    .font(metrics.typography.rowTrailing)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            if let accessories = item.accessories, !accessories.isEmpty {
+                HStack(spacing: metrics.spacing.sm) {
+                    ForEach(accessories.indices, id: \.self) { index in
+                        ExtensionListAccessory(
+                            accessory: accessories[index], bundle: bundle, loadImage: loadImage)
+                    }
+                }
+                .font(metrics.typography.rowTrailing)
+                .lineLimit(1)
+                .layoutPriority(1)
             }
         }
         .frame(minHeight: metrics.size.resultRowIcon)
@@ -137,6 +148,7 @@ private struct ExtensionListRow: View {
         .background(
             RoundedRectangle(cornerRadius: metrics.radius.row, style: .continuous).fill(fill)
         )
+        .accessibilityElement(children: .combine)
         .armedHover($hovered)
     }
 
@@ -144,9 +156,40 @@ private struct ExtensionListRow: View {
     private var icon: some View {
         let side = metrics.size.resultRowIcon
         if let image = item.image {
-            ExtensionImageView(image: image, bundle: bundle, side: side, symbolStyle: .tile)
+            ExtensionImageView(
+                image: image, bundle: bundle, side: side, symbolStyle: .tile, loadImage: loadImage)
         } else {
             Color.clear.frame(width: side, height: side)
+        }
+    }
+}
+
+private struct ExtensionListAccessory: View {
+    @Environment(\.metrics) private var metrics
+    let accessory: ExtensionUI.List.Accessory
+    let bundle: ExtensionBundle?
+    let loadImage: (String) async -> String?
+
+    var body: some View {
+        switch accessory {
+        case .text(let text):
+            Text(text).foregroundStyle(.secondary)
+        case .tag(let text, let color):
+            let fill = color.nsColor.map(Color.init(nsColor:))
+            Text(text)
+                .padding(.horizontal, metrics.spacing.sm)
+                .padding(.vertical, metrics.spacing.xxs)
+                .background(fill?.opacity(0.2) ?? Theme.Colors.controlSurface, in: Capsule())
+        case .date(let date):
+            Text(date, format: .dateTime.year().month().day())
+                .foregroundStyle(.secondary)
+        case .icon(let image, let tooltip):
+            ExtensionImageView(
+                image: image, bundle: bundle, side: metrics.scaled(Theme.Typography.menuSymbolSize),
+                symbolStyle: .glyph, loadImage: loadImage
+            )
+            .tooltip(tooltip, alignment: .trailing)
+            .accessibilityRepresentation { Text(tooltip) }
         }
     }
 }

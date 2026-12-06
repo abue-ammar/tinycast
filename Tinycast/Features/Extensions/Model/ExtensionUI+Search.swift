@@ -13,13 +13,15 @@ nonisolated extension ExtensionUI {
     }
 
     fileprivate static func matches<Item>(
-        _ items: [Item], _ query: FuzzyMatch.Query, title: (Item) -> String?, subtitle: (Item) -> String?
+        _ items: [Item], _ query: FuzzyMatch.Query, title: (Item) -> String?, subtitle: (Item) -> String?,
+        keywords: (Item) -> [String]?
     ) -> [Item] {
         items.enumerated()
             .compactMap { position, item -> (item: Item, quality: Int, position: Int)? in
-                let fields = SearchFields(
+                var fields = SearchFields(
                     [title(item).map(SearchAlias.name), subtitle(item).map(SearchAlias.owner)]
                         .compactMap(\.self))
+                for keyword in keywords(item) ?? [] { fields.append(.owner(keyword)) }
                 guard let quality = SearchRelevance.quality(query, fields: fields) else { return nil }
                 return (item, quality, position)
             }
@@ -31,8 +33,10 @@ nonisolated extension ExtensionUI {
 nonisolated private extension ExtensionUI.List {
     func filtered(by query: FuzzyMatch.Query) -> Self {
         let sections = sections.compactMap { section -> Section? in
-            let items = ExtensionUI.matches(section.items, query, title: \.title, subtitle: \.subtitle)
-            return items.isEmpty ? nil : Section(title: section.title, items: items)
+            let items = ExtensionUI.matches(
+                section.items, query, title: \.title, subtitle: \.subtitle, keywords: \.keywords)
+            return items.isEmpty
+                ? nil : Section(title: section.title, subtitle: section.subtitle, items: items)
         }
         let emptyState = emptyState.flatMap { state in
             state.kind == .noMatches || self.sections.allSatisfy(\.items.isEmpty) ? state : nil
@@ -40,15 +44,17 @@ nonisolated private extension ExtensionUI.List {
         return Self(
             sections: sections, isLoading: isLoading, handlesSearch: handlesSearch,
             searchPlaceholder: searchPlaceholder, usesPagination: usesPagination, filter: filter,
-            emptyState: emptyState, showsPreview: showsPreview)
+            emptyState: emptyState, showsPreview: showsPreview, controls: controls)
     }
 }
 
 nonisolated private extension ExtensionUI.Grid {
     func filtered(by query: FuzzyMatch.Query) -> Self {
         let sections = sections.compactMap { section -> Section? in
-            let items = ExtensionUI.matches(section.items, query, title: \.title, subtitle: \.subtitle)
-            return items.isEmpty ? nil : Section(title: section.title, items: items)
+            let items = ExtensionUI.matches(
+                section.items, query, title: \.title, subtitle: \.subtitle, keywords: \.keywords)
+            return items.isEmpty
+                ? nil : Section(title: section.title, subtitle: section.subtitle, items: items)
         }
         let emptyState = emptyState.flatMap { state in
             state.kind == .noMatches || self.sections.allSatisfy(\.items.isEmpty) ? state : nil
@@ -56,6 +62,6 @@ nonisolated private extension ExtensionUI.Grid {
         return Self(
             sections: sections, columns: columns, isLoading: isLoading, handlesSearch: handlesSearch,
             searchPlaceholder: searchPlaceholder, usesPagination: usesPagination, filter: filter,
-            emptyState: emptyState)
+            emptyState: emptyState, controls: controls, layout: layout)
     }
 }

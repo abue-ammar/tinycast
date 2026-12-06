@@ -27,44 +27,47 @@ struct ExtensionScreenView: View {
     var body: some View {
         content
             .id(session?.run.screen?.token)
+            .environment(\.extensionMediaVisible, vm.isVisible)
             .onChange(of: vm.queryGeneration, initial: true) { session?.queryChanged(to: vm.query) }
             .onChange(of: selectedRow) { session?.select(selectedRow) }
             .onChange(of: actions) { onActionsChange() }
+            .onChange(of: session?.failedPage) { onActionsChange() }
             .onChange(of: vm.followToken) { scrollToFollow() }
     }
 
     @ViewBuilder
     private var content: some View {
         let token = session?.run.screen?.token
-        let pageEnd = session.flatMap { session in
-            session.nextPage.map { ExtensionPageTrigger(request: $0, load: session.loadNextPage) }
-        }
+        let pageEnd = session.map(ExtensionPageFooter.init)
+        let hasNextPage = session?.nextPage != nil
         let noteItem: (String?) -> Void = { id in
             session?.noteScroll(id.map(ExtensionScreenSession.ScrollAnchor.item), on: token)
         }
+        let loadImage: (String) async -> String? = { [weak run = session?.run] key in
+            await run?.loadImage(key, on: token)
+        }
         switch ui {
-        case .list(let list) where pageEnd != nil || !list.sections.allSatisfy(\.items.isEmpty):
+        case .list(let list) where hasNextPage || !list.sections.allSatisfy(\.items.isEmpty):
             let rows = ExtensionListView(
                 list: list, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
-                noteScroll: noteItem, pageEnd: pageEnd)
+                noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage)
             if list.showsPreview == true {
                 listWithPreview(rows)
             } else {
                 rows
             }
-        case .grid(let grid) where pageEnd != nil || !grid.sections.allSatisfy(\.items.isEmpty):
+        case .grid(let grid) where hasNextPage || !grid.sections.allSatisfy(\.items.isEmpty):
             ExtensionGridView(
                 grid: grid, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
-                noteScroll: noteItem, pageEnd: pageEnd,
-                loadImage: { await session?.run.loadImage($0, on: token) })
+                noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage)
         case .detail(let detail) where !detail.markdown.isEmpty || detail.metadata?.isEmpty == false:
             ExtensionDetailView(
                 detail: detail, restoredOffset: restoredOffset,
                 noteScroll: { session?.noteScroll(.offset($0), on: token) })
         case .list, .grid, .detail:
-            empty(isLoading: session?.isLoading == true, state: session?.emptyState)
+            empty(isLoading: session?.isLoading == true, state: session?.emptyState, loadImage: loadImage)
         case .form:
             if let form = session?.form {
                 ExtensionFormView(form: form, openMenuCorner: openMenuCorner, openInputMenu: openInputMenu)
@@ -115,23 +118,70 @@ struct ExtensionScreenView: View {
         }
     }
 
-    private func empty(isLoading: Bool, state: ExtensionUI.EmptyState? = nil) -> some View {
-        let icon =
-            switch state?.kind {
-            case .noData: "tray"
-            case .noMatches: "magnifyingglass"
-            case .permissionDenied: "lock.shield"
-            case .failure: "exclamationmark.triangle"
-            case nil: "puzzlepiece.extension"
+    @ViewBuilder
+    private func empty(
+        isLoading: Bool, state: ExtensionUI.EmptyState? = nil,
+        loadImage: ((String) async -> String?)? = nil
+    ) -> some View {
+        let failed = session?.failedPage != nil
+        let title =
+            state?.title
+            ?? (isLoading
+                ? String(localized: "Loading…")
+                : failed ? String(localized: "Couldn’t load results.") : String(localized: "No Results"))
+        if let image = state?.image {
+            EmptyResults(text: title, detail: state?.message) {
+                ExtensionImageView(
+                    image: image, bundle: bundle, side: metrics.size.resultRowIcon, symbolStyle: .glyph,
+                    loadImage: loadImage, tracksScrollVisibility: false
+                )
+                .accessibilityHidden(true)
             }
-        return EmptyResults(
-            text: state?.title
-                ?? (isLoading ? String(localized: "Loading…") : String(localized: "No Results")),
-            detail: state?.message, systemImage: icon)
+        } else {
+            EmptyResults(text: title, detail: state?.message, systemImage: emptySymbol(state, failed: failed))
+        }
+    }
+
+    private func emptySymbol(_ state: ExtensionUI.EmptyState?, failed: Bool) -> String {
+        switch state?.kind {
+        case .noData: "tray"
+        case .noMatches: "magnifyingglass"
+        case .permissionDenied: "lock.shield"
+        case .failure: "exclamationmark.triangle"
+        case nil: failed ? "exclamationmark.triangle" : "puzzlepiece.extension"
+        }
     }
 
     private var restoredOffset: CGFloat? {
         if case .offset(let offset)? = session?.scrollToRestore { return offset }
         return nil
+    }
+}
+
+struct ExtensionHeaderProgress: View {
+    let isLoading: Bool
+    @Environment(\.metrics) private var metrics
+    @State private var isVisible = false
+
+    var body: some View {
+        Color.clear
+            .frame(width: metrics.size.headerIconSlot, height: metrics.size.headerIconSlot)
+            .overlay {
+                if isLoading, isVisible {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel("Loading…")
+                }
+            }
+            .allowsHitTesting(false)
+            .task(id: isLoading) {
+                guard isLoading else {
+                    isVisible = false
+                    return
+                }
+                try? await Task.sleep(for: .seconds(Theme.Duration.extensionProgressDelay))
+                guard !Task.isCancelled else { return }
+                isVisible = true
+            }
     }
 }

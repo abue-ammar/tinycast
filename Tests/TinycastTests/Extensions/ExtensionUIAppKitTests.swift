@@ -1,9 +1,22 @@
 import AppKit
+import SwiftUI
 import Testing
 
 @testable import Tinycast
 
 struct ExtensionUIAppKitTests {
+    @MainActor
+    @Test(arguments: InterfaceSize.allCases)
+    func progressOccupiesTheSameHeaderSpaceDuringSearch(_ size: InterfaceSize) {
+        let metrics = size.metrics
+        let side = metrics.size.headerIconSlot
+        for loading in [false, true] {
+            let header = NSHostingView(
+                rootView: ExtensionHeaderProgress(isLoading: loading).environment(\.metrics, metrics))
+            #expect(header.fittingSize == CGSize(width: side, height: side))
+        }
+    }
+
     @Test(arguments: [
         ("c", "c"), ("C", "c"), ("return", "\r"), ("space", " "), ("escape", "\u{1B}"), ("up", "\u{F700}")
     ])

@@ -33,7 +33,7 @@ extension ExtensionBundle {
             (try? ExtensionDataImage.decodeThumbnail(path, in: dataFolder, maxPixel: 64)).map {
                 NSImage(cgImage: $0, size: NSSize(width: $0.width, height: $0.height))
             }
-        case .deferred: nil
+        case .deferred, .remote: nil
         case .fileIcon(let path): NSWorkspace.shared.icon(forFile: path)
         }
     }

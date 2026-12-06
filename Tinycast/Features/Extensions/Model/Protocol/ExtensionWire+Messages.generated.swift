@@ -102,12 +102,17 @@ nonisolated extension ExtensionWire {
         public let filterID: String?
         public let generation: UUID
         public let cursor: String?
+        public let retryID: UUID?
 
-        public init(query: String, filterID: String? = nil, generation: UUID, cursor: String? = nil) {
+        public init(
+            query: String, filterID: String? = nil, generation: UUID, cursor: String? = nil,
+            retryID: UUID? = nil
+        ) {
             self.query = query
             self.filterID = filterID
             self.generation = generation
             self.cursor = cursor
+            self.retryID = retryID
         }
     }
 

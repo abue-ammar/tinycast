@@ -73,7 +73,7 @@ struct ExtensionSessionTests {
         await renders(1, in: run)
 
         run.send(.action("late"))
-        run.stop(.closed, reportsActionFailuresWhileStopping: true)
+        run.stop(.closed, finishingMenuAction: true)
         run.invalidate(.extensionsOff)
         await ends(run)
         #expect(failures == 0)
@@ -314,6 +314,12 @@ struct ExtensionSessionTests {
         screen.loadNextPage(tail)
         #expect(await reported.next() == .copy(text: "load::tail"))
         #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2", "new-3"])
+        if case .list(let list) = screen.ui {
+            #expect(list.sections.map(\.subtitle) == ["new-1", "new-2"])
+        } else if case .grid(let grid) = screen.ui {
+            #expect(grid.sections.map(\.subtitle) == ["new-1", "new-2"])
+            #expect(grid.layout == .init(aspectRatio: 1.5, contentMode: .fill, inset: 6))
+        }
         screen.loadNextPage(try #require(screen.nextPage))
         #expect(await reported.next() == .copy(text: "load::end"))
         #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2", "new-3"])
@@ -367,8 +373,13 @@ struct ExtensionSessionTests {
 
         var reported = reports.makeAsyncIterator()
         #expect(await reported.next() == .copy(text: "load:personal:keep:first"))
-        let choices = try #require(screen.filter?.options)
+        let choices = try #require(screen.filter?.choices)
         #expect(choices.prefix(2).map(\.title) == ["Local", "Local"])
+        if command.hasSuffix("grid") {
+            #expect(screen.filter?.groups.map(\.title) == ["Personal", "Work"])
+            #expect(choices[1].subtitle == "Assigned bookmarks")
+            #expect(choices[1].image == .symbol("briefcase"))
+        }
         #expect(screen.filterID == "personal")
         let old = try #require(screen.nextPage)
         screen.loadNextPage(old)
@@ -426,6 +437,86 @@ struct ExtensionSessionTests {
         await ends(run)
         report.finish()
         #expect(await reported.next() == nil)
+    }
+
+    @Test(arguments: ["recovery-paged-list", "recovery-paged-grid"])
+    func aFailedPageRetriesInPlaceAndRejectsAnOlderAttempt(_ command: String) async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub(command) { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: ":first:load"))
+        let tail = try #require(screen.nextPage)
+        palette.selection = 1
+        screen.loadNextPage(tail)
+        #expect(await reported.next() == .copy(text: ":tail:load"))
+        #expect(screen.ui?.rows.map(\.id) == ["first", "second"])
+        #expect(screen.failedPage == tail)
+        #expect(screen.nextPage == nil)
+        #expect(!screen.isLoading)
+        screen.select("second")
+        screen.loadNextPage(tail)
+        screen.retryPage(tail)
+        screen.retryPage(tail)
+        #expect(await reported.next() == .copy(text: ":tail:retry"))
+        #expect(screen.ui?.rows.map(\.id) == ["first", "second", "third"])
+        #expect(palette.selection == 1)
+        #expect(screen.failedPage == nil)
+
+        palette.query = "offline"
+        screen.queryChanged(to: palette.query)
+        #expect(await reported.next() == .copy(text: "offline:first:load"))
+        let first = try #require(screen.failedPage)
+        #expect(first.cursor == nil)
+        #expect(screen.ui?.rows.isEmpty == true)
+        #expect(screen.emptyState == nil)
+        screen.retryPage(tail)
+        screen.retryPage(first)
+        #expect(await reported.next() == .copy(text: "offline:first:retry"))
+        #expect(screen.ui?.rows.map(\.id) == ["recovered"])
+        #expect(palette.query == "offline")
+        #expect(palette.selection == 0)
+        #expect(screen.failedPage == nil)
+
+        screen.close()
+        await ends(run)
+    }
+
+    @Test func collectionControlsLandOnceAndAReplacementKeepsTheUsersQuery() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub("controlled-list") { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "seed"))
+        #expect(palette.query == "seed")
+        #expect(palette.selection == 1)
+
+        palette.query = "typed"
+        screen.queryChanged(to: palette.query)
+        #expect(await reported.next() == .copy(text: "typed"))
+        screen.perform("refresh")
+        await renders(2, in: run)
+        #expect(screen.ui?.rows.map(\.id) == ["c", "d"])
+        #expect(palette.query == "typed")
+        #expect(palette.selection == 1)
+
+        screen.perform("request")
+        #expect(await reported.next() == .copy(text: "preset"))
+        #expect(palette.query == "preset")
+        #expect(palette.selection == 0)
+
+        screen.close()
+        await ends(run)
     }
 
     @Test func stoppingRetiresTheConfirmationAndKeepsDrainingOrdinaryCalls() async throws {
@@ -494,6 +585,57 @@ struct ExtensionSessionTests {
         run.send(.action("exit"))
         await ends(run)
         #expect(dismissals == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func aClosingMenuActionCanShowItsResultUntilAnotherRunTakesOver(_ superseded: Bool) async throws {
+        let pill = ToastPill()
+        let run = session(
+            running: try await stubExecutable(), command: "menu-toast", presentToast: pill.present)
+        try run.launch()
+        await renders(1, in: run)
+        run.send(.action("save"))
+        run.stop(.closed, finishingMenuAction: true)
+        if superseded { run.stop(.anotherCommand) }
+        await ends(run)
+
+        #expect(run.ui == .detail(.init(markdown: String(!superseded))))
+        #expect(pill.messages == (superseded ? [] : ["Saved"]))
+        #expect(pill.dismissals == 0)
+    }
+
+    @Test func aToastWaitEndsOnAPressAChangedActionOrAStop() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let pill = ToastPill()
+        let run = session(
+            running: try await stubExecutable(), command: "toast", presentToast: pill.present,
+            record: { report.yield($0) })
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "1:true"))
+        run.send(.action("keep"))
+        #expect(await reported.next() == .copy(text: "3:true"))
+        run.send(.action("change"))
+        #expect(await reported.next() == .copy(text: "2:false"))
+        #expect(await reported.next() == .copy(text: "4:true"))
+        pill.press()
+        #expect(await reported.next() == .copy(text: "5:true"))
+        run.send(.action("late"))
+        #expect(await reported.next() == .copy(text: "6:false"))
+        #expect(await reported.next() == .copy(text: "7:false"))
+        run.send(.action("early"))
+        #expect(await reported.next() == .copy(text: "8:true"))
+        pill.press()
+        run.send(.action("collect"))
+        #expect(await reported.next() == .copy(text: "9:true"))
+        #expect(await reported.next() == .copy(text: "10:false"))
+        run.send(.action("again"))
+        #expect(await reported.next() == .copy(text: "8:true"))
+        run.stop(.closed)
+        #expect(pill.dismissals == 1)
+        await ends(run)
+        #expect(pill.messages == ["Importing…", "Importing 50%…", "Import failed", "Retrying…", "Retrying…"])
     }
 
     @Test func aWorkerExitReleasesItsStackAndAnOldScreenCannotRender() async throws {
@@ -957,7 +1099,7 @@ struct ExtensionSessionTests {
     private func session(
         running executable: URL, command: String, reason: ExtensionWire.Start.Reason = .user,
         idleDelay: Duration = .seconds(30), stopTimeout: Duration = .seconds(5), timeLimit: Duration? = nil,
-        perform: ExtensionSession.Perform? = nil,
+        presentToast: ExtensionHostCallRunner.ToastPresenter? = nil, perform: ExtensionSession.Perform? = nil,
         record: @escaping (ExtensionWire.HostCall) -> Void = { _ in }
     ) -> ExtensionSession {
         let start = ExtensionWire.Start(
@@ -965,7 +1107,7 @@ struct ExtensionSessionTests {
             locale: "en-US", appearance: .dark)
         return ExtensionSession(
             extensionID: "hello", executable: executable, start: start, idleDelay: idleDelay,
-            stopTimeout: stopTimeout, timeLimit: timeLimit,
+            stopTimeout: stopTimeout, timeLimit: timeLimit, presentToast: presentToast,
             perform: perform ?? { call in
                 record(call)
                 return .reply(.success(nil))
@@ -1012,5 +1154,39 @@ struct ExtensionSessionTests {
         default: actions = []
         }
         return try #require(actions.first { $0.title == title }).id
+    }
+}
+
+/// One pill at a time, as `HUDPresenter` shows them: a new one closes the last without a press.
+@MainActor
+private final class ToastPill {
+    private(set) var messages: [String] = []
+    private(set) var dismissals = 0
+    private var shown: (id: Int, onDismiss: @MainActor (Bool) -> Void)?
+    private var count = 0
+
+    func present(
+        _ toast: ExtensionWire.Toast, announce: Bool, onDismiss: @escaping @MainActor (Bool) -> Void
+    ) -> ExtensionHostCallRunner.Dismiss {
+        close(actionSelected: false)
+        count += 1
+        let id = count
+        shown = (id, onDismiss)
+        messages.append(toast.message)
+        return { [weak self] in
+            guard let self, shown?.id == id else { return }
+            dismissals += 1
+            close(actionSelected: false)
+        }
+    }
+
+    func press() {
+        close(actionSelected: true)
+    }
+
+    private func close(actionSelected: Bool) {
+        let closed = shown
+        shown = nil
+        closed?.onDismiss(actionSelected)
     }
 }

@@ -157,7 +157,7 @@ enum Theme {
         /// Symmetric clearance between the emoji grid and both panel edges.
         static let emojiGridInset: CGFloat = 16
         /// An extension's one- and two-column grids would otherwise draw cells taller than the panel.
-        static let extensionGridCellMaxHeight: CGFloat = 150
+        static let extensionGridCellMaxHeight: CGFloat = 120
         static let emojiCell: CGFloat = 56
         static let menuWidth: CGFloat = 276
         static let formMenuMinimumWidth: CGFloat = 200
@@ -324,6 +324,7 @@ enum Theme {
     enum Duration {
         /// How long each HUD stays up; a sentence needs longer than a level does.
         static let messageHUD: TimeInterval = 2.4
+        static let messageHUDAction: TimeInterval = 6
         static let volumeHUD: TimeInterval = 1.6
         /// How a borderless surface arrives and leaves; the exit is shorter, so it feels quick.
         static let enter: TimeInterval = 0.18
@@ -335,6 +336,7 @@ enum Theme {
         static let tooltip: TimeInterval = 0.15
         static let dropGuide: TimeInterval = 0.24
         static let tooltipDelay: TimeInterval = 0.4
+        static let extensionProgressDelay: TimeInterval = 0.15
         static let hover: TimeInterval = 0.12
         static let menuChevron: TimeInterval = 0.34
         static let copyFeedback: TimeInterval = 1.2
