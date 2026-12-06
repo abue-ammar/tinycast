@@ -77,6 +77,7 @@ final class ExtensionSession {
     @ObservationIgnored private var limitTimer: Task<Void, Never>?
     @ObservationIgnored private var killTimer: Task<Void, Never>?
     @ObservationIgnored private var isInvalidated = false
+    @ObservationIgnored private var reportsActionFailuresWhileStopping = false
     @ObservationIgnored private var pendingInteraction: PendingInteraction?
     @ObservationIgnored private var pendingReplies: [Int: PendingReply] = [:]
     @ObservationIgnored private var imageLoads: [ImageLoad] = []
@@ -157,11 +158,12 @@ final class ExtensionSession {
         link?.send(.screen(screen))
     }
 
-    func stop(_ reason: ExtensionWire.Stop.Reason) {
+    func stop(_ reason: ExtensionWire.Stop.Reason, reportsActionFailuresWhileStopping: Bool = false) {
         switch state {
         case .spawning:
             end()
         case .running:
+            self.reportsActionFailuresWhileStopping = reportsActionFailuresWhileStopping
             state = .stopping
             idleTimer?.cancel()
             link?.send(.stop(ExtensionWire.Stop(reason: reason)))
@@ -201,7 +203,9 @@ final class ExtensionSession {
             guard state == .running, reply.screenToken == screen?.token else { return }
             onFormSubmission?(reply)
         case .actionFailure(let screenToken):
-            guard state == .running, screenToken == screen?.token else { return }
+            guard !isInvalidated, screenToken == screen?.token,
+                state == .running || (state == .stopping && reportsActionFailuresWhileStopping)
+            else { return }
             onActionFailure?()
         case .render(let render):
             guard !isInvalidated, state != .gone, render.revision > revision,

@@ -41,6 +41,20 @@ struct ExtensionSessionTests {
         #expect(failures == 1)
     }
 
+    @Test func invalidationSuppressesLateFailuresFromClosingMenuActions() async throws {
+        let run = try await stub("action-failure")
+        var failures = 0
+        run.onActionFailure = { failures += 1 }
+        try run.launch()
+        await renders(1, in: run)
+
+        run.send(.action("late"))
+        run.stop(.closed, reportsActionFailuresWhileStopping: true)
+        run.invalidate(.extensionsOff)
+        await ends(run)
+        #expect(failures == 0)
+    }
+
     @Test func aRejectedFormSubmitKeepsItsDraftAndCanBeRetried() async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let run = try await stub("recoverable-form") { report.yield($0) }
@@ -850,20 +864,25 @@ struct ExtensionSessionTests {
         await ends(session)
     }
 
-    @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
-    func choosingTheAlternateAfterCloseStartsAFreshUserRun() async throws {
+    @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement), arguments: [false, true])
+    func choosingTheAlternateAfterCloseStartsAFreshUserRun(_ copyFails: Bool) async throws {
         let bundle = try ExtensionBundle.load(at: HelloBundle.url(), origin: .store)
         let id = ExtensionCommandID(extensionID: bundle.id, command: "clock")
         let snapshots = ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json"))
         let status = NSStatusItem()
         var runs: [ExtensionSession] = []
         var calls: [ExtensionWire.HostCall] = []
+        var failures = 0
         let item = ExtensionStatusItemController(
             id: id, title: "Clock", bundle: bundle, snapshots: snapshots, status: status
         ) { reason, _, _ in
             let run = session(
                 running: bundle.executableURL, command: id.command, reason: reason,
-                record: { calls.append($0) })
+                perform: { call in
+                    calls.append(call)
+                    return .reply(copyFails ? .failure(.failure(message: "Copy failed.")) : .success(nil))
+                })
+            run.onActionFailure = { failures += 1 }
             do {
                 try run.launch()
             } catch {
@@ -890,6 +909,7 @@ struct ExtensionSessionTests {
         #expect(fresh.start.reason == .user)
         await ends(fresh)
         #expect(calls == [.copy(text: Date.now.formatted(date: .long, time: .omitted))])
+        #expect(failures == (copyFails ? 1 : 0))
     }
 
     // MARK: Helpers
