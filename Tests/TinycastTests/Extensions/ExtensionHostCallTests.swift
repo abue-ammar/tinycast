@@ -609,9 +609,49 @@ struct ExtensionHostCallTests {
             deadlines.date(for: .init(id: deadline.id, generation: 1), of: Self.caller.extensionID) == nil)
     }
 
+    @Test(arguments: [false, true])
+    func clipboardTextRequiresDisclosure(_ showsUI: Bool) throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        try #require(board.setString("Fixture text", forType: .string))
+        var calls = runner(trusted: false)
+        calls.clipboard = ExtensionClipboard(pasteboard: board, directory: scratch.url)
+
+        let undeclared = calls.perform(.readClipboard, from: Self.caller, showsUI: showsUI)
+        guard case .reply(.failure(.failure)) = undeclared else {
+            Issue.record("An undeclared clipboard read reached the pasteboard")
+            return
+        }
+        let declared = calls.perform(
+            .readClipboard, from: Self.caller, showsUI: showsUI, permissions: [.clipboardRead])
+        guard case .reply(let result) = declared else {
+            Issue.record("Clipboard text should reply immediately")
+            return
+        }
+        #expect(result == .success(.text("Fixture text")))
+    }
+
     @Test(arguments: [ExtensionWire.HostCall.paste(text: "hi"), .selectedText])
-    func aCallWhosePermissionIsOffSaysSoAndDoesNothing(_ call: ExtensionWire.HostCall) {
-        let result = reply(to: call, trusted: false, selection: "text")
+    func accessibilityEffectsRequireTheirDisclosure(_ call: ExtensionWire.HostCall) {
+        for trusted in [false, true] {
+            let result = reply(to: call, trusted: trusted, permissions: [.clipboardRead], selection: "text")
+            guard case .failure(.failure)? = result else {
+                Issue.record("Expected a manifest disclosure failure for \(call)")
+                continue
+            }
+        }
+        #expect(effects.pasted.isEmpty)
+        #expect(effects.selectionReads == 0)
+    }
+
+    @Test(arguments: [
+        (ExtensionWire.HostCall.paste(text: "hi"), ExtensionPermission.paste),
+        (.selectedText, .accessibility)
+    ])
+    func aCallWhosePermissionIsOffSaysSoAndDoesNothing(
+        _ call: ExtensionWire.HostCall, _ permission: ExtensionPermission
+    ) {
+        let result = reply(to: call, trusted: false, permissions: [permission], selection: "text")
         #expect(result == .failure(.permissionOff))
         #expect(effects.pasted.isEmpty)
         #expect(effects.selectionReads == 0)
@@ -620,20 +660,22 @@ struct ExtensionHostCallTests {
     @Test func theSameCallWorksOnceThePermissionIsOn() {
         let call = ExtensionWire.HostCall.paste(text: "hi")
         #expect(
-            reply(to: call, trusted: false) == .failure(.permissionOff)
+            reply(to: call, trusted: false, permissions: [.paste]) == .failure(.permissionOff)
         )
-        #expect(reply(to: call, trusted: true) == .success(nil))
+        #expect(reply(to: call, trusted: true, permissions: [.paste]) == .success(nil))
         #expect(effects.pasted == ["hi"])
     }
 
-    @Test(arguments: ["text", nil])
-    func selectedTextRepliesWithTheSelection(_ selection: String?) {
-        let result = reply(to: .selectedText, trusted: true, selection: selection)
+    @Test(arguments: ["text", nil], [false, true])
+    func selectedTextRepliesWithTheSelection(_ selection: String?, _ showsUI: Bool) {
+        let result = reply(
+            to: .selectedText, trusted: true, showsUI: showsUI, permissions: [.accessibility],
+            selection: selection)
         #expect(result == .success(selection.map(ExtensionWire.Value.text)))
     }
 
     @Test func aRunTheUserDidNotStartNeverPastes() {
-        let result = reply(to: .paste(text: "hi"), trusted: true, showsUI: false)
+        let result = reply(to: .paste(text: "hi"), trusted: true, showsUI: false, permissions: [.paste])
         guard case .failure(.failure)? = result else {
             Issue.record("Expected a failure, got \(result)")
             return
@@ -758,10 +800,10 @@ struct ExtensionHostCallTests {
 
     private func reply(
         to call: ExtensionWire.HostCall, trusted: Bool, showsUI: Bool = true,
-        selection: String? = nil, launches: Bool = true
+        permissions: [ExtensionPermission] = [], selection: String? = nil, launches: Bool = true
     ) -> ExtensionHostCallRunner.Reply? {
         let outcome = runner(trusted: trusted, selection: selection, launches: launches)
-            .perform(call, from: Self.caller, showsUI: showsUI)
+            .perform(call, from: Self.caller, showsUI: showsUI, permissions: permissions)
         guard case .reply(let result) = outcome else {
             Issue.record("Expected an immediate reply for \(call)")
             return nil

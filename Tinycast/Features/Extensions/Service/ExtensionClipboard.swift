@@ -14,6 +14,10 @@ final class ExtensionClipboard {
 
     isolated deinit { cleanup?.cancel() }
 
+    func readText() -> String? {
+        pasteboard.string(forType: .string)
+    }
+
     func copyFile(_ name: String, from root: URL) async throws {
         try beginCopy(name)
         defer { isCopying = false }
