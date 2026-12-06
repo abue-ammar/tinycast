@@ -243,6 +243,10 @@ for (let message = receive(); message; message = receive()) {
         }
         break;
     case "event":
+        if (mode === "action-failure") {
+            send({ type: "action-failure", screenToken: message.screenToken });
+            render(++revision, "late action", message.screenToken);
+        }
         if (mode === "echo") {
             const { revision, input } = message;
             request(1, { type: "copy", text: JSON.stringify({ revision, input }) });
@@ -291,6 +295,7 @@ for (let message = receive(); message; message = receive()) {
                 else if (!cursor) {
                     page(message, ["new-1", "new-2"], "tail");
                     if (latePage) {
+                        report(`retained:${message.retainedPageGeneration?.toLowerCase() ?? "none"}`);
                         page(latePage, ["obsolete"], "obsolete-cursor");
                         latePage = undefined;
                     }
@@ -301,6 +306,11 @@ for (let message = receive(); message; message = receive()) {
         }
         break;
     case "screen":
+        if (mode === "action-failure") {
+            send({ type: "action-failure" });
+            send({ type: "action-failure", screenToken: message.token });
+            render(++revision, message.id, message.token);
+        }
         if (mode === "navigation") {
             render(++revision, message.id, message.token);
             render(revision + 1, "stale screen");
@@ -319,6 +329,10 @@ for (let message = receive(); message; message = receive()) {
             request(7, { type: "invalidate-menu-bar", command: "meetings" });
             break;
         }
+        if (mode === "revoke") {
+            request(7, { type: "hud", text: message.reason });
+            break;
+        }
         if (mode === "confirm") {
             request(3, { type: "copy", text: message.reason });
             request(4, confirmation);
@@ -332,7 +346,7 @@ for (let message = receive(); message; message = receive()) {
             render(++revision, `${message.id}:${message.confirmed ?? message.error?.type ?? "empty"}`);
             if (message.id === 4) process.exit(0);
         }
-        if ((mode === "late" || mode === "invalidated") && message.id === 7) process.exit(0);
+        if ((mode === "late" || mode === "invalidated" || mode === "revoke") && message.id === 7) process.exit(0);
         break;
     }
 }

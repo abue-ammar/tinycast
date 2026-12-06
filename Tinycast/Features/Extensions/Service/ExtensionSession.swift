@@ -14,6 +14,28 @@ final class ExtensionSession {
     typealias Perform = @MainActor (ExtensionWire.HostCall) -> ExtensionHostCallRunner.Outcome
     private typealias Link = ProcessLink<ExtensionWire.ToExtension, ExtensionWire.ToMainApp>
 
+    nonisolated struct StandardErrorTail: Sendable {
+        let limit: Int
+        private var bytes = Data()
+
+        init(limit: Int) {
+            self.limit = limit
+        }
+
+        mutating func append(_ chunk: Data) {
+            if chunk.count >= limit {
+                bytes = Data(chunk.suffix(limit))
+                return
+            }
+            bytes.removeFirst(max(0, bytes.count + chunk.count - limit))
+            bytes.append(chunk)
+        }
+
+        var text: String {
+            String(decoding: bytes.drop(while: { $0 & 0xC0 == 0x80 }), as: UTF8.self)
+        }
+    }
+
     private struct PendingInteraction {
         let requestID: Int
         let token = UUID()
@@ -55,8 +77,10 @@ final class ExtensionSession {
     @ObservationIgnored var onPreview: ((ExtensionWire.PreviewReply) -> Void)?
     @ObservationIgnored var onFormSubmission: ((ExtensionWire.FormSubmission) -> Void)?
     @ObservationIgnored var navigate: ((_ screen: String, _ replacing: Bool) -> Bool)?
+    @ObservationIgnored var popScreen: (() -> Bool)?
     @ObservationIgnored var clearQuery: ((_ action: UUID) -> Bool)?
     @ObservationIgnored var onFinish: ((_ hud: String?) -> Void)?
+    @ObservationIgnored var onActionFailure: (() -> Void)?
     /// Once, whichever way the session ends.
     @ObservationIgnored var onGone: (() -> Void)?
 
@@ -68,6 +92,7 @@ final class ExtensionSession {
     /// However busy it is, a run with a limit stops once nothing has shown it for that long.
     @ObservationIgnored private let timeLimit: Duration?
     @ObservationIgnored private let standardErrorLimit: Int
+    @ObservationIgnored private var standardError: OSAllocatedUnfairLock<StandardErrorTail>?
     @ObservationIgnored private var link: Link?
     @ObservationIgnored private var eventsBeforeLaunch: [ExtensionWire.Event] = []
     @ObservationIgnored private var lastActivity = ContinuousClock.now
@@ -75,11 +100,16 @@ final class ExtensionSession {
     @ObservationIgnored private var limitTimer: Task<Void, Never>?
     @ObservationIgnored private var killTimer: Task<Void, Never>?
     @ObservationIgnored private var isInvalidated = false
+    @ObservationIgnored private var reportsActionFailuresWhileStopping = false
     @ObservationIgnored private var pendingInteraction: PendingInteraction?
     @ObservationIgnored private var pendingReplies: [Int: PendingReply] = [:]
     @ObservationIgnored private var imageLoads: [ImageLoad] = []
 
     var hasForegroundReply: Bool { pendingReplies.values.contains(where: \.keepsVisible) }
+
+    #if DEBUG
+        var standardErrorOutput: String? { standardError?.withLock(\.self).text }
+    #endif
 
     private nonisolated static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
@@ -118,7 +148,8 @@ final class ExtensionSession {
             end()
             throw error
         }
-        Self.keepTail(of: errors.fileHandleForReading, limit: standardErrorLimit, extensionID: extensionID)
+        standardError = Self.keepTail(
+            of: errors.fileHandleForReading, limit: standardErrorLimit, extensionID: extensionID)
         self.link = link
         link.onReceive = { [weak self] in self?.receive($0) }
         link.onClose = { [weak self] _ in self?.end() }
@@ -133,9 +164,12 @@ final class ExtensionSession {
     }
 
     /// Carries the revision of the render the user saw; one sent before launch follows `start`.
-    func send(_ input: ExtensionWire.Input, actionToken: UUID? = nil) {
+    func send(
+        _ input: ExtensionWire.Input, actionToken: UUID? = nil, retainedPageGeneration: UUID? = nil
+    ) {
         let event = ExtensionWire.Event(
-            revision: revision, input: input, screenToken: screen?.token, actionToken: actionToken)
+            revision: revision, input: input, screenToken: screen?.token, actionToken: actionToken,
+            retainedPageGeneration: retainedPageGeneration)
         switch state {
         case .spawning:
             eventsBeforeLaunch.append(event)
@@ -155,11 +189,12 @@ final class ExtensionSession {
         link?.send(.screen(screen))
     }
 
-    func stop(_ reason: ExtensionWire.Stop.Reason) {
+    func stop(_ reason: ExtensionWire.Stop.Reason, reportsActionFailuresWhileStopping: Bool = false) {
         switch state {
         case .spawning:
             end()
         case .running:
+            self.reportsActionFailuresWhileStopping = reportsActionFailuresWhileStopping
             state = .stopping
             idleTimer?.cancel()
             link?.send(.stop(ExtensionWire.Stop(reason: reason)))
@@ -177,9 +212,10 @@ final class ExtensionSession {
         }
     }
 
-    func invalidate() {
+    func invalidate(_ reason: ExtensionWire.Stop.Reason = .anotherCommand) {
         isInvalidated = true
-        stop(.anotherCommand)
+        standardError = nil
+        stop(reason)
     }
 
     private func receive(_ message: ExtensionWire.ToMainApp) {
@@ -198,6 +234,11 @@ final class ExtensionSession {
         case .formSubmission(let reply):
             guard state == .running, reply.screenToken == screen?.token else { return }
             onFormSubmission?(reply)
+        case .actionFailure(let screenToken):
+            guard !isInvalidated, screenToken == screen?.token,
+                state == .running || (state == .stopping && reportsActionFailuresWhileStopping)
+            else { return }
+            onActionFailure?()
         case .render(let render):
             guard !isInvalidated, state != .gone, render.revision > revision,
                 render.screenToken == screen?.token
@@ -282,6 +323,11 @@ final class ExtensionSession {
             }
             let accepted = origin == screen?.token && navigate(id, replacing)
             return sendReply(.success(.bool(accepted)), to: request.id)
+        case .popScreen(let origin):
+            guard state == .running, isShown, let popScreen else {
+                return sendReply(.failure(.foregroundRequired), to: request.id)
+            }
+            return sendReply(.success(.bool(origin == screen?.token && popScreen())), to: request.id)
         case .clearQuery(let action):
             guard state == .running, isShown, let clearQuery else {
                 return sendReply(.failure(.foregroundRequired), to: request.id)
@@ -379,6 +425,7 @@ final class ExtensionSession {
     private func end() {
         guard state != .gone else { return }
         state = .gone
+        standardError = nil
         cancelInteraction()
         cancelAsyncReplies()
         cancelImageLoads()
@@ -417,23 +464,21 @@ final class ExtensionSession {
         }
     }
 
-    /// Read as it comes, holding no thread while a helper keeps the pipe open; logs only the end.
-    private nonisolated static func keepTail(of handle: FileHandle, limit: Int, extensionID: String) {
-        let tail = OSAllocatedUnfairLock(initialState: Data())
+    private nonisolated static func keepTail(
+        of handle: FileHandle, limit: Int, extensionID: String
+    ) -> OSAllocatedUnfairLock<StandardErrorTail> {
+        let tail = OSAllocatedUnfairLock(initialState: StandardErrorTail(limit: limit))
         handle.readabilityHandler = { _ in
             let chunk = handle.availableData
             guard chunk.isEmpty else {
-                return tail.withLock { tail in
-                    tail.append(chunk)
-                    if tail.count > limit { tail.removeFirst(tail.count - limit) }
-                }
+                tail.withLock { $0.append(chunk) }
+                return
             }
             handle.readabilityHandler = nil
-            var text = tail.withLock(\.self)
-            // The cut can land inside a character; its continuation bytes go with it.
-            while let first = text.first, first & 0xC0 == 0x80 { text.removeFirst() }
-            guard let text = String(bytes: text, encoding: .utf8), !text.isEmpty else { return }
+            let text = tail.withLock(\.self).text
+            guard !text.isEmpty else { return }
             logger.debug("\(extensionID, privacy: .public) wrote: \(text, privacy: .private)")
         }
+        return tail
     }
 }

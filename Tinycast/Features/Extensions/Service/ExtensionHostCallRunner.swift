@@ -54,9 +54,6 @@ struct ExtensionHostCallRunner {
         if !showsUI, let error = Self.backgroundDenial(for: call) {
             return .reply(.failure(error))
         }
-        guard !Self.needsAccessibility(call) || isAccessibilityTrusted() else {
-            return .reply(.failure(.permissionOff))
-        }
         switch call {
         case .copy(let text):
             return Paster.copyPlainText(text)
@@ -72,8 +69,11 @@ struct ExtensionHostCallRunner {
                 return nil
             }
         case .readClipboard:
-            return .reply(
-                .success(NSPasteboard.general.string(forType: .string).map(ExtensionWire.Value.text)))
+            guard permissions.contains(.clipboardRead) else {
+                return failure("Declare clipboard-read in the extension manifest to read clipboard text.")
+            }
+            let text = clipboard?.readText()
+            return .reply(.success(text.map(ExtensionWire.Value.text)))
         case .showHUD(let text):
             showMessage(text)
             return .reply(.success(nil))
@@ -289,7 +289,7 @@ struct ExtensionHostCallRunner {
         case .closePalette:
             closePalette()
             return .reply(.success(nil))
-        case .navigate, .clearQuery:
+        case .navigate, .popScreen, .clearQuery:
             return .reply(.failure(.foregroundRequired))
         case .openPermissionSettings:
             openPermissionSettings()
@@ -314,9 +314,17 @@ struct ExtensionHostCallRunner {
             }
             return .reply(.success(nil))
         case .paste(let text):
+            guard permissions.contains(.paste) else {
+                return failure("Declare paste in the extension manifest to paste text.")
+            }
+            guard isAccessibilityTrusted() else { return .reply(.failure(.permissionOff)) }
             paste(text)
             return .reply(.success(nil))
         case .selectedText:
+            guard permissions.contains(.accessibility) else {
+                return failure("Declare accessibility in the extension manifest to read selected text.")
+            }
+            guard isAccessibilityTrusted() else { return .reply(.failure(.permissionOff)) }
             return .reply(.success(selectedText().map(ExtensionWire.Value.text)))
         }
     }
@@ -324,7 +332,7 @@ struct ExtensionHostCallRunner {
     private static func backgroundDenial(for call: ExtensionWire.HostCall) -> ExtensionWire.HostCallError? {
         switch call {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
-            .requestDeadlineNotifications, .navigate, .clearQuery, .chooseFile, .finderSelection,
+            .requestDeadlineNotifications, .navigate, .popScreen, .clearQuery, .chooseFile, .finderSelection,
             .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG, .automationTarget(_, true),
             .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
             .sampleColor, .audioOutputs, .setAudioOutput, .requestReminderAccess, .createReminder,
@@ -338,23 +346,6 @@ struct ExtensionHostCallRunner {
             .accessToken, .selectedFile, .launch(_, _, true), .automationTarget(_, false), .powerStatus,
             .batteryStatus, .reminderLists, .reminders:
             nil
-        }
-    }
-
-    private static func needsAccessibility(_ call: ExtensionWire.HostCall) -> Bool {
-        switch call {
-        case .paste, .selectedText: true
-        case .copy, .copyFile, .copyPNG, .readClipboard, .showHUD, .confirm, .authorize, .accessToken,
-            .signOut,
-            .open, .chooseFile, .finderSelection, .selectedFile, .fileOperation, .exportFile,
-            .openInApplication, .closePalette, .openPermissionSettings, .openSettings,
-            .launch, .setSubtitle, .invalidateMenuBar, .scheduleDeadline, .cancelDeadline,
-            .requestDeadlineNotifications, .navigate, .clearQuery, .automationTarget,
-            .powerStatus, .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
-            .sampleColor, .audioOutputs, .setAudioOutput, .batteryStatus, .requestReminderAccess,
-            .reminderLists, .reminders, .createReminder, .completeReminder, .recognizeScreenRegion,
-            .recognizeClipboardImage, .createQRCode, .convertImage, .recognizeImage:
-            false
         }
     }
 

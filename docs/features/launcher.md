@@ -669,8 +669,9 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
   option by ID.
 - **Paged Lists and Grids load their first page on entry and when the search or filter changes.**
   Reaching the end requests the next cursor once. Tinycast appends rows by stable ID and discards
-  pages from older searches or screens. Back reloads the pages needed to restore the saved selection
-  and scroll position.
+  pages from older searches or screens. Rows that stay visible during a refresh keep their actions
+  until the replacement arrives. Back reloads the pages needed to restore the saved selection and
+  scroll position.
 - **A List can preview its selected row.** Tinycast requests the row's Markdown and labeled metadata
   as selection changes, then places the preview below the List when space is tight. Its actions join
   ⌘K after the row's actions and apply to the item and query that produced the preview.

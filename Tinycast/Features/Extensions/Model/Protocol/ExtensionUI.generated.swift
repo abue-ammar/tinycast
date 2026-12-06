@@ -104,14 +104,57 @@ nonisolated extension ExtensionUI {
     }
 
     public struct Action: Codable, Sendable, Equatable, Identifiable {
+        public enum Role: String, Codable, Sendable {
+            case destructive
+        }
+
+        public struct Group: Codable, Sendable, Equatable {
+            public enum Kind: String, Codable, Sendable {
+                case section, submenu
+            }
+
+            public let kind: Kind
+            public let actions: [Action]
+
+            public init(kind: Kind, actions: [Action]) {
+                self.kind = kind
+                self.actions = actions
+            }
+        }
+
         public let id: String
         public let title: String
         public let image: Image?
+        public let shortcut: Shortcut?
+        public let disabled: Bool?
+        public let role: Role?
+        public let group: Group?
 
-        public init(id: String, title: String, image: Image? = nil) {
+        public var isEnabled: Bool { disabled != true }
+
+        public init(
+            id: String, title: String, image: Image? = nil, shortcut: Shortcut? = nil,
+            isEnabled: Bool = true, role: Role? = nil, group: Group? = nil
+        ) {
             self.id = id
             self.title = title
             self.image = image
+            self.shortcut = shortcut
+            disabled = isEnabled ? nil : true
+            self.role = role
+            self.group = group
+        }
+
+        public static func section(_ title: String? = nil, actions: [Action]) -> Action {
+            .init(id: "", title: title ?? "", group: .init(kind: .section, actions: actions))
+        }
+
+        public static func submenu(
+            _ title: String, id: String, image: Image? = nil, isEnabled: Bool = true, actions: [Action]
+        ) -> Action {
+            .init(
+                id: id, title: title, image: image, isEnabled: isEnabled,
+                group: .init(kind: .submenu, actions: actions))
         }
     }
 }

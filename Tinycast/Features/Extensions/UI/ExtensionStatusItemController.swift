@@ -107,7 +107,9 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
             guard case .menuBar(let snapshot)? = started.ui else { return }
             let transient = started.start.arguments != nil || started.start.launchContext != nil
             show(snapshot, transientRun: transient ? ObjectIdentifier(started) : nil)
-            if !isOpen, !snapshot.isLoading { started.stop(.closed) }
+            if !isOpen, !snapshot.isLoading {
+                started.stop(.closed, reportsActionFailuresWhileStopping: true)
+            }
         }
     }
 
@@ -145,7 +147,9 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         isOpen = false
         guard let session else { return }
         session.isShown = false
-        if case .menuBar(let shown)? = session.ui, !shown.isLoading { session.stop(.closed) }
+        if case .menuBar(let shown)? = session.ui, !shown.isLoading {
+            session.stop(.closed, reportsActionFailuresWhileStopping: true)
+        }
     }
 
     /// AppKit sends it after the menu has closed, when a run that had loaded is already stopping.

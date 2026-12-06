@@ -30,6 +30,7 @@ struct RootPaletteView: View {
     @FocusState private var argumentFocused: String?
     /// Which in-window menu is open; at most one, so the state cannot disagree with itself.
     @State private var openMenu: OpenMenu?
+    @State private var actionSubmenus: [String] = []
     /// Sampled once by `openActions`, so the running-only rows can't appear while the menu is up.
     @State private var selectionIsRunning = false
     @State private var menuSelection = 0
@@ -250,7 +251,10 @@ struct RootPaletteView: View {
         switch openMenu {
         case .actions:
             let screen = screen
-            return screen.actions(at: selection(in: screen)).map(actionsMenu)
+            guard let content = screen.actions(at: selection(in: screen))?.submenu(at: actionSubmenus) else {
+                return nil
+            }
+            return actionsMenu(content)
         case .app:
             return actionsMenu(appMenuContent)
         case .clipboardFilter:
@@ -315,7 +319,8 @@ struct RootPaletteView: View {
             popover: filtered.content, selection: $menuSelection,
             search: PopoverMenu.Search(
                 placeholder: String(localized: "Search for actions…"), placement: .bottom),
-            onActivate: activateMenuItem, preferredSelection: filtered.bestMatch)
+            onActivate: activateMenuItem, preferredSelection: filtered.bestMatch,
+            onBack: actionSubmenus.isEmpty ? nil : { _ = leaveSubmenu() })
     }
 
     var body: some View {
@@ -323,9 +328,8 @@ struct RootPaletteView: View {
         let screen = screen
         let count = screen.rows.count
         let sel = selection(count: count)
-        let showActionGroup =
-            (count > 0 || screen.actsWithoutRows)
-            && screen.hasPrimaryAction(at: sel)
+        let canAct = count > 0 || screen.actsWithoutRows
+        let pillLabel = canAct && screen.hasPrimaryAction(at: sel) ? screen.primaryActionTitle : nil
 
         // One header position, so focus survives the swap. See docs/features/palette.md.
         return keyHandlers(
@@ -341,10 +345,11 @@ struct RootPaletteView: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if !isCollapsed {
                         bottomBar(
-                            pillLabel: screen.primaryActionTitle, showActionGroup: showActionGroup,
+                            pillLabel: pillLabel,
                             formPrimaryShortcut: screen.hidesSearchField && screen.actsWithoutRows,
                             primaryActionEnabled: screen.isPrimaryActionEnabled(at: sel),
-                            showActions: screen.hasActions(at: sel))
+                            destructivePrimary: screen.isPrimaryActionDestructive(at: sel),
+                            showActions: canAct && screen.hasActions(at: sel))
                     }
                 }
                 // No title bar, so this thin top margin is the only place left to grab the panel.
@@ -553,13 +558,19 @@ struct RootPaletteView: View {
                 return moveVertically(-1)
             }
             .onKeyPress(keys: [.leftArrow], phases: [.down, .repeat]) { press in
-                if menuOpen { return .handled }
+                if menuOpen {
+                    if press.phase == .down { _ = leaveSubmenu() }
+                    return .handled
+                }
                 if vm.isComposing { return .ignored }
                 if moveCompactSelection(-1, modifiers: press.modifiers) { return .handled }
                 return moveHorizontally(-1, modifiers: press.modifiers) ? .handled : .ignored
             }
             .onKeyPress(keys: [.rightArrow], phases: [.down, .repeat]) { press in
-                if menuOpen { return .handled }
+                if menuOpen {
+                    if press.phase == .down { _ = enterHighlightedSubmenu() }
+                    return .handled
+                }
                 if vm.isComposing { return .ignored }
                 if moveCompactSelection(1, modifiers: press.modifiers) { return .handled }
                 return moveHorizontally(1, modifiers: press.modifiers) ? .handled : .ignored
@@ -641,8 +652,6 @@ struct RootPaletteView: View {
                 guard !isCollapsed else { return .handled }
                 let screen = screen
                 guard !screen.rows.isEmpty || screen.actsWithoutRows else { return .handled }
-                // An error calc card has no actions, so don't open an empty panel.
-                guard screen.hasPrimaryAction(at: selection(in: screen)) else { return .handled }
                 // ⌘K opens exactly what the footer advertises, never a menu it doesn't offer.
                 guard screen.hasActions(at: selection(in: screen)) else { return .handled }
                 toggleActions()
@@ -966,14 +975,9 @@ struct RootPaletteView: View {
             }
     }
 
-    /// The Uninstall screen's primary action is destructive, so its pill isn't white.
-    private var pillTint: Color {
-        vm.mode == .uninstall ? Theme.Colors.destructive : .primary
-    }
-
     private func bottomBar(
-        pillLabel: String, showActionGroup: Bool, formPrimaryShortcut: Bool,
-        primaryActionEnabled: Bool, showActions: Bool
+        pillLabel: String?, formPrimaryShortcut: Bool, primaryActionEnabled: Bool,
+        destructivePrimary: Bool, showActions: Bool
     ) -> some View {
         // Floating controls, no bar; the edge dissolve ghosts the rows passing beneath.
         HStack(spacing: 0) {
@@ -982,10 +986,10 @@ struct RootPaletteView: View {
                 UpdatePill()
             }
             Spacer()
-            if showActionGroup {
+            if pillLabel != nil || showActions {
                 actionGroup(
                     pillLabel: pillLabel, formPrimaryShortcut: formPrimaryShortcut,
-                    primaryActionEnabled: primaryActionEnabled,
+                    primaryActionEnabled: primaryActionEnabled, destructivePrimary: destructivePrimary,
                     showActions: showActions
                 )
                 .fixedSize()
@@ -1003,25 +1007,28 @@ struct RootPaletteView: View {
     }
 
     private func actionGroup(
-        pillLabel: String, formPrimaryShortcut: Bool, primaryActionEnabled: Bool, showActions: Bool
+        pillLabel: String?, formPrimaryShortcut: Bool, primaryActionEnabled: Bool,
+        destructivePrimary: Bool, showActions: Bool
     ) -> some View {
         HStack(spacing: 2) {
-            BarButton(action: activateSelection) {
-                HStack(spacing: metrics.spacing.sm) {
-                    Text(pillLabel)
-                        .font(metrics.typography.bar)
-                        .foregroundStyle(pillTint)
-                    if formPrimaryShortcut {
-                        HStack(spacing: metrics.spacing.xxs) {
-                            KeyCapChip(text: "⌘", style: .outline)
+            if let pillLabel {
+                BarButton(action: activateSelection) {
+                    HStack(spacing: metrics.spacing.sm) {
+                        Text(pillLabel)
+                            .font(metrics.typography.bar)
+                            .foregroundStyle(destructivePrimary ? Theme.Colors.destructive : .primary)
+                        if formPrimaryShortcut {
+                            HStack(spacing: metrics.spacing.xxs) {
+                                KeyCapChip(text: "⌘", style: .outline)
+                                KeyCapChip(text: "↵", style: .outline)
+                            }
+                        } else {
                             KeyCapChip(text: "↵", style: .outline)
                         }
-                    } else {
-                        KeyCapChip(text: "↵", style: .outline)
                     }
                 }
+                .disabled(!primaryActionEnabled)
             }
-            .disabled(!primaryActionEnabled)
             if showActions {
                 BarButton(action: toggleActions) {
                     HStack(spacing: metrics.spacing.sm) {
@@ -1189,9 +1196,13 @@ struct RootPaletteView: View {
     /// Every open path lands here, so the highlight is always stated rather than left behind.
     private func open(_ menu: OpenMenu, highlighting row: Int) {
         vm.menuQuery = ""
+        actionSubmenus = []
         menuSelection = row
         vm.noteMenuPresentation()
         openMenu = menu
+        if menu == .actions, let content = menuContent {
+            menuSelection = content.firstSelectable
+        }
         vm.menuOpen = true
     }
 
@@ -1199,6 +1210,7 @@ struct RootPaletteView: View {
         menuPanel.hide()
         if menuOpen { searchFocused = !screen.hidesSearchField }
         openMenu = nil
+        actionSubmenus = []
         argumentOptionsField = nil
         inputOptions = nil
         vm.menuQuery = ""
@@ -1215,9 +1227,7 @@ struct RootPaletteView: View {
 
     private func menuQueryChanged() {
         guard menuOpen, let content = menuContent else { return }
-        let next =
-            content.preferredSelection
-            ?? (0..<content.rowCount).first(where: content.isSelectable) ?? 0
+        let next = content.preferredSelection ?? content.firstSelectable
         if next != menuSelection { menuSelection = next }
         syncMenuPanel(presenting: false)
     }
@@ -1257,6 +1267,10 @@ struct RootPaletteView: View {
         case .some(.upArrow) where navigationModifiers.isEmpty:
             moveMenu(-1)
             return true
+        case .some(.rightArrow) where navigationModifiers.isEmpty && !event.isARepeat:
+            return enterHighlightedSubmenu()
+        case .some(.leftArrow) where navigationModifiers.isEmpty && !event.isARepeat:
+            return leaveSubmenu()
         case .some(.carriageReturn), .some(.enter):
             let screen = screen
             let selection = selection(in: screen)
@@ -1317,7 +1331,7 @@ struct RootPaletteView: View {
 
     private func escapeMenu() {
         if vm.menuQuery.isEmpty {
-            closeMenus()
+            if !leaveSubmenu() { closeMenus() }
         } else {
             vm.menuQuery = ""
         }
@@ -1331,6 +1345,11 @@ struct RootPaletteView: View {
             return
         }
         menuSelection = min(menuSelection, max(content.rowCount - 1, 0))
+        if menu == .actions, (0..<content.rowCount).contains(menuSelection),
+            !content.isSelectable(menuSelection)
+        {
+            menuSelection = content.firstSelectable
+        }
         syncMenuPanel(presenting: false)
     }
 
@@ -1433,11 +1452,46 @@ struct RootPaletteView: View {
     private func activateMenuItem(_ index: Int) {
         guard let content = menuContent, (0..<content.rowCount).contains(index) else { return }
         guard content.isSelectable(index) else { return }
+        if let id = content.submenuID(index), openMenu == .actions {
+            enterSubmenu(id)
+            return
+        }
         // Close first: an action opening a window must find the palette key, or nothing hides it.
         closeMenus()
         // A mouse click on a row takes the caret with it; menus close back into the field.
         if argumentFocused == nil, !vm.showsForm { searchFocused = true }
         content.activate(index)
+    }
+
+    private func enterHighlightedSubmenu() -> Bool {
+        guard openMenu == .actions, let content = menuContent,
+            (0..<content.rowCount).contains(menuSelection), content.isSelectable(menuSelection),
+            let id = content.submenuID(menuSelection)
+        else { return false }
+        enterSubmenu(id)
+        return true
+    }
+
+    private func enterSubmenu(_ id: String) {
+        actionSubmenus.append(id)
+        showActionMenuLevel()
+    }
+
+    private func leaveSubmenu() -> Bool {
+        guard openMenu == .actions, actionSubmenus.popLast() != nil else { return false }
+        showActionMenuLevel()
+        return true
+    }
+
+    private func showActionMenuLevel() {
+        vm.menuQuery = ""
+        guard let content = menuContent else {
+            closeMenus()
+            return
+        }
+        menuSelection = content.firstSelectable
+        vm.noteMenuPresentation()
+        syncMenuPanel(presenting: false)
     }
 
     /// For the chords the panel hands over as tokens, which work while a menu is open.

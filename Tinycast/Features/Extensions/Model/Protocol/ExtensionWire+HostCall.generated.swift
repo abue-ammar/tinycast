@@ -97,6 +97,7 @@ nonisolated extension ExtensionWire {
         case automationTarget(bundleID: String, requestPermission: Bool)
         case closePalette
         case navigate(screen: String, replacing: Bool, origin: UUID?)
+        case popScreen(origin: UUID?)
         case clearQuery(action: UUID)
         case selectedText
         /// Opens Tinycast's Permissions settings, which `open` cannot reach: it takes https only.
@@ -159,6 +160,7 @@ nonisolated extension ExtensionWire {
             case automationTarget = "automation-target"
             case closePalette = "close-palette"
             case navigate
+            case popScreen = "pop-screen"
             case clearQuery = "clear-query"
             case selectedText = "selected-text"
             case openPermissionSettings = "open-permission-settings"
@@ -253,6 +255,8 @@ nonisolated extension ExtensionWire {
                     screen: try container.decode(String.self, forKey: .screen),
                     replacing: try container.decode(Bool.self, forKey: .replacing),
                     origin: try container.decodeIfPresent(UUID.self, forKey: .origin))
+            case .popScreen:
+                self = .popScreen(origin: try container.decodeIfPresent(UUID.self, forKey: .origin))
             case .clearQuery:
                 self = .clearQuery(action: try container.decode(UUID.self, forKey: .action))
             case .selectedText: self = .selectedText
@@ -400,6 +404,9 @@ nonisolated extension ExtensionWire {
                 try container.encode(Tag.navigate, forKey: .type)
                 try container.encode(screen, forKey: .screen)
                 try container.encode(replacing, forKey: .replacing)
+                try container.encodeIfPresent(origin, forKey: .origin)
+            case .popScreen(let origin):
+                try container.encode(Tag.popScreen, forKey: .type)
                 try container.encodeIfPresent(origin, forKey: .origin)
             case .clearQuery(let action):
                 try container.encode(Tag.clearQuery, forKey: .type)

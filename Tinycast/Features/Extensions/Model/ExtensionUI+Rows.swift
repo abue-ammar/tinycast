@@ -4,7 +4,6 @@ import Foundation
 nonisolated extension ExtensionUI {
     struct Row: Identifiable, Sendable, Equatable {
         let id: String
-        /// The first runs on Return.
         let actions: [Action]
     }
 
@@ -100,6 +99,31 @@ nonisolated extension ExtensionUI {
     }
 
     private static let detailRowID = "detail"
+}
+
+nonisolated extension Array where Element == ExtensionUI.Action {
+    var hasMenuRows: Bool {
+        contains {
+            guard let group = $0.group, group.kind == .section else { return true }
+            return $0.isEnabled && group.actions.hasMenuRows
+        }
+    }
+
+    func firstLeaf(
+        includingSubmenus: Bool = true, where matches: (Element) -> Bool
+    ) -> Element? {
+        for action in self {
+            if let group = action.group {
+                guard action.isEnabled, includingSubmenus || group.kind == .section else { continue }
+                if let match = group.actions.firstLeaf(includingSubmenus: includingSubmenus, where: matches) {
+                    return match
+                }
+            } else if matches(action) {
+                return action
+            }
+        }
+        return nil
+    }
 }
 
 nonisolated extension ExtensionUI.Grid {

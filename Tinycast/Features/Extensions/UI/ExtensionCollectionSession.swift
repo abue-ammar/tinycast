@@ -5,22 +5,26 @@ struct ExtensionCollectionSession {
     let queryGeneration: UInt64
     let firstRequest: ExtensionWire.PageRequest
     private(set) var ui: ExtensionUI
+    private(set) var displayedGeneration: UUID?
     private(set) var pending: ExtensionWire.PageRequest?
     private(set) var pageCount = 0
     private var nextCursor: String?
     private var loadedCursors: Set<String> = []
 
     init(
-        template: ExtensionUI, previous: ExtensionUI?, query: String, filterID: String?,
+        template: ExtensionUI, previous: Self?, query: String, filterID: String?,
         queryGeneration: UInt64
     ) {
         self.template = template
         self.queryGeneration = queryGeneration
         firstRequest = .init(query: query, filterID: filterID, generation: UUID())
         pending = firstRequest
-        switch (template, previous) {
-        case (.list, .list?), (.grid, .grid?): ui = previous ?? template
-        default: ui = template
+        switch (template, previous?.ui) {
+        case (.list, .list?), (.grid, .grid?):
+            ui = previous?.ui ?? template
+            displayedGeneration = previous?.displayedGeneration
+        default:
+            ui = template
         }
     }
 
@@ -58,9 +62,11 @@ struct ExtensionCollectionSession {
         let base = isFirst ? template : ui
         guard let page = reply.page, let updated = joining(page.ui, to: base, replacing: isFirst) else {
             ui = base
+            if isFirst { displayedGeneration = nil }
             return
         }
         ui = updated
+        displayedGeneration = reply.request.generation
         pageCount += 1
         if let cursor = reply.request.cursor { loadedCursors.insert(cursor) }
         if let cursor = page.nextCursor, !loadedCursors.contains(cursor) { nextCursor = cursor }

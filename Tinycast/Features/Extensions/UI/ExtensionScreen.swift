@@ -2,14 +2,6 @@ import SwiftUI
 
 /// The running view command's screen: its rows, what ↵ and ⌘K send, and the tree it last rendered.
 struct ExtensionScreen: PaletteScreen {
-    struct AvailableActions: Equatable {
-        let row: [ExtensionUI.Action]
-        var preview: [ExtensionUI.Action] = []
-        var request: ExtensionWire.PreviewRequest?
-
-        var first: ExtensionUI.Action? { row.first ?? preview.first }
-    }
-
     let coordinator: ExtensionCoordinator
     let vm: PaletteState
     let openMenuCorner: MenuPanelCorner?
@@ -31,25 +23,24 @@ struct ExtensionScreen: PaletteScreen {
     var actsWithoutRows: Bool { isForm || session?.emptyState?.action != nil }
 
     var primaryActionTitle: String {
-        let last = max(rows.count - 1, 0)
-        return actionList(at: min(max(vm.selection, 0), last)).first?.title ?? ""
+        actionList(at: vm.selection).primary?.action.title ?? ""
     }
 
-    private func actionList(at selection: Int) -> AvailableActions {
-        if case .form(let form)? = session?.ui { return AvailableActions(row: form.actions) }
-        if let action = session?.emptyState?.action { return AvailableActions(row: [action]) }
-        let rows = rows
-        guard rows.indices.contains(selection) else { return AvailableActions(row: []) }
-        let row = rows[selection]
-        guard let preview = session?.preview, preview.request.itemID == row.id,
-            let actions = preview.detail?.actions, !actions.isEmpty
-        else { return AvailableActions(row: row.actions) }
-        return AvailableActions(row: row.actions, preview: actions, request: preview.request)
+    private func actionList(at selection: Int) -> ExtensionScreenSession.Actions {
+        session?.actions(at: selection) ?? .init()
     }
 
-    func hasPrimaryAction(at selection: Int) -> Bool { actionList(at: selection).first != nil }
+    func hasPrimaryAction(at selection: Int) -> Bool { actionList(at: selection).primary != nil }
 
-    func hasActions(at selection: Int) -> Bool { hasPrimaryAction(at: selection) }
+    func isPrimaryActionEnabled(at selection: Int) -> Bool {
+        session?.form?.isSubmitting != true && actionList(at: selection).primary?.action.isEnabled == true
+    }
+
+    func isPrimaryActionDestructive(at selection: Int) -> Bool {
+        actionList(at: selection).primary?.action.role == .destructive
+    }
+
+    func hasActions(at selection: Int) -> Bool { actionList(at: selection).hasMenuRows }
 
     func ownsVerticalKeys(at selection: Int) -> Bool { isForm }
 
@@ -61,24 +52,80 @@ struct ExtensionScreen: PaletteScreen {
 
     func actions(at selection: Int) -> PopoverMenuContent? {
         let actions = actionList(at: selection)
-        guard actions.first != nil else { return nil }
-        let primaryShortcut = isForm ? "⌘↵" : "↵"
-        return PopoverMenuContent(
-            items: (actions.row + actions.preview).enumerated().map { index, action in
-                PopoverMenuItem(
-                    title: action.title, icon: icon(for: action.image),
-                    shortcut: index == 0 ? primaryShortcut : nil
-                ) {
-                    session?.perform(
-                        action.id, fromPreview: index < actions.row.count ? nil : actions.request)
+        guard actions.hasMenuRows else { return nil }
+        let primary = actions.primary
+        var shortcuts: Set<ExtensionActionShortcut> = []
+        let row = menuItems(
+            actions.row, scope: "row:\(actions.rowID ?? "")", preview: nil,
+            primaryID: primary?.preview == nil ? primary?.action.id : nil, shortcuts: &shortcuts)
+        let preview = menuItems(
+            actions.preview, scope: "preview:\(actions.request?.id.uuidString ?? "")",
+            preview: actions.request,
+            primaryID: primary?.preview == nil ? nil : primary?.action.id, shortcuts: &shortcuts)
+        return PopoverMenuContent(items: row + preview)
+    }
+
+    private func menuItems(
+        _ actions: [ExtensionUI.Action], scope: String, preview: ExtensionWire.PreviewRequest?,
+        primaryID: String?, shortcuts: inout Set<ExtensionActionShortcut>
+    ) -> [PopoverMenuItem] {
+        var items: [PopoverMenuItem] = []
+        var followsSection = false
+        let session = session
+        for action in actions {
+            if let group = action.group {
+                if group.kind == .section {
+                    guard action.isEnabled else { continue }
+                    var section = menuItems(
+                        group.actions, scope: scope, preview: preview, primaryID: primaryID,
+                        shortcuts: &shortcuts)
+                    guard !section.isEmpty else { continue }
+                    section[0].startsSection = true
+                    if !action.title.isEmpty { section[0].sectionTitle = action.title }
+                    items += section
+                    followsSection = true
+                    continue
                 }
-            })
+                let children =
+                    action.isEnabled
+                    ? menuItems(
+                        group.actions, scope: scope, preview: preview, primaryID: nil, shortcuts: &shortcuts)
+                    : []
+                items.append(
+                    PopoverMenuItem(
+                        title: action.title, icon: icon(for: action.image),
+                        isEnabled: action.isEnabled && !children.isEmpty, startsSection: followsSection,
+                        submenu: .init(
+                            id: "\(scope.utf8.count):\(scope)\(action.id)",
+                            content: PopoverMenuContent(header: action.title, items: children))
+                    ))
+            } else {
+                let enabled = action.isEnabled && session?.form?.isSubmitting != true
+                let shortcut = action.shortcut.flatMap(ExtensionActionShortcut.init)
+                let label: String? =
+                    if enabled, let shortcut, shortcuts.insert(shortcut).inserted {
+                        shortcut.label
+                    } else if action.id == primaryID {
+                        isForm ? "⌘↵" : "↵"
+                    } else {
+                        nil
+                    }
+                let target = ExtensionScreenSession.Actions.Target(action: action, preview: preview)
+                items.append(
+                    PopoverMenuItem(
+                        title: action.title, icon: icon(for: action.image), isEnabled: enabled,
+                        startsSection: followsSection, shortcut: label,
+                        isDestructive: action.role == .destructive
+                    ) { [weak session] in session?.perform(target) })
+            }
+            followsSection = false
+        }
+        return items
     }
 
     func activate(at selection: Int) {
-        let actions = actionList(at: selection)
-        guard let action = actions.first else { return }
-        session?.perform(action.id, fromPreview: actions.row.isEmpty ? actions.request : nil)
+        guard let target = actionList(at: selection).primary else { return }
+        session?.perform(target)
     }
 
     func secondary(at selection: Int) -> Bool { false }

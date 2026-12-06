@@ -14,6 +14,30 @@ struct ExtensionSessionTests {
 
     // MARK: Against a stub
 
+    @Test func standardErrorKeepsOnlyTheLatestBytes() {
+        var tail = ExtensionSession.StandardErrorTail(limit: 5)
+        tail.append(Data("1234".utf8))
+        tail.append(Data("567".utf8))
+        #expect(tail.text == "34567")
+
+        tail.append(Data("an oversized chunk".utf8))
+        #expect(tail.text == "chunk")
+    }
+
+    @Test func standardErrorDecodesUTF8AcrossWritesAndAtTheCutoff() {
+        var tail = ExtensionSession.StandardErrorTail(limit: 6)
+        let emoji = Data("🙂".utf8)
+        tail.append(Data("x".utf8) + emoji.prefix(1))
+        tail.append(Data(emoji.dropFirst()))
+        #expect(tail.text == "x🙂")
+
+        tail.append(Data("new".utf8))
+        #expect(tail.text == "new")
+
+        tail.append(Data([0xFF, 0x59]))
+        #expect(tail.text == "new�Y")
+    }
+
     @Test func aFailedSpawnEndsTheSessionOnce() {
         let session = session(running: URL(filePath: "/nonexistent/extension"), command: "greet")
         var goneCount = 0
@@ -21,6 +45,38 @@ struct ExtensionSessionTests {
         #expect(throws: (any Error).self) { try session.launch() }
         #expect(session.state == .gone)
         #expect(goneCount == 1)
+    }
+
+    @Test func actionFailuresAreDeliveredOnlyToTheCurrentScreenWhileRunning() async throws {
+        let run = try await stub("action-failure")
+        var failures = 0
+        run.onActionFailure = { failures += 1 }
+        try run.launch()
+        await renders(1, in: run)
+
+        run.present("detail")
+        await renders(2, in: run)
+        #expect(failures == 1)
+
+        run.send(.action("late"))
+        run.stop(.closed)
+        await ends(run)
+        #expect(run.revision == 3)
+        #expect(failures == 1)
+    }
+
+    @Test func invalidationSuppressesLateFailuresFromClosingMenuActions() async throws {
+        let run = try await stub("action-failure")
+        var failures = 0
+        run.onActionFailure = { failures += 1 }
+        try run.launch()
+        await renders(1, in: run)
+
+        run.send(.action("late"))
+        run.stop(.closed, reportsActionFailuresWhileStopping: true)
+        run.invalidate(.extensionsOff)
+        await ends(run)
+        #expect(failures == 0)
     }
 
     @Test func aRejectedFormSubmitKeepsItsDraftAndCanBeRetried() async throws {
@@ -246,6 +302,7 @@ struct ExtensionSessionTests {
         screen.loadNextPage(old)
         #expect(screen.isLoading)
         screen.perform("reset")
+        #expect(await reported.next() == .copy(text: "retained:\(old.generation.uuidString.lowercased())"))
         #expect(await reported.next() == .copy(text: "load::first"))
         #expect(palette.query.isEmpty)
         #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2"])
@@ -401,7 +458,7 @@ struct ExtensionSessionTests {
         let oldChoice = try #require(await callbacks.next())
         await renders(2, in: first)
         #expect(firstReplies == ["2:empty"])
-        first.stop(.extensionsOff)
+        first.stop(.closed)
         #expect(dismissals == 1)
         await ends(first)
         #expect(firstReplies == ["2:empty", "1:false", "3:empty", "4:false"])
@@ -419,7 +476,7 @@ struct ExtensionSessionTests {
         second.stop(.closed)
         await ends(second)
         #expect(second.revision == 5)
-        #expect(copies == ["while pending", "extensions-off", "while pending", "closed"])
+        #expect(copies == ["while pending", "closed", "while pending", "closed"])
         #expect(dismissals == 1)
     }
 
@@ -587,16 +644,31 @@ struct ExtensionSessionTests {
 
     @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
     func aViewCommandRendersAgainAfterAnEventAndEndsOnStop() async throws {
-        let session = session(running: try HelloBundle.executable(), command: "greet")
-        try session.launch()
-        await renders(1, in: session)
-        #expect(try text(of: session.ui).contains("Waves: 0"))
-        session.send(.action("wave"))
-        await renders(2, in: session)
-        #expect(try text(of: session.ui).contains("Waves: 1"))
-        session.stop(.closed)
-        await ends(session)
-        #expect(session.state == .gone)
+        let run = session(running: try HelloBundle.executable(), command: "greet")
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+        #expect(try text(of: run.ui).contains("Waves: 0"))
+        let shortcut = try #require(ExtensionActionShortcut(key: "g", modifiers: [.command, .shift]))
+        let target = try #require(screen.target(for: [shortcut]))
+        #expect(target.action.title == "Wave")
+        screen.perform(target)
+        await renders(2, in: run)
+        #expect(try text(of: run.ui).contains("Waves: 1"))
+
+        let more = try #require(screen.actions(at: 0).row.firstLeaf(where: { $0.title == "Wave Twice" }))
+        screen.perform(.init(action: more, preview: nil))
+        await renders(3, in: run)
+        #expect(try text(of: run.ui).contains("Waves: 3"))
+        palette.selection = 1
+        #expect(screen.target(for: [shortcut]) == nil)
+
+        screen.close()
+        await ends(run)
+        #expect(run.state == .gone)
     }
 
     @Test(
@@ -675,19 +747,29 @@ struct ExtensionSessionTests {
         palette.query = "Sample Task"
         palette.selection = try #require(screen.ui(matching: palette.query)?.rows.firstIndex { $0.id == "8" })
         screen.noteScroll(.item("5"), on: nil)
-        screen.perform("detail:8")
+        screen.perform(try action("View Task", itemID: "8", in: screen.ui))
         await renders(2, in: run)
+        let detailID = try #require(run.screen?.id)
         screen.noteScroll(.offset(54), on: run.screen?.token)
-        screen.perform("edit:8")
+        screen.perform(try action("Edit Task", in: screen.ui))
         await renders(3, in: run)
-        #expect(screen.form != nil)
+        let editorID = try #require(run.screen?.id)
         #expect(palette.query.isEmpty)
-        try #require(screen.pop())
+        let editor = try #require(screen.form)
+        editor.set(.text("Unsubmitted draft"), for: "title")
+        screen.perform(try action("Preview Draft", in: screen.ui))
         await renders(4, in: run)
-        #expect(run.screen?.id == "detail:8")
+        #expect(try text(of: screen.ui).contains("Unsubmitted draft"))
+        screen.perform(try action("Back to Editor", in: screen.ui))
+        await renders(5, in: run)
+        #expect(run.screen?.id == editorID)
+        #expect(screen.form?.text(of: "title") == "Unsubmitted draft")
+        try #require(screen.pop())
+        await renders(6, in: run)
+        #expect(run.screen?.id == detailID)
         #expect(screen.scrollToRestore == .offset(54))
         try #require(screen.pop())
-        await renders(5, in: run)
+        await renders(7, in: run)
         #expect(run.screen?.id == nil)
         #expect(run.state == .running)
         #expect(palette.query == "Sample Task")
@@ -713,22 +795,24 @@ struct ExtensionSessionTests {
         let initialRows = try #require(screen.ui(matching: palette.query)?.rows)
         let originalIndex = try #require(initialRows.firstIndex { $0.id == "8" })
         palette.selection = originalIndex
-        screen.perform("detail:8")
+        screen.perform(try action("View Task", itemID: "8", in: screen.ui))
         await renders(2, in: run)
+        let detailID = try #require(run.screen?.id)
 
         if removesSelected {
-            screen.perform("complete:8")
+            screen.perform(try action("Complete Task", in: screen.ui))
             await renders(3, in: run)
         } else {
-            screen.perform("edit:8")
+            screen.perform(try action("Edit Task", in: screen.ui))
             await renders(3, in: run)
             screen.form?.set(.text("Sample Task Renamed"), for: "title")
             screen.submitForm()
             await renders(4, in: run)
-            #expect(run.screen?.id == "detail:8")
+            #expect(run.screen?.id != detailID)
+            #expect(try text(of: screen.ui).contains("Sample Task Renamed"))
             try #require(screen.pop())
             await renders(5, in: run)
-            #expect(run.screen?.id == "detail:8")
+            #expect(run.screen?.id == detailID)
         }
         let revision = run.revision
         try #require(screen.pop())
@@ -768,13 +852,16 @@ struct ExtensionSessionTests {
         try run.launch()
         await renders(1, in: run)
         palette.query = "Sample Task"
-        screen.perform("complete:8")
+        let removedRowAction = try action("View Task", itemID: "8", in: screen.ui)
+        screen.perform(try action("Complete Task", itemID: "8", in: screen.ui))
         let choose = try #require(await callbacks.next())
         for edit in edits { palette.query = edit }
         choose(true)
         await renders(2, in: run)
-        screen.perform("detail:2")
+        screen.perform(removedRowAction)
+        screen.perform(try action("View Task", itemID: "2", in: screen.ui))
         await renders(3, in: run)
+        #expect(try text(of: screen.ui).contains("# Sample Task 2"))
         try #require(screen.pop())
         await renders(4, in: run)
         #expect(palette.query == edits.last ?? "")
@@ -817,20 +904,25 @@ struct ExtensionSessionTests {
         await ends(session)
     }
 
-    @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
-    func choosingTheAlternateAfterCloseStartsAFreshUserRun() async throws {
+    @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement), arguments: [false, true])
+    func choosingTheAlternateAfterCloseStartsAFreshUserRun(_ copyFails: Bool) async throws {
         let bundle = try ExtensionBundle.load(at: HelloBundle.url(), origin: .store)
         let id = ExtensionCommandID(extensionID: bundle.id, command: "clock")
         let snapshots = ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json"))
         let status = NSStatusItem()
         var runs: [ExtensionSession] = []
         var calls: [ExtensionWire.HostCall] = []
+        var failures = 0
         let item = ExtensionStatusItemController(
             id: id, title: "Clock", bundle: bundle, snapshots: snapshots, status: status
         ) { reason, _, _ in
             let run = session(
                 running: bundle.executableURL, command: id.command, reason: reason,
-                record: { calls.append($0) })
+                perform: { call in
+                    calls.append(call)
+                    return .reply(copyFails ? .failure(.failure(message: "Copy failed.")) : .success(nil))
+                })
+            run.onActionFailure = { failures += 1 }
             do {
                 try run.launch()
             } catch {
@@ -857,6 +949,7 @@ struct ExtensionSessionTests {
         #expect(fresh.start.reason == .user)
         await ends(fresh)
         #expect(calls == [.copy(text: Date.now.formatted(date: .long, time: .omitted))])
+        #expect(failures == (copyFails ? 1 : 0))
     }
 
     // MARK: Helpers
@@ -893,8 +986,7 @@ struct ExtensionSessionTests {
         let stub = try await NodeScript(
             "Extensions/extension-session-stub.js", in: scratch, named: "extension-session-stub")
         let launcher = scratch.url.appending(path: "extension")
-        try Data("#!/bin/sh\nexec '\(stub.node.path)' '\(stub.executable.path)'\n".utf8).write(to: launcher)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: launcher.path)
+        try stub.writeLauncher(to: launcher)
         return launcher
     }
 
@@ -908,5 +1000,17 @@ struct ExtensionSessionTests {
 
     private func text(of ui: ExtensionUI?) throws -> String {
         String(decoding: try JSONEncoder().encode(try #require(ui)), as: UTF8.self)
+    }
+
+    private func action(_ title: String, itemID: String? = nil, in ui: ExtensionUI?) throws -> String {
+        let actions: [ExtensionUI.Action]
+        switch ui {
+        case .list(let list):
+            actions = try #require(list.sections.lazy.flatMap(\.items).first { $0.id == itemID }).actions
+        case .detail(let detail): actions = detail.actions
+        case .form(let form): actions = form.actions
+        default: actions = []
+        }
+        return try #require(actions.first { $0.title == title }).id
     }
 }

@@ -13,17 +13,22 @@ enum PaletteAxis {
     let view: (MenuPanelCorner) -> AnyView
     /// Bounds-checked by the caller against `rowCount`, so a row index is always one this menu has.
     let activate: (Int) -> Void
+    let submenuID: (Int) -> String?
+
+    var firstSelectable: Int { (0..<rowCount).first(where: isSelectable) ?? 0 }
 
     init(
         rowCount: Int, preferredSelection: Int? = nil,
         view: @escaping (MenuPanelCorner) -> AnyView,
         activate: @escaping (Int) -> Void,
-        isSelectable: @escaping (Int) -> Bool = { _ in true }
+        isSelectable: @escaping (Int) -> Bool = { _ in true },
+        submenuID: @escaping (Int) -> String? = { _ in nil }
     ) {
         self.rowCount = rowCount
         self.preferredSelection = preferredSelection
         self.view = view
         self.activate = activate
+        self.submenuID = submenuID
         self.isSelectable = isSelectable
     }
 
@@ -31,7 +36,7 @@ enum PaletteAxis {
         popover: PopoverMenuContent, selection: Binding<Int>, width: CGFloat? = nil,
         visibleRows: CGFloat? = nil,
         search: PopoverMenu.Search, onActivate: @escaping (Int) -> Void,
-        preferredSelection: Int? = nil, extraRowsHeight: CGFloat = 0
+        preferredSelection: Int? = nil, extraRowsHeight: CGFloat = 0, onBack: (() -> Void)? = nil
     ) {
         self.init(
             rowCount: popover.items.count, preferredSelection: preferredSelection,
@@ -41,10 +46,11 @@ enum PaletteAxis {
                         header: popover.header, items: popover.items, selection: selection,
                         width: width, visibleRows: visibleRows, onActivate: onActivate,
                         attachment: corner.popoverAttachment, search: search,
-                        extraRowsHeight: extraRowsHeight))
+                        extraRowsHeight: extraRowsHeight, onBack: onBack))
             },
             activate: { popover.items[$0].action() },
-            isSelectable: { popover.items[$0].isSelectable })
+            isSelectable: { popover.items[$0].isSelectable },
+            submenuID: { popover.items[$0].submenu?.id })
     }
 }
 
@@ -74,6 +80,7 @@ private extension MenuPanelCorner {
     /// False when the selection can't be acted on, which hides the footer pill and swallows ⌘K.
     func hasPrimaryAction(at selection: Int) -> Bool
     func isPrimaryActionEnabled(at selection: Int) -> Bool
+    func isPrimaryActionDestructive(at selection: Int) -> Bool
     /// False when ⌘K would open on nothing, which hides the Actions half of the footer group.
     func hasActions(at selection: Int) -> Bool
     /// True while the selected row edits with ↑/↓ itself, which leaves those keys to it.
@@ -104,7 +111,8 @@ private extension MenuPanelCorner {
 extension PaletteScreen {
     func hasPrimaryAction(at selection: Int) -> Bool { true }
     func isPrimaryActionEnabled(at selection: Int) -> Bool { true }
-    func hasActions(at selection: Int) -> Bool { true }
+    func isPrimaryActionDestructive(at selection: Int) -> Bool { false }
+    func hasActions(at selection: Int) -> Bool { hasPrimaryAction(at: selection) }
     var hidesSearchField: Bool { false }
     var actsWithoutRows: Bool { false }
     var landingSelection: Int { 0 }

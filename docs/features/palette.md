@@ -505,6 +505,17 @@ and states where the highlight starts: the first row, except the pop-up-shaped m
 filter, the dictionary selector, the AI model and effort menus), which open on the choice
 they already hold.
 
+An extension's action menu keeps its sections, disabled rows and destructive tint. Right or Return
+on a submenu opens that level in the same window. Left or the Back control returns to its parent.
+Escape clears a search before going back. Search applies to the open level. When a render changes
+the actions, the palette resolves the submenu path against the current tree.
+
+Direct extension shortcuts use a printable ASCII key with Command or Control. The palette keeps
+navigation, app and text-editing chords. With Shift held, the shifted character can also name a
+shortcut. A shortcut on the base key takes precedence when both are available. The first enabled
+action with an available chord shows it in the Actions menu and can run from the selected row or its
+current preview.
+
 **The palette window consumes a click-away press through its release.** While a menu is open,
 `PalettePanel` dismisses it on either mouse button's press and consumes the matching drag and release
 before SwiftUI sees them. A row or footer button beneath the menu cannot inherit a partial click,

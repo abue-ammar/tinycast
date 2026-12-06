@@ -92,8 +92,11 @@ ln -s "$PWD/extensions/hello/.build/hello.tcext" \
   ~/Library/Application\ Support/com.abueammar.tinycast.dev/DeveloperExtensions/
 ```
 
-Release builds contain none of it: the setting, the folder and the signature bypass are all
-`#if DEBUG`.
+With Developer Mode on, pick a local extension under **Live Logs**. The pane shows the active
+command's most recent 16 KiB of standard error, including `print` output from TinycastKit.
+The log clears when the run ends or you turn Developer Mode off.
+
+The Developer Mode controls and bundle folder are available in Debug builds.
 
 ### Debugging Settings
 

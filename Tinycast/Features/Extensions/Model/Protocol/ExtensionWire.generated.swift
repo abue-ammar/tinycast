@@ -60,16 +60,18 @@ nonisolated public enum ExtensionWire {
         case preview(PreviewReply)
         case image(ImageReply)
         case formSubmission(FormSubmission)
+        case actionFailure(screenToken: UUID?)
         case request(Request)
         case finish(Finish)
 
         private enum CodingKeys: String, CodingKey {
-            case type
+            case type, screenToken
         }
 
         private enum Tag: String, Codable {
             case render, page, preview, image, request, finish
             case formSubmission = "form-submission"
+            case actionFailure = "action-failure"
         }
 
         public init(from decoder: any Decoder) throws {
@@ -80,6 +82,9 @@ nonisolated public enum ExtensionWire {
             case .preview: self = .preview(try PreviewReply(from: decoder))
             case .image: self = .image(try ImageReply(from: decoder))
             case .formSubmission: self = .formSubmission(try FormSubmission(from: decoder))
+            case .actionFailure:
+                self = .actionFailure(
+                    screenToken: try container.decodeIfPresent(UUID.self, forKey: .screenToken))
             case .request: self = .request(try Request(from: decoder))
             case .finish: self = .finish(try Finish(from: decoder))
             }
@@ -103,6 +108,9 @@ nonisolated public enum ExtensionWire {
             case .formSubmission(let reply):
                 try container.encode(Tag.formSubmission, forKey: .type)
                 try reply.encode(to: encoder)
+            case .actionFailure(let screenToken):
+                try container.encode(Tag.actionFailure, forKey: .type)
+                try container.encodeIfPresent(screenToken, forKey: .screenToken)
             case .request(let request):
                 try container.encode(Tag.request, forKey: .type)
                 try request.encode(to: encoder)

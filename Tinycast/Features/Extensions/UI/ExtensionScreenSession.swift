@@ -3,6 +3,44 @@ import Foundation
 @MainActor
 @Observable
 final class ExtensionScreenSession {
+    struct Actions: Equatable {
+        struct Target {
+            let action: ExtensionUI.Action
+            let preview: ExtensionWire.PreviewRequest?
+        }
+
+        var rowID: String?
+        var row: [ExtensionUI.Action] = []
+        var preview: [ExtensionUI.Action] = []
+        var request: ExtensionWire.PreviewRequest?
+
+        var hasMenuRows: Bool { row.hasMenuRows || preview.hasMenuRows }
+
+        var primary: Target? { target(includingSubmenus: false) { _ in true } }
+
+        func matching(_ shortcuts: [ExtensionActionShortcut]) -> Target? {
+            for shortcut in shortcuts {
+                let match = target(includingSubmenus: true) {
+                    $0.isEnabled && $0.shortcut.flatMap(ExtensionActionShortcut.init) == shortcut
+                }
+                if let match { return match }
+            }
+            return nil
+        }
+
+        private func target(
+            includingSubmenus: Bool, where matches: (ExtensionUI.Action) -> Bool
+        ) -> Target? {
+            if let action = row.firstLeaf(includingSubmenus: includingSubmenus, where: matches) {
+                return Target(action: action, preview: nil)
+            }
+            guard let action = preview.firstLeaf(includingSubmenus: includingSubmenus, where: matches) else {
+                return nil
+            }
+            return Target(action: action, preview: request)
+        }
+    }
+
     enum ScrollAnchor: Equatable {
         case item(String)
         case offset(CGFloat)
@@ -58,6 +96,7 @@ final class ExtensionScreenSession {
         run.onPreview = { [weak self] in self?.receivePreview($0) }
         run.onFormSubmission = { [weak self] in self?.form?.completeSubmission($0) }
         run.navigate = { [weak self] in self?.navigate(to: $0, replacing: $1) ?? false }
+        run.popScreen = { [weak self] in self?.pop() ?? false }
         run.clearQuery = { [weak self] in self?.clearQuery(for: $0) ?? false }
         uiChanged(from: nil)
     }
@@ -128,6 +167,7 @@ final class ExtensionScreenSession {
         run.onPreview = nil
         run.onFormSubmission = nil
         run.navigate = nil
+        run.popScreen = nil
         run.clearQuery = nil
         run.stop(.closed)
         run.isShown = false
@@ -174,10 +214,33 @@ final class ExtensionScreenSession {
         }
     }
 
+    func actions(at selection: Int) -> Actions {
+        if case .form(let form)? = ui { return Actions(row: form.actions) }
+        if let action = emptyState?.action { return Actions(row: [action]) }
+        let rows = ui(matching: palette.query)?.rows ?? []
+        let selection = min(max(selection, 0), max(rows.count - 1, 0))
+        guard rows.indices.contains(selection) else { return Actions() }
+        let row = rows[selection]
+        guard let preview, preview.request.itemID == row.id,
+            let actions = preview.detail?.actions, !actions.isEmpty
+        else { return Actions(rowID: row.id, row: row.actions) }
+        return Actions(rowID: row.id, row: row.actions, preview: actions, request: preview.request)
+    }
+
+    func target(for shortcuts: [ExtensionActionShortcut]) -> Actions.Target? {
+        guard !shortcuts.isEmpty, run.state == .running, form?.isSubmitting != true else { return nil }
+        return actions(at: palette.selection).matching(shortcuts)
+    }
+
+    func perform(_ target: Actions.Target) {
+        guard target.action.isEnabled else { return }
+        perform(target.action.id, fromPreview: target.preview)
+    }
+
     func perform(_ action: String, fromPreview request: ExtensionWire.PreviewRequest? = nil) {
         guard run.state == .running, let ui = run.ui else { return }
         if let form, case .form(let tree) = ui {
-            guard request == nil, tree.actions.contains(where: { $0.id == action }),
+            guard request == nil, tree.actions.firstLeaf(where: { $0.id == action && $0.isEnabled }) != nil,
                 let id = form.beginSubmission()
             else { return }
             run.send(.submit(action: action, values: form.values), actionToken: id)
@@ -186,7 +249,7 @@ final class ExtensionScreenSession {
         let input: ExtensionWire.Input
         if let request {
             guard let preview, preview.request == request,
-                preview.detail?.actions.contains(where: { $0.id == action }) == true
+                preview.detail?.actions.firstLeaf(where: { $0.id == action && $0.isEnabled }) != nil
             else { return }
             input = .previewAction(action: action, request: request)
         } else {
@@ -204,8 +267,8 @@ final class ExtensionScreenSession {
     }
 
     func submitForm() {
-        guard case .form(let tree)? = ui, let action = tree.actions.first else { return }
-        perform(action.id)
+        guard form != nil, let target = actions(at: palette.selection).primary else { return }
+        perform(target)
     }
 
     func noteScroll(_ anchor: ScrollAnchor?, on token: UUID?) {
@@ -370,10 +433,10 @@ final class ExtensionScreenSession {
         }
         retirePreview()
         let collection = ExtensionCollectionSession(
-            template: template, previous: previous?.ui, query: palette.query, filterID: filterID,
+            template: template, previous: previous, query: palette.query, filterID: filterID,
             queryGeneration: palette.queryGeneration)
         self.collection = collection
-        run.send(.loadPage(collection.firstRequest))
+        run.send(.loadPage(collection.firstRequest), retainedPageGeneration: collection.displayedGeneration)
     }
 
     private func receivePage(_ reply: ExtensionWire.PageReply) {

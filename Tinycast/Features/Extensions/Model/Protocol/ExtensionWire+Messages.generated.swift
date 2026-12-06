@@ -73,12 +73,17 @@ nonisolated extension ExtensionWire {
         public let input: Input
         public let screenToken: UUID?
         public let actionToken: UUID?
+        public let retainedPageGeneration: UUID?
 
-        public init(revision: Int, input: Input, screenToken: UUID? = nil, actionToken: UUID? = nil) {
+        public init(
+            revision: Int, input: Input, screenToken: UUID? = nil, actionToken: UUID? = nil,
+            retainedPageGeneration: UUID? = nil
+        ) {
             self.revision = revision
             self.input = input
             self.screenToken = screenToken
             self.actionToken = actionToken
+            self.retainedPageGeneration = retainedPageGeneration
         }
     }
 
