@@ -118,7 +118,7 @@ private struct ExtensionListRow: View {
 
     var body: some View {
         HStack(spacing: metrics.spacing.lg) {
-            if showsImage { icon.accessibilityHidden(true) }
+            if showsImage { icon }
             Text(item.title)
                 .font(metrics.typography.rowTitle)
                 .lineLimit(1)
