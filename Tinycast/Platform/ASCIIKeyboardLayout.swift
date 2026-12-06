@@ -65,6 +65,19 @@ enum ASCIIKeyboardLayout {
             modifiers: event.modifierFlags.contains(.command) ? UInt32(cmdKey >> 8) : 0)
     }
 
+    @MainActor static func shiftedCharacter(for event: NSEvent, baseKey: String) -> String? {
+        let keyCode = Int(event.keyCode)
+        return withCurrentLayout { layout in
+            var modifiers = UInt32(shiftKey >> 8)
+            if event.modifierFlags.contains(.command),
+                character(for: keyCode, modifiers: 0, in: layout) != baseKey
+            {
+                modifiers |= UInt32(cmdKey >> 8)
+            }
+            return character(for: keyCode, modifiers: modifiers, in: layout)
+        }
+    }
+
     /// SwiftUI exposes the input-source character; recover the logical ASCII key from AppKit.
     @MainActor static func keyEquivalent(fallingBackTo key: KeyEquivalent) -> KeyEquivalent {
         guard let event = NSApp.currentEvent,

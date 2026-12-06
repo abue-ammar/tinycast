@@ -18,10 +18,14 @@ final class ExtensionScreenSession {
 
         var primary: Target? { target(includingSubmenus: false) { _ in true } }
 
-        func matching(_ shortcut: ExtensionActionShortcut) -> Target? {
-            target(includingSubmenus: true) {
-                $0.isEnabled && $0.shortcut.flatMap(ExtensionActionShortcut.init) == shortcut
+        func matching(_ shortcuts: [ExtensionActionShortcut]) -> Target? {
+            for shortcut in shortcuts {
+                let match = target(includingSubmenus: true) {
+                    $0.isEnabled && $0.shortcut.flatMap(ExtensionActionShortcut.init) == shortcut
+                }
+                if let match { return match }
             }
+            return nil
         }
 
         private func target(
@@ -223,9 +227,9 @@ final class ExtensionScreenSession {
         return Actions(rowID: row.id, row: row.actions, preview: actions, request: preview.request)
     }
 
-    func target(for shortcut: ExtensionActionShortcut) -> Actions.Target? {
-        guard run.state == .running, form?.isSubmitting != true else { return nil }
-        return actions(at: palette.selection).matching(shortcut)
+    func target(for shortcuts: [ExtensionActionShortcut]) -> Actions.Target? {
+        guard !shortcuts.isEmpty, run.state == .running, form?.isSubmitting != true else { return nil }
+        return actions(at: palette.selection).matching(shortcuts)
     }
 
     func perform(_ target: Actions.Target) {

@@ -652,7 +652,7 @@ struct ExtensionSessionTests {
         await renders(1, in: run)
         #expect(try text(of: run.ui).contains("Waves: 0"))
         let shortcut = try #require(ExtensionActionShortcut(key: "g", modifiers: [.command, .shift]))
-        let target = try #require(screen.target(for: shortcut))
+        let target = try #require(screen.target(for: [shortcut]))
         #expect(target.action.title == "Wave")
         screen.perform(target)
         await renders(2, in: run)
@@ -663,7 +663,7 @@ struct ExtensionSessionTests {
         await renders(3, in: run)
         #expect(try text(of: run.ui).contains("Waves: 3"))
         palette.selection = 1
-        #expect(screen.target(for: shortcut) == nil)
+        #expect(screen.target(for: [shortcut]) == nil)
 
         screen.close()
         await ends(run)

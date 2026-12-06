@@ -1255,13 +1255,6 @@ struct RootPaletteView: View {
             escapeMenu()
             return true
         }
-        if !vm.isComposing, !core.isDimmingPaletteForDialog, let session = extensionSession,
-            let shortcut = ExtensionActionShortcut(event), let target = session.target(for: shortcut)
-        {
-            closeMenus()
-            session.perform(target)
-            return true
-        }
         if vm.showsForm,
             (hostWindow as? PalettePanel)?.onCommandShortcut?(event) == true
         {
