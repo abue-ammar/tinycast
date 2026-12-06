@@ -1114,13 +1114,15 @@ struct RootPaletteView: View {
         guard let image, let bundle = core.extensionCoordinator.shown?.bundle else { return .blank }
         let run = session.run
         let token = run.screen?.token
+        let iconSize = metrics.scaled(Theme.Typography.menuSymbolSize)
         return .custom { [weak run] side in
             AnyView(
                 ExtensionImageView(
-                    image: image, bundle: bundle, side: side, symbolStyle: .glyph,
+                    image: image, bundle: bundle, side: min(side, iconSize), symbolStyle: .control,
                     loadImage: { [weak run] key in await run?.loadImage(key, on: token) },
                     tracksScrollVisibility: inMenu
                 )
+                .frame(width: side, height: side)
                 .accessibilityHidden(true))
         }
     }

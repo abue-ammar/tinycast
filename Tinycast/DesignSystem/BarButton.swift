@@ -119,7 +119,7 @@ struct HeaderMenuButton: View {
                 case .thumbnail(let id, let data):
                     MenuThumbnail(id: id, data: data)
                 case .custom(let view):
-                    view(metrics.size.menuIcon)
+                    view(metrics.scaled(symbolSize))
                 }
                 Text(title)
                     .font(metrics.typography.bar)

@@ -6,6 +6,7 @@ struct ExtensionImageView: View {
         /// Among a list's rows, where every symbol is the icon pack's tile.
         case tile
         case glyph
+        case control
     }
 
     let image: ExtensionUI.Image
@@ -31,6 +32,9 @@ struct ExtensionImageView: View {
                     symbol: name, tint: SettingsTab.extensions.tint, extent: IconCache.appIconBody)
             case .glyph:
                 SymbolImage(name: name, size: side).foregroundStyle(tint ?? Theme.Colors.textPrimary)
+            case .control:
+                SymbolImage(name: name, size: side, monochrome: true, fitsBounds: true)
+                    .foregroundStyle(tint ?? Theme.Colors.textSecondary)
             }
         case .asset(let path):
             if let bundle {
