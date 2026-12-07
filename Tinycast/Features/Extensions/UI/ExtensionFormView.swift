@@ -1,7 +1,9 @@
+import AppKit
 import SwiftUI
 
 struct ExtensionFormView: View {
     let form: ExtensionFormSession
+    let columns: Int?
     let canChoose: (ExtensionUI.Form.Picker) -> Bool
     let choose: (ExtensionUI.Form.Picker, String) -> Void
     let openMenuCorner: MenuPanelCorner?
@@ -12,6 +14,8 @@ struct ExtensionFormView: View {
     @State private var focusedField: String?
     @FocusState private var focusedControl: String?
 
+    private var horizontalInset: CGFloat { metrics.spacing.xxxl }
+
     private struct FocusRequest: Hashable {
         let field: String?
         let request: UUID?
@@ -21,13 +25,26 @@ struct ExtensionFormView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: metrics.spacing.xxl) {
-                    ForEach(form.fields) { row($0).id($0.id) }
+                ExtensionFormLayout(
+                    columns: columns ?? (form.fields.count == 1 ? 1 : 2),
+                    minimumColumnWidth: metrics.scaled(Theme.Size.extensionFormMinimumColumnWidth),
+                    idealWidth: metrics.size.panelWidth - horizontalInset * 2,
+                    columnSpacing: metrics.spacing.xxl, rowSpacing: metrics.spacing.xl
+                ) {
+                    ForEach(form.fields) { field in
+                        item(field)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .layoutValue(
+                                key: ExtensionFormLayout.ColumnSpan.self, value: columnSpan(for: field)
+                            )
+                            .id(field.id)
+                    }
                 }
                 .font(metrics.typography.rowTitle)
                 .foregroundStyle(Theme.Colors.textPrimary)
-                .padding(.horizontal, metrics.spacing.xxxl * 2)
-                .padding(.vertical, metrics.spacing.md)
+                .padding(.horizontal, horizontalInset)
+                .padding(.top, metrics.spacing.xl)
+                .padding(.bottom, metrics.spacing.xxl)
             }
             .scrollClipDisabled()
             .edgeDissolve()
@@ -35,7 +52,7 @@ struct ExtensionFormView: View {
             .safeAreaInset(edge: .top, alignment: .leading, spacing: 0) {
                 if let message = form.validation?.message {
                     errorText(message)
-                        .padding(.horizontal, metrics.spacing.xxxl * 2)
+                        .padding(.horizontal, horizontalInset)
                         .padding(.vertical, metrics.spacing.md)
                 }
             }
@@ -80,36 +97,36 @@ struct ExtensionFormView: View {
     }
 
     @ViewBuilder
-    private func row(_ field: ExtensionUI.Form.Field) -> some View {
-        switch field.kind {
-        case .separator:
-            if !field.title.isEmpty {
-                Text(field.title)
-                    .font(metrics.typography.sectionHeader)
-                    .foregroundStyle(Theme.Colors.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityAddTraits(.isHeader)
+    private func item(_ field: ExtensionUI.Form.Field) -> some View {
+        if case .separator = field.kind {
+            HStack(spacing: metrics.spacing.xl) {
+                if !field.title.isEmpty {
+                    Text(field.title)
+                        .font(metrics.typography.sectionHeader)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                Rectangle()
+                    .fill(Theme.Colors.separator)
+                    .frame(height: Theme.Size.hairline)
+                    .accessibilityHidden(true)
             }
-            Rectangle()
-                .fill(Theme.Colors.separator)
-                .frame(height: Theme.Size.hairline)
-                .accessibilityHidden(true)
-        case .checkbox:
-            FormRow { validatedField(field) }
-        default:
-            FormRow(verbatim: field.title, alignment: rowAlignment(for: field)) {
-                validatedField(field)
-            }
+            .padding(.top, metrics.spacing.sm)
+        } else {
+            labeledField(field)
         }
     }
 
-    private func rowAlignment(for field: ExtensionUI.Form.Field) -> VerticalAlignment {
-        if case .textArea = field.kind { return .top }
-        if field.description?.isEmpty == false { return .top }
-        return form.validation?.fieldErrors[field.id] == nil ? .center : .top
+    private func columnSpan(for field: ExtensionUI.Form.Field) -> Int {
+        switch field.kind {
+        case .separator: .max
+        case .textArea: field.columnSpan ?? .max
+        default: field.columnSpan ?? 1
+        }
     }
 
-    private func validatedField(_ field: ExtensionUI.Form.Field) -> some View {
+    private func labeledField(_ field: ExtensionUI.Form.Field) -> some View {
         let error = form.validation?.fieldErrors[field.id]
         let description =
             if case .picker(let kind) = field.kind, !canChoose(kind) {
@@ -118,6 +135,12 @@ struct ExtensionFormView: View {
                 field.description
             }
         return VStack(alignment: .leading, spacing: metrics.spacing.xs) {
+            if !field.title.isEmpty {
+                Text(field.title)
+                    .font(metrics.typography.sectionHeader)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHidden(true)
+            }
             control(field).accessibilityHint(Text(error ?? description ?? ""))
             if let error { errorText(error) }
             if let description, !description.isEmpty {
@@ -149,9 +172,10 @@ struct ExtensionFormView: View {
         case .textArea(_, let placeholder):
             textArea(field, placeholder: placeholder)
         case .secureText(let placeholder):
-            SecureField(text: text(field.id), prompt: placeholder.map { Text(verbatim: $0) }) {
+            SecureField(text: text(field.id), prompt: Text(verbatim: placeholder ?? "")) {
                 Text(field.title)
             }
+            .labelsHidden()
             .textFieldStyle(.plain)
             .padding(.horizontal, metrics.spacing.xl)
             .frame(height: metrics.size.dialogButtonHeight)
@@ -159,14 +183,7 @@ struct ExtensionFormView: View {
             .formFieldChrome(focused: focusedField == field.id)
             .accessibilityLabel(field.title)
         case .checkbox:
-            Toggle(field.title, isOn: isOn(field.id))
-                .toggleStyle(.checkbox)
-                .focusable()
-                .focused($focusedControl, equals: field.id)
-                .onKeyPress(.space) {
-                    form.set(.bool(!form.isOn(field.id)), for: field.id)
-                    return .handled
-                }
+            checkbox(field)
         case .dropdown(let options, _):
             choices(field, options: options, multiple: false)
         case .multiSelect(let options, _):
@@ -174,9 +191,9 @@ struct ExtensionFormView: View {
         case .picker(let kind):
             picker(field, kind: kind)
         case .date:
-            datePicker(field, input: .date, components: .date)
+            datePicker(field, input: .date, elements: .yearMonthDay)
         case .time:
-            datePicker(field, input: .time, components: .hourAndMinute)
+            datePicker(field, input: .time, elements: .hourMinute)
         case .separator: EmptyView()
         }
     }
@@ -193,20 +210,29 @@ struct ExtensionFormView: View {
 
     private func picker(_ field: ExtensionUI.Form.Field, kind: ExtensionUI.Form.Picker) -> some View {
         let title = form.pickerTitles[field.id]
+        let presentation: (prompt: String, symbol: String) =
+            switch kind {
+            case .file: (String(localized: "Choose File…"), "doc")
+            case .folder: (String(localized: "Choose Folder…"), "folder")
+            case .application: (String(localized: "Choose App…"), "app")
+            }
         let open = { choose(kind, field.id) }
         let clear = { form.setPickedValue("", title: nil, for: field.id) }
         return HStack(spacing: metrics.spacing.sm) {
             Button(action: open) {
                 HStack {
-                    Text(title ?? String(localized: "Choose…"))
-                        .foregroundStyle(title == nil ? Theme.Colors.textTertiary : Theme.Colors.textPrimary)
+                    Text(title ?? presentation.prompt)
+                        .foregroundStyle(title == nil ? Theme.Colors.textSecondary : Theme.Colors.textPrimary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Spacer(minLength: 0)
-                    Image(systemName: "ellipsis")
-                        .foregroundStyle(Theme.Colors.textSecondary)
-                        .accessibilityHidden(true)
+                    SymbolImage(
+                        name: presentation.symbol, size: metrics.scaled(Theme.Typography.menuSymbolSize)
+                    )
+                    .foregroundStyle(Theme.Colors.textSecondary)
+                    .accessibilityHidden(true)
                 }
+                .frame(height: metrics.size.dialogButtonHeight)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -222,11 +248,13 @@ struct ExtensionFormView: View {
                 return .handled
             }
             .accessibilityLabel(field.title)
-            .accessibilityValue(title ?? "")
+            .accessibilityValue(title ?? presentation.prompt)
             if let title {
                 Button(action: clear) {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Theme.Colors.textSecondary)
+                    SymbolImage(
+                        name: "xmark.circle.fill", size: metrics.scaled(Theme.Typography.menuSymbolSize)
+                    )
+                    .foregroundStyle(Theme.Colors.textSecondary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove \(title)")
@@ -240,17 +268,39 @@ struct ExtensionFormView: View {
 
     private func datePicker(
         _ field: ExtensionUI.Form.Field, input: ExtensionFormSession.DateInput,
-        components: DatePickerComponents
+        elements: NSDatePicker.ElementFlags
     ) -> some View {
         let selection = Binding(
             get: { input.date(from: form.text(of: field.id)) ?? Date(timeIntervalSince1970: 0) },
             set: { form.set(.text(input.value(from: $0)), for: field.id) })
-        return DatePicker(field.title, selection: selection, displayedComponents: components)
+        return ExtensionFormDateInput(
+            selection: selection, focused: focus(field.id), label: field.title,
+            elements: elements, moveFocus: form.advanceFocus
+        )
+        .padding(.horizontal, metrics.spacing.xl)
+        .frame(height: metrics.size.dialogButtonHeight)
+        .formFieldChrome(focused: focusedField == field.id)
+    }
+
+    private func checkbox(_ field: ExtensionUI.Form.Field) -> some View {
+        Toggle(field.title, isOn: isOn(field.id))
             .labelsHidden()
-            .datePickerStyle(.field)
+            .toggleStyle(.checkbox)
+            .focusable()
             .focused($focusedControl, equals: field.id)
-            .environment(\.calendar, ExtensionFormSession.DateInput.calendar)
-            .environment(\.timeZone, .gmt)
+            .onKeyPress(.space) {
+                form.set(.bool(!form.isOn(field.id)), for: field.id)
+                return .handled
+            }
+            .padding(.horizontal, metrics.spacing.sm)
+            .frame(height: metrics.size.dialogButtonHeight)
+            .overlay {
+                if focusedField == field.id {
+                    RoundedRectangle(cornerRadius: metrics.radius.formField)
+                        .strokeBorder(Theme.Colors.border, lineWidth: metrics.size.formFieldFocusStroke)
+                        .allowsHitTesting(false)
+                }
+            }
     }
 
     private func textArea(_ field: ExtensionUI.Form.Field, placeholder: String?) -> some View {
@@ -274,7 +324,7 @@ struct ExtensionFormView: View {
 
     private func usesAppKitEditor(_ id: String?) -> Bool {
         switch form.fields.first(where: { $0.id == id })?.kind {
-        case .text, .textArea: true
+        case .text, .textArea, .date, .time: true
         default: false
         }
     }
@@ -293,6 +343,154 @@ struct ExtensionFormView: View {
             set: { value in
                 if value { focusedField = id } else if focusedField == id { focusedField = nil }
             })
+    }
+}
+
+private struct ExtensionFormDateInput: NSViewRepresentable {
+    @Binding var selection: Date
+    @Binding var focused: Bool
+    let label: String
+    let elements: NSDatePicker.ElementFlags
+    let moveFocus: (Bool) -> Void
+
+    @Environment(\.metrics) private var metrics
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeNSView(context: Context) -> InputView {
+        let view = InputView()
+        view.datePickerStyle = .textField
+        view.datePickerElements = elements
+        view.calendar = ExtensionFormSession.DateInput.calendar
+        view.timeZone = .gmt
+        view.isBezeled = false
+        view.isBordered = false
+        view.drawsBackground = false
+        view.focusRingType = .none
+        view.isContinuous = true
+        view.target = context.coordinator
+        view.action = #selector(Coordinator.changed(_:))
+        view.onFocus = { [weak coordinator = context.coordinator] in
+            guard let coordinator, !coordinator.input.focused else { return }
+            coordinator.input.focused = true
+        }
+        view.moveFocus = { [weak coordinator = context.coordinator] backwards in
+            coordinator?.input.moveFocus(backwards)
+        }
+        return view
+    }
+
+    func updateNSView(_ view: InputView, context: Context) {
+        context.coordinator.input = self
+        let font = metrics.typography.textNSFont(.body)
+        if view.font != font { view.font = font }
+        let color = NSColor(Theme.Colors.textPrimary)
+        if view.textColor != color { view.textColor = color }
+        if view.isEnabled != isEnabled { view.isEnabled = isEnabled }
+        view.setAccessibilityLabel(label)
+        if view.dateValue != selection { view.dateValue = selection }
+        view.wantsFocus = focused
+        view.updateFocus()
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: InputView, context: Context) -> CGSize? {
+        let intrinsic = nsView.intrinsicContentSize
+        return CGSize(width: proposal.width ?? intrinsic.width, height: intrinsic.height)
+    }
+
+    final class InputView: NSDatePicker {
+        var wantsFocus = false
+        var onFocus: (() -> Void)?
+        var moveFocus: ((Bool) -> Void)?
+
+        override func becomeFirstResponder() -> Bool {
+            guard super.becomeFirstResponder() else { return false }
+            onFocus?()
+            return true
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            updateFocus()
+        }
+
+        override func keyDown(with event: NSEvent) {
+            if event.specialKey == .tab || event.specialKey == .backTab,
+                event.modifierFlags.isDisjoint(with: [.command, .control, .option]), let moveFocus
+            {
+                moveFocus(event.specialKey == .backTab || event.modifierFlags.contains(.shift))
+            } else {
+                super.keyDown(with: event)
+            }
+        }
+
+        func updateFocus() {
+            if wantsFocus, isEnabled, currentEditor() == nil, window?.firstResponder !== self {
+                window?.makeFirstResponder(self)
+            }
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var input: ExtensionFormDateInput
+
+        init(_ input: ExtensionFormDateInput) { self.input = input }
+
+        @objc func changed(_ view: NSDatePicker) { input.selection = view.dateValue }
+    }
+}
+
+struct ExtensionFormLayout: Layout {
+    struct ColumnSpan: LayoutValueKey {
+        static let defaultValue = 1
+    }
+
+    let columns: Int
+    let minimumColumnWidth: CGFloat
+    let idealWidth: CGFloat
+    let columnSpacing: CGFloat
+    let rowSpacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? idealWidth
+        let height = arrange(subviews, width: width) { _, _, _ in }
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        _ = arrange(subviews, width: bounds.width) { subview, offset, width in
+            subview.place(
+                at: CGPoint(x: bounds.minX + offset.x, y: bounds.minY + offset.y),
+                proposal: ProposedViewSize(width: width, height: nil))
+        }
+    }
+
+    private func arrange(
+        _ subviews: Subviews, width: CGFloat, place: (LayoutSubview, CGPoint, CGFloat) -> Void
+    ) -> CGFloat {
+        let fitting = (width + columnSpacing) / (minimumColumnWidth + columnSpacing)
+        let count = min(max(1, columns), Int(min(4, max(1, fitting))))
+        let columnWidth = (width - CGFloat(count - 1) * columnSpacing) / CGFloat(count)
+        let stride = columnWidth + columnSpacing
+        var column = 0
+        var top: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        for subview in subviews {
+            let span = min(count, max(1, subview[ColumnSpan.self]))
+            if column + span > count {
+                top += rowHeight + rowSpacing
+                column = 0
+                rowHeight = 0
+            }
+            let cellWidth = CGFloat(span) * stride - columnSpacing
+            let size = subview.sizeThatFits(ProposedViewSize(width: cellWidth, height: nil))
+            place(subview, CGPoint(x: CGFloat(column) * stride, y: top), cellWidth)
+            rowHeight = max(rowHeight, size.height)
+            column += span
+        }
+        return top + rowHeight
     }
 }
 

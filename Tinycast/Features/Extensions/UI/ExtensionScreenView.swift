@@ -72,10 +72,10 @@ struct ExtensionScreenView: View {
                 noteScroll: { session?.noteScroll(.offset($0), on: token) })
         case .list, .grid, .detail:
             empty(isLoading: session?.isLoading == true, state: session?.emptyState, loadImage: loadImage)
-        case .form:
+        case .form(let tree):
             if let session, let form = session.form {
                 ExtensionFormView(
-                    form: form, canChoose: session.canChoose, choose: session.choose,
+                    form: form, columns: tree.columns, canChoose: session.canChoose, choose: session.choose,
                     openMenuCorner: openMenuCorner, openInputMenu: openInputMenu
                 )
                 .id(ObjectIdentifier(form))

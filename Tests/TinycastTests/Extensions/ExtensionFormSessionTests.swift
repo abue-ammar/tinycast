@@ -206,6 +206,26 @@ struct ExtensionFormSessionTests {
         #expect(input.date(from: invalid) == nil)
     }
 
+    @Test func calendarEditsLastThroughRejectionAndResetOnSuccess() throws {
+        let date = Field(id: "date", title: "Due date", kind: .date(value: "2028-02-28"))
+        let time = Field(id: "time", title: "Due time", kind: .time(value: "23:59"))
+        let form = ExtensionFormSession(Self.form(date, time))
+        form.set(.text("2028-02-29"), for: date.id)
+        form.set(.text("00:00"), for: time.id)
+        form.set(.text("2028-02-30"), for: date.id)
+        form.set(.text("24:00"), for: time.id)
+        form.focusedField = time.id
+        let rejected = try #require(form.beginSubmission())
+        form.completeSubmission(
+            .init(id: rejected, rejection: .init(fieldErrors: [date.id: "Review the date."])))
+        #expect(form.focusedField == date.id)
+        #expect(form.values == [date.id: .text("2028-02-29"), time.id: .text("00:00")])
+
+        let accepted = try #require(form.beginSubmission())
+        form.completeSubmission(.init(id: accepted))
+        #expect(form.values == [date.id: .text("2028-02-28"), time.id: .text("23:59")])
+    }
+
     // MARK: Focus
 
     @Test func focusStartsOnTheFirstFieldAndWraps() {

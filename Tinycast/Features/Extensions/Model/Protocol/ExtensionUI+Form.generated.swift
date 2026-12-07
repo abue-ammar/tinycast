@@ -6,11 +6,13 @@ nonisolated extension ExtensionUI {
     public struct Form: Codable, Sendable, Equatable {
         public let fields: [Field]
         public let actions: [Action]
+        public let columns: Int?
         public let focus: FocusRequest?
 
-        public init(fields: [Field], actions: [Action], focus: FocusRequest? = nil) {
+        public init(fields: [Field], actions: [Action], columns: Int? = nil, focus: FocusRequest? = nil) {
             self.fields = fields
             self.actions = actions
+            self.columns = columns
             self.focus = focus
         }
     }
@@ -104,19 +106,22 @@ nonisolated extension ExtensionUI.Form {
         public let kind: Kind
         public let description: String?
         public let events: [Event]?
+        public let columnSpan: Int?
 
         public init(
-            id: String, title: String, kind: Kind, description: String? = nil, events: [Event]? = nil
+            id: String, title: String, kind: Kind, description: String? = nil, events: [Event]? = nil,
+            columnSpan: Int? = nil
         ) {
             self.id = id
             self.title = title
             self.kind = kind
             self.description = description
             self.events = events
+            self.columnSpan = columnSpan
         }
 
         private enum CodingKeys: String, CodingKey {
-            case id, title, type, description, events, value, placeholder, options, picker
+            case id, title, type, description, events, columnSpan, value, placeholder, options, picker
         }
 
         private enum Tag: String, Codable {
@@ -135,6 +140,7 @@ nonisolated extension ExtensionUI.Form {
             title = try container.decode(String.self, forKey: .title)
             description = try container.decodeIfPresent(String.self, forKey: .description)
             events = try container.decodeIfPresent([Event].self, forKey: .events)
+            columnSpan = try container.decodeIfPresent(Int.self, forKey: .columnSpan)
             switch try container.decode(Tag.self, forKey: .type) {
             case .text:
                 kind = .text(
@@ -174,6 +180,7 @@ nonisolated extension ExtensionUI.Form {
             try container.encode(title, forKey: .title)
             try container.encodeIfPresent(description, forKey: .description)
             try container.encodeIfPresent(events, forKey: .events)
+            try container.encodeIfPresent(columnSpan, forKey: .columnSpan)
             switch kind {
             case .text(let value, let placeholder):
                 try container.encode(Tag.text, forKey: .type)

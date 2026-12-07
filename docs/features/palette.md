@@ -120,6 +120,11 @@ Uninstall only from a launcher app's Actions menu, scoped to that app. Chat is s
 extension draws a List and a Form inside one mode, so `ExtensionCoordinator` sets `showsExtensionForm`
 whenever the tree becomes a Form or stops being one.
 
+Extension forms place each field title above its control. The grid uses two columns by default
+and accepts an author’s request for up to four. It wraps in declaration order and narrows to
+fit the available space. Separators span the full width. Field IDs keep the draft and keyboard
+focus attached to their controls as the grid changes.
+
 ### Navigation
 
 **The summon decides where a screen sits, not the mode.** `PaletteCoordinator.navigate(to:)` is the
