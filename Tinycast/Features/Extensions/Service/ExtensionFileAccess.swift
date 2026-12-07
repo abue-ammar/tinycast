@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 @MainActor
 final class ExtensionFileAccess {
@@ -41,6 +42,30 @@ final class ExtensionFileAccess {
             guard let choice = try await pick(kind, nil) else { return nil }
             return try await save(choice, kind: kind, named: name, for: extensionID)
         }
+    }
+
+    func chooseFormValue(_ kind: ExtensionUI.Form.Picker) async throws -> (value: String, title: String)? {
+        try await withSelection {
+            switch kind {
+            case .file, .folder:
+                guard let url = try await pick(kind == .file ? .file : .folder, nil) else { return nil }
+                return (url.absoluteString, url.lastPathComponent)
+            case .application:
+                let panel = NSOpenPanel()
+                panel.allowedContentTypes = [.applicationBundle]
+                panel.directoryURL = URL(filePath: "/Applications", directoryHint: .isDirectory)
+                guard let url = try await Self.present(panel) else { return nil }
+                guard let id = try await Self.applicationID(at: url) else {
+                    throw ExtensionWire.HostCallError.applicationUnavailable
+                }
+                return (id, url.deletingPathExtension().lastPathComponent)
+            }
+        }
+    }
+
+    @concurrent private static func applicationID(at url: URL) async throws -> String? {
+        try Task.checkCancellation()
+        return Bundle(url: url)?.bundleIdentifier
     }
 
     func finderSelection(named name: String, for extensionID: String) async throws -> URL? {
@@ -200,6 +225,10 @@ final class ExtensionFileAccess {
     private static func presentPicker(_ kind: ExtensionWire.FileKind, _ name: String?) async throws -> URL? {
         let panel = kind == .folder ? FolderPicker.makePanel() : NSOpenPanel()
         if let name { panel.title = name }
+        return try await present(panel)
+    }
+
+    private static func present(_ panel: NSOpenPanel) async throws -> URL? {
         let response = await withTaskCancellationHandler {
             guard !Task.isCancelled else { return NSApplication.ModalResponse.cancel }
             NSApp.activate()

@@ -6,15 +6,57 @@ nonisolated extension ExtensionUI {
     public struct Form: Codable, Sendable, Equatable {
         public let fields: [Field]
         public let actions: [Action]
+        public let focus: FocusRequest?
 
-        public init(fields: [Field], actions: [Action]) {
+        public init(fields: [Field], actions: [Action], focus: FocusRequest? = nil) {
             self.fields = fields
             self.actions = actions
+            self.focus = focus
         }
     }
 }
 
 nonisolated extension ExtensionUI.Form {
+    public enum Value: Codable, Sendable, Equatable {
+        case text(String)
+        case bool(Bool)
+        case texts([String])
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if let bool = try? container.decode(Bool.self) {
+                self = .bool(bool)
+            } else if let texts = try? container.decode([String].self) {
+                self = .texts(texts)
+            } else {
+                self = .text(try container.decode(String.self))
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.singleValueContainer()
+            switch self {
+            case .text(let text): try container.encode(text)
+            case .bool(let bool): try container.encode(bool)
+            case .texts(let texts): try container.encode(texts)
+            }
+        }
+    }
+
+    public enum Picker: String, Codable, Sendable, Equatable {
+        case file, folder, application
+    }
+
+    public struct FocusRequest: Codable, Sendable, Equatable {
+        public let fieldID: String
+        public let id: UUID
+
+        public init(fieldID: String, id: UUID = UUID()) {
+            self.fieldID = fieldID
+            self.id = id
+        }
+    }
+
     public struct Option: Codable, Sendable, Equatable, ExpressibleByStringLiteral {
         public let value: String
         public let title: String
@@ -43,38 +85,56 @@ nonisolated extension ExtensionUI.Form {
         public enum Kind: Sendable, Equatable {
             case text(value: String, placeholder: String? = nil)
             case textArea(value: String, placeholder: String? = nil)
+            case secureText(placeholder: String? = nil)
             case checkbox(Bool)
             case dropdown(options: [Option], value: String?)
+            case multiSelect(options: [Option], values: [String] = [])
+            case picker(Picker)
             case date(value: String)
             case time(value: String)
+            case separator
+        }
+
+        public enum Event: String, Codable, Sendable, Equatable {
+            case change, blur
         }
 
         public let id: String
         public let title: String
         public let kind: Kind
+        public let description: String?
+        public let events: [Event]?
 
-        public init(id: String, title: String, kind: Kind) {
+        public init(
+            id: String, title: String, kind: Kind, description: String? = nil, events: [Event]? = nil
+        ) {
             self.id = id
             self.title = title
             self.kind = kind
+            self.description = description
+            self.events = events
         }
 
         private enum CodingKeys: String, CodingKey {
-            case id, title, type, value, placeholder, options
+            case id, title, type, description, events, value, placeholder, options, picker
         }
 
         private enum Tag: String, Codable {
             case text
             case textArea = "text-area"
+            case secureText = "secure-text"
             case checkbox
             case dropdown
-            case date, time
+            case multiSelect = "multi-select"
+            case picker, date, time, separator
         }
 
         public init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             id = try container.decode(String.self, forKey: .id)
             title = try container.decode(String.self, forKey: .title)
+            description = try container.decodeIfPresent(String.self, forKey: .description)
+            events = try container.decodeIfPresent([Event].self, forKey: .events)
             switch try container.decode(Tag.self, forKey: .type) {
             case .text:
                 kind = .text(
@@ -84,16 +144,27 @@ nonisolated extension ExtensionUI.Form {
                 kind = .textArea(
                     value: try container.decode(String.self, forKey: .value),
                     placeholder: try container.decodeIfPresent(String.self, forKey: .placeholder))
+            case .secureText:
+                kind = .secureText(
+                    placeholder: try container.decodeIfPresent(String.self, forKey: .placeholder))
             case .checkbox:
                 kind = .checkbox(try container.decode(Bool.self, forKey: .value))
             case .dropdown:
                 kind = .dropdown(
                     options: try container.decode([Option].self, forKey: .options),
                     value: try container.decodeIfPresent(String.self, forKey: .value))
+            case .multiSelect:
+                kind = .multiSelect(
+                    options: try container.decode([Option].self, forKey: .options),
+                    values: try container.decode([String].self, forKey: .value))
+            case .picker:
+                kind = .picker(try container.decode(Picker.self, forKey: .picker))
             case .date:
                 kind = .date(value: try container.decode(String.self, forKey: .value))
             case .time:
                 kind = .time(value: try container.decode(String.self, forKey: .value))
+            case .separator:
+                kind = .separator
             }
         }
 
@@ -101,6 +172,8 @@ nonisolated extension ExtensionUI.Form {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(id, forKey: .id)
             try container.encode(title, forKey: .title)
+            try container.encodeIfPresent(description, forKey: .description)
+            try container.encodeIfPresent(events, forKey: .events)
             switch kind {
             case .text(let value, let placeholder):
                 try container.encode(Tag.text, forKey: .type)
@@ -110,6 +183,9 @@ nonisolated extension ExtensionUI.Form {
                 try container.encode(Tag.textArea, forKey: .type)
                 try container.encode(value, forKey: .value)
                 try container.encodeIfPresent(placeholder, forKey: .placeholder)
+            case .secureText(let placeholder):
+                try container.encode(Tag.secureText, forKey: .type)
+                try container.encodeIfPresent(placeholder, forKey: .placeholder)
             case .checkbox(let value):
                 try container.encode(Tag.checkbox, forKey: .type)
                 try container.encode(value, forKey: .value)
@@ -117,12 +193,21 @@ nonisolated extension ExtensionUI.Form {
                 try container.encode(Tag.dropdown, forKey: .type)
                 try container.encode(options, forKey: .options)
                 try container.encodeIfPresent(value, forKey: .value)
+            case .multiSelect(let options, let values):
+                try container.encode(Tag.multiSelect, forKey: .type)
+                try container.encode(options, forKey: .options)
+                try container.encode(values, forKey: .value)
+            case .picker(let picker):
+                try container.encode(Tag.picker, forKey: .type)
+                try container.encode(picker, forKey: .picker)
             case .date(let value):
                 try container.encode(Tag.date, forKey: .type)
                 try container.encode(value, forKey: .value)
             case .time(let value):
                 try container.encode(Tag.time, forKey: .type)
                 try container.encode(value, forKey: .value)
+            case .separator:
+                try container.encode(Tag.separator, forKey: .type)
             }
         }
     }

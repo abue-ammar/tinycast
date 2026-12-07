@@ -102,7 +102,8 @@ struct ExtensionSessionTests {
             Issue.record("Expected the submitted values.")
             return
         }
-        let submitted = try JSONDecoder().decode([String: ExtensionWire.Value].self, from: Data(payload.utf8))
+        let submitted = try JSONDecoder().decode(
+            [String: ExtensionUI.Form.Value].self, from: Data(payload.utf8))
         #expect(
             submitted == [
                 "title": .text(""), "team": .text("second"), "day": .text("2026-11-01"),

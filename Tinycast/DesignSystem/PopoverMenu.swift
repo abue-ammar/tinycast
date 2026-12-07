@@ -77,6 +77,7 @@ struct PopoverMenuItem {
 struct PopoverMenuContent {
     var header: String?
     let items: [PopoverMenuItem]
+    var keepsOpen = false
 
     func submenu(at path: [String]) -> Self? {
         var content = self

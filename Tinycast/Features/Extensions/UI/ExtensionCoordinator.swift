@@ -278,8 +278,8 @@ final class ExtensionCoordinator {
 
     private func show(_ session: ExtensionSession, of id: ExtensionCommandID, bundle: ExtensionBundle) {
         let screen = ExtensionScreenSession(
-            run: session, palette: palette,
-            files: bundle.manifest.permissions.contains(.fileAccess) ? files : nil, quickLook: quickLook
+            run: session, palette: palette, files: files,
+            allowsFileAccess: bundle.manifest.permissions.contains(.fileAccess), quickLook: quickLook
         ) { [unowned core] in
             core.showMessage(String(localized: "Couldn’t preview this file."), tone: .danger)
         }

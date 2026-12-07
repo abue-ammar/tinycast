@@ -70,6 +70,84 @@ struct ExtensionFormSessionTests {
         #expect(session.text(of: "tone") == expected)
     }
 
+    @Test func aMultiSelectKeepsValidChoicesInOptionOrder() {
+        let field = Field(id: "labels", title: "Labels", kind: .multiSelect(options: ["work", "home"]))
+        let session = ExtensionFormSession(Self.form(field))
+        session.set(.texts(["home", "work", "home", "unknown"]), for: field.id)
+        #expect(session.values[field.id] == .texts(["work", "home"]))
+
+        session.update(
+            to: Self.form(
+                Field(id: field.id, title: field.title, kind: .multiSelect(options: ["home", "travel"]))))
+        #expect(session.values[field.id] == .texts(["home"]))
+    }
+
+    @Test func eventsReportOptedInEditsAndBlurWithoutExposingSecureInput() {
+        let name = Field(id: "name", title: "Name", kind: .text(value: ""), events: [.change, .blur])
+        let secret = Field(id: "code", title: "Code", kind: .secureText(), events: [.change, .blur])
+        let separator = Field(id: "divider", title: "", kind: .separator)
+        var received: [ExtensionWire.Input] = []
+        let session = ExtensionFormSession(Self.form(name, separator, secret)) { _, input in
+            received.append(input)
+        }
+        session.set(.text("Ada"), for: name.id)
+        session.set(.text("Ada"), for: name.id)
+        session.advanceFocus(backwards: false)
+        #expect(session.focusedField == secret.id)
+        session.set(.text("test-code"), for: secret.id)
+        session.advanceFocus(backwards: true)
+        #expect(session.values[separator.id] == nil)
+        #expect(session.values[secret.id] == .text("test-code"))
+        #expect(
+            received == [
+                .formChange(fieldID: "name", value: .text("Ada")),
+                .formBlur(fieldID: "name", value: .text("Ada"))
+            ])
+    }
+
+    @Test func restoringAFormKeepsPickerValuesAndDoesNotRepeatItsFocusRequest() throws {
+        let picker = Field(id: "report", title: "Report", kind: .picker(.file))
+        let request = ExtensionUI.Form.FocusRequest(fieldID: picker.id)
+        let tree = ExtensionUI.Form(fields: [Self.name, picker], actions: [], focus: request)
+        let session = ExtensionFormSession(tree)
+        #expect(session.focusedField == picker.id)
+        session.setPickedValue("file:///var/tmp/report.txt", title: "report.txt", for: picker.id)
+        session.set(.text("Grace"), for: Self.name.id)
+        session.advanceFocus(backwards: true)
+
+        let changedDefault = Field(id: Self.name.id, title: "Name", kind: .text(value: "Updated default"))
+        session.update(
+            to: .init(fields: [changedDefault, picker], actions: [], focus: request), restoring: true)
+        #expect(session.focusedField == Self.name.id)
+        #expect(session.text(of: Self.name.id) == "Grace")
+        #expect(session.pickerTitles[picker.id] == "report.txt")
+
+        let submit = try #require(session.beginSubmission())
+        session.completeSubmission(.init(id: submit))
+        #expect(session.values[picker.id] == .text(""))
+        #expect(session.pickerTitles[picker.id] == nil)
+    }
+
+    @Test func aNewFocusRequestWinsOverAnAcceptedSubmit() throws {
+        let session = ExtensionFormSession(Self.form(Self.name, Self.note))
+        let submit = try #require(session.beginSubmission())
+        session.update(to: .init(fields: session.fields, actions: [], focus: .init(fieldID: Self.note.id)))
+        session.completeSubmission(.init(id: submit))
+        #expect(session.focusedField == Self.note.id)
+    }
+
+    @Test func focusSkipsUnavailableFileAndFolderPickers() {
+        let file = Field(id: "file", title: "File", kind: .picker(.file))
+        let folder = Field(id: "folder", title: "Folder", kind: .picker(.folder))
+        let app = Field(id: "app", title: "App", kind: .picker(.application))
+        let tree = ExtensionUI.Form(
+            fields: [file, Self.name, folder, app], actions: [], focus: .init(fieldID: folder.id))
+        let session = ExtensionFormSession(tree, allowsFileAccess: false)
+        #expect(session.focusedField == Self.name.id)
+        session.advanceFocus(backwards: false)
+        #expect(session.focusedField == app.id)
+    }
+
     @Test func anAcceptedSubmitResetsToTheLatestDefaultsAndKeepsNewerEdits() throws {
         let session = ExtensionFormSession(Self.form(Self.name, Self.note, Self.isPublic))
         session.set(.text("Grace"), for: "name")

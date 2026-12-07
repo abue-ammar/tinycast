@@ -82,6 +82,7 @@ final class ExtensionScreenSession {
 
     private let palette: PaletteState
     private let files: ExtensionFileAccess?
+    private let allowsFileAccess: Bool
     private let quickLook: PaletteQuickLookController?
     private let showFilePreviewFailure: () -> Void
     private var backStack: [Frame] = []
@@ -97,14 +98,21 @@ final class ExtensionScreenSession {
     @ObservationIgnored private var restoredScroll: (anchor: ScrollAnchor, followToken: UUID)?
     @ObservationIgnored private var activeQuickLook: QuickLookTarget?
     @ObservationIgnored private var quickLookTask: Task<Void, Never>?
+    @ObservationIgnored private var formPicker:
+        (
+            fieldID: String, kind: ExtensionUI.Form.Picker,
+            task: Task<Void, Never>
+        )?
 
     init(
         run: ExtensionSession, palette: PaletteState, files: ExtensionFileAccess? = nil,
-        quickLook: PaletteQuickLookController? = nil, showFilePreviewFailure: @escaping () -> Void = {}
+        allowsFileAccess: Bool = false, quickLook: PaletteQuickLookController? = nil,
+        showFilePreviewFailure: @escaping () -> Void = {}
     ) {
         self.run = run
         self.palette = palette
         self.files = files
+        self.allowsFileAccess = allowsFileAccess
         self.quickLook = quickLook
         self.showFilePreviewFailure = showFilePreviewFailure
         run.isShown = true
@@ -120,6 +128,7 @@ final class ExtensionScreenSession {
 
     isolated deinit {
         quickLookTask?.cancel()
+        formPicker?.task.cancel()
     }
 
     var usesNavigation: Bool { run.screen != nil }
@@ -181,7 +190,8 @@ final class ExtensionScreenSession {
     }
 
     var quickLookTarget: QuickLookTarget? {
-        guard files != nil, palette.isVisible, palette.mode == .extensionCommand, run.state == .running
+        guard allowsFileAccess, files != nil, palette.isVisible, palette.mode == .extensionCommand,
+            run.state == .running
         else { return nil }
         if case .detail(let detail)? = ui, let file = detail.quickLook {
             return QuickLookTarget(file: file, screenToken: run.screen?.token, previewID: nil)
@@ -356,6 +366,41 @@ final class ExtensionScreenSession {
         perform(target)
     }
 
+    var hasForegroundInteraction: Bool { formPicker != nil || run.hasForegroundReply }
+
+    func canChoose(_ kind: ExtensionUI.Form.Picker) -> Bool {
+        files != nil && (kind == .application || allowsFileAccess)
+    }
+
+    func choose(_ kind: ExtensionUI.Form.Picker, for fieldID: String) {
+        guard run.state == .running, palette.isVisible, formPicker == nil, canChoose(kind), let files,
+            let form, form.fields.contains(where: { $0.id == fieldID && $0.kind == .picker(kind) })
+        else { return }
+        form.focusedField = fieldID
+        let task = Task { [weak self] in
+            defer {
+                if !Task.isCancelled, let self {
+                    formPicker = nil
+                    if palette.isVisible { palette.focusToken = UUID() }
+                }
+            }
+            do {
+                guard let selection = try await files.chooseFormValue(kind),
+                    !Task.isCancelled, let self, self.form === form, run.state == .running, palette.isVisible
+                else { return }
+                form.setPickedValue(selection.value, title: selection.title, for: fieldID)
+            } catch {
+                if !Task.isCancelled, let self, palette.isVisible { run.onActionFailure?() }
+            }
+        }
+        formPicker = (fieldID, kind, task)
+    }
+
+    private func cancelFormPicker() {
+        formPicker?.task.cancel()
+        formPicker = nil
+    }
+
     func noteScroll(_ anchor: ScrollAnchor?, on token: UUID?) {
         guard token == run.screen?.token else { return }
         scrollAnchor = anchor
@@ -385,6 +430,7 @@ final class ExtensionScreenSession {
 
     private func present(_ id: String?, returningTo frame: Frame? = nil) {
         form?.cancelSubmission()
+        cancelFormPicker()
         retireQuickLook()
         run.present(id)
         collection = nil
@@ -406,6 +452,7 @@ final class ExtensionScreenSession {
     }
 
     private func reset() {
+        cancelFormPicker()
         retireQuickLook()
         backStack.removeAll()
         collection = nil
@@ -448,6 +495,7 @@ final class ExtensionScreenSession {
         let followsAction = actionQueryGeneration == palette.queryGeneration
         actionQueryGeneration = nil
         if palette.mode == .extensionCommand, let template = run.ui, template.usesPagination {
+            cancelFormPicker()
             form = nil
             if let selectedID {
                 requestedPageSelection = (selectedID, palette.queryGeneration)
@@ -483,9 +531,25 @@ final class ExtensionScreenSession {
     }
 
     private func updateForm() {
-        guard case .form(let tree)? = ui else { return form = nil }
-        guard let draft = form ?? returning?.form else { return form = ExtensionFormSession(tree) }
-        draft.update(to: tree)
+        guard case .form(let tree)? = ui else {
+            cancelFormPicker()
+            form = nil
+            return
+        }
+        if let picker = formPicker,
+            !tree.fields.contains(where: { $0.id == picker.fieldID && $0.kind == .picker(picker.kind) })
+        {
+            cancelFormPicker()
+        }
+        guard let draft = form ?? returning?.form else {
+            let canPickFiles = canChoose(.file)
+            form = ExtensionFormSession(tree, allowsFileAccess: canPickFiles) { [weak self] source, input in
+                guard let self, form === source, palette.isVisible else { return }
+                run.send(input)
+            }
+            return
+        }
+        draft.update(to: tree, restoring: form == nil)
         if form == nil { form = draft }
     }
 

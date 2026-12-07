@@ -73,9 +73,12 @@ struct ExtensionScreenView: View {
         case .list, .grid, .detail:
             empty(isLoading: session?.isLoading == true, state: session?.emptyState, loadImage: loadImage)
         case .form:
-            if let form = session?.form {
-                ExtensionFormView(form: form, openMenuCorner: openMenuCorner, openInputMenu: openInputMenu)
-                    .id(ObjectIdentifier(form))
+            if let session, let form = session.form {
+                ExtensionFormView(
+                    form: form, canChoose: session.canChoose, choose: session.choose,
+                    openMenuCorner: openMenuCorner, openInputMenu: openInputMenu
+                )
+                .id(ObjectIdentifier(form))
             }
         case .menuBar:
             Color.clear

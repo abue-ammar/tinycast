@@ -1257,8 +1257,18 @@ struct RootPaletteView: View {
     private func openInputOptions(
         _ content: PopoverMenuContent, corner: MenuPanelCorner, selection: Int
     ) {
+        let menu = OpenMenu.inputOptions(corner)
+        if openMenu == menu {
+            guard !content.items.isEmpty else { return closeMenus() }
+            inputOptions = content
+            if let menuContent, !(0..<menuContent.rowCount).contains(menuSelection) {
+                menuSelection = menuContent.preferredSelection ?? menuContent.firstSelectable
+            }
+            syncMenuPanel(presenting: false)
+            return
+        }
         inputOptions = content
-        open(.inputOptions(corner), highlighting: selection)
+        open(menu, highlighting: selection)
     }
 
     private func menuQueryChanged() {
@@ -1490,6 +1500,10 @@ struct RootPaletteView: View {
         guard content.isSelectable(index) else { return }
         if let id = content.submenuID(index), openMenu == .actions {
             enterSubmenu(id)
+            return
+        }
+        if case .inputOptions = openMenu, inputOptions?.keepsOpen == true {
+            content.activate(index)
             return
         }
         // Close first: an action opening a window must find the palette key, or nothing hides it.
