@@ -9,9 +9,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider
       attribute="class"
-      defaultTheme="dark"
-      // Dark only for now; drop this to bring back Light and the toggles.
-      forcedTheme="dark"
+      defaultTheme="system"
       enableSystem
       disableTransitionOnChange
     >

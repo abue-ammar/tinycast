@@ -56,6 +56,8 @@ back. The folder choice isn't included in [backups](/docs/reference/backup).
 **Each note is one `.md` file, and the file name is the note's title.** There's no frontmatter,
 hidden ID, database or extra file. The file is the note.
 
+To keep notes the same on all your Macs, turn on [iCloud Sync](/docs/features/icloud-sync).
+
 Only files directly in that folder are included. Subfolders, hidden files and links are ignored.
 Notes are sorted by when they were last changed, newest first.
 

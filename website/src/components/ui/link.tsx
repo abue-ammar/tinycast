@@ -1,5 +1,6 @@
 import NextLink from "next/link";
 import type { ComponentProps } from "react";
+import { HashLink } from "./hash-link";
 
 type Props = Omit<ComponentProps<typeof NextLink>, "href"> & { href: string };
 
@@ -18,6 +19,8 @@ export function Link({ href, ...props }: Props) {
       />
     );
   }
+
+  if (href.includes("#")) return <HashLink href={href} {...props} />;
 
   return <NextLink href={href} {...props} />;
 }

@@ -59,7 +59,7 @@ struct ClipboardSettingsView: View {
                     Button("Clear…", role: .destructive) { confirmingClear = true }
                 } label: {
                     SettingsRowTitle(.clipboardDisabledApplications, "Clear history")
-                    Text("Removes every item in the history.")
+                    Text("Removes every entry except pinned ones.")
                 }
             }
         }

@@ -26333,106 +26333,106 @@
         }
       }
     },
-    "Are you sure you want to delete all clipboard history entries on every Mac?" : {
+    "Are you sure you want to delete all clipboard history entries on every Mac? Pinned entries are kept." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Möchtest du wirklich alle Einträge im Zwischenablageverlauf auf jedem Mac löschen?"
+            "value" : "Möchtest du wirklich alle Einträge im Zwischenablageverlauf auf jedem Mac löschen? Angeheftete Einträge bleiben erhalten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Seguro que quieres eliminar todas las entradas del historial del portapapeles en todos tus Mac?"
+            "value" : "¿Seguro que quieres eliminar todas las entradas del historial del portapapeles en todos tus Mac? Las entradas fijadas se conservan."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voulez-vous vraiment supprimer toutes les entrées de l’historique du presse-papiers sur chaque Mac ?"
+            "value" : "Voulez-vous vraiment supprimer toutes les entrées de l’historique du presse-papiers sur chaque Mac ? Les entrées épinglées sont conservées."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "すべてのMacで、クリップボード履歴のすべての項目を削除してもよろしいですか?"
+            "value" : "すべてのMacで、クリップボード履歴のすべての項目を削除してもよろしいですか? 固定された項目は保持されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "모든 Mac에서 클립보드 기록 항목을 모두 삭제하시겠습니까?"
+            "value" : "모든 Mac에서 클립보드 기록 항목을 모두 삭제하시겠습니까? 고정된 항목은 유지됩니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tem certeza de que deseja excluir todas as entradas do histórico da área de transferência em todos os Macs?"
+            "value" : "Tem certeza de que deseja excluir todas as entradas do histórico da área de transferência em todos os Macs? As entradas fixadas são mantidas."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Точно удалить все записи истории буфера обмена на всех Mac?"
+            "value" : "Точно удалить все записи истории буфера обмена на всех Mac? Закреплённые записи сохранятся."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "确定要在每台 Mac 上删除所有剪贴板历史记录条目吗？"
+            "value" : "确定要在每台 Mac 上删除所有剪贴板历史记录条目吗？已置顶的条目会被保留。"
           }
         }
       }
     },
-    "Are you sure you want to proceed with deleting all clipboard history entries?" : {
+    "Are you sure you want to delete all clipboard history entries? Pinned entries are kept." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Möchtest du wirklich alle Einträge im Zwischenablageverlauf löschen?"
+            "value" : "Möchtest du wirklich alle Einträge im Zwischenablageverlauf löschen? Angeheftete Einträge bleiben erhalten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Seguro que quieres eliminar todas las entradas del historial del portapapeles?"
+            "value" : "¿Seguro que quieres eliminar todas las entradas del historial del portapapeles? Las entradas fijadas se conservan."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voulez-vous vraiment supprimer toutes les entrées de l’historique du presse-papiers ?"
+            "value" : "Voulez-vous vraiment supprimer toutes les entrées de l’historique du presse-papiers ? Les entrées épinglées sont conservées."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "クリップボード履歴のすべての項目を削除してもよろしいですか?"
+            "value" : "クリップボード履歴のすべての項目を削除してもよろしいですか? 固定された項目は保持されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "모든 클립보드 기록 항목을 삭제하시겠습니까?"
+            "value" : "모든 클립보드 기록 항목을 삭제하시겠습니까? 고정된 항목은 유지됩니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tem certeza de que deseja excluir todas as entradas do histórico da área de transferência?"
+            "value" : "Tem certeza de que deseja excluir todas as entradas do histórico da área de transferência? As entradas fixadas são mantidas."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Точно удалить все записи истории буфера обмена?"
+            "value" : "Точно удалить все записи истории буфера обмена? Закреплённые записи сохранятся."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "确定要继续删除所有剪贴板历史记录条目吗？"
+            "value" : "确定要删除所有剪贴板历史记录条目吗？已置顶的条目会被保留。"
           }
         }
       }
@@ -105597,54 +105597,54 @@
         }
       }
     },
-    "Removes every item in the history." : {
+    "Removes every entry except pinned ones." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entfernt alle Objekte im Verlauf."
+            "value" : "Entfernt alle Einträge außer den angehefteten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elimina todos los elementos del historial."
+            "value" : "Elimina todas las entradas excepto las fijadas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprime tous les éléments de l’historique."
+            "value" : "Supprime toutes les entrées, sauf celles épinglées."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "履歴内のすべての項目を削除します。"
+            "value" : "固定された項目を除き、すべての項目を削除します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "기록의 모든 항목을 제거합니다."
+            "value" : "고정된 항목을 제외한 모든 항목을 제거합니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove todos os itens do histórico."
+            "value" : "Remove todas as entradas, exceto as fixadas."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Удаляет все объекты из истории."
+            "value" : "Удаляет все записи, кроме закреплённых."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除历史记录中的所有项目。"
+            "value" : "移除除已置顶条目外的所有条目。"
           }
         }
       }
