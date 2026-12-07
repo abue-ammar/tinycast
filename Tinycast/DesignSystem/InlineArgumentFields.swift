@@ -15,8 +15,7 @@ struct InlineArgument: Equatable {
     func optionsMenu(value: Binding<String>, allowsClear: Bool = false) -> PopoverMenuContent? {
         guard !options.isEmpty else { return nil }
         var items = options.map { option in
-            PopoverMenuItem(title: option, icon: value.wrappedValue == option ? .symbol("checkmark") : .blank)
-            {
+            PopoverMenuItem(title: option, icon: .blank, isCurrent: value.wrappedValue == option) {
                 value.wrappedValue = option
             }
         }
@@ -24,7 +23,7 @@ struct InlineArgument: Equatable {
             items.insert(
                 PopoverMenuItem(
                     title: String(localized: "None"),
-                    icon: value.wrappedValue.isEmpty ? .symbol("checkmark") : .blank
+                    icon: .blank, isCurrent: value.wrappedValue.isEmpty
                 ) {
                     value.wrappedValue = ""
                 }, at: 0)
@@ -207,7 +206,7 @@ private struct ArgumentChoiceField: View {
         // The chrome draws the focused edge, so AppKit's blue ring would be a second one.
         .focusEffectDisabled()
         .onTapGesture(perform: onOpen)
-        .onKeyPress(keys: [.return, KeyEquivalent("\u{3}")]) { _ in
+        .onKeyPress(keys: [.return, .space, KeyEquivalent("\u{3}")]) { _ in
             onOpen()
             return .handled
         }
