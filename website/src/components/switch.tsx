@@ -41,9 +41,9 @@ export function Switch() {
         <div className="overflow-hidden rounded-2xl ring-1 ring-border">
           <Image
             src="/import.png"
-            width={1800}
-            height={1192}
-            alt="Tinycast's Backup settings pane with a Raycast export selected and a list of categories to import."
+            width={2590}
+            height={1678}
+            alt="Tinycast's Backup settings pane, with Import from Raycast listing the categories it brings over."
             className="block h-auto w-full"
           />
         </div>

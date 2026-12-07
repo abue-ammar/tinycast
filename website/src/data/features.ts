@@ -1,18 +1,20 @@
 import type { IconName } from "../components/ui/feature-icons";
+import { site } from "./site";
 
-export type FeatureShot = {
-  /** Root-absolute path under `public/`. */
-  src: string;
+export type FeatureDemo = {
+  /** A clip of the real app on the Mac screen. It opens and closes on the bare desktop. */
+  video: string;
+  /** The clip's settled state, shown in its place under reduced motion. */
+  poster: string;
+  /** What the clip shows, for anyone who cannot see it. */
   alt: string;
-  width: number;
-  height: number;
 };
 
 export type ScreenFeature = {
   icon: IconName;
   /** The dock key's label. */
   title: string;
-  shot: FeatureShot;
+  demo: FeatureDemo;
 };
 
 export type MinorFeature = {
@@ -22,58 +24,47 @@ export type MinorFeature = {
   href: string;
 };
 
-// The features shown on the Mac screen, as real screenshots of the app. Order
-// is the dock's order.
+const demo = (name: string, alt: string): FeatureDemo => ({
+  video: `${site.cdn}/demo-${name}.mp4`,
+  poster: `${site.cdn}/demo-${name}.jpg`,
+  alt,
+});
+
+// The features shown on the Mac screen, as clips of the app itself. Order is the dock's order.
 export const screenFeatures: ScreenFeature[] = [
   {
     icon: "launch",
     title: "Launcher",
-    shot: {
-      src: "/shots/launcher.png",
-      alt: "The Tinycast palette with favorite apps and suggested commands",
-      width: 1500,
-      height: 950,
-    },
+    demo: demo(
+      "launcher",
+      "Typing “photos” in the Tinycast palette narrows the apps down to Photos",
+    ),
   },
   {
     icon: "calculator",
     title: "Calculator",
-    shot: {
-      src: "/shots/calculator.png",
-      alt: "Tinycast converting 250 US dollars to euros inline",
-      width: 1500,
-      height: 950,
-    },
+    demo: demo(
+      "calculator",
+      "Tinycast converting 250 US dollars to euros as the sum is typed",
+    ),
   },
   {
     icon: "clipboard",
     title: "Clipboard History",
-    shot: {
-      src: "/shots/clipboard.png",
-      alt: "Tinycast clipboard history with text, a color and an image",
-      width: 1500,
-      height: 950,
-    },
+    demo: demo(
+      "clipboard",
+      "Stepping through Tinycast's clipboard history, then filtering it for “brew”",
+    ),
   },
   {
     icon: "emoji",
     title: "Emoji",
-    shot: {
-      src: "/shots/emoji.png",
-      alt: "The Tinycast emoji picker",
-      width: 1500,
-      height: 950,
-    },
+    demo: demo("emoji", "Searching “heart” in the Tinycast emoji picker"),
   },
   {
     icon: "notes",
     title: "Notes",
-    shot: {
-      src: "/shots/notes.png",
-      alt: "A floating Tinycast note with a checklist",
-      width: 1450,
-      height: 916,
-    },
+    demo: demo("notes", "Ticking off a checklist in a floating Tinycast note"),
   },
 ];
 

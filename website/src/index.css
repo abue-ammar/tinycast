@@ -581,7 +581,7 @@
 
 /* ── Feature screen ────────────────────────────────────────────────────────
    A Mac display in the Features section. The screen stays dark in both themes,
-   because the screenshots on it are of the app in Dark. */
+   because the clips on it are of the app in Dark. */
 .feature-mac {
   /* Silver in Light, so the dark screen sits in a frame rather than a black slab. */
   --mac-bezel: #e3e3e6;
@@ -603,87 +603,82 @@
   --mac-rim: #2a2a2d;
 }
 
+/* The clips' shape, over their shared first frame: the bare desktop, so a swap never flashes. */
 .feature-screen {
   position: relative;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 2400 / 1558;
   overflow: hidden;
   border-radius: clamp(8px, 1.2vw, 15px);
-  background-color: #0a0a0b;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='1' fill='%23ffffff' fill-opacity='.07'/%3E%3C/svg%3E");
+  background: #000 url("/desktop.jpg") center / cover;
 }
 
+/* Laid out in the display's points: the clips frame 1260 of its 1512, so that is one point here. */
 .feature-menubar {
+  --pt: calc(100cqw / 1260);
   position: absolute;
   inset: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.4vw, 20px);
-  height: clamp(22px, 2.3vw, 30px);
-  padding: 0 clamp(10px, 1.4vw, 18px);
-  background: rgb(255 255 255 / 0.04);
-  color: rgb(255 255 255 / 0.88);
-  font-size: clamp(10px, 0.95vw, 13px);
+  gap: max(10px, calc(20 * var(--pt)));
+  height: max(22px, calc(30 * var(--pt)));
+  padding: 0 max(10px, calc(20 * var(--pt)));
+  color: #fff;
+  font-size: max(10px, calc(13.5 * var(--pt)));
+  font-weight: 500;
   line-height: 1;
+}
+
+.feature-menubar b {
+  font-weight: 700;
 }
 
 .feature-menubar-menus {
   display: flex;
-  gap: clamp(10px, 1.4vw, 20px);
-  color: rgb(255 255 255 / 0.7);
+  gap: max(10px, calc(20 * var(--pt)));
 }
 
 .feature-menubar-status {
   display: flex;
   align-items: center;
-  gap: clamp(8px, 1.2vw, 16px);
+  gap: max(8px, calc(17 * var(--pt)));
   margin-left: auto;
   white-space: nowrap;
+}
+
+.feature-menubar-clock {
+  display: flex;
+  gap: max(4px, calc(7 * var(--pt)));
 }
 
 .feature-menubar svg {
   display: block;
   flex: none;
-  width: clamp(12px, 1.15vw, 16px);
-  height: clamp(12px, 1.15vw, 16px);
+  width: max(12px, calc(16 * var(--pt)));
+  height: max(12px, calc(16 * var(--pt)));
 }
 
 /* The Tinycast mark fills its whole box, where the other glyphs are padded, so it draws smaller. */
 .feature-menubar .feature-menubar-mark {
-  width: clamp(9px, 0.86vw, 12px);
-  height: clamp(9px, 0.86vw, 12px);
+  width: max(9px, calc(12 * var(--pt)));
+  height: max(9px, calc(12 * var(--pt)));
 }
 
 /* The battery glyph fills only the middle of its square, so it draws larger to match the rest. */
 .feature-menubar .feature-menubar-battery {
-  width: clamp(16px, 1.5vw, 21px);
-  height: clamp(16px, 1.5vw, 21px);
+  width: max(16px, calc(22 * var(--pt)));
+  height: max(16px, calc(22 * var(--pt)));
 }
 
-.feature-shots {
-  position: absolute;
-  top: 9%;
-  left: 50%;
-  width: min(65%, 880px);
-  aspect-ratio: 1500 / 950;
-  transform: translateX(-50%);
-}
-
-.feature-shot {
+.feature-demo,
+.feature-demo video {
   position: absolute;
   inset: 0;
   width: 100%;
-  height: auto;
-  opacity: 0;
-  transform: translateY(8px) scale(0.985);
-  filter: drop-shadow(0 24px 40px rgb(0 0 0 / 0.55));
-  transition:
-    opacity 0.45s ease,
-    transform 0.45s ease;
+  height: 100%;
 }
 
-.feature-shot[data-active] {
-  opacity: 1;
-  transform: none;
+.feature-demo video {
+  object-fit: cover;
 }
 
 .feature-dock-anchor {
@@ -782,21 +777,16 @@
   transition: left 0.35s var(--ease-glide);
 }
 
-@media (width < 860px) {
-  .feature-screen {
-    aspect-ratio: 16 / 10.6;
-  }
-}
-
 @media (width < 700px) {
-  /* The screenshot's height plus fixed room for the menu bar, tip and dock. */
+  /* Square, so the clip is cropped to its middle and the window stays readable on a phone. */
   .feature-screen {
-    aspect-ratio: auto;
-    height: calc(58.3cqw + 166px);
+    aspect-ratio: 1;
   }
-  .feature-shots {
-    top: 40px;
-    width: 92%;
+  /* Smaller, so the tip above the dock clears the window's bottom bar. */
+  .feature-dock-anchor {
+    --dock-key: 32px;
+    --dock-gap: 6px;
+    --dock-pad: 5px;
   }
   .feature-menubar-menus,
   .feature-menubar-day {

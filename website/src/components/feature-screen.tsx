@@ -1,8 +1,11 @@
 "use client";
 
 import { HugeiconsIcon } from "@hugeicons/react";
-import { BatteryFullIcon, WifiIcon } from "@hugeicons/core-free-icons";
-import Image from "next/image";
+import {
+  BatteryFullIcon,
+  Search01Icon,
+  WifiIcon,
+} from "@hugeicons/core-free-icons";
 import {
   useEffect,
   useId,
@@ -23,7 +26,6 @@ const keyMoves: Record<string, (index: number, count: number) => number> = {
   End: (_, n) => n - 1,
 };
 
-const rotateMs = 4200;
 const clockTickMs = 30_000;
 const menus = ["File", "Edit", "View", "Go", "Window", "Help"];
 
@@ -32,12 +34,19 @@ function subscribeToClock(onTick: () => void) {
   return () => clearInterval(timer);
 }
 
+const dayFormat = new Intl.DateTimeFormat(undefined, {
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+
+// macOS spaces the date's parts and drops the punctuation: "Tue Dec 8", not "Tue, Dec 8".
 function currentDay() {
-  return new Date().toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
+  return dayFormat
+    .formatToParts(new Date())
+    .filter((part) => part.type !== "literal")
+    .map((part) => part.value)
+    .join(" ");
 }
 
 function currentTime() {
@@ -52,12 +61,45 @@ function noClock() {
   return "";
 }
 
+const reducedMotion = "(prefers-reduced-motion: reduce)";
+
+function subscribeToMotionPreference(onChange: () => void) {
+  const query = window.matchMedia(reducedMotion);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia(reducedMotion).matches;
+}
+
+function motionUnknown() {
+  return false;
+}
+
+// SF Symbols' switch.2, the Control Center item every Mac's menu bar ends its icons with.
+function ControlCenterGlyph() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.3}
+    >
+      <rect x="1.5" y="2.25" width="13" height="5" rx="2.5" />
+      <circle cx="11.9" cy="4.75" r="1.35" fill="currentColor" stroke="none" />
+      <rect x="1.5" y="8.75" width="13" height="5" rx="2.5" />
+      <circle cx="4.1" cy="11.25" r="1.35" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
 function MenuBar() {
   const day = useSyncExternalStore(subscribeToClock, currentDay, noClock);
   const time = useSyncExternalStore(subscribeToClock, currentTime, noClock);
   return (
     <div className="feature-menubar" aria-hidden="true">
-      <b className="font-semibold">Finder</b>
+      <b>Finder</b>
       <span className="feature-menubar-menus">
         {menus.map((menu) => (
           <span key={menu}>{menu}</span>
@@ -65,26 +107,36 @@ function MenuBar() {
       </span>
       <span className="feature-menubar-status">
         <MenuBarMark className="feature-menubar-mark" />
-        <HugeiconsIcon icon={WifiIcon} strokeWidth={2.25} />
         <HugeiconsIcon
           icon={BatteryFullIcon}
           className="feature-menubar-battery"
           strokeWidth={1.75}
         />
-        <span className="feature-menubar-day">{day}</span>
-        <span>{time}</span>
+        <HugeiconsIcon icon={WifiIcon} strokeWidth={2.25} />
+        <HugeiconsIcon icon={Search01Icon} strokeWidth={2.25} />
+        <ControlCenterGlyph />
+        <span className="feature-menubar-clock">
+          <span className="feature-menubar-day">{day}</span>
+          <span>{time}</span>
+        </span>
       </span>
     </div>
   );
 }
 
-// A Mac display with real screenshots on it, switched from a dock. It advances
-// on its own while in view, until the visitor picks a feature themselves.
+// A Mac display playing clips of the app, switched from a dock. Each clip hands
+// over to the next while in view, until the visitor picks one, which then loops.
 export function FeatureScreen({ features }: { features: ScreenFeature[] }) {
   const [active, setActive] = useState(0);
   const [isAutoRotating, setIsAutoRotating] = useState(true);
   const [isInView, setIsInView] = useState(false);
+  const isStill = useSyncExternalStore(
+    subscribeToMotionPreference,
+    prefersReducedMotion,
+    motionUnknown,
+  );
   const screen = useRef<HTMLDivElement>(null);
+  const clip = useRef<HTMLVideoElement>(null);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const id = useId();
 
@@ -100,14 +152,16 @@ export function FeatureScreen({ features }: { features: ScreenFeature[] }) {
   }, []);
 
   useEffect(() => {
-    if (!isAutoRotating || !isInView) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const timer = setInterval(() => {
-      if (document.hidden) return;
-      setActive((current) => (current + 1) % features.length);
-    }, rotateMs);
-    return () => clearInterval(timer);
-  }, [isAutoRotating, isInView, features.length]);
+    const video = clip.current;
+    if (!video || isStill) return;
+    if (!isInView) return video.pause();
+    // A blocked autoplay leaves the clip on the bare desktop, which is its first frame anyway.
+    video.play().catch(() => {});
+  }, [active, isInView, isStill]);
+
+  function advance() {
+    setActive((current) => (current + 1) % features.length);
+  }
 
   function pick(index: number) {
     setIsAutoRotating(false);
@@ -128,27 +182,27 @@ export function FeatureScreen({ features }: { features: ScreenFeature[] }) {
   return (
     <div className="feature-mac">
       <div ref={screen} className="feature-screen">
-        <MenuBar />
         <div
           role="tabpanel"
           id={`${id}-panel`}
           aria-labelledby={`${id}-tab-${active}`}
-          className="feature-shots"
+          className="feature-demo"
         >
-          {features.map(({ title, shot }, index) => (
-            <Image
-              key={title}
-              src={shot.src}
-              alt={shot.alt}
-              width={shot.width}
-              height={shot.height}
-              sizes="(min-width: 700px) 68vw, 92vw"
-              className="feature-shot"
-              data-active={index === active || undefined}
-              aria-hidden={index !== active}
-            />
-          ))}
+          {/* Every clip opens on the wallpaper behind it, so swapping one in never flashes. */}
+          <video
+            key={feature.demo.video}
+            ref={clip}
+            src={feature.demo.video}
+            poster={isStill ? feature.demo.poster : undefined}
+            preload={isStill ? "none" : "auto"}
+            muted
+            playsInline
+            loop={!isAutoRotating}
+            onEnded={advance}
+            aria-label={feature.demo.alt}
+          />
         </div>
+        <MenuBar />
         <div
           className="feature-dock-anchor"
           style={{ "--active": active } as CSSProperties}
