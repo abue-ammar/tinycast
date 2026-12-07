@@ -20,6 +20,7 @@ nonisolated extension ExtensionWire {
         public let command: String
         public let reason: Reason
         public let preferences: [String: Value]
+        public let commandPreferences: [String: Value]?
         public let dataFolder: URL
         /// A BCP 47 language tag, such as `en-US`.
         public let locale: String
@@ -39,12 +40,14 @@ nonisolated extension ExtensionWire {
             appearance: Appearance,
             arguments: [String: String]? = nil,
             launchContext: String? = nil,
-            menuBarLastSuccess: Date? = nil
+            menuBarLastSuccess: Date? = nil,
+            commandPreferences: [String: Value]? = nil
         ) {
             self.api = api
             self.command = command
             self.reason = reason
             self.preferences = preferences
+            self.commandPreferences = commandPreferences
             self.dataFolder = dataFolder
             self.locale = locale
             self.appearance = appearance

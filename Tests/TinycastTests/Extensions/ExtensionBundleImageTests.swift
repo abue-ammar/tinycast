@@ -39,6 +39,39 @@ struct ExtensionBundleImageTests {
         #expect(Self.bundle.nsImage(.asset("missing.png"), side: 16) == nil)
     }
 
+    @Test func aCommandUsesItsOwnBundledIconOrTheExtensionIcon() throws {
+        let scratch = try ScratchDirectory("command-icon")
+        let url = scratch.url.appending(path: "icon-probe.tcext", directoryHint: .isDirectory)
+        let resources = url.appending(path: "Contents/Resources", directoryHint: .isDirectory)
+        let assets = resources.appending(path: "assets", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        let icon = assets.appending(path: "inspect.png")
+        try Self.writePNG(width: 8, to: icon)
+        let outside = scratch.url.appending(path: "outside.png")
+        try Self.writePNG(width: 8, to: outside)
+        try FileManager.default.createSymbolicLink(
+            at: assets.appending(path: "outside.png"), withDestinationURL: outside)
+        let commands: [ExtensionManifest.Command] = [
+            .init(name: "inspect", title: "Inspect", mode: .view, icon: "assets/inspect.png"),
+            .init(name: "review", title: "Review", mode: .view),
+            .init(name: "other", title: "Other", mode: .view, icon: "assets/outside.png")
+        ]
+        let manifest = ExtensionManifest(
+            api: .current, id: "icon-probe", name: "Icon Probe", version: "1.0.0", description: "Test bundle",
+            author: .init(name: "Test", github: "test"), categories: ["test"], icon: "assets/icon.png",
+            permissions: [], preferences: [], commands: commands)
+        try JSONEncoder().encode(manifest).write(to: resources.appending(path: "extension.json"))
+        let bundle = try ExtensionBundle.load(at: url, origin: .store)
+
+        guard case .image(let path, _) = bundle.icon(for: commands[0]) else {
+            Issue.record("Expected a bundled image")
+            return
+        }
+        #expect(path == icon.resolvingSymlinksInPath().path)
+        #expect(bundle.icon(for: commands[1]) == bundle.icon)
+        #expect(bundle.icon(for: commands[2]) == bundle.icon)
+    }
+
     @Test func remoteImagesRequireNetworkPermissionAndHTTPS() throws {
         let https = try #require(URL(string: "https://example.com/cover.png"))
         let http = try #require(URL(string: "http://example.com/cover.png"))

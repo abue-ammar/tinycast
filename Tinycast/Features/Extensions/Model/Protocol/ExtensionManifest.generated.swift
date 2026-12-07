@@ -64,19 +64,36 @@ nonisolated extension ExtensionManifest {
         }
 
         public struct Argument: Codable, Sendable, Equatable {
+            public enum Kind: String, Codable, Sendable, Equatable {
+                case text, choice, secure
+            }
+
             public let name: String
             public let title: String
             public let isRequired: Bool
+            public let kind: Kind
+            public let options: [String]?
+            public let help: String?
+            public let defaultValue: String?
 
-            public init(name: String, title: String, isRequired: Bool = false) {
+            public init(
+                name: String, title: String, isRequired: Bool = false, kind: Kind = .text,
+                options: [String]? = nil, help: String? = nil, defaultValue: String? = nil
+            ) {
                 self.name = name
                 self.title = title
                 self.isRequired = isRequired
+                self.kind = kind
+                self.options = options
+                self.help = help
+                self.defaultValue = defaultValue
             }
 
             private enum CodingKeys: String, CodingKey {
-                case name, title
+                case name, title, options, help
                 case isRequired = "required"
+                case kind = "type"
+                case defaultValue = "default"
             }
 
             public init(from decoder: any Decoder) throws {
@@ -84,11 +101,12 @@ nonisolated extension ExtensionManifest {
                 name = try container.decode(String.self, forKey: .name)
                 title = try container.decode(String.self, forKey: .title)
                 isRequired =
-                    if container.contains(.isRequired) {
-                        try container.decode(Bool.self, forKey: .isRequired)
-                    } else {
-                        false
-                    }
+                    container.contains(.isRequired)
+                    ? try container.decode(Bool.self, forKey: .isRequired) : false
+                kind = container.contains(.kind) ? try container.decode(Kind.self, forKey: .kind) : .text
+                options = try container.decodeIfPresent([String].self, forKey: .options)
+                help = try container.decodeIfPresent(String.self, forKey: .help)
+                defaultValue = try container.decodeIfPresent(String.self, forKey: .defaultValue)
             }
         }
 
@@ -99,15 +117,27 @@ nonisolated extension ExtensionManifest {
         public let mode: Mode
         public let interval: Interval?
         public let arguments: [Argument]?
+        public let preferences: [Preference]?
+        public let keywords: [String]?
+        public let subtitle: String?
+        public let description: String?
+        public let icon: String?
 
         public init(
-            name: String, title: String, mode: Mode, interval: Interval? = nil, arguments: [Argument]? = nil
+            name: String, title: String, mode: Mode, interval: Interval? = nil, arguments: [Argument]? = nil,
+            preferences: [Preference]? = nil, keywords: [String]? = nil, subtitle: String? = nil,
+            description: String? = nil, icon: String? = nil
         ) {
             self.name = name
             self.title = title
             self.mode = mode
             self.interval = interval
             self.arguments = arguments
+            self.preferences = preferences
+            self.keywords = keywords
+            self.subtitle = subtitle
+            self.description = description
+            self.icon = icon
         }
     }
 
@@ -156,27 +186,38 @@ nonisolated extension ExtensionManifest {
             case secret
             case checkbox
             case dropdown(options: [String])
+            case application
+            case file
+            case folder
         }
 
         public let name: String
         public let title: String
         public let isRequired: Bool
         public let kind: Kind
+        public let description: String?
+        public let defaultValue: ExtensionWire.Value?
 
-        public init(name: String, title: String, isRequired: Bool = false, kind: Kind) {
+        public init(
+            name: String, title: String, isRequired: Bool = false, kind: Kind,
+            description: String? = nil, defaultValue: ExtensionWire.Value? = nil
+        ) {
             self.name = name
             self.title = title
             self.isRequired = isRequired
             self.kind = kind
+            self.description = description
+            self.defaultValue = defaultValue
         }
 
         private enum CodingKeys: String, CodingKey {
-            case name, type, title, options
+            case name, type, title, options, description
             case isRequired = "required"
+            case defaultValue = "default"
         }
 
         private enum Tag: String, Codable {
-            case text, secret, checkbox, dropdown
+            case text, secret, checkbox, dropdown, application, file, folder
         }
 
         public init(from decoder: any Decoder) throws {
@@ -184,11 +225,16 @@ nonisolated extension ExtensionManifest {
             name = try container.decode(String.self, forKey: .name)
             title = try container.decode(String.self, forKey: .title)
             isRequired = try container.decodeIfPresent(Bool.self, forKey: .isRequired) ?? false
+            description = try container.decodeIfPresent(String.self, forKey: .description)
+            defaultValue = try container.decodeIfPresent(ExtensionWire.Value.self, forKey: .defaultValue)
             switch try container.decode(Tag.self, forKey: .type) {
             case .text: kind = .text
             case .secret: kind = .secret
             case .checkbox: kind = .checkbox
             case .dropdown: kind = .dropdown(options: try container.decode([String].self, forKey: .options))
+            case .application: kind = .application
+            case .file: kind = .file
+            case .folder: kind = .folder
             }
         }
 
@@ -197,6 +243,8 @@ nonisolated extension ExtensionManifest {
             try container.encode(name, forKey: .name)
             try container.encode(title, forKey: .title)
             try container.encode(isRequired, forKey: .isRequired)
+            try container.encodeIfPresent(description, forKey: .description)
+            try container.encodeIfPresent(defaultValue, forKey: .defaultValue)
             switch kind {
             case .text: try container.encode(Tag.text, forKey: .type)
             case .secret: try container.encode(Tag.secret, forKey: .type)
@@ -204,6 +252,9 @@ nonisolated extension ExtensionManifest {
             case .dropdown(let options):
                 try container.encode(Tag.dropdown, forKey: .type)
                 try container.encode(options, forKey: .options)
+            case .application: try container.encode(Tag.application, forKey: .type)
+            case .file: try container.encode(Tag.file, forKey: .type)
+            case .folder: try container.encode(Tag.folder, forKey: .type)
             }
         }
     }

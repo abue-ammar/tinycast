@@ -42,8 +42,16 @@ final class InstalledExtensionStore {
     }
 
     func save(_ record: ExtensionRecord, secrets: [String: String], for id: String) throws {
-        try keychain.setValues(secrets.filter { !$0.value.isEmpty }, for: id)
-        try save(record, for: id)
+        let previous = try keychain.values(for: id)
+        let updated = secrets.filter { !$0.value.isEmpty }
+        guard previous != updated else { return try save(record, for: id) }
+        try keychain.setValues(updated, for: id)
+        do {
+            try save(record, for: id)
+        } catch {
+            try keychain.setValues(previous, for: id)
+            throw error
+        }
     }
 
     /// Leaves the secrets as they are.

@@ -98,6 +98,9 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         if snapshotRun != nil { restoreSnapshot() }
         session = started
         started.isShown = isOpen
+        let defaults =
+            bundle.manifest.commands.first { $0.name == id.command }?.suppliedArguments(in: [:]) ?? [:]
+        let transient = (started.start.arguments ?? [:]) != defaults || started.start.launchContext != nil
         started.onUIChange = { [weak self, weak started] _ in
             guard let self, let started, session === started else { return }
             if started.state == .gone {
@@ -106,7 +109,6 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
                 return
             }
             guard case .menuBar(let snapshot)? = started.ui else { return }
-            let transient = started.start.arguments != nil || started.start.launchContext != nil
             show(snapshot, transientRun: transient ? ObjectIdentifier(started) : nil)
             if !isOpen, !snapshot.isLoading {
                 started.stop(.closed, finishingMenuAction: actionSession === started)

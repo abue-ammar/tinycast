@@ -71,6 +71,74 @@ struct ExtensionRecordTests {
         #expect(!ExtensionRecord().lacksRequired(Self.preferences, secrets: [:]))
     }
 
+    @Test func eachPreferenceScopeHasItsOwnValuesAndSecrets() {
+        let label = ExtensionManifest.Preference(
+            name: "label", title: "Label", isRequired: true, kind: .text, defaultValue: .text("Default"))
+        let credential = ExtensionManifest.Preference(
+            name: "credential", title: "Credential", isRequired: true, kind: .secret)
+        let record = ExtensionRecord(
+            preferences: ["label": .text("Shared"), "second/label": .text("Second")])
+        let secrets = ["credential": "Shared credential", "first/credential": "First credential"]
+
+        #expect(
+            record.values(for: [label, credential], secrets: secrets) == [
+                "label": .text("Shared"), "credential": .text("Shared credential")
+            ])
+        #expect(
+            record.values(for: [label, credential], command: "first", secrets: secrets) == [
+                "label": .text("Default"), "credential": .text("First credential")
+            ])
+        #expect(
+            record.values(for: [label, credential], command: "second", secrets: secrets) == [
+                "label": .text("Second")
+            ])
+        #expect(!record.lacksRequired([label, credential], command: "first", secrets: secrets))
+        #expect(record.lacksRequired([label, credential], command: "second", secrets: secrets))
+    }
+
+    @Test func defaultsApplyUntilAValidOverrideExists() {
+        let flag = ExtensionManifest.Preference(
+            name: "flag", title: "Flag", kind: .checkbox, defaultValue: .bool(true))
+        let units = ExtensionManifest.Preference(
+            name: "units", title: "Units", isRequired: true, kind: .dropdown(options: ["metric", "imperial"]),
+            defaultValue: .text("metric"))
+        var record = ExtensionRecord(preferences: ["units": .text("old")])
+
+        #expect(
+            record.values(for: [flag, units], secrets: [:]) == ["flag": .bool(true), "units": .text("metric")]
+        )
+        #expect(!record.lacksRequired([units], secrets: [:]))
+        record[isOn: "flag"] = false
+        record[text: "units"] = "imperial"
+        #expect(
+            record.values(for: [flag, units], secrets: [:]) == [
+                "flag": .bool(false), "units": .text("imperial")
+            ])
+    }
+
+    @Test func typedArgumentsValidateChoicesAndApplyDefaults() {
+        let command = ExtensionManifest.Command(
+            name: "inspect", title: "Inspect", mode: .view,
+            arguments: [
+                .init(
+                    name: "mode", title: "Mode", isRequired: true, kind: .choice,
+                    options: ["brief", "full"], defaultValue: "brief"),
+                .init(name: "tag", title: "Tag", defaultValue: "Draft"),
+                .init(name: "token", title: "Token", isRequired: true, kind: .secure)
+            ])
+        let input = ["mode": "unknown", "tag": "   ", "token": "  synthetic  ", "extra": "ignored"]
+        #expect(command.missingArgument(in: [:])?.name == "token")
+        #expect(command.missingArgument(in: input) == nil)
+        #expect(
+            command.suppliedArguments(in: input) == [
+                "mode": "brief", "tag": "Draft", "token": "  synthetic  "
+            ])
+        #expect(
+            command.suppliedArguments(in: ["mode": "full", "tag": "Private"]) == [
+                "mode": "full", "tag": "Private"
+            ])
+    }
+
     // MARK: Switches
 
     @Test func aMenuBarCommandIsHiddenUntilItIsSwitchedOn() {

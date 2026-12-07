@@ -87,7 +87,7 @@ final class ExtensionManager {
             if bundle.origin == .developer, !isDeveloperModeOn { return nil }
         #endif
         guard reason == .user || !isPending(command, of: bundle.id),
-            let preferences = preferences(for: bundle, isUserRun: reason == .user)
+            let preferences = preferences(for: bundle, command: declaration, isUserRun: reason == .user)
         else { return nil }
         let session = makeSession(
             bundle, command: declaration, reason: reason, preferences: preferences,
@@ -135,17 +135,26 @@ final class ExtensionManager {
 
     /// Nil while a required one is unset, which the user's own run answers with its settings.
     private func preferences(
-        for bundle: ExtensionBundle, isUserRun: Bool
-    ) -> [String: ExtensionWire.Value]? {
+        for bundle: ExtensionBundle, command: ExtensionManifest.Command, isUserRun: Bool
+    ) -> (extensionWide: [String: ExtensionWire.Value], command: [String: ExtensionWire.Value])? {
         let preferences = bundle.manifest.preferences
+        let commandPreferences = command.preferences ?? []
         let record = installed.record(for: bundle.id)
         do {
-            let secrets = try installed.secrets(for: bundle.manifest)
-            guard !record.lacksRequired(preferences, secrets: secrets) else {
+            let hasSecrets =
+                preferences.contains { $0.kind == .secret }
+                || commandPreferences.contains { $0.kind == .secret }
+            let secrets = hasSecrets ? try installed.secrets(for: bundle.manifest) : [:]
+            guard !record.lacksRequired(preferences, secrets: secrets),
+                !record.lacksRequired(commandPreferences, command: command.name, secrets: secrets)
+            else {
                 if isUserRun { openSettings(bundle.id) }
                 return nil
             }
-            return record.values(for: preferences, secrets: secrets)
+            return (
+                record.values(for: preferences, secrets: secrets),
+                record.values(for: commandPreferences, command: command.name, secrets: secrets)
+            )
         } catch {
             if isUserRun { report(error, for: bundle) }
             return nil
@@ -154,20 +163,23 @@ final class ExtensionManager {
 
     private func makeSession(
         _ bundle: ExtensionBundle, command: ExtensionManifest.Command, reason: ExtensionWire.Start.Reason,
-        preferences: [String: ExtensionWire.Value], arguments: [String: String], launchContext: String?
+        preferences: (extensionWide: [String: ExtensionWire.Value], command: [String: ExtensionWire.Value]),
+        arguments: [String: String], launchContext: String?
     ) -> ExtensionSession {
         let id = ExtensionCommandID(extensionID: bundle.id, command: command.name)
         let lastSuccess =
-            command.mode == .menuBar && arguments.isEmpty && launchContext == nil
+            command.mode == .menuBar && arguments == command.suppliedArguments(in: [:])
+                && launchContext == nil
             ? snapshots.menuBar(for: id)?.lastSuccess : nil
         let dataFolder = self.dataFolder(bundle)
         let start = ExtensionWire.Start(
-            api: .current, command: command.name, reason: reason, preferences: preferences,
+            api: .current, command: command.name, reason: reason, preferences: preferences.extensionWide,
             dataFolder: dataFolder,
             locale: Locale.current.identifier(.bcp47),
             appearance: NSApp.effectiveAppearance.isDark ? .dark : .light,
             arguments: arguments.isEmpty ? nil : arguments, launchContext: launchContext,
-            menuBarLastSuccess: lastSuccess)
+            menuBarLastSuccess: lastSuccess,
+            commandPreferences: preferences.command.isEmpty ? nil : preferences.command)
         let showsUI = !Self.isBackground(reason)
         let permissions = bundle.manifest.permissions
         let automationTargets = bundle.manifest.automationTargets ?? []

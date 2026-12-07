@@ -1,12 +1,21 @@
 import Foundation
 
 nonisolated extension ExtensionManifest {
-    var hasSecrets: Bool { preferences.contains { $0.kind == .secret } }
+    var hasSecrets: Bool {
+        preferences.contains { $0.kind == .secret }
+            || commands.contains { $0.preferences?.contains { $0.kind == .secret } == true }
+    }
 }
 
 /// What the user set for one extension, apart from its secrets.
 nonisolated struct ExtensionRecord: Codable, Sendable, Equatable {
+    struct FilePreference: Codable, Sendable, Equatable {
+        let title: String
+        let bookmark: ExtensionFileBookmark
+    }
+
     var preferences: [String: ExtensionWire.Value] = [:]
+    var filePreferences: [String: FilePreference]?
     /// Don't Update.
     var isPinned = false
     var menuBarCommands: Set<String> = []
@@ -57,29 +66,52 @@ nonisolated struct ExtensionRecord: Codable, Sendable, Equatable {
         }
     }
 
-    /// What `start` carries: the declared preferences whose value their kind still accepts.
-    func values(
-        for preferences: [ExtensionManifest.Preference], secrets: [String: String]
-    ) -> [String: ExtensionWire.Value] {
-        preferences.reduce(into: [:]) { $0[$1.name] = value(of: $1, secrets: secrets) }
+    static func preferenceKey(_ name: String, command: String?) -> String {
+        command.map { "\($0)/\(name)" } ?? name
     }
 
-    /// An unset checkbox is off, so it is never missing.
-    func lacksRequired(_ preferences: [ExtensionManifest.Preference], secrets: [String: String]) -> Bool {
-        preferences.contains {
-            $0.isRequired && $0.kind != .checkbox && value(of: $0, secrets: secrets) == nil
+    subscript(file key: String) -> FilePreference? {
+        get { filePreferences?[key] }
+        set {
+            var files = filePreferences ?? [:]
+            files[key] = newValue
+            filePreferences = files.isEmpty ? nil : files
         }
     }
 
-    private func value(
-        of preference: ExtensionManifest.Preference, secrets: [String: String]
+    func values(
+        for preferences: [ExtensionManifest.Preference], command: String? = nil, secrets: [String: String]
+    ) -> [String: ExtensionWire.Value] {
+        preferences.reduce(into: [:]) { values, preference in
+            values[preference.name] = value(of: preference, command: command, secrets: secrets)
+        }
+    }
+
+    func lacksRequired(
+        _ preferences: [ExtensionManifest.Preference], command: String? = nil, secrets: [String: String]
+    ) -> Bool {
+        preferences.contains {
+            $0.isRequired && $0.kind != .checkbox && value(of: $0, command: command, secrets: secrets) == nil
+        }
+    }
+
+    func value(
+        of preference: ExtensionManifest.Preference, command: String? = nil, secrets: [String: String] = [:]
     ) -> ExtensionWire.Value? {
-        switch (preference.kind, preferences[preference.name]) {
-        case (.text, .text(let text)?) where !text.isEmpty: .text(text)
-        case (.checkbox, .bool(let isOn)?): .bool(isOn)
-        case (.dropdown(let options), .text(let choice)?) where options.contains(choice): .text(choice)
-        case (.secret, _): secrets[preference.name].flatMap { $0.isEmpty ? nil : .text($0) }
-        default: nil
+        let key = Self.preferenceKey(preference.name, command: command)
+        switch (preference.kind, preferences[key]) {
+        case (.text, .text(let text)?) where text.contains(where: { !$0.isWhitespace }): return .text(text)
+        case (.checkbox, .bool(let isOn)?): return .bool(isOn)
+        case (.dropdown(let options), .text(let choice)?) where options.contains(choice): return .text(choice)
+        case (.application, .text(let id)?) where !id.isEmpty: return .text(id)
+        case (.secret, _): return secrets[key].flatMap { $0.isEmpty ? nil : .text($0) }
+        case (.file, _), (.folder, _):
+            guard let bookmark = self[file: key]?.bookmark, bookmark.isFolder == (preference.kind == .folder)
+            else { return nil }
+            return .file(
+                .init(selection: preference.name, preferenceScope: command == nil ? .extensionWide : .command)
+            )
+        default: return preference.defaultValue
         }
     }
 }

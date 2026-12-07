@@ -11,8 +11,14 @@ nonisolated extension ExtensionManifest.Command {
 }
 
 nonisolated extension ExtensionManifest.Command.Argument {
-    fileprivate func value(in input: [String: String]) -> String? {
-        guard let text = input[name], text.contains(where: { !$0.isWhitespace }) else { return nil }
-        return text
+    func value(in input: [String: String]) -> String? {
+        if let text = input[name], accepts(text) { return text }
+        if let defaultValue, kind != .secure, accepts(defaultValue) { return defaultValue }
+        return nil
+    }
+
+    private func accepts(_ text: String) -> Bool {
+        guard text.contains(where: { !$0.isWhitespace }) else { return false }
+        return kind != .choice || options?.contains(text) == true
     }
 }

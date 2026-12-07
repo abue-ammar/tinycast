@@ -302,22 +302,22 @@ final class ExtensionCoordinator {
 
     func saveSettings(_ record: ExtensionRecord, secrets: [String: String], for id: String) throws {
         let installed = core.installedExtensions
+        let previous = installed.record(for: id)
         let changed =
-            if let bundle = bundles[id], installed.record(for: id).preferences == record.preferences {
+            if let bundle = bundles[id], previous.preferences == record.preferences,
+                previous.filePreferences == record.filePreferences
+            {
                 try installed.secrets(for: bundle.manifest) != secrets.filter { !$0.value.isEmpty }
             } else {
                 true
             }
-        if changed {
-            core.extensions.invalidate(id)
-            clearMenuBarSnapshots(for: id)
-        }
         try installed.save(record, secrets: secrets, for: id)
-        if changed {
-            applyBackground()
-            for (command, item) in statusItems where command.extensionID == id {
-                item.refresh(.launch)
-            }
+        guard changed else { return }
+        core.extensions.invalidate(id)
+        clearMenuBarSnapshots(for: id)
+        applyBackground()
+        for (command, item) in statusItems where command.extensionID == id {
+            item.refresh(.launch)
         }
     }
 
@@ -447,12 +447,13 @@ final class ExtensionCoordinator {
 }
 
 private extension AppEntry {
-    /// Named as the extension wrote it, under the subtitle it set or the extension's name.
+    /// A live subtitle temporarily takes the place of the manifest subtitle.
     init(_ bundle: ExtensionBundle, command: ExtensionManifest.Command, subtitle: String?) {
         self.init(
             id: ExtensionCommandID(extensionID: bundle.id, command: command.name).entryID,
             name: command.title, url: bundle.url, bundleID: nil, kind: .extensionCommand,
-            subtitle: subtitle ?? bundle.manifest.name,
-            iconOverride: bundle.icon)
+            subtitle: subtitle ?? command.subtitle ?? bundle.manifest.name,
+            help: command.description, keywords: (command.keywords ?? []) + [bundle.manifest.name],
+            iconOverride: bundle.icon(for: command))
     }
 }

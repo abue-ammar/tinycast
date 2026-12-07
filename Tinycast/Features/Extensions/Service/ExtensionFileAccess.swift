@@ -51,16 +51,20 @@ final class ExtensionFileAccess {
                 guard let url = try await pick(kind == .file ? .file : .folder, nil) else { return nil }
                 return (url.absoluteString, url.lastPathComponent)
             case .application:
-                let panel = NSOpenPanel()
-                panel.allowedContentTypes = [.applicationBundle]
-                panel.directoryURL = URL(filePath: "/Applications", directoryHint: .isDirectory)
-                guard let url = try await Self.present(panel) else { return nil }
-                guard let id = try await Self.applicationID(at: url) else {
-                    throw ExtensionWire.HostCallError.applicationUnavailable
-                }
-                return (id, url.deletingPathExtension().lastPathComponent)
+                return try await Self.pickApplication()
             }
         }
+    }
+
+    static func pickApplication() async throws -> (value: String, title: String)? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.directoryURL = URL(filePath: "/Applications", directoryHint: .isDirectory)
+        guard let url = try await present(panel) else { return nil }
+        guard let id = try await applicationID(at: url) else {
+            throw ExtensionWire.HostCallError.applicationUnavailable
+        }
+        return (id, url.deletingPathExtension().lastPathComponent)
     }
 
     @concurrent private static func applicationID(at url: URL) async throws -> String? {
@@ -76,28 +80,46 @@ final class ExtensionFileAccess {
         }
     }
 
-    func selected(_ target: ExtensionWire.FileTarget, for extensionID: String) async throws -> URL? {
-        try Self.checkName(target.selection)
-        guard let file = installed.selectedFile(target.selection, for: extensionID) else { return nil }
+    func selected(
+        _ target: ExtensionWire.FileTarget, for extensionID: String, command: String? = nil
+    ) async throws -> URL? {
+        if target.preferenceScope == nil { try Self.checkName(target.selection) }
+        guard let file = bookmark(for: target, extensionID: extensionID, command: command) else { return nil }
         let url = try await file.resolve(relativePath: target.relativePath)
         try Task.checkCancellation()
-        guard installed.selectedFile(target.selection, for: extensionID) == file else {
+        guard bookmark(for: target, extensionID: extensionID, command: command) == file else {
             throw ExtensionWire.HostCallError.fileUnavailable
         }
         return url
     }
 
-    func previewURL(_ target: ExtensionWire.FileTarget, for extensionID: String) async throws -> URL {
-        guard let url = try await selected(target, for: extensionID),
+    private func bookmark(
+        for target: ExtensionWire.FileTarget, extensionID: String, command: String?
+    ) -> ExtensionFileBookmark? {
+        guard let scope = target.preferenceScope else {
+            return installed.selectedFile(target.selection, for: extensionID)
+        }
+        guard ExtensionFileBookmark.isFilename(target.selection), scope != .command || command != nil
+        else { return nil }
+        let key = ExtensionRecord.preferenceKey(target.selection, command: scope == .command ? command : nil)
+        return installed.record(for: extensionID)[file: key]?.bookmark
+    }
+
+    func previewURL(
+        _ target: ExtensionWire.FileTarget, for extensionID: String, command: String? = nil
+    ) async throws -> URL {
+        guard let url = try await selected(target, for: extensionID, command: command),
             QuickLookPolicy.supports(url, isDirectory: url.hasDirectoryPath)
         else { throw ExtensionWire.HostCallError.fileUnavailable }
         return url
     }
 
     func perform(
-        _ operation: ExtensionWire.FileOperation, on target: ExtensionWire.FileTarget, for extensionID: String
+        _ operation: ExtensionWire.FileOperation, on target: ExtensionWire.FileTarget,
+        for extensionID: String,
+        command: String? = nil
     ) async throws -> Bool {
-        guard let url = try await selected(target, for: extensionID) else {
+        guard let url = try await selected(target, for: extensionID, command: command) else {
             throw ExtensionWire.HostCallError.fileUnavailable
         }
         try Task.checkCancellation()
@@ -113,7 +135,7 @@ final class ExtensionFileAccess {
             let identity = try await ExtensionFileBookmark.Identity.read(url)
             guard await confirmTrash(url) else { return false }
             try Task.checkCancellation()
-            guard try await selected(target, for: extensionID) == url else {
+            guard try await selected(target, for: extensionID, command: command) == url else {
                 throw ExtensionWire.HostCallError.fileUnavailable
             }
             try await Self.trash(url, identity: identity)
@@ -134,7 +156,7 @@ final class ExtensionFileAccess {
 
     func open(
         _ target: ExtensionWire.ApplicationTarget, in bundleID: String, for extensionID: String,
-        hidePalette: () -> Void
+        command: String? = nil, hidePalette: () -> Void
     ) async throws {
         guard let application = application(bundleID) else {
             throw ExtensionWire.HostCallError.applicationUnavailable
@@ -142,7 +164,7 @@ final class ExtensionFileAccess {
         let url: URL
         switch target {
         case .file(let file):
-            guard let selected = try await selected(file, for: extensionID) else {
+            guard let selected = try await selected(file, for: extensionID, command: command) else {
                 throw ExtensionWire.HostCallError.fileUnavailable
             }
             url = selected
@@ -222,7 +244,7 @@ final class ExtensionFileAccess {
         try FileManager.default.trashItem(at: url, resultingItemURL: nil)
     }
 
-    private static func presentPicker(_ kind: ExtensionWire.FileKind, _ name: String?) async throws -> URL? {
+    static func presentPicker(_ kind: ExtensionWire.FileKind, _ name: String?) async throws -> URL? {
         let panel = kind == .folder ? FolderPicker.makePanel() : NSOpenPanel()
         if let name { panel.title = name }
         return try await present(panel)

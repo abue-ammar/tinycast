@@ -250,12 +250,15 @@ struct ExtensionHostCallRunner {
         case .selectedFile(let target):
             guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
             return fileReply {
-                try await files.selected(target, for: command.extensionID).map { .text($0.absoluteString) }
+                try await files.selected(target, for: command.extensionID, command: command.command)
+                    .map { .text($0.absoluteString) }
             }
         case .fileOperation(let operation, let target):
             guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
             return fileReply(keepsVisible: operation == .trash) {
-                .bool(try await files.perform(operation, on: target, for: command.extensionID))
+                .bool(
+                    try await files.perform(
+                        operation, on: target, for: command.extensionID, command: command.command))
             }
         case .exportFile(let stagedName, let name):
             guard permissions.contains(.fileAccess), let dataFolder else { return fileDisclosureFailure }
@@ -271,7 +274,8 @@ struct ExtensionHostCallRunner {
             if case .file = target, !permissions.contains(.fileAccess) { return fileDisclosureFailure }
             return fileReply {
                 try await files.open(
-                    target, in: bundleID, for: command.extensionID, hidePalette: closePalette)
+                    target, in: bundleID, for: command.extensionID, command: command.command,
+                    hidePalette: closePalette)
                 return nil
             }
         case .automationTarget(let bundleID, let requestPermission):

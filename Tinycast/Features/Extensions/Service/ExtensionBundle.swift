@@ -18,11 +18,16 @@ struct ExtensionBundle: Sendable, Equatable {
     let origin: Origin
     /// Moves when the icon file does, so a repack or an update retires the cached bitmap.
     let iconStamp: Int
+    var commandIcons: [String: EntryIcon] = [:]
 
     var id: String { manifest.id }
     var executableURL: URL { url.appending(path: "Contents/MacOS/\(id)", directoryHint: .notDirectory) }
     var iconURL: URL { Self.iconURL(of: manifest, in: url) }
     var icon: EntryIcon { .image(path: iconURL.path, stamp: iconStamp) }
+    func icon(for command: ExtensionManifest.Command) -> EntryIcon {
+        command.icon.flatMap { commandIcons[$0] } ?? icon
+    }
+
     var dataFolder: URL {
         AppPaths.applicationSupport().appending(path: "ExtensionData/\(id)", directoryHint: .isDirectory)
     }
@@ -60,19 +65,36 @@ struct ExtensionBundle: Sendable, Equatable {
         else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        let modified = try? iconURL(of: manifest, in: url)
-            .resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         return ExtensionBundle(
             url: url, location: location, manifest: manifest, origin: origin,
-            iconStamp: modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
+            iconStamp: iconStamp(at: iconURL(of: manifest, in: url)),
+            commandIcons: commandIcons(in: url, manifest: manifest))
+    }
+
+    private static func commandIcons(in bundle: URL, manifest: ExtensionManifest) -> [String: EntryIcon] {
+        let resources = bundle.appending(path: "Contents/Resources", directoryHint: .isDirectory)
+        return Set(manifest.commands.compactMap(\.icon)).reduce(into: [:]) { icons, path in
+            guard path.wholeMatch(of: /assets\/[A-Za-z0-9._-]+\.png/) != nil else { return }
+            let url = resources.appending(path: path, directoryHint: .notDirectory)
+            guard url.resolvingSymlinksInPath().path == url.path,
+                (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+            else { return }
+            icons[path] = .image(path: url.path, stamp: iconStamp(at: url))
+        }
+    }
+
+    private static func iconStamp(at url: URL) -> Int {
+        let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        return modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0
     }
 
     private static func hasReadableCommands(_ manifest: ExtensionManifest) -> Bool {
-        hasReadableNames(manifest.commands.map(\.name))
+        hasReadableNames(manifest.preferences.map(\.name)) && hasReadableNames(manifest.commands.map(\.name))
             && manifest.commands.allSatisfy { command in
-                guard let arguments = command.arguments else { return true }
+                let arguments = command.arguments ?? []
                 return arguments.count <= ExtensionManifest.Command.maximumArguments
                     && hasReadableNames(arguments.map(\.name))
+                    && hasReadableNames((command.preferences ?? []).map(\.name))
             }
     }
 

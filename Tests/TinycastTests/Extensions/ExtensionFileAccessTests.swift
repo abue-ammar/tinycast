@@ -45,6 +45,42 @@ struct ExtensionFileAccessTests {
         #expect(try await reopened.selected(target, for: extensionID)?.path == chosen.path)
     }
 
+    @Test func filePreferencesUseTheCallingCommandsBookmark() async throws {
+        let shared = try makeFile("shared.txt")
+        let first = try makeFile("first/details.txt")
+        let second = try makeFile("second/details.txt")
+        let commandTarget = ExtensionWire.FileTarget(
+            selection: "input", relativePath: "details.txt", preferenceScope: .command)
+        let sharedTarget = ExtensionWire.FileTarget(selection: "input", preferenceScope: .extensionWide)
+        let files = ExtensionFileAccess(installed: installed, confirmTrash: { _ in false })
+        var record = ExtensionRecord()
+        record[file: "input"] = .init(title: "Shared", bookmark: try await .create(for: shared, kind: .file))
+        record[file: "first/input"] = .init(
+            title: "First", bookmark: try await .create(for: first.deletingLastPathComponent(), kind: .folder)
+        )
+        record[file: "second/input"] = .init(
+            title: "Second",
+            bookmark: try await .create(for: second.deletingLastPathComponent(), kind: .folder))
+        try installed.save(record, for: extensionID)
+
+        #expect(
+            try await files.selected(sharedTarget, for: extensionID, command: "first")?.path
+                == shared.resolvingSymlinksInPath().path)
+        #expect(
+            try await files.selected(commandTarget, for: extensionID, command: "first")?.path
+                == first.resolvingSymlinksInPath().path)
+        #expect(
+            try await files.selected(commandTarget, for: extensionID, command: "second")?.path
+                == second.resolvingSymlinksInPath().path)
+        #expect(try await files.selected(commandTarget, for: extensionID, command: "third") == nil)
+        #expect(try await files.selected(commandTarget, for: extensionID) == nil)
+        let forged = ExtensionWire.FileTarget(selection: "first/input", preferenceScope: .extensionWide)
+        #expect(try await files.selected(forged, for: extensionID, command: "second") == nil)
+        record[file: "first/input"] = nil
+        try installed.save(record, for: extensionID)
+        #expect(try await files.selected(commandTarget, for: extensionID, command: "first") == nil)
+    }
+
     @Test func aMovedOrDeletedFileCannotBeSubstitutedByAReplacement() async throws {
         let original = try makeFile("initial.txt")
         let moved = scratch.url.appending(path: "moved.txt")

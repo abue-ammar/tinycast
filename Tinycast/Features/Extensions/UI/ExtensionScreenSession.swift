@@ -206,9 +206,9 @@ final class ExtensionScreenSession {
         guard target == quickLookTarget, let files, let quickLook else { return }
         quickLookTask?.cancel()
         activeQuickLook = target
-        quickLookTask = Task { [weak self, extensionID = run.extensionID] in
+        quickLookTask = Task { [weak self, extensionID = run.extensionID, command = run.start.command] in
             do {
-                let url = try await files.previewURL(target.file, for: extensionID)
+                let url = try await files.previewURL(target.file, for: extensionID, command: command)
                 guard !Task.isCancelled, let self, target == quickLookTarget else { return }
                 quickLook.toggle(url)
             } catch {

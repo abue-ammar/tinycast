@@ -519,7 +519,7 @@ nonisolated extension ExtensionWire {
         }
 
         private enum CodingKeys: String, CodingKey {
-            case id, text, confirmed, error
+            case id, text, confirmed, file, error
         }
 
         public init(from decoder: any Decoder) throws {
@@ -529,6 +529,8 @@ nonisolated extension ExtensionWire {
                 result = .failure(error)
             } else if let confirmed = try container.decodeIfPresent(Bool.self, forKey: .confirmed) {
                 result = .success(.bool(confirmed))
+            } else if let file = try container.decodeIfPresent(FileTarget.self, forKey: .file) {
+                result = .success(.file(file))
             } else {
                 result = .success(try container.decodeIfPresent(String.self, forKey: .text).map(Value.text))
             }
@@ -541,6 +543,7 @@ nonisolated extension ExtensionWire {
             case .success(nil): break
             case .success(.text(let text)): try container.encode(text, forKey: .text)
             case .success(.bool(let confirmed)): try container.encode(confirmed, forKey: .confirmed)
+            case .success(.file(let file)): try container.encode(file, forKey: .file)
             case .failure(let error): try container.encode(error, forKey: .error)
             }
         }

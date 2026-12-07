@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// What an extension's page starts from, read as it opens.
@@ -38,6 +39,12 @@ struct ExtensionPageView: View {
                 if !manifest.preferences.isEmpty {
                     ExtensionPreferencesSection(
                         preferences: manifest.preferences, record: $record, secrets: $secrets)
+                }
+                let commandsWithPreferences = manifest.commands.filter { $0.preferences?.isEmpty == false }
+                ForEach(commandsWithPreferences, id: \.name) { command in
+                    ExtensionPreferencesSection(
+                        preferences: command.preferences ?? [], command: command,
+                        record: $record, secrets: $secrets)
                 }
                 ExtensionSwitchesSection(commands: manifest.commands, record: $record)
             }
@@ -144,49 +151,179 @@ private struct ExtensionAboutSection: View {
 
 private struct ExtensionPreferencesSection: View {
     let preferences: [ExtensionManifest.Preference]
+    var command: ExtensionManifest.Command?
     @Binding var record: ExtensionRecord
     @Binding var secrets: [String: String]
 
     var body: some View {
-        Section("Preferences") {
+        Section {
             ForEach(preferences, id: \.name) { preference in
+                let key = ExtensionRecord.preferenceKey(preference.name, command: command?.name)
                 if preference.kind == .checkbox {
-                    Toggle(preference.title, isOn: $record[isOn: preference.name])
+                    Toggle(isOn: toggle(for: preference, key: key)) { label(for: preference) }
                 } else {
-                    LabeledContent(preference.title) {
-                        field(for: preference)
+                    LabeledContent {
+                        field(for: preference, key: key)
                             .labelsHidden()
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .trailing)
+                    } label: {
+                        label(for: preference)
                     }
                 }
+            }
+        } header: {
+            if let command {
+                Text(verbatim: command.title)
+            } else {
+                Text("Preferences")
             }
         }
     }
 
-    private func secret(_ name: String) -> Binding<String> {
-        Binding(get: { secrets[name] ?? "" }, set: { secrets[name] = $0 })
+    private func label(for preference: ExtensionManifest.Preference) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+            Text(verbatim: preference.title)
+            if let description = preference.description {
+                Text(verbatim: description)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func toggle(for preference: ExtensionManifest.Preference, key: String) -> Binding<Bool> {
+        Binding(
+            get: { record.value(of: preference, command: command?.name) == .bool(true) },
+            set: { record[isOn: key] = $0 })
+    }
+
+    private func secret(_ key: String) -> Binding<String> {
+        Binding(get: { secrets[key] ?? "" }, set: { secrets[key] = $0 })
     }
 
     @ViewBuilder
-    private func field(for preference: ExtensionManifest.Preference) -> some View {
-        let prompt = preference.isRequired ? Text("Required") : nil
+    private func field(for preference: ExtensionManifest.Preference, key: String) -> some View {
+        let required = preference.isRequired ? Text("Required") : nil
         switch preference.kind {
         case .text:
-            TextField(preference.title, text: $record[text: preference.name], prompt: prompt)
+            let prompt =
+                if case .text(let value) = preference.defaultValue { Text(verbatim: value) } else { required }
+            TextField(preference.title, text: $record[text: key], prompt: prompt)
                 .settingsEditorTextField()
         case .secret:
-            RevealableSecureField(
-                title: preference.title, text: secret(preference.name), prompt: prompt
-            )
-            .settingsEditorTextField()
+            RevealableSecureField(title: preference.title, text: secret(key), prompt: required)
+                .settingsEditorTextField()
         case .dropdown(let options):
-            Picker(preference.title, selection: $record[text: preference.name]) {
-                Text("None").tag("")
+            Picker(preference.title, selection: choice(for: preference, key: key)) {
+                if preference.defaultValue == nil {
+                    if preference.isRequired { Text("Required").tag("") } else { Text("None").tag("") }
+                }
                 ForEach(options, id: \.self) { Text(verbatim: $0).tag($0) }
             }
+        case .application, .file, .folder:
+            ExtensionPreferencePicker(preference: preference, record: $record, key: key)
         case .checkbox:
             EmptyView()
+        }
+    }
+
+    private func choice(for preference: ExtensionManifest.Preference, key: String) -> Binding<String> {
+        Binding(
+            get: {
+                guard case .text(let value) = record.value(of: preference, command: command?.name) else {
+                    return ""
+                }
+                return value
+            },
+            set: { record[text: key] = $0 })
+    }
+}
+
+private struct ExtensionPreferencePicker: View {
+    let preference: ExtensionManifest.Preference
+    @Binding var record: ExtensionRecord
+    let key: String
+
+    @State private var picking = false
+    @State private var applicationTitle: String?
+    @State private var failure = false
+
+    private var isApplication: Bool { preference.kind == .application }
+    private var selection: String? { isApplication ? applicationTitle : record[file: key]?.title }
+    private var chooseTitle: LocalizedStringResource {
+        switch preference.kind {
+        case .application: "Choose App…"
+        case .folder: "Choose Folder…"
+        default: "Choose File…"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            if let selection {
+                Text(verbatim: selection)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Button("Remove", systemImage: "xmark.circle") {
+                    if isApplication {
+                        record[text: key] = ""
+                    } else {
+                        record[file: key] = nil
+                    }
+                    failure = false
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(selection)")
+            } else if preference.isRequired {
+                Text("Required").foregroundStyle(.secondary)
+            }
+            if failure {
+                Text("The selection couldn’t be saved.").foregroundStyle(.orange)
+            }
+            Button(chooseTitle) { picking = true }
+                .accessibilityLabel(Text(verbatim: preference.title))
+                .accessibilityHint(Text(chooseTitle))
+        }
+        .disabled(picking)
+        .onChange(of: record[text: key], initial: true) { _, id in
+            guard isApplication else { return }
+            applicationTitle =
+                if id.isEmpty {
+                    nil
+                } else {
+                    NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?
+                        .deletingPathExtension().lastPathComponent ?? id
+                }
+        }
+        .task(id: picking) {
+            guard picking else { return }
+            await pick()
+            picking = false
+        }
+    }
+
+    private func pick() async {
+        failure = false
+        do {
+            if isApplication {
+                guard let app = try await ExtensionFileAccess.pickApplication() else { return }
+                try Task.checkCancellation()
+                record[text: key] = app.value
+            } else {
+                let kind: ExtensionWire.FileKind = preference.kind == .folder ? .folder : .file
+                guard let url = try await ExtensionFileAccess.presentPicker(kind, preference.title) else {
+                    return
+                }
+                let bookmark = try await ExtensionFileBookmark.create(for: url, kind: kind)
+                try Task.checkCancellation()
+                record[file: key] = .init(title: url.lastPathComponent, bookmark: bookmark)
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            failure = true
         }
     }
 }

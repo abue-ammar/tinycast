@@ -23,6 +23,10 @@ nonisolated extension ExtensionManifest {
         case intervalTooShort(command: String)
         case tooManyArguments(command: String)
         case duplicateArgumentName(command: String, name: String)
+        case invalidOptions(field: String)
+        case invalidDefault(field: String)
+        case invalidCommandIcon(command: String)
+        case filePreferenceNeedsPermission
     }
 
     public struct ValidationError: Error, Sendable, Equatable {
@@ -73,7 +77,18 @@ nonisolated extension ExtensionManifest {
                 issues.append(.duplicateAutomationTarget)
             }
         }
-        return issues + preferenceIssues + commandIssues
+        if !permissions.contains(.fileAccess),
+            preferences.contains(where: Self.isFilePreference)
+                || commands.contains(where: { $0.preferences?.contains(where: Self.isFilePreference) == true }
+                )
+        {
+            issues.append(.filePreferenceNeedsPermission)
+        }
+        return issues + Self.preferenceIssues(preferences, path: "preferences") + commandIssues
+    }
+
+    private static func isFilePreference(_ preference: Preference) -> Bool {
+        preference.kind == .file || preference.kind == .folder
     }
 
     /// Counted in Unicode scalars, as JSON Schema's `maxLength` counts.
@@ -83,12 +98,27 @@ nonisolated extension ExtensionManifest {
             && !scalars.contains { $0 == "\n" || $0 == "\r" }
     }
 
-    private var preferenceIssues: [Issue] {
-        var issues = Self.nameIssues(preferences.map(\.name))
+    private static func preferenceIssues(_ preferences: [Preference], path: String) -> [Issue] {
+        var issues = nameIssues(preferences.map(\.name))
         for (index, preference) in preferences.enumerated() {
-            if preference.title.isEmpty { issues.append(.empty(field: "preferences[\(index)].title")) }
-            if case .dropdown(let options) = preference.kind, options.isEmpty {
-                issues.append(.dropdownWithoutOptions(preference: preference.name))
+            let field = "\(path)[\(index)]"
+            if preference.title.isEmpty { issues.append(.empty(field: "\(field).title")) }
+            if preference.description?.isEmpty == true {
+                issues.append(.empty(field: "\(field).description"))
+            }
+            if case .dropdown(let options) = preference.kind {
+                if options.isEmpty {
+                    issues.append(.dropdownWithoutOptions(preference: preference.name))
+                } else if !validOptions(options) {
+                    issues.append(.invalidOptions(field: "\(field).options"))
+                }
+            }
+            guard let value = preference.defaultValue else { continue }
+            switch (preference.kind, value) {
+            case (.text, .text(let text)) where hasText(text): break
+            case (.checkbox, .bool): break
+            case (.dropdown(let options), .text(let choice)) where options.contains(choice): break
+            default: issues.append(.invalidDefault(field: "\(field).default"))
             }
         }
         return issues
@@ -98,18 +128,18 @@ nonisolated extension ExtensionManifest {
         guard !commands.isEmpty else { return [.noCommands] }
         var issues = Self.nameIssues(commands.map(\.name))
         for (index, command) in commands.enumerated() {
-            if command.title.isEmpty { issues.append(.empty(field: "commands[\(index)].title")) }
-            if let arguments = command.arguments, !arguments.isEmpty {
-                if arguments.count > Command.maximumArguments {
-                    issues.append(.tooManyArguments(command: command.name))
-                }
-                issues += Self.nameIssues(arguments.map(\.name)) {
-                    .duplicateArgumentName(command: command.name, name: $0)
-                }
-                for (argumentIndex, argument) in arguments.enumerated() where argument.title.isEmpty {
-                    issues.append(.empty(field: "commands[\(index)].arguments[\(argumentIndex)].title"))
-                }
+            let path = "commands[\(index)]"
+            if command.title.isEmpty { issues.append(.empty(field: "\(path).title")) }
+            if command.subtitle?.isEmpty == true { issues.append(.empty(field: "\(path).subtitle")) }
+            if command.description?.isEmpty == true { issues.append(.empty(field: "\(path).description")) }
+            if let keywords = command.keywords, !Self.validOptions(keywords, allowsEmpty: true) {
+                issues.append(.invalidOptions(field: "\(path).keywords"))
             }
+            if let icon = command.icon, icon.wholeMatch(of: /assets\/[A-Za-z0-9._-]+\.png/) == nil {
+                issues.append(.invalidCommandIcon(command: command.name))
+            }
+            issues += Self.preferenceIssues(command.preferences ?? [], path: "\(path).preferences")
+            issues += Self.argumentIssues(for: command, path: "\(path).arguments")
             guard let interval = command.interval else { continue }
             if command.mode == .view {
                 issues.append(.intervalOnViewCommand(command: command.name))
@@ -118,6 +148,40 @@ nonisolated extension ExtensionManifest {
             }
         }
         return issues
+    }
+
+    private static func argumentIssues(for command: Command, path: String) -> [Issue] {
+        guard let arguments = command.arguments, !arguments.isEmpty else { return [] }
+        var issues: [Issue] = []
+        if arguments.count > Command.maximumArguments {
+            issues.append(.tooManyArguments(command: command.name))
+        }
+        issues += nameIssues(arguments.map(\.name)) {
+            .duplicateArgumentName(command: command.name, name: $0)
+        }
+        for (index, argument) in arguments.enumerated() {
+            let field = "\(path)[\(index)]"
+            if argument.title.isEmpty { issues.append(.empty(field: "\(field).title")) }
+            if argument.help?.isEmpty == true { issues.append(.empty(field: "\(field).help")) }
+            if argument.kind == .choice ? !validOptions(argument.options ?? []) : argument.options != nil {
+                issues.append(.invalidOptions(field: "\(field).options"))
+            }
+            guard let value = argument.defaultValue else { continue }
+            switch argument.kind {
+            case .text where hasText(value): break
+            case .choice where argument.options?.contains(value) == true: break
+            default: issues.append(.invalidDefault(field: "\(field).default"))
+            }
+        }
+        return issues
+    }
+
+    private static func hasText(_ value: String) -> Bool {
+        value.contains { !$0.isWhitespace }
+    }
+
+    private static func validOptions(_ values: [String], allowsEmpty: Bool = false) -> Bool {
+        (allowsEmpty || !values.isEmpty) && Set(values).count == values.count && values.allSatisfy(hasText)
     }
 
     private static func nameIssues(

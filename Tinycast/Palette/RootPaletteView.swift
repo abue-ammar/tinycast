@@ -1244,7 +1244,12 @@ struct RootPaletteView: View {
 
     private func closeMenus() {
         menuPanel.hide()
-        if menuOpen { searchFocused = !screen.hidesSearchField }
+        if openMenu == .argumentOptions, let field = argumentOptionsField {
+            searchFocused = false
+            argumentFocused = field
+        } else if menuOpen {
+            searchFocused = !screen.hidesSearchField
+        }
         openMenu = nil
         actionSubmenus = []
         argumentOptionsField = nil
@@ -1507,9 +1512,10 @@ struct RootPaletteView: View {
             return
         }
         // Close first: an action opening a window must find the palette key, or nothing hides it.
+        let wasChoosingArgument = openMenu == .argumentOptions
         closeMenus()
         // A mouse click on a row takes the caret with it; menus close back into the field.
-        if argumentFocused == nil, !vm.showsForm { searchFocused = true }
+        if !wasChoosingArgument, argumentFocused == nil, !vm.showsForm { searchFocused = true }
         content.activate(index)
     }
 

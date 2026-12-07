@@ -121,25 +121,45 @@ nonisolated public enum ExtensionWire {
         }
     }
 
-    /// A preference or host reply value, coded as a bare JSON string or bool.
     public enum Value: Codable, Sendable, Equatable {
         case text(String)
         case bool(Bool)
+        case file(FileTarget)
+
+        private enum CodingKeys: String, CodingKey {
+            case type, file
+        }
+
+        private enum Tag: String, Codable {
+            case file
+        }
 
         public init(from decoder: any Decoder) throws {
-            let container = try decoder.singleValueContainer()
-            if let bool = try? container.decode(Bool.self) {
+            let scalar = try decoder.singleValueContainer()
+            if let bool = try? scalar.decode(Bool.self) {
                 self = .bool(bool)
+            } else if let text = try? scalar.decode(String.self) {
+                self = .text(text)
             } else {
-                self = .text(try container.decode(String.self))
+                let object = try decoder.container(keyedBy: CodingKeys.self)
+                switch try object.decode(Tag.self, forKey: .type) {
+                case .file: self = .file(try object.decode(FileTarget.self, forKey: .file))
+                }
             }
         }
 
         public func encode(to encoder: any Encoder) throws {
-            var container = encoder.singleValueContainer()
             switch self {
-            case .text(let text): try container.encode(text)
-            case .bool(let bool): try container.encode(bool)
+            case .text(let text):
+                var scalar = encoder.singleValueContainer()
+                try scalar.encode(text)
+            case .bool(let bool):
+                var scalar = encoder.singleValueContainer()
+                try scalar.encode(bool)
+            case .file(let file):
+                var object = encoder.container(keyedBy: CodingKeys.self)
+                try object.encode(Tag.file, forKey: .type)
+                try object.encode(file, forKey: .file)
             }
         }
     }
