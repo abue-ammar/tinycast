@@ -83,7 +83,8 @@ different snippets folder, the shortcut is cleared. Snippet shortcuts aren't inc
 
 Each snippet is one Markdown file in Tinycast's Application Support folder. To use another folder,
 click **Choose…** next to **Snippets Folder** in **Settings → Snippets**. Tinycast uses that folder
-as it is and doesn't move existing files. Frontmatter is optional.
+as it is and doesn't move existing files. Frontmatter is optional. To keep snippets the same on
+all your Macs, turn on [iCloud Sync](/docs/features/icloud-sync).
 
 ```markdown
 ---

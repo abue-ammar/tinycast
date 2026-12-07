@@ -1,5 +1,6 @@
 import { SidebarTrigger } from "fumadocs-ui/components/sidebar/base";
-import { PanelLeft, Star } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { SidebarRight01Icon, StarIcon } from "@hugeicons/core-free-icons";
 import { site } from "../data/site";
 import { cn } from "../lib/cn";
 import { starCount } from "../lib/version";
@@ -33,7 +34,7 @@ export async function DocsSidebarLinks() {
           <GitHubLogo size={15} />
           {stars ? (
             <span className="inline-flex items-center gap-1 font-mono text-caption">
-              <Star size={12} aria-hidden="true" />
+              <HugeiconsIcon icon={StarIcon} size={12} aria-hidden="true" />
               <StarCount initial={stars} />
             </span>
           ) : (
@@ -64,7 +65,7 @@ function DrawerHeader() {
         aria-label="Close the menu"
         className={cn(iconButtonClass, "-mr-2")}
       >
-        <PanelLeft size={18} />
+        <HugeiconsIcon icon={SidebarRight01Icon} size={18} />
       </SidebarTrigger>
     </div>
   );

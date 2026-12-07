@@ -23,7 +23,7 @@ generated and not committed.
 | `npm run dev`     | Dev server                                        |
 | `npm run build`   | Type-check and export to `out/`                   |
 | `npm run preview` | Build, then serve with the Worker, for `/support` |
-| `npm run lint`    | oxlint                                            |
+| `npm run lint`    | ESLint, with Next's recommended rules             |
 | `npm run format`  | Prettier                                          |
 
 ## Structure

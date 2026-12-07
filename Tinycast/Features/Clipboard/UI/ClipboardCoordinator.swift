@@ -169,11 +169,13 @@ final class ClipboardCoordinator {
             core.cloudSyncCoordinator.syncsClipboard
             ? String(
                 localized: """
-                    Are you sure you want to delete all clipboard history entries on every Mac?
+                    Are you sure you want to delete all clipboard history entries on every Mac? \
+                    Pinned entries are kept.
                     """)
             : String(
                 localized: """
-                    Are you sure you want to proceed with deleting all clipboard history entries?
+                    Are you sure you want to delete all clipboard history entries? Pinned entries \
+                    are kept.
                     """)
         guard
             await core.confirm(

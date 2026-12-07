@@ -149,6 +149,9 @@ This setting isn't included in [backups](/docs/reference/backup).
 | Excluded Applications          | A list of apps                                                    | Keychain Access, Passwords |
 | Clear history                  | Removes every entry except pinned ones                            | None                       |
 
+If [iCloud Sync](/docs/features/icloud-sync) syncs your clipboard, **Clear history** clears your
+other Macs too.
+
 **Excluded Applications** includes Keychain Access and Passwords by default, so Tinycast never
 records what you copy from them. You can add your own apps. Copies that apps mark as confidential
 are also skipped.

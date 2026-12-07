@@ -59,7 +59,6 @@ export const methods: { id: Method; label: string }[] = [
 ];
 
 export const cryptoSupport = {
-  intro: "Pick a network, then scan the code or copy the address.",
   warning: (network: string) =>
     `Send only on the ${network} network. Funds sent on another network may be lost.`,
   unlisted: {
@@ -70,7 +69,9 @@ export const cryptoSupport = {
 } as const;
 
 export const cardSupport = {
-  intro: "Buy the wallpaper pack and get a Discord role.",
+  label: "You pay",
+  perks: ["Wallpaper pack", "Discord role"],
+  included: "Included",
 } as const;
 
 export const plans: { id: Plan; label: string }[] = [

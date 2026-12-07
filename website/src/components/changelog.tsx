@@ -1,6 +1,10 @@
 import { createMarkdownRenderer } from "fumadocs-core/content/md";
 import type { ComponentProps } from "react";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import {
+  ArrowDown01Icon,
+  ArrowUpRight01Icon,
+} from "@hugeicons/core-free-icons";
 import { changelogCopy, changelogHero } from "../data/changelog";
 import { site } from "../data/site";
 import type { Change, Contributor, StableRelease } from "../lib/changelog";
@@ -49,7 +53,7 @@ function ExternalLink({ href, children }: { href: string; children: string }) {
       className="inline-flex items-center gap-1 text-small text-fg-muted transition-colors hover:text-fg"
     >
       {children}
-      <ArrowUpRight size={13} aria-hidden="true" />
+      <HugeiconsIcon icon={ArrowUpRight01Icon} size={13} aria-hidden="true" />
     </a>
   );
 }
@@ -184,7 +188,11 @@ function ChangeList({ changes }: { changes: Change[] }) {
         <details className="group">
           <summary className="mt-4 flex h-10 cursor-pointer list-none items-center justify-center gap-1.5 rounded-full border border-border text-small text-fg-muted transition-colors hover:border-border-strong hover:text-fg group-open:hidden [&::-webkit-details-marker]:hidden">
             {changelogCopy.showMore(rest.length)}
-            <ChevronDown size={14} aria-hidden="true" />
+            <HugeiconsIcon
+              icon={ArrowDown01Icon}
+              size={14}
+              aria-hidden="true"
+            />
           </summary>
           <ul className="divide-y divide-border border-b border-border">
             {rest.map((change, index) => (
@@ -413,7 +421,11 @@ function Unavailable() {
       <div className="mt-6">
         <Button href={releasesUrl} variant="action" size="md">
           {changelogCopy.allReleases}
-          <ArrowUpRight size={14} aria-hidden="true" />
+          <HugeiconsIcon
+            icon={ArrowUpRight01Icon}
+            size={14}
+            aria-hidden="true"
+          />
         </Button>
       </div>
     </div>

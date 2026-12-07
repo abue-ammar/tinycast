@@ -1,11 +1,8 @@
 import { Features } from "../components/features";
 import { Footer } from "../components/footer";
 import { Gallery } from "../components/gallery";
-import { Ethos } from "../components/ethos";
 import { Hero } from "../components/hero";
-import { Keyboard } from "../components/keyboard";
 import { Nav } from "../components/nav";
-import { Privacy } from "../components/privacy";
 import { Support } from "../components/support";
 import { Switch } from "../components/switch";
 import { RevealOnScroll } from "../components/ui/reveal-on-scroll";
@@ -22,12 +19,7 @@ export default function HomePage() {
         <div className="mx-auto max-w-7xl">
           <Features />
           <Gallery />
-          <Privacy />
-          <Keyboard />
           <Switch />
-        </div>
-        <Ethos />
-        <div className="mx-auto max-w-7xl">
           <Support />
         </div>
       </main>

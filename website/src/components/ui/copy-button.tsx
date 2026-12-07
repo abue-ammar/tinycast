@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Copy } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
 import { cn } from "../../lib/cn";
 
@@ -42,9 +43,14 @@ export function CopyButton({
       )}
     >
       {hasCopied ? (
-        <Check size={13} strokeWidth={2.4} className="text-violet-bright" />
+        <HugeiconsIcon
+          icon={Tick02Icon}
+          size={13}
+          strokeWidth={2.4}
+          className="text-violet-bright"
+        />
       ) : (
-        <Copy size={13} strokeWidth={2} />
+        <HugeiconsIcon icon={Copy01Icon} size={13} strokeWidth={2} />
       )}
       {hasCopied ? "Copied" : "Copy"}
     </button>

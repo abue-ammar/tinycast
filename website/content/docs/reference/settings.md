@@ -10,7 +10,7 @@ the menu bar icon. It's a regular, resizable window.
 `ocr` finds **Search text in images and PDFs**, and `caps lock` finds **Hyper Key**. Choosing a
 result takes you straight to that setting.
 
-There are 23 panes in four groups.
+There are 24 panes in four groups.
 
 ## General
 
@@ -47,6 +47,13 @@ There are 23 panes in four groups.
 
 See [The palette](/docs/palette), [Learned ranking](/docs/launcher#learned-ranking) and
 [Hotkeys](/docs/reference/hotkeys#hyper-key).
+
+### iCloud Sync
+
+**Sync with iCloud** (**Off**) and its status, then what syncs in three groups: **Content**,
+**General Settings** and **Always Synced**. **Not Synced** lists what stays on each Mac. While sync
+is on, **Macs** lists your Macs and **Delete iCloud Data** removes Tinycast's data from iCloud. See
+[iCloud Sync](/docs/features/icloud-sync).
 
 ### Permissions
 

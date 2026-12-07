@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
+import { cn } from "../../lib/cn";
 import { reveal } from "../../lib/reveal";
 import { RevealWords } from "./reveal-words";
+
+// One vertical rhythm for the whole landing page, so every gap between sections is the same.
+export const sectionPaddingY = "py-12 sm:py-16";
 
 type SectionProps = {
   id: string;
@@ -9,6 +13,7 @@ type SectionProps = {
   label: string;
   title: string;
   intro?: ReactNode;
+  className?: string;
   children: ReactNode;
 };
 
@@ -38,6 +43,7 @@ export function Section({
   label,
   title,
   intro,
+  className,
   children,
 }: SectionProps) {
   const header = (
@@ -58,12 +64,13 @@ export function Section({
   );
 
   return (
-    <section id={id} className="relative">
-      <div className="px-4 py-20 sm:px-10 sm:py-24">
-        {header}
-        <div className="mt-12" {...reveal("content", 3)}>
-          {children}
-        </div>
+    <section
+      id={id}
+      className={cn("relative px-4 sm:px-10", sectionPaddingY, className)}
+    >
+      {header}
+      <div className="mt-12" {...reveal("content", 3)}>
+        {children}
       </div>
     </section>
   );

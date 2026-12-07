@@ -1,4 +1,5 @@
-import { Check, Gift, Star } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { GiftIcon, StarIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useRef } from "react";
 import { site } from "../../data/site";
 import { thanks, type Plan } from "../../data/support";
@@ -34,7 +35,8 @@ export function ThankYou({ plan }: { plan: Plan }) {
       <ul className="mt-7 space-y-2.5 border-t border-border pt-6 text-left">
         {thanks.next[plan].map((line) => (
           <li key={line} className="flex gap-2.5 text-small text-fg-muted">
-            <Check
+            <HugeiconsIcon
+              icon={Tick02Icon}
               size={16}
               className="mt-0.5 shrink-0 text-violet-bright"
               aria-hidden="true"
@@ -46,7 +48,12 @@ export function ThankYou({ plan }: { plan: Plan }) {
 
       <div className="mt-7 rounded-xl bg-well p-5 text-left">
         <p className="flex items-center gap-2 text-small font-medium text-fg">
-          <Gift size={16} className="text-violet-bright" aria-hidden="true" />
+          <HugeiconsIcon
+            icon={GiftIcon}
+            size={16}
+            className="text-violet-bright"
+            aria-hidden="true"
+          />
           {thanks.perks.title}
         </p>
         <p className="mt-1.5 text-pretty text-small text-fg-muted">
@@ -60,7 +67,7 @@ export function ThankYou({ plan }: { plan: Plan }) {
       <p className="mt-7 text-small text-fg-subtle">{thanks.share}</p>
       <div className="mt-3 flex flex-wrap justify-center gap-2">
         <Button href={site.repo} variant="outline" size="md">
-          <Star size={14} />
+          <HugeiconsIcon icon={StarIcon} size={14} />
           Star on GitHub
         </Button>
         <Button href={site.community.discord} variant="outline" size="md">

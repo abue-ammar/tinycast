@@ -59,6 +59,8 @@ Some switches are never included in a backup, because turning one on means you a
 - **Search text in images and PDFs**: agreeing to text recognition in the background
 - **Dictation**: agreeing to let Tinycast use your microphone
 - **Sync settings file**: agreeing to let a file on this Mac change your settings
+- **[iCloud Sync](/docs/features/icloud-sync)** and what you chose to sync: agreeing to send this
+  Mac's data to iCloud
 - **Fallback order and checkboxes**: these could add a shell command runner to your launcher
 
 This means a backup someone sends you can't turn on keystroke listening, run third-party code, read
@@ -104,7 +106,7 @@ If the file already exists when you turn sync on, Tinycast asks whether to **Imp
 message tells you what was wrong. Turning sync off leaves the file where it is.
 
 Like a backup, the file can't turn on Snippets, Extensions, Calendar, Auto Join Meetings, Camera
-Preview, Quick Actions, MCP servers, Dictation or text recognition.
+Preview, Quick Actions, MCP servers, Dictation, text recognition or iCloud Sync.
 
 ## Where your data is stored
 

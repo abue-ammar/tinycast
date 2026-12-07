@@ -1,7 +1,8 @@
-import { ArrowUpRight } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { ArrowUpRight01Icon } from "@hugeicons/core-free-icons";
 import Link from "next/link";
-import { coreFeatures, moreFeatures } from "../data/features";
-import { FeatureShowcase } from "./feature-showcase";
+import { moreFeatures, screenFeatures } from "../data/features";
+import { FeatureScreen } from "./feature-screen";
 import { featureIcons } from "./ui/feature-icons";
 import { Section } from "./ui/section";
 
@@ -15,19 +16,23 @@ function MoreFeatures() {
           className="inline-flex items-center gap-1 text-small font-medium text-violet-bright transition-colors hover:text-fg"
         >
           Browse the docs
-          <ArrowUpRight size={14} aria-hidden="true" />
+          <HugeiconsIcon
+            icon={ArrowUpRight01Icon}
+            size={14}
+            aria-hidden="true"
+          />
         </Link>
       </div>
       <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
         {moreFeatures.map(({ icon, title, href }) => {
-          const Icon = featureIcons[icon];
           return (
             <li key={title} className="border-b border-border">
               <Link
                 href={href}
                 className="group flex items-center gap-3 py-3 text-body text-fg-muted transition-colors hover:text-fg"
               >
-                <Icon
+                <HugeiconsIcon
+                  icon={featureIcons[icon]}
                   size={16}
                   className="shrink-0 text-fg-subtle transition-colors group-hover:text-violet-bright"
                   aria-hidden="true"
@@ -51,7 +56,7 @@ export function Features() {
       title="One palette for the things you do all day."
       intro="Most features are off until you turn them on, so Tinycast only runs what you use."
     >
-      <FeatureShowcase features={coreFeatures} />
+      <FeatureScreen features={screenFeatures} />
       <MoreFeatures />
     </Section>
   );
