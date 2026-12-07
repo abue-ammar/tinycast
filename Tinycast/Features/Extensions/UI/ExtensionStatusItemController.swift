@@ -25,7 +25,6 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private let menu = NSMenu()
     private var snapshot: ExtensionUI.MenuBar?
     private var snapshotRun: ObjectIdentifier?
-    private var icon: NSImage?
     private var actionGeneration = UUID()
     /// Until its run ends.
     private var session: ExtensionSession?
@@ -52,6 +51,11 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         status.menu = menu
+        if let button = status.button {
+            let size = NSFont.menuBarFont(ofSize: 0).pointSize
+            button.font = .monospacedDigitSystemFont(ofSize: size, weight: .regular)
+            button.imagePosition = .imageLeading
+        }
         drawButton()
     }
 
@@ -185,23 +189,22 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private func drawButton() {
         status.isVisible = snapshot?.isHidden != true
         guard let button = status.button else { return }
-        icon = snapshot?.image.flatMap { bundle.nsImage($0, side: Self.imageSide) }
-        button.imagePosition = .imageLeading
+        button.image = snapshot?.image.flatMap { bundle.nsImage($0, side: Self.imageSide) }
         button.toolTip = snapshot?.tooltip
         button.setAccessibilityLabel(snapshot?.title ?? title)
-        drawTitle(updateIcon: true)
+        drawTitle()
     }
 
-    private func drawTitle(updateIcon: Bool = false) {
+    private func drawTitle() {
         countdownTimer?.invalidate()
         countdownTimer = nil
         guard let button = status.button else { return }
-        let fallback = snapshot?.title ?? (icon == nil ? title : "")
+        let fallback = snapshot?.title ?? (button.image == nil ? title : "")
         let now = Date.now
         guard status.isVisible, let countdown = snapshot?.countdown, let at = countdownDate(countdown),
             at > now
         else {
-            drawLabel(fallback, on: button, updateIcon: updateIcon)
+            button.title = fallback
             button.setAccessibilityValue(nil)
             return
         }
@@ -215,7 +218,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
             case (.second, _): .minuteSecond(padMinuteToLength: 2)
             }
         let text = duration.formatted(.time(pattern: pattern))
-        drawLabel(text, on: button, updateIcon: updateIcon)
+        button.title = text
         button.setAccessibilityValue(
             duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
         let next = at - (seconds - precision)
@@ -224,35 +227,6 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         }
         RunLoop.main.add(timer, forMode: .common)
         countdownTimer = timer
-    }
-
-    private func drawLabel(_ text: String, on button: NSStatusBarButton, updateIcon: Bool) {
-        if updateIcon || text.isEmpty != button.title.isEmpty {
-            button.image = text.isEmpty ? icon : icon.map { Self.alignedIcon($0, in: button) }
-        }
-        if button.title != text { button.title = text }
-    }
-
-    private static func alignedIcon(_ icon: NSImage, in button: NSStatusBarButton) -> NSImage {
-        let font = button.font ?? NSFont.menuBarFont(ofSize: 0)
-        let configuration = NSImage.SymbolConfiguration(
-            pointSize: font.pointSize, weight: .regular, scale: .medium)
-        let source = icon.withSymbolConfiguration(configuration) ?? icon
-        let gap = Theme.Spacing.xxs
-        let bottomInset = Theme.Spacing.xxs
-        let size = source.size
-        let leftInset = button.userInterfaceLayoutDirection == .rightToLeft ? gap : 0
-        let image = NSImage(
-            size: .init(width: size.width + gap, height: size.height + bottomInset), flipped: false
-        ) { rect in
-            source.draw(
-                in: .init(
-                    x: rect.minX + leftInset, y: rect.minY + bottomInset,
-                    width: size.width, height: size.height))
-            return true
-        }
-        image.isTemplate = icon.isTemplate
-        return image
     }
 
     private func rebuildMenu() {
