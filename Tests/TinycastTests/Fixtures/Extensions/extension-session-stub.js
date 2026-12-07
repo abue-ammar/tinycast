@@ -166,6 +166,24 @@ function preview(event, markdown) {
 function handlePreview(event) {
     const { type, action, itemID, query } = event.input;
     if (type === "load-preview" && itemID) {
+        if (mode === "preview-retry") {
+            const { id, itemID, query, filterID } = event.input;
+            const request = { id, itemID, query, filterID };
+            const reply = { type: "preview", screenToken: event.screenToken, request };
+            if (itemID === "a" && oldPreview === undefined) {
+                send({ ...reply, failed: true });
+                oldPreview = null;
+            } else if (itemID === "a" && oldPreview === null) {
+                oldPreview = event;
+            } else {
+                if (oldPreview) preview(oldPreview, "obsolete");
+                oldPreview = false;
+                if (itemID === "b") send(reply);
+                else preview(event, `${itemID}:${query}`);
+            }
+            report(JSON.stringify(request));
+            return;
+        }
         if (itemID === "a") {
             oldPreview = event;
         } else {

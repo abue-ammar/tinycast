@@ -71,6 +71,7 @@ enum Theme {
     enum Size {
         static let panelWidth: CGFloat = 750
         static let extensionPreviewPaneMinimumWidth: CGFloat = 300
+        static let extensionMarkdownImageHeight: CGFloat = 160
         static let panelHeight: CGFloat = 475
         /// Opening size on a first run and the floor: below it the title bar's own parts collide.
         static let noteWindow = CGSize(width: 440, height: 180)

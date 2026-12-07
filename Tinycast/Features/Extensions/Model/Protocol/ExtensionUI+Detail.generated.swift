@@ -3,13 +3,76 @@ import Foundation
 
 nonisolated extension ExtensionUI {
     public struct Detail: Codable, Sendable, Equatable {
-        public struct Metadata: Codable, Sendable, Equatable {
-            public let label: String
-            public let value: String
+        public enum Metadata: Codable, Sendable, Equatable {
+            public struct Tag: Codable, Sendable, Equatable {
+                public let title: String
+                public let color: ExtensionUI.Color
 
-            public init(label: String, value: String) {
-                self.label = label
-                self.value = value
+                public init(_ title: String, color: ExtensionUI.Color = .primary) {
+                    self.title = title
+                    self.color = color
+                }
+            }
+
+            case text(label: String, value: String, icon: Image? = nil)
+            case tags(label: String, values: [Tag])
+            case link(label: String, title: String, url: URL)
+            case separator
+
+            public init(label: String, value: String, icon: Image? = nil) {
+                self = .text(label: label, value: value, icon: icon)
+            }
+
+            private enum CodingKeys: String, CodingKey {
+                case type, label, value, icon, values, title, url
+            }
+
+            private enum Kind: String, Codable {
+                case text, tags, link, separator
+            }
+
+            public init(from decoder: any Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                switch try container.decodeIfPresent(Kind.self, forKey: .type) ?? .text {
+                case .text:
+                    self = .text(
+                        label: try container.decode(String.self, forKey: .label),
+                        value: try container.decode(String.self, forKey: .value),
+                        icon: try container.decodeIfPresent(Image.self, forKey: .icon))
+                case .tags:
+                    self = .tags(
+                        label: try container.decode(String.self, forKey: .label),
+                        values: try container.decode([Tag].self, forKey: .values))
+                case .link:
+                    self = .link(
+                        label: try container.decode(String.self, forKey: .label),
+                        title: try container.decode(String.self, forKey: .title),
+                        url: try container.decode(URL.self, forKey: .url))
+                case .separator:
+                    self = .separator
+                }
+            }
+
+            public func encode(to encoder: any Encoder) throws {
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                switch self {
+                case .text(let label, let value, let icon):
+                    try container.encode(Kind.text, forKey: .type)
+                    try container.encode(label, forKey: .label)
+                    try container.encode(value, forKey: .value)
+                    try container.encodeIfPresent(icon, forKey: .icon)
+                case .tags(let label, let values):
+                    try container.encode(Kind.tags, forKey: .type)
+                    try container.encode(label, forKey: .label)
+                    try container.encode(values, forKey: .values)
+                case .link(let label, let title, let url):
+                    try container.encode(Kind.link, forKey: .type)
+                    try container.encode(label, forKey: .label)
+                    try container.encode(title, forKey: .title)
+                    try container.encode(url, forKey: .url)
+                case .separator:
+                    try container.encode(Kind.separator, forKey: .type)
+                }
             }
         }
 
@@ -17,14 +80,17 @@ nonisolated extension ExtensionUI {
         public let isLoading: Bool
         public let actions: [Action]
         public let metadata: [Metadata]?
+        public let quickLook: ExtensionWire.FileTarget?
 
         public init(
-            markdown: String, isLoading: Bool = false, actions: [Action] = [], metadata: [Metadata]? = nil
+            markdown: String, isLoading: Bool = false, actions: [Action] = [],
+            metadata: [Metadata]? = nil, quickLook: ExtensionWire.FileTarget? = nil
         ) {
             self.markdown = markdown
             self.isLoading = isLoading
             self.actions = actions
             self.metadata = metadata
+            self.quickLook = quickLook
         }
     }
 }

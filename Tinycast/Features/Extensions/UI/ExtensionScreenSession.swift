@@ -46,6 +46,12 @@ final class ExtensionScreenSession {
         case offset(CGFloat)
     }
 
+    struct QuickLookTarget: Equatable {
+        let file: ExtensionWire.FileTarget
+        let screenToken: UUID?
+        let previewID: UUID?
+    }
+
     private struct Frame {
         let id: String?
         let query: String
@@ -75,6 +81,9 @@ final class ExtensionScreenSession {
     }
 
     private let palette: PaletteState
+    private let files: ExtensionFileAccess?
+    private let quickLook: PaletteQuickLookController?
+    private let showFilePreviewFailure: () -> Void
     private var backStack: [Frame] = []
     private var collection: ExtensionCollectionSession?
     private var previewLoad: PreviewLoad?
@@ -86,10 +95,18 @@ final class ExtensionScreenSession {
     @ObservationIgnored private var returning: Frame?
     @ObservationIgnored private var scrollAnchor: ScrollAnchor?
     @ObservationIgnored private var restoredScroll: (anchor: ScrollAnchor, followToken: UUID)?
+    @ObservationIgnored private var activeQuickLook: QuickLookTarget?
+    @ObservationIgnored private var quickLookTask: Task<Void, Never>?
 
-    init(run: ExtensionSession, palette: PaletteState) {
+    init(
+        run: ExtensionSession, palette: PaletteState, files: ExtensionFileAccess? = nil,
+        quickLook: PaletteQuickLookController? = nil, showFilePreviewFailure: @escaping () -> Void = {}
+    ) {
         self.run = run
         self.palette = palette
+        self.files = files
+        self.quickLook = quickLook
+        self.showFilePreviewFailure = showFilePreviewFailure
         run.isShown = true
         run.onUIChange = { [weak self] in self?.uiChanged(from: $0) }
         run.onPage = { [weak self] in self?.receivePage($0) }
@@ -99,6 +116,10 @@ final class ExtensionScreenSession {
         run.popScreen = { [weak self] in self?.pop() ?? false }
         run.clearQuery = { [weak self] in self?.clearQuery(for: $0) ?? false }
         uiChanged(from: nil)
+    }
+
+    isolated deinit {
+        quickLookTask?.cancel()
     }
 
     var usesNavigation: Bool { run.screen != nil }
@@ -152,6 +173,47 @@ final class ExtensionScreenSession {
     var isLoadingPreview: Bool {
         guard let previewLoad, previewLoad.reply == nil else { return false }
         return isCurrentPreview(previewLoad)
+    }
+
+    var failedPreview: ExtensionWire.PreviewRequest? {
+        guard let preview, preview.failed == true else { return nil }
+        return preview.request
+    }
+
+    var quickLookTarget: QuickLookTarget? {
+        guard files != nil, palette.isVisible, palette.mode == .extensionCommand, run.state == .running
+        else { return nil }
+        if case .detail(let detail)? = ui, let file = detail.quickLook {
+            return QuickLookTarget(file: file, screenToken: run.screen?.token, previewID: nil)
+        }
+        if let preview, let file = preview.detail?.quickLook {
+            return QuickLookTarget(file: file, screenToken: run.screen?.token, previewID: preview.request.id)
+        }
+        return nil
+    }
+
+    func showQuickLook(_ target: QuickLookTarget) {
+        guard target == quickLookTarget, let files, let quickLook else { return }
+        quickLookTask?.cancel()
+        activeQuickLook = target
+        quickLookTask = Task { [weak self, extensionID = run.extensionID] in
+            do {
+                let url = try await files.previewURL(target.file, for: extensionID)
+                guard !Task.isCancelled, let self, target == quickLookTarget else { return }
+                quickLook.toggle(url)
+            } catch {
+                guard !Task.isCancelled, let self, target == quickLookTarget else { return }
+                showFilePreviewFailure()
+            }
+        }
+    }
+
+    private func retireQuickLook() {
+        guard activeQuickLook != nil else { return }
+        activeQuickLook = nil
+        quickLookTask?.cancel()
+        quickLookTask = nil
+        quickLook?.close()
     }
 
     func ui(matching query: String) -> ExtensionUI? {
@@ -221,6 +283,11 @@ final class ExtensionScreenSession {
             failed == failedPage, let request = collection?.retry(failed)
         else { return }
         run.send(.loadPage(request), retainedPageGeneration: collection?.displayedGeneration)
+    }
+
+    func retryPreview(_ failed: ExtensionWire.PreviewRequest) {
+        guard failed == failedPreview else { return }
+        loadPreview(for: failed.itemID)
     }
 
     func select(_ row: String?) {
@@ -318,6 +385,7 @@ final class ExtensionScreenSession {
 
     private func present(_ id: String?, returningTo frame: Frame? = nil) {
         form?.cancelSubmission()
+        retireQuickLook()
         run.present(id)
         collection = nil
         previewLoad = nil
@@ -338,6 +406,7 @@ final class ExtensionScreenSession {
     }
 
     private func reset() {
+        retireQuickLook()
         backStack.removeAll()
         collection = nil
         previewLoad = nil
@@ -546,12 +615,19 @@ final class ExtensionScreenSession {
     }
 
     private func updatePreview() {
+        defer {
+            if let activeQuickLook, activeQuickLook != quickLookTarget { retireQuickLook() }
+        }
         guard let itemID = selectedPreviewItemID else { return retirePreview() }
         if let previewLoad, previewLoad.request.itemID == itemID,
             previewLoad.queryGeneration == palette.queryGeneration, previewLoad.request.filterID == filterID
         {
             return
         }
+        loadPreview(for: itemID)
+    }
+
+    private func loadPreview(for itemID: String) {
         let request = ExtensionWire.PreviewRequest(
             id: UUID(), itemID: itemID, query: palette.query, filterID: filterID)
         previewLoad = PreviewLoad(request: request, queryGeneration: palette.queryGeneration)

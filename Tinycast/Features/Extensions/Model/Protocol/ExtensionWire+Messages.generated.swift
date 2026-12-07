@@ -146,11 +146,16 @@ nonisolated extension ExtensionWire {
         public let request: PreviewRequest
         public let screenToken: UUID?
         public let detail: ExtensionUI.Detail?
+        public let failed: Bool?
 
-        public init(request: PreviewRequest, screenToken: UUID? = nil, detail: ExtensionUI.Detail?) {
+        public init(
+            request: PreviewRequest, screenToken: UUID? = nil,
+            detail: ExtensionUI.Detail?, failed: Bool? = nil
+        ) {
             self.request = request
             self.screenToken = screenToken
             self.detail = detail
+            self.failed = failed
         }
     }
 

@@ -110,6 +110,36 @@ extension ExtensionUI.Image {
     }
 }
 
+struct ExtensionMarkdownImage: View {
+    @Environment(\.metrics) private var metrics
+    let url: URL
+    let altText: String?
+    let bundle: ExtensionBundle?
+
+    var body: some View {
+        if let source {
+            let height = metrics.scaled(Theme.Size.extensionMarkdownImageHeight)
+            GeometryReader { geometry in
+                ExtensionPicture(
+                    source: source, revision: nil, size: CGSize(width: geometry.size.width, height: height),
+                    contentMode: .fit, tint: nil, altText: altText, showsPlaceholder: true,
+                    animated: false, loadImage: nil, tracksScrollVisibility: true)
+            }
+            .frame(height: height)
+        } else if let altText {
+            Text(verbatim: altText)
+        }
+    }
+
+    private var source: ExtensionPicture.Source? {
+        if url.scheme?.lowercased() == "https" {
+            return .remote(url, permissions: bundle?.manifest.permissions ?? [])
+        }
+        guard let bundle, url.scheme == nil, url.host() == nil else { return nil }
+        return .file(url.path(percentEncoded: false), root: bundle.assetsURL)
+    }
+}
+
 private struct ExtensionPicture: View {
     enum Source: Equatable {
         case asset(URL)

@@ -224,6 +224,50 @@ struct ExtensionSessionTests {
         await ends(run)
     }
 
+    @Test func previewRetryKeepsTheItemButDropsItsResultAfterSelectionChanges() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub("preview-retry") { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        var reported = reports.makeAsyncIterator()
+
+        _ = await reported.next()
+        let failure = try #require(screen.failedPreview)
+        #expect(!screen.isLoadingPreview)
+        screen.retryPreview(failure)
+        screen.retryPreview(failure)
+        guard case .copy(let payload)? = await reported.next() else {
+            Issue.record("Expected the retry request.")
+            return
+        }
+        let retry = try JSONDecoder().decode(ExtensionWire.PreviewRequest.self, from: Data(payload.utf8))
+        #expect(retry.id != failure.id)
+        #expect(retry.itemID == failure.itemID)
+        #expect(retry.query == failure.query)
+        #expect(retry.filterID == failure.filterID)
+        #expect(screen.isLoadingPreview)
+        #expect(screen.failedPreview == nil)
+
+        palette.selection = 1
+        screen.select("b")
+        screen.retryPreview(failure)
+        _ = await reported.next()
+        #expect(screen.preview?.request.itemID == "b")
+        #expect(screen.preview?.detail == nil)
+        #expect(screen.failedPreview == nil)
+        #expect(!screen.isLoadingPreview)
+
+        palette.selection = 0
+        screen.select("a")
+        _ = await reported.next()
+        #expect(screen.preview?.detail?.markdown == "a:")
+        screen.close()
+        await ends(run)
+    }
+
     @Test func aCancelledGridImageHoldsItsSlotUntilTheWorkerFinishes() async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let run = try await stub("grid-images") { report.yield($0) }

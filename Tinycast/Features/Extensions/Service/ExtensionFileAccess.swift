@@ -62,6 +62,13 @@ final class ExtensionFileAccess {
         return url
     }
 
+    func previewURL(_ target: ExtensionWire.FileTarget, for extensionID: String) async throws -> URL {
+        guard let url = try await selected(target, for: extensionID),
+            QuickLookPolicy.supports(url, isDirectory: url.hasDirectoryPath)
+        else { throw ExtensionWire.HostCallError.fileUnavailable }
+        return url
+    }
+
     func perform(
         _ operation: ExtensionWire.FileOperation, on target: ExtensionWire.FileTarget, for extensionID: String
     ) async throws -> Bool {

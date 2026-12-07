@@ -20,6 +20,8 @@ final class ExtensionCoordinator {
     private let appIndex: AppIndex
     private let palette: PaletteState
     private let paletteCoordinator: PaletteCoordinator
+    private let files: ExtensionFileAccess
+    private let quickLook: PaletteQuickLookController
     private unowned let core: AppCore
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var statusItems: [ExtensionCommandID: ExtensionStatusItemController] = [:]
@@ -29,12 +31,15 @@ final class ExtensionCoordinator {
 
     init(
         settings: AppSettings, appIndex: AppIndex, palette: PaletteState,
-        paletteCoordinator: PaletteCoordinator, core: AppCore
+        paletteCoordinator: PaletteCoordinator, files: ExtensionFileAccess,
+        quickLook: PaletteQuickLookController, core: AppCore
     ) {
         self.settings = settings
         self.appIndex = appIndex
         self.palette = palette
         self.paletteCoordinator = paletteCoordinator
+        self.files = files
+        self.quickLook = quickLook
         self.core = core
     }
 
@@ -272,7 +277,13 @@ final class ExtensionCoordinator {
     }
 
     private func show(_ session: ExtensionSession, of id: ExtensionCommandID, bundle: ExtensionBundle) {
-        shown = Shown(id: id, bundle: bundle, screen: ExtensionScreenSession(run: session, palette: palette))
+        let screen = ExtensionScreenSession(
+            run: session, palette: palette,
+            files: bundle.manifest.permissions.contains(.fileAccess) ? files : nil, quickLook: quickLook
+        ) { [unowned core] in
+            core.showMessage(String(localized: "Couldn’t preview this file."), tone: .danger)
+        }
+        shown = Shown(id: id, bundle: bundle, screen: screen)
         paletteCoordinator.showPalette(mode: .extensionCommand)
     }
 

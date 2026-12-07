@@ -33,9 +33,11 @@ enum MarkdownBlock: Equatable, Sendable {
     }
 
     /// One span's inline Markdown, parsed once here so what is drawn and what find counts agree.
-    static func inline(_ source: String) -> AttributedString {
+    static func inline(_ source: String, sourcePositions: Bool = false) -> AttributedString {
         let pieces = MarkdownMath.pieces(of: source)
-        guard pieces.contains(where: { $0 != .text(source) }) else { return markdown(source) }
+        guard pieces.contains(where: { $0 != .text(source) }) else {
+            return markdown(source, sourcePositions: sourcePositions)
+        }
         var masked = ""
         var standIns: [Character: StandIn] = [:]
         for piece in pieces {
@@ -57,13 +59,14 @@ enum MarkdownBlock: Equatable, Sendable {
             standIns[key] = standIn
             masked.append(key)
         }
-        return restoring(standIns, in: markdown(masked))
+        return restoring(standIns, in: markdown(masked, sourcePositions: sourcePositions))
     }
 
-    private static func markdown(_ source: String) -> AttributedString {
+    private static func markdown(_ source: String, sourcePositions: Bool) -> AttributedString {
         var options = AttributedString.MarkdownParsingOptions()
         options.interpretedSyntax = .inlineOnlyPreservingWhitespace
         options.failurePolicy = .returnPartiallyParsedIfPossible
+        options.appliesSourcePositionAttributes = sourcePositions
         return (try? AttributedString(markdown: source, options: options))
             ?? AttributedString(source)
     }

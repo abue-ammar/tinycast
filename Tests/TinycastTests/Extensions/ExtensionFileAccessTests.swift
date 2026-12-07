@@ -111,6 +111,36 @@ struct ExtensionFileAccessTests {
         #expect(try await files.selected(.init(selection: "input"), for: extensionID) == nil)
     }
 
+    @Test func quickLookUsesOnlyPreviewableFilesInsideTheExtensionsSelection() async throws {
+        let report = try makeFile("Reports.txt/Report.txt")
+        let folder = report.deletingLastPathComponent()
+        let outside = try makeFile("Outside.txt")
+        try FileManager.default.createSymbolicLink(
+            at: folder.appending(path: "Shortcut.txt"), withDestinationURL: outside)
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _ in folder }, confirmTrash: { _ in false })
+        _ = try await files.choose(.folder, named: "reports", for: extensionID)
+
+        let target = ExtensionWire.FileTarget(selection: "reports", relativePath: "Report.txt")
+        #expect(
+            try await files.previewURL(target, for: extensionID).path == report.resolvingSymlinksInPath().path
+        )
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.previewURL(target, for: "another-extension")
+        }
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.previewURL(.init(selection: "reports"), for: extensionID)
+        }
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.previewURL(
+                .init(selection: "reports", relativePath: "Shortcut.txt"), for: extensionID)
+        }
+        try FileManager.default.removeItem(at: report)
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.previewURL(target, for: extensionID)
+        }
+    }
+
     @Test func exportCopiesOnlyAStagedFileAndRefusesAnExistingDestination() async throws {
         let source = try makeFile("staging/staged.txt", contents: "new report")
         let existing = try makeFile("export/Report.txt", contents: "existing report")

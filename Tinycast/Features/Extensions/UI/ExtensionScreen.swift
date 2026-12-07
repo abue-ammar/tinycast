@@ -45,7 +45,7 @@ struct ExtensionScreen: PaletteScreen {
     }
 
     func hasActions(at selection: Int) -> Bool {
-        actionList(at: selection).hasMenuRows || session?.failedPage != nil
+        actionList(at: selection).hasMenuRows || session?.failedPage != nil || session?.failedPreview != nil
     }
 
     func ownsVerticalKeys(at selection: Int) -> Bool { isForm }
@@ -59,7 +59,6 @@ struct ExtensionScreen: PaletteScreen {
     func actions(at selection: Int) -> PopoverMenuContent? {
         let actions = actionList(at: selection)
         let session = session
-        guard actions.hasMenuRows || session?.failedPage != nil else { return nil }
         let primary = actions.primary
         var shortcuts: Set<ExtensionActionShortcut> = []
         let row = menuItems(
@@ -70,6 +69,12 @@ struct ExtensionScreen: PaletteScreen {
             preview: actions.request,
             primaryID: primary?.preview == nil ? nil : primary?.action.id, shortcuts: &shortcuts)
         var items = row + preview
+        if let failed = session?.failedPreview {
+            items.append(
+                PopoverMenuItem(
+                    title: String(localized: "Retry Preview"), systemImage: "arrow.clockwise"
+                ) { [weak session] in session?.retryPreview(failed) })
+        }
         if let failed = session?.failedPage {
             let retry = PopoverMenuItem(
                 title: String(localized: "Retry"), systemImage: "arrow.clockwise"
@@ -78,7 +83,7 @@ struct ExtensionScreen: PaletteScreen {
             }
             items.append(retry)
         }
-        return PopoverMenuContent(items: items)
+        return items.isEmpty ? nil : PopoverMenuContent(items: items)
     }
 
     private func menuItems(
@@ -148,6 +153,14 @@ struct ExtensionScreen: PaletteScreen {
     }
 
     func secondary(at selection: Int) -> Bool { false }
+
+    func perform(_ shortcut: PaletteShortcut, at selection: Int) -> Bool {
+        guard case .quickLook = shortcut, let session, let target = session.quickLookTarget else {
+            return false
+        }
+        session.showQuickLook(target)
+        return true
+    }
 
     /// A Grid moves by visual row and by cell; everything else by the palette's own step.
     func move(_ delta: Int, axis: PaletteAxis, from selection: Int) -> Int? {
