@@ -437,7 +437,8 @@ final class ExtensionScreenSession {
 
     private func moveHighlight(from previous: ExtensionUI, afterAction: Bool) {
         guard let ui, let rows = self.ui(matching: palette.query)?.rows else { return }
-        if !usesNavigation, ui.isAnotherScreen(than: previous) {
+        let change = ui.renderChange(from: previous)
+        if !usesNavigation, change == .newScreen {
             queryReset = nil
             if afterAction { palette.query = "" }
             palette.selection = 0
@@ -447,9 +448,9 @@ final class ExtensionScreenSession {
         }
         let previousRows = previous.filtered(by: palette.query).rows
         let index = ExtensionUI.restoredHighlight(id: nil, index: palette.selection, in: previousRows)
-        if ui.handlesSearch, index == 0, !ui.showsPreview { return }
+        if change != .layout, ui.handlesSearch, index == 0, !ui.showsPreview { return }
         let moved = ExtensionUI.highlight(index, from: previousRows, to: rows)
-        guard moved != palette.selection else { return }
+        guard change == .layout || moved != palette.selection else { return }
         palette.selection = moved
         palette.followToken = UUID()
     }

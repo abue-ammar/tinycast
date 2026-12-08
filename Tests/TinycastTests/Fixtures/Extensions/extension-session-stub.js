@@ -86,7 +86,7 @@ const groupedFilter = { title: filter.title, groups: [
 ] };
 const toastIDs = ["33333333-2222-3333-4444-555555555555", "44444444-2222-3333-4444-555555555555"];
 const toast = (message, style, action) => ({ message, style, action });
-const collection = (items = []) => mode.endsWith("grid")
+const collection = (items = [], grid = mode.endsWith("grid")) => grid
     ? {
         type: "grid", columns: 4, isLoading: false, handlesSearch: false,
         sections: [{ subtitle: items[0], items: items.map(id => ({
@@ -107,6 +107,13 @@ const renderCollection = (screenToken) =>
         }
     });
 const report = (text) => request(requestID++, { type: "copy", text });
+
+function renderLayout(grid) {
+    const ui = collection(grid ? ["b", "a"] : ["a", "b"], grid);
+    const action = grid ? { id: "list", title: "Switch to List" } : { id: "grid", title: "Switch to Grid" };
+    for (const item of ui.sections[0].items) item.actions = [action];
+    send({ type: "render", revision, ui: { ...ui, handlesSearch: true } });
+}
 
 function renderForm(title = "") {
     send({
@@ -285,6 +292,8 @@ for (let message = receive(); message; message = receive()) {
             send({ type: "render", revision, ui: collection(previewItems) });
         } else if (mode === "controlled-list") {
             renderControlled(["a", "b"], { searchText: "seed", selectedItemID: "b" });
+        } else if (mode === "layout-switch") {
+            renderLayout(false);
         } else if (mode === "recoverable-form") {
             renderForm();
         } else if (mode === "toast") {
@@ -338,6 +347,12 @@ for (let message = receive(); message; message = receive()) {
             } else if (action === "request") {
                 ++revision;
                 renderControlled(["c", "d"], { searchText: "preset", selectedItemID: "c" });
+            }
+        } else if (mode === "layout-switch") {
+            const { action } = message.input;
+            if (action === "list" || action === "grid") {
+                ++revision;
+                renderLayout(action === "grid");
             }
         } else if (mode === "grid-images") {
             const { type, id, key, action } = message.input;
