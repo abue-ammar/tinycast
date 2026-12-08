@@ -7,12 +7,20 @@ nonisolated enum ExtensionDataImage {
     struct Frame: Sendable {
         let image: CGImage
         let duration: Duration
+
+        var byteCount: Int { image.bytesPerRow * image.height }
+    }
+
+    private struct RemotePreview: Sendable {
+        let frames: [Frame]
+        let expiresAt: ContinuousClock.Instant?
     }
 
     private static let maximumBytes = 8 << 20
     private static let maximumSide = 4096
     private static let maximumPixels = 4 << 20
-    private static let maximumAnimationBytes = 1 << 20
+    private static let maximumThumbnailSide = 512
+    private static let maximumAnimationBytes = 4 << 20
     private static let maximumAnimationFrames = 160
     private static let thumbnailQueue = DispatchQueue(label: "com.abueammar.tinycast.extensions.images")
     private static let formats = [
@@ -50,12 +58,12 @@ nonisolated enum ExtensionDataImage {
         }
     }
 
-    @concurrent static func load(
-        _ url: URL, permissions: [ExtensionPermission], maxPixel: Int, animated: Bool
-    ) async -> [Frame]? {
-        guard allowsDownload(url, permissions: permissions), !Task.isCancelled else { return nil }
+    @concurrent private static func download(
+        _ url: URL, maxPixel: Int, animated: Bool, session: URLSession
+    ) async -> RemotePreview? {
         let cancellation = Cancellation()
-        let (images, output) = AsyncStream.makeStream(of: [Frame].self, bufferingPolicy: .bufferingNewest(1))
+        let (images, output) = AsyncStream.makeStream(
+            of: RemotePreview.self, bufferingPolicy: .bufferingNewest(1))
         let task = session.downloadTask(with: url)
         task.delegate = ImageDownload(output: output) { file in
             try? frames(
@@ -72,6 +80,29 @@ nonisolated enum ExtensionDataImage {
         }
     }
 
+    private static func previewExpiry(_ response: HTTPURLResponse) -> ContinuousClock.Instant? {
+        let directives = response.value(forHTTPHeaderField: "Cache-Control")?.lowercased() ?? ""
+        var freshness: TimeInterval = 60
+        for directive in directives.split(separator: ",") {
+            let pair = directive.split(separator: "=", maxSplits: 1)
+            switch pair.first?.trimmingCharacters(in: .whitespaces) {
+            case "no-cache", "no-store":
+                return nil
+            case "max-age":
+                let value = pair.dropFirst().first?.trimmingCharacters(in: CharacterSet(charactersIn: " \""))
+                guard let value, let seconds = TimeInterval(value), seconds.isFinite, seconds >= 0 else {
+                    return nil
+                }
+                freshness = seconds
+            default:
+                break
+            }
+        }
+        let age = response.value(forHTTPHeaderField: "Age").flatMap(TimeInterval.init) ?? 0
+        let lifetime = min(60, freshness - max(0, age))
+        return lifetime > 0 ? .now + .seconds(lifetime) : nil
+    }
+
     static func allowsDownload(_ url: URL, permissions: [ExtensionPermission]) -> Bool {
         permissions.contains(.network) && isValidDownloadURL(url)
     }
@@ -82,10 +113,12 @@ nonisolated enum ExtensionDataImage {
     }
 
     private final class ImageDownload: NSObject, URLSessionDownloadDelegate, Sendable {
-        private let output: AsyncStream<[Frame]>.Continuation
+        private let output: AsyncStream<RemotePreview>.Continuation
         private let decode: @Sendable (URL) -> [Frame]?
 
-        init(output: AsyncStream<[Frame]>.Continuation, decode: @escaping @Sendable (URL) -> [Frame]?) {
+        init(
+            output: AsyncStream<RemotePreview>.Continuation, decode: @escaping @Sendable (URL) -> [Frame]?
+        ) {
             self.output = output
             self.decode = decode
         }
@@ -112,7 +145,7 @@ nonisolated enum ExtensionDataImage {
             guard let response = downloadTask.response as? HTTPURLResponse,
                 (200..<300).contains(response.statusCode), let images = decode(location)
             else { return }
-            output.yield(images)
+            output.yield(RemotePreview(frames: images, expiresAt: previewExpiry(response)))
         }
 
         func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?)
@@ -158,7 +191,11 @@ nonisolated enum ExtensionDataImage {
             )
         default: return nil
         }
-        let edge = min(maxPixel, Int(sqrt(Double(maximumAnimationBytes / 4 / count))))
+        guard
+            let first = try fittedFirstFrame(
+                in: source, maxPixel: maxPixel, byteLimit: maximumAnimationBytes / count,
+                cancellation: cancellation)
+        else { return nil }
         var frames: [Frame] = []
         frames.reserveCapacity(count)
         var bytes = 0
@@ -166,16 +203,34 @@ nonisolated enum ExtensionDataImage {
             guard !cancellation.isCancelled else { throw CancellationError() }
             guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
                 fits(properties, width: kCGImagePropertyPixelWidth, height: kCGImagePropertyPixelHeight),
-                let image = try? thumbnail(in: source, at: index, maxPixel: edge)
+                let image = index == 0
+                    ? first.image : try? thumbnail(in: source, at: index, maxPixel: first.edge)
             else { return nil }
-            bytes += image.bytesPerRow * image.height
-            guard bytes <= maximumAnimationBytes else { return nil }
             let timing = properties[keys.dictionary] as? [CFString: Any]
             let delay = timing?[keys.unclampedDelay] as? Double ?? timing?[keys.delay] as? Double ?? 0.1
             let seconds = delay.isFinite ? min(max(delay, 0.04), 60) : 0.1
-            frames.append(Frame(image: image, duration: .seconds(seconds)))
+            let frame = Frame(image: image, duration: .seconds(seconds))
+            bytes += frame.byteCount
+            guard bytes <= maximumAnimationBytes else { return nil }
+            frames.append(frame)
         }
         return frames
+    }
+
+    private static func fittedFirstFrame(
+        in source: CGImageSource, maxPixel: Int, byteLimit: Int, cancellation: Cancellation
+    ) throws -> (image: CGImage, edge: Int)? {
+        var edge = max(1, min(maximumThumbnailSide, maxPixel))
+        while true {
+            guard !cancellation.isCancelled else { throw CancellationError() }
+            guard let image = try? thumbnail(in: source, at: 0, maxPixel: edge) else { return nil }
+            let bytes = image.bytesPerRow * image.height
+            if bytes <= byteLimit { return (image, edge) }
+            guard edge > 1 else { return nil }
+            let longestSide = max(image.width, image.height)
+            let scale = sqrt(Double(byteLimit) / Double(bytes))
+            edge = max(1, min(edge - 1, Int(Double(longestSide) * scale)))
+        }
     }
 
     static func decodeThumbnail(_ path: String, in root: URL, maxPixel: Int) throws -> CGImage {
@@ -188,7 +243,7 @@ nonisolated enum ExtensionDataImage {
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: max(1, min(512, maxPixel))
+            kCGImageSourceThumbnailMaxPixelSize: max(1, min(maximumThumbnailSide, maxPixel))
         ]
         guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary),
             CGImageSourceGetStatusAtIndex(source, index) == .statusComplete
@@ -260,5 +315,60 @@ nonisolated enum ExtensionDataImage {
         var isCancelled: Bool { flag.withLock { $0 } }
 
         func cancel() { flag.withLock { $0 = true } }
+    }
+}
+
+extension ExtensionDataImage {
+    @MainActor
+    final class RemoteCache {
+        private final class Entry {
+            let frames: [Frame]
+            let expiresAt: ContinuousClock.Instant
+
+            init(frames: [Frame], expiresAt: ContinuousClock.Instant) {
+                self.frames = frames
+                self.expiresAt = expiresAt
+            }
+        }
+
+        private let session: URLSession?
+        private let cache = NSCache<NSString, Entry>()
+        private var generation = 0
+
+        init(session: URLSession? = nil) {
+            self.session = session
+            cache.totalCostLimit = 16 << 20
+            cache.countLimit = 64
+        }
+
+        func removeAll() {
+            generation += 1
+            cache.removeAllObjects()
+        }
+
+        func load(
+            _ url: URL, extensionID: String, permissions: [ExtensionPermission], revision: Int?,
+            maxPixel: Int, animated: Bool
+        ) async -> [Frame]? {
+            guard allowsDownload(url, permissions: permissions), !Task.isCancelled else { return nil }
+            let maxPixel = max(1, min(maximumThumbnailSide, maxPixel))
+            let stamp = revision.map(String.init) ?? ""
+            let key = "\(extensionID):\(maxPixel):\(animated):\(stamp):\(url.absoluteString)" as NSString
+            if let entry = cache.object(forKey: key) {
+                if entry.expiresAt > .now { return entry.frames }
+                cache.removeObject(forKey: key)
+            }
+            let generation = generation
+            let session = session ?? ExtensionDataImage.session
+            guard let preview = await download(url, maxPixel: maxPixel, animated: animated, session: session),
+                !Task.isCancelled
+            else { return nil }
+            if generation == self.generation, let expiresAt = preview.expiresAt, expiresAt > .now {
+                cache.setObject(
+                    Entry(frames: preview.frames, expiresAt: expiresAt),
+                    forKey: key, cost: preview.frames.reduce(0) { $0 + $1.byteCount })
+            }
+            return preview.frames
+        }
     }
 }

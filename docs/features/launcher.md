@@ -681,7 +681,8 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
 - **Deferred images load when visible** in List rows, Grid cells and the Actions menu. Each command
   can load four images at a time across those surfaces. Scrolling an image out of view or closing its
   surface cancels the load. Symbols scale to fit their slot. Remote artwork requires the extension's
-  `network` permission.
+  `network` permission. Fresh, cacheable remote previews can be reused after scrolling or reopening a
+  command. Tinycast keeps them in a bounded memory cache.
 - **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
   field's value. A collection's empty state can show its own icon and offer an action through the
   same keys and footer.

@@ -280,6 +280,33 @@ struct ExtensionModelTests {
         #expect(replacement.ui.rows.map(\.id) == ["a", "b"])
     }
 
+    @Test func aGridPageUpdatesRowsAndKeepsTheTemplatePresentation() {
+        let filter = ExtensionUI.Filter(title: "Media", options: [.init(id: "photos", title: "Photos")])
+        let layout = ExtensionUI.Grid.Layout(aspectRatio: 1.5, contentMode: .fill, inset: 6)
+        let template = ExtensionUI.Grid(
+            sections: [], columns: 4, isLoading: true, searchPlaceholder: "Search media",
+            usesPagination: true, filter: filter, controls: .init(searchText: "preset"), layout: layout)
+        var collection = ExtensionCollectionSession(
+            template: .grid(template), previous: nil, query: "rain", filterID: "photos", queryGeneration: 1)
+        let rain = ExtensionUI.Grid.Item(id: "rain", image: .symbol("cloud.rain"))
+        let batch = ExtensionUI.Grid(sections: [.init(subtitle: "Today", items: [rain, rain])], columns: 2)
+        let received = collection.receive(
+            .init(request: collection.firstRequest, screenToken: nil, page: .init(.grid(batch))))
+        #expect(received)
+        guard case .grid(let joined) = collection.ui else {
+            Issue.record("Expected the joined Grid")
+            return
+        }
+        #expect(joined.sections == [.init(subtitle: "Today", items: [rain])])
+        #expect(joined.layout == layout)
+        #expect(joined.columns == 4)
+        #expect(joined.filter == filter)
+        #expect(joined.searchPlaceholder == "Search media")
+        #expect(joined.controls == nil)
+        #expect(joined.handlesSearch)
+        #expect(!joined.isLoading)
+    }
+
     @Test(arguments: [
         (1, list("a", "b"), list("new", "a", "b"), 2), (2, list("a", "b", "c"), list("c", "b", "a"), 0),
         (1, list("a", "b", "c"), list("a", "c"), 1), (0, list(), list("a", "b"), 0)

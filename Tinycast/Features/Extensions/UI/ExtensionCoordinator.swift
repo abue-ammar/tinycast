@@ -15,6 +15,7 @@ final class ExtensionCoordinator {
     private(set) var entries: [AppEntry] = []
     private(set) var bundles: [String: ExtensionBundle] = [:]
     private(set) var shown: Shown?
+    let remoteImages = ExtensionDataImage.RemoteCache()
 
     private let settings: AppSettings
     private let appIndex: AppIndex
@@ -105,7 +106,10 @@ final class ExtensionCoordinator {
     /// A screen whose extension is no longer listed is left, so it never shows a command that's gone.
     private func publish(_ found: [ExtensionBundle]) {
         let listed = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        if listed != bundles { bundles = listed }
+        if listed != bundles {
+            remoteImages.removeAll()
+            bundles = listed
+        }
         if ProcessRole.current == .main {
             core.extensionDeadlines.setExtensions(listed.mapValues(\.manifest.name))
             if settings.extensionsEnabled { applyPowerExtensions(listed) }

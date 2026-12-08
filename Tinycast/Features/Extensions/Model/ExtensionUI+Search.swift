@@ -32,36 +32,32 @@ nonisolated extension ExtensionUI {
 
 nonisolated private extension ExtensionUI.List {
     func filtered(by query: FuzzyMatch.Query) -> Self {
-        let sections = sections.compactMap { section -> Section? in
-            let items = ExtensionUI.matches(
+        var result = self
+        result.sections = sections.compactMap { section -> Section? in
+            var section = section
+            section.items = ExtensionUI.matches(
                 section.items, query, title: \.title, subtitle: \.subtitle, keywords: \.keywords)
-            return items.isEmpty
-                ? nil : Section(title: section.title, subtitle: section.subtitle, items: items)
+            return section.items.isEmpty ? nil : section
         }
-        let emptyState = emptyState.flatMap { state in
-            state.kind == .noMatches || self.sections.allSatisfy(\.items.isEmpty) ? state : nil
+        result.emptyState = emptyState.flatMap { state in
+            state.kind == .noMatches || sections.allSatisfy(\.items.isEmpty) ? state : nil
         }
-        return Self(
-            sections: sections, isLoading: isLoading, handlesSearch: handlesSearch,
-            searchPlaceholder: searchPlaceholder, usesPagination: usesPagination, filter: filter,
-            emptyState: emptyState, showsPreview: showsPreview, controls: controls)
+        return result
     }
 }
 
 nonisolated private extension ExtensionUI.Grid {
     func filtered(by query: FuzzyMatch.Query) -> Self {
-        let sections = sections.compactMap { section -> Section? in
-            let items = ExtensionUI.matches(
+        var result = self
+        result.sections = sections.compactMap { section -> Section? in
+            var section = section
+            section.items = ExtensionUI.matches(
                 section.items, query, title: \.title, subtitle: \.subtitle, keywords: \.keywords)
-            return items.isEmpty
-                ? nil : Section(title: section.title, subtitle: section.subtitle, items: items)
+            return section.items.isEmpty ? nil : section
         }
-        let emptyState = emptyState.flatMap { state in
-            state.kind == .noMatches || self.sections.allSatisfy(\.items.isEmpty) ? state : nil
+        result.emptyState = emptyState.flatMap { state in
+            state.kind == .noMatches || sections.allSatisfy(\.items.isEmpty) ? state : nil
         }
-        return Self(
-            sections: sections, columns: columns, isLoading: isLoading, handlesSearch: handlesSearch,
-            searchPlaceholder: searchPlaceholder, usesPagination: usesPagination, filter: filter,
-            emptyState: emptyState, controls: controls, layout: layout)
+        return result
     }
 }
