@@ -65,7 +65,8 @@ struct ExtensionImageView: View {
         case .tile:
             IconTile(symbol: name, tint: SettingsTab.extensions.tint, extent: IconCache.appIconBody)
         case .glyph:
-            SymbolImage(name: name, size: side).foregroundStyle(tint ?? Theme.Colors.textPrimary)
+            SymbolImage(name: name, size: side, fitsBounds: true)
+                .foregroundStyle(tint ?? Theme.Colors.textPrimary)
         case .control:
             SymbolImage(name: name, size: side, monochrome: true, fitsBounds: true)
                 .foregroundStyle(tint ?? Theme.Colors.textSecondary)

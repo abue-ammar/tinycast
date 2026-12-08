@@ -21,7 +21,7 @@ struct ExtensionCollectionSession {
         self.queryGeneration = queryGeneration
         firstRequest = .init(query: query, filterID: filterID, generation: UUID())
         pending = firstRequest
-        if let previous, !template.isAnotherScreen(than: previous.ui) {
+        if let previous, template.renderChange(from: previous.ui) != .newScreen {
             ui = previous.ui
             displayedGeneration = previous.displayedGeneration
             keepsSelection =
