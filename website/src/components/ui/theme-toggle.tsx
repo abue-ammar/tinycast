@@ -35,10 +35,7 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   return (
     <div
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full border border-border p-1",
-        className,
-      )}
+      className={cn("inline-flex items-center gap-0.5", className)}
       role="radiogroup"
       aria-label="Appearance"
     >
@@ -54,13 +51,11 @@ export function ThemeToggle({ className }: { className?: string }) {
             title={label}
             onClick={() => setTheme(value)}
             className={cn(
-              "flex size-8 items-center justify-center rounded-full transition-colors",
-              active
-                ? "bg-tint/10 text-fg"
-                : "text-fg-subtle hover:bg-tint/5 hover:text-fg",
+              "flex size-7 items-center justify-center rounded-md transition-colors",
+              active ? "text-fg" : "text-fg-subtle hover:text-fg",
             )}
           >
-            <HugeiconsIcon icon={icon} size={16} strokeWidth={1.9} />
+            <HugeiconsIcon icon={icon} size={14} strokeWidth={1.9} />
           </button>
         );
       })}

@@ -2,6 +2,7 @@
 
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  AppleIcon,
   BatteryFullIcon,
   Search01Icon,
   WifiIcon,
@@ -99,7 +100,16 @@ function MenuBar() {
   const time = useSyncExternalStore(subscribeToClock, currentTime, noClock);
   return (
     <div className="feature-menubar" aria-hidden="true">
-      <b>Finder</b>
+      <span className="feature-menubar-app">
+        <HugeiconsIcon
+          icon={AppleIcon}
+          viewBox="3.5 1.25 17 21.5"
+          fill="currentColor"
+          strokeWidth={1}
+          className="feature-menubar-apple"
+        />
+        <b>Finder</b>
+      </span>
       <span className="feature-menubar-menus">
         {menus.map((menu) => (
           <span key={menu}>{menu}</span>

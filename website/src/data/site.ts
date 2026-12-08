@@ -24,7 +24,7 @@ export const site = {
   // per-asset cap lives here instead of `public/` — see website/README.md.
   cdn: "https://cdn.tinycast.dev",
   // Shown only until the build-time release lookup resolves, and if it fails.
-  fallbackVersion: "v0.9.7",
+  fallbackVersion: "v0.19.1",
   platform: "macOS 26+",
   license: "AGPL-3.0",
   licenseUrl: "https://github.com/abue-ammar/tinycast/blob/main/LICENSE",

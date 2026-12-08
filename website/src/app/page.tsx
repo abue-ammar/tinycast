@@ -5,6 +5,7 @@ import { Hero } from "../components/hero";
 import { Nav } from "../components/nav";
 import { Support } from "../components/support";
 import { Switch } from "../components/switch";
+import { Testimonials } from "../components/testimonials";
 import { RevealOnScroll } from "../components/ui/reveal-on-scroll";
 import { ScrollTop } from "../components/ui/scroll-top";
 
@@ -18,6 +19,7 @@ export default function HomePage() {
         <Hero />
         <div className="mx-auto max-w-7xl">
           <Features />
+          <Testimonials />
           <Gallery />
           <Switch />
           <Support />

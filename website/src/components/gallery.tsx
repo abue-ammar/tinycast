@@ -66,7 +66,7 @@ export function Gallery() {
   return (
     <Section
       id="gallery"
-      index={2}
+      index={3}
       label="In action"
       title="Straight from the app."
       intro="These screenshots and videos come from Tinycast itself. Click to enlarge an image or play a video."

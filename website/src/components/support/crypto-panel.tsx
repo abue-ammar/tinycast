@@ -57,7 +57,7 @@ export function CryptoPanel() {
         </div>
       </fieldset>
 
-      <div className="mt-5 grid items-end gap-5 sm:grid-cols-[150px_minmax(0,1fr)]">
+      <div className="mt-5 grid gap-5 sm:grid-cols-[150px_minmax(0,1fr)]">
         {/* Every code is in the page from the start, so switching networks never waits on one. */}
         <div className="mx-auto w-full max-w-40 sm:max-w-none">
           {wallets.map((option) => (
@@ -73,36 +73,36 @@ export function CryptoPanel() {
           ))}
         </div>
 
-        <div className="min-w-0">
+        <div className="flex min-w-0 flex-col">
           <p className="font-mono text-eyebrow uppercase text-fg-muted">
             {wallet.network} address
           </p>
-          <div className="mt-2 flex items-start gap-3 rounded-xl bg-well py-2.5 pr-2 pl-4">
-            <p className="min-w-0 flex-1 select-all py-0.5 font-mono text-small leading-relaxed text-fg">
-              {groupsOfFour(wallet.address).map((group, index) => (
-                <span key={index} className="mr-[0.6ch] inline-block last:mr-0">
-                  {group}
-                </span>
-              ))}
-            </p>
-            <CopyButton
-              key={wallet.id}
-              text={wallet.address}
-              subject={`${wallet.network} address`}
-              className="shrink-0 rounded-lg text-fg shadow-line hover:shadow-line-hover"
-            />
-          </div>
-          <p className="mt-3 flex gap-2 text-caption text-fg-muted">
-            <HugeiconsIcon
-              icon={Alert02Icon}
-              size={14}
-              className="mt-0.5 shrink-0 text-fg-subtle"
-              aria-hidden="true"
-            />
-            {cryptoSupport.warning(wallet.network)}
+          <p className="mt-2 flex-1 content-center select-all rounded-xl bg-well px-4 py-3 font-mono text-small leading-relaxed text-fg">
+            {groupsOfFour(wallet.address).map((group, index) => (
+              <span key={index} className="mr-[0.6ch] inline-block last:mr-0">
+                {group}
+              </span>
+            ))}
           </p>
         </div>
       </div>
+
+      <CopyButton
+        key={wallet.id}
+        text={wallet.address}
+        subject={`${wallet.network} address`}
+        label="Copy address"
+        className="mt-4 h-11 w-full justify-center gap-2 rounded-xl text-small text-fg shadow-line hover:shadow-line-hover active:translate-y-px"
+      />
+      <p className="mt-3 flex gap-2 text-caption text-fg-muted">
+        <HugeiconsIcon
+          icon={Alert02Icon}
+          size={14}
+          className="mt-0.5 shrink-0 text-fg-subtle"
+          aria-hidden="true"
+        />
+        {cryptoSupport.warning(wallet.network)}
+      </p>
 
       <div className="mt-auto pt-5">
         <p className="flex gap-2.5 border-t border-border pt-4 text-small text-fg-muted">

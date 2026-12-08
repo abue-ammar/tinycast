@@ -5,7 +5,7 @@ import type { ComponentProps, MouseEvent } from "react";
 
 type Props = Omit<ComponentProps<typeof NextLink>, "href"> & { href: string };
 
-// Next drops a click whose URL already matches the page, so a repeat "/#gallery" did nothing.
+// Next drops a click whose URL already matches the page, so a repeat "/#features" did nothing.
 export function HashLink({ href, onClick, ...props }: Props) {
   function scrollWhenAlreadyThere(event: MouseEvent<HTMLAnchorElement>) {
     onClick?.(event);

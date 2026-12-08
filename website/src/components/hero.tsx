@@ -1,15 +1,10 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import {
-  ArrowDown02Icon,
-  ArrowUpRight01Icon,
-  Download02Icon,
-} from "@hugeicons/core-free-icons";
+import { ArrowUpRight01Icon, Download02Icon } from "@hugeicons/core-free-icons";
 import { brewInstallCommand, hero, site } from "../data/site";
 import { latestVersion } from "../lib/version";
 import { Badges } from "./badges";
 import { Button } from "./ui/button";
 import { CommandLine } from "./ui/command-line";
-import { Link } from "./ui/link";
 
 export async function Hero() {
   const version = await latestVersion();
@@ -84,13 +79,6 @@ export async function Hero() {
               <HugeiconsIcon icon={Download02Icon} size={15} />
               Download for Mac
             </Button>
-            <Link
-              href="/#gallery"
-              className="inline-flex items-center gap-1.5 text-small text-fg-muted transition-colors hover:text-fg"
-            >
-              See it in action
-              <HugeiconsIcon icon={ArrowDown02Icon} size={14} />
-            </Link>
           </div>
 
           <ul

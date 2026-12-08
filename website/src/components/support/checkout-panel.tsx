@@ -19,7 +19,7 @@ import { PolarLogo, SupportIcon } from "../ui/icon";
 import { choiceStyle, focusRing } from "./choice";
 
 // Preselected so the big price never opens empty.
-const defaultAmount = 25;
+const defaultAmount = 5;
 
 async function createCheckout(plan: Plan, amount: number): Promise<string> {
   const res = await fetch("/api/checkout", {

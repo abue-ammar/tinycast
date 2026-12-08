@@ -12,17 +12,30 @@ const links = [
   { label: "Support", href: site.support },
 ];
 
-// One rule and one row. Everything a three-column sitemap held is a scroll or a
-// nav click away on a page this short, and the height it cost was the price.
+// One row on a wide screen; a phone puts the links on their own line above it.
 export async function Footer() {
   const version = await latestVersion();
 
   return (
     <footer className="border-t border-border">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-4 px-4 py-8 sm:px-10">
-        <div className="order-2 flex w-full items-center gap-2.5 md:order-1 md:w-auto">
-          <Logo size={20} />
-          <p className="text-caption text-fg-subtle">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-5 sm:px-10">
+        <nav
+          aria-label="Footer"
+          className="flex w-full items-center justify-between gap-x-5 sm:order-2 sm:ml-auto sm:w-auto"
+        >
+          {links.map((link) => (
+            <Link
+              key={link.label}
+              href={link.href}
+              className="text-label text-fg-muted transition-colors hover:text-fg"
+            >
+              {link.label}
+            </Link>
+          ))}
+        </nav>
+        <p className="flex items-center gap-2 text-caption text-fg-subtle sm:order-1">
+          <Logo size={14} aria-hidden="true" />
+          <span>
             © {new Date().getFullYear()} {site.name} · {version} ·{" "}
             <a
               href={site.licenseUrl}
@@ -32,25 +45,9 @@ export async function Footer() {
             >
               {site.license}
             </a>
-          </p>
-        </div>
-
-        <nav
-          aria-label="Footer"
-          className="order-1 flex w-full flex-wrap items-center justify-between gap-x-1.5 gap-y-2 md:order-3 md:w-auto md:justify-start md:gap-x-5"
-        >
-          {links.map((link) => (
-            <Link
-              key={link.label}
-              href={link.href}
-              className="text-small text-fg-muted transition-colors hover:text-fg"
-            >
-              {link.label}
-            </Link>
-          ))}
-        </nav>
-
-        <ThemeToggle className="order-3 md:order-2 md:mr-auto" />
+          </span>
+        </p>
+        <ThemeToggle className="-mr-1.5 ml-auto sm:order-3 sm:ml-0" />
       </div>
     </footer>
   );

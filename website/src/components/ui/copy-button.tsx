@@ -12,10 +12,12 @@ const copiedResetMs = 1600;
 export function CopyButton({
   text,
   subject = "command",
+  label = "Copy",
   className,
 }: {
   text: string;
   subject?: string;
+  label?: string;
   className?: string;
 }) {
   const [hasCopied, setHasCopied] = useState(false);
@@ -52,7 +54,7 @@ export function CopyButton({
       ) : (
         <HugeiconsIcon icon={Copy01Icon} size={13} strokeWidth={2} />
       )}
-      {hasCopied ? "Copied" : "Copy"}
+      {hasCopied ? "Copied" : label}
     </button>
   );
 }

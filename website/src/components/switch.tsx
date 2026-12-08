@@ -12,7 +12,7 @@ export function Switch() {
   return (
     <Section
       id="switch"
-      index={3}
+      index={4}
       label="Moving over"
       title={migration.title}
       intro={migration.intro}

@@ -362,14 +362,14 @@
   .bg-grid {
     background-image: radial-gradient(
       circle,
-      rgb(var(--tc-tint) / 0.14) 1px,
+      rgb(var(--tc-tint) / 0.2) 1px,
       transparent 1.5px
     );
-    background-size: 24px 24px;
+    background-size: 28px 28px;
     background-position: center top;
     mask-image: radial-gradient(
       ellipse 70% 60% at 50% 0%,
-      #000 30%,
+      #000 45%,
       transparent
     );
   }
@@ -603,6 +603,37 @@
   --mac-rim: #2a2a2d;
 }
 
+/* The app's icon tile: corners at 26% of the side, lit along the top by a fading inner edge. */
+.icon-tile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 26%;
+  background: linear-gradient(var(--tile-top), var(--tile-bottom));
+  color: #fff;
+}
+
+.icon-tile svg {
+  width: 68%;
+  height: 68%;
+}
+
+.icon-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: max(0.5px, 2%);
+  border-radius: inherit;
+  background: linear-gradient(
+    rgb(255 255 255 / 0.26),
+    rgb(255 255 255 / 0.03) 60%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
 /* The clips' shape, over their shared first frame: the bare desktop, so a swap never flashes. */
 .feature-screen {
   position: relative;
@@ -624,12 +655,19 @@
   padding: 0 max(10px, calc(20 * var(--pt)));
   color: #fff;
   font-size: max(10px, calc(13.5 * var(--pt)));
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1;
 }
 
 .feature-menubar b {
-  font-weight: 700;
+  font-weight: 500;
+}
+
+/* Baseline, so the logo's bottom sits on the text's baseline like the real one, in any font. */
+.feature-menubar-app {
+  display: flex;
+  align-items: baseline;
+  gap: max(6px, calc(13 * var(--pt)));
 }
 
 .feature-menubar-menus {
@@ -661,6 +699,14 @@
 .feature-menubar .feature-menubar-mark {
   width: max(9px, calc(12 * var(--pt)));
   height: max(9px, calc(12 * var(--pt)));
+}
+
+/* Dips just under the baseline, as round letters like "o" do. */
+.feature-menubar .feature-menubar-apple {
+  width: auto;
+  height: 0.85em;
+  aspect-ratio: 34 / 43;
+  translate: 0 0.05em;
 }
 
 /* The battery glyph fills only the middle of its square, so it draws larger to match the rest. */
@@ -778,21 +824,66 @@
 }
 
 @media (width < 700px) {
-  /* Square, so the clip is cropped to its middle and the window stays readable on a phone. */
+  /* Ends 89px below the clip's window, room for the tip and dock, but never past the clip. */
   .feature-screen {
-    aspect-ratio: 1;
+    aspect-ratio: auto;
+    height: min(calc(68cqw + 89px), 94cqw);
+    background-position: center -6cqw;
+    background-size: auto 100cqw;
+  }
+  /* A square crop keeps the window readable; its empty top is cut so it sits under the menu bar. */
+  .feature-demo video {
+    top: -6cqw;
+    height: 100cqw;
   }
   /* Smaller, so the tip above the dock clears the window's bottom bar. */
   .feature-dock-anchor {
-    --dock-key: 32px;
-    --dock-gap: 6px;
-    --dock-pad: 5px;
+    --dock-key: 26px;
+    --dock-gap: 5px;
+    --dock-pad: 4px;
+  }
+  .feature-dock-tip {
+    bottom: calc(100% + 6px);
+    padding: 3px 8px;
+    border-radius: 7px;
+    font-size: 10px;
   }
   .feature-menubar-menus,
   .feature-menubar-day {
     display: none;
   }
+  /* The desktop floors outweigh a phone-sized display, so the bar sets its own smaller ones. */
+  .feature-menubar {
+    gap: 8px;
+    height: 14px;
+    padding: 0 9px;
+    font-size: 8px;
+  }
+  .feature-menubar b {
+    font-weight: 400;
+  }
+  .feature-menubar-app {
+    gap: 5px;
+  }
+  .feature-menubar-status {
+    gap: 6px;
+  }
+  .feature-menubar-clock {
+    gap: 3px;
+  }
+  .feature-menubar svg {
+    width: 8px;
+    height: 8px;
+  }
+  .feature-menubar .feature-menubar-mark {
+    width: 5.5px;
+    height: 5.5px;
+  }
+  .feature-menubar .feature-menubar-battery {
+    width: 10px;
+    height: 10px;
+  }
   .feature-dock-anchor {
-    bottom: 14px;
+    bottom: 10px;
   }
 }
