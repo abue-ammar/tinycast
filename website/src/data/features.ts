@@ -1,131 +1,173 @@
 import type { IconName } from "../components/ui/feature-icons";
+import type { IconTint } from "./icon-tints";
+import { site } from "./site";
 
-export type FeaturePreview =
-  | "launcher"
-  | "clipboard"
-  | "calculator"
-  | "aiChat"
-  | "quickActions"
-  | "windows"
-  | "snippets";
-
-export type Feature = {
-  icon: IconName;
-  title: string;
-  body: string;
-  /** Deep link into the docs page that covers this feature. */
-  href: string;
-  preview: FeaturePreview;
+export type FeatureDemo = {
+  /** A clip of the real app on the Mac screen. It opens and closes on the bare desktop. */
+  video: string;
+  /** The clip's settled state, shown in its place under reduced motion. */
+  poster: string;
+  /** What the clip shows, for anyone who cannot see it. */
+  alt: string;
 };
 
-export type MinorFeature = Pick<Feature, "icon" | "title" | "href">;
+export type ScreenFeature = {
+  icon: IconName;
+  /** The dock key's label. */
+  title: string;
+  demo: FeatureDemo;
+};
 
-// Everything Tinycast does, in plain language. Kept true to what the app
-// actually ships — each maps to a real feature in the source, and each links
-// to the docs page that covers it. Order is the showcase's tab order.
-export const coreFeatures: Feature[] = [
+export type MinorFeature = {
+  icon: IconName;
+  /** The colour the app gives this feature's tile, in SettingsTab or CommandID. */
+  tint: IconTint;
+  title: string;
+  /** Deep link into the docs page that covers this feature. */
+  href: string;
+};
+
+const demo = (name: string, alt: string): FeatureDemo => ({
+  video: `${site.cdn}/demo-${name}.mp4`,
+  poster: `${site.cdn}/demo-${name}.jpg`,
+  alt,
+});
+
+// The features shown on the Mac screen, as clips of the app itself. Order is the dock's order.
+export const screenFeatures: ScreenFeature[] = [
   {
     icon: "launch",
-    title: "App launcher",
-    body: "Open any app in a few keystrokes. Pin favorites, and quit or restart running apps.",
-    href: "/docs/launcher",
-    preview: "launcher",
+    title: "Launcher",
+    demo: demo(
+      "launcher",
+      "Typing “photos” in the Tinycast palette narrows the apps down to Photos",
+    ),
   },
   {
     icon: "calculator",
-    title: "Inline calculator",
-    body: "Math, units, currencies, time zones, and dates like 'days till 9 Apr'.",
-    href: "/docs/features/calculator",
-    preview: "calculator",
+    title: "Calculator",
+    demo: demo(
+      "calculator",
+      "Tinycast converting 250 US dollars to euros as the sum is typed",
+    ),
   },
   {
     icon: "clipboard",
-    title: "Clipboard history",
-    body: "Search the text, images, files and colors you've copied, then paste them back.",
-    href: "/docs/features/clipboard",
-    preview: "clipboard",
+    title: "Clipboard History",
+    demo: demo(
+      "clipboard",
+      "Stepping through Tinycast's clipboard history, then filtering it for “brew”",
+    ),
   },
   {
-    icon: "aiChat",
-    title: "AI Chat",
-    body: "Use Apple Intelligence, Claude, Codex, Cursor, Grok, OpenCode or your own API key.",
-    href: "/docs/ai",
-    preview: "aiChat",
+    icon: "emoji",
+    title: "Emoji",
+    demo: demo("emoji", "Searching “heart” in the Tinycast emoji picker"),
   },
   {
-    icon: "quickActions",
-    title: "Quick Actions",
-    body: "Select text in any app and fix, rewrite, translate or summarize it.",
-    href: "/docs/ai/quick-actions",
-    preview: "quickActions",
-  },
-  {
-    icon: "windows",
-    title: "Window management",
-    body: "35 keyboard commands for halves, thirds, nudges and displays, plus saved layouts.",
-    href: "/docs/features/window-management",
-    preview: "windows",
-  },
-  {
-    icon: "snippets",
-    title: "Snippets",
-    body: "Type a keyword in any app to expand it into text, with Markdown and placeholders.",
-    href: "/docs/features/snippets",
-    preview: "snippets",
+    icon: "notes",
+    title: "Notes",
+    demo: demo("notes", "Ticking off a checklist in a floating Tinycast note"),
   },
 ];
 
-// The long tail: named, linked, and kept out of the way of the seven above.
+// Everything else, named and linked. Kept true to what the app actually ships.
 export const moreFeatures: MinorFeature[] = [
-  { icon: "notes", title: "Floating notes", href: "/docs/features/notes" },
+  { icon: "aiChat", tint: "purple", title: "AI Chat", href: "/docs/ai" },
+  {
+    icon: "quickActions",
+    tint: "indigo",
+    title: "Quick Actions",
+    href: "/docs/ai/quick-actions",
+  },
+  {
+    icon: "windows",
+    tint: "mint",
+    title: "Window management",
+    href: "/docs/features/window-management",
+  },
+  {
+    icon: "snippets",
+    tint: "brown",
+    title: "Snippets",
+    href: "/docs/features/snippets",
+  },
+  {
+    icon: "sync",
+    tint: "cyan",
+    title: "iCloud Sync",
+    href: "/docs/features/icloud-sync",
+  },
   {
     icon: "fileSearch",
+    tint: "blue",
     title: "File search",
     href: "/docs/features/file-search",
   },
   {
     icon: "calendar",
+    tint: "red",
     title: "Calendar & meetings",
     href: "/docs/features/calendar",
   },
   {
     icon: "navigation",
+    tint: "graphite",
     title: "Window & menu search",
     href: "/docs/features/navigation",
   },
   {
     icon: "quicklinks",
+    tint: "blue",
     title: "Quicklinks",
     href: "/docs/launcher/quicklinks",
   },
   {
     icon: "keyboard",
+    tint: "graphite",
     title: "Custom commands",
     href: "/docs/launcher/commands",
   },
   {
     icon: "bolt",
+    tint: "orange",
     title: "32 system actions",
     href: "/docs/launcher/system-actions",
   },
-  { icon: "emoji", title: "Emoji & symbols", href: "/docs/features/emoji" },
-  { icon: "globe", title: "Per-app hotkeys", href: "/docs/reference/hotkeys" },
-  { icon: "hyper", title: "Hyper key", href: "/docs/reference/hotkeys" },
-  { icon: "alias", title: "Aliases", href: "/docs/launcher/aliases" },
+  {
+    icon: "hyper",
+    tint: "gray",
+    title: "Hyper key",
+    href: "/docs/reference/hotkeys",
+  },
+  {
+    icon: "alias",
+    tint: "cyan",
+    title: "Aliases",
+    href: "/docs/launcher/aliases",
+  },
   {
     icon: "uninstall",
+    tint: "cyan",
     title: "App uninstaller",
     href: "/docs/launcher/uninstall",
   },
   {
     icon: "inputSource",
+    tint: "gray",
     title: "Input source switching",
     href: "/docs/palette#input-source",
   },
   {
     icon: "appearance",
+    tint: "gray",
     title: "Light, Dark and glass",
     href: "/docs/palette#appearance",
   },
-  { icon: "backup", title: "Backup & restore", href: "/docs/reference/backup" },
+  {
+    icon: "backup",
+    tint: "cyan",
+    title: "Backup & restore",
+    href: "/docs/reference/backup",
+  },
 ];

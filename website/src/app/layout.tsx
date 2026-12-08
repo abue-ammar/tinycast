@@ -1,7 +1,7 @@
 import "../index.css";
 
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import localFont from "next/font/local";
 import { Providers } from "../components/providers";
 import { ogImage, pageTitle, site, summary } from "../data/site";
@@ -22,14 +22,6 @@ const sfRounded = localFont({
   ],
   variable: "--font-sf-rounded",
   display: "swap",
-});
-// One display face, for the ethos pull quote and nothing else. Both styles are
-// loaded because the quote sets its last sentence in italic.
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-instrument-serif",
 });
 
 export const metadata: Metadata = {
@@ -89,7 +81,7 @@ export default function RootLayout({
     // against the incoming page and you land part-way down the new one.
     <html
       lang="en"
-      className={`dark ${geist.variable} ${geistMono.variable} ${sfRounded.variable} ${instrumentSerif.variable}`}
+      className={`dark ${geist.variable} ${geistMono.variable} ${sfRounded.variable}`}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
@@ -97,7 +89,6 @@ export default function RootLayout({
         <meta name="color-scheme" content="dark" />
         <script
           type="application/ld+json"
-          // eslint-disable-next-line react/no-danger
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
       </head>

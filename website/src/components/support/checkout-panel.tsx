@@ -1,7 +1,12 @@
 "use client";
 
-import { Info, LoaderCircle, Lock } from "lucide-react";
-import { useEffect, useState } from "react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import {
+  InformationCircleIcon,
+  Loading03Icon,
+  SquareLock02Icon,
+} from "@hugeicons/core-free-icons";
+import { useEffect, useRef, useState } from "react";
 import {
   cardSupport,
   maxAmount,
@@ -11,7 +16,10 @@ import {
 } from "../../data/support";
 import { cn } from "../../lib/cn";
 import { PolarLogo, SupportIcon } from "../ui/icon";
-import { ChoiceChip } from "./choice-chip";
+import { choiceStyle, focusRing } from "./choice";
+
+// Preselected so the big price never opens empty.
+const defaultAmount = 5;
 
 async function createCheckout(plan: Plan, amount: number): Promise<string> {
   const res = await fetch("/api/checkout", {
@@ -31,7 +39,9 @@ async function createCheckout(plan: Plan, amount: number): Promise<string> {
 
 export function CheckoutPanel() {
   const [plan, setPlan] = useState<Plan>("one-time");
-  const [preset, setPreset] = useState<number | null>(null);
+  const [preset, setPreset] = useState<number | null>(defaultAmount);
+  // The chip to fall back to when "Other" is left empty, so a price is never blank.
+  const lastPreset = useRef(defaultAmount);
   const [custom, setCustom] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,29 +79,45 @@ export function CheckoutPanel() {
 
   return (
     <>
-      <p className="text-small text-fg-muted">{cardSupport.intro}</p>
-      <fieldset className="mt-4">
-        <legend className="sr-only">Frequency</legend>
-        <div className="flex flex-wrap gap-2">
+      <div className="flex items-center justify-between gap-4">
+        <p className="font-mono text-eyebrow uppercase text-fg-muted">
+          {cardSupport.label}
+        </p>
+        <fieldset className="flex gap-1">
+          <legend className="sr-only">Frequency</legend>
           {plans.map((option) => (
-            <ChoiceChip
+            <label
               key={option.id}
-              name="plan"
-              value={option.id}
-              checked={plan === option.id}
-              onChange={() => setPlan(option.id)}
+              className={cn(
+                "cursor-pointer rounded-md px-2 py-1 text-small font-medium transition-colors",
+                focusRing,
+                plan === option.id ? "text-fg" : "text-fg-muted hover:text-fg",
+              )}
             >
+              <input
+                type="radio"
+                name="plan"
+                value={option.id}
+                checked={plan === option.id}
+                onChange={() => setPlan(option.id)}
+                className="sr-only"
+              />
               {option.label}
-            </ChoiceChip>
+            </label>
           ))}
-        </div>
-      </fieldset>
+        </fieldset>
+      </div>
 
-      <fieldset className="mt-5">
-        <legend className="font-mono text-eyebrow uppercase text-fg-muted">
-          Price (USD{cadence})
-        </legend>
-        <div className="mt-2 grid grid-cols-4 gap-2">
+      <p className="mt-3 font-rounded text-display text-fg">
+        ${valid ? amount : 0}
+        <span className="ml-1.5 text-subheading font-medium text-fg-subtle">
+          USD{cadence}
+        </span>
+      </p>
+
+      <fieldset className="mt-4">
+        <legend className="sr-only">Price in US dollars{cadence}</legend>
+        <div className="flex flex-wrap gap-2">
           {presetAmounts.map((value) => (
             <button
               key={value}
@@ -102,52 +128,72 @@ export function CheckoutPanel() {
                 setCustom("");
               }}
               className={cn(
-                "h-11 rounded-lg font-mono text-body transition-[box-shadow,color,background-color]",
-                preset === value
-                  ? "bg-violet/12 text-fg shadow-[inset_0_0_0_1.5px_var(--color-violet)]"
-                  : "text-fg-muted shadow-line hover:text-fg hover:shadow-line-hover",
+                "h-8 rounded-full px-3.5 font-mono text-small",
+                choiceStyle(preset === value),
               )}
             >
               ${value}
             </button>
           ))}
+          <label
+            className={cn(
+              "flex h-8 w-24 cursor-text items-center gap-0.5 rounded-full px-3.5 font-mono text-small",
+              choiceStyle(preset === null),
+            )}
+          >
+            <span className={custom === "" ? "sr-only" : "text-fg-subtle"}>
+              $
+            </span>
+            <input
+              inputMode="numeric"
+              placeholder="Other"
+              aria-label={`Other price in US dollars${cadence}`}
+              value={custom}
+              onFocus={() => {
+                if (preset !== null) lastPreset.current = preset;
+                setPreset(null);
+              }}
+              onBlur={() => {
+                if (custom === "") setPreset(lastPreset.current);
+              }}
+              onChange={(event) => {
+                setPreset(null);
+                setCustom(event.target.value.replace(/\D/g, "").slice(0, 5));
+              }}
+              className="w-full bg-transparent text-fg outline-none placeholder:font-sans placeholder:text-fg-muted"
+            />
+          </label>
         </div>
-        <label
-          className={cn(
-            "mt-2 flex h-11 cursor-text items-center gap-1 rounded-lg bg-well px-4 transition-shadow",
-            "focus-within:shadow-[inset_0_0_0_1.5px_var(--color-violet)]",
-            custom !== "" && "shadow-[inset_0_0_0_1.5px_var(--color-violet)]",
-          )}
-        >
-          <span className="font-mono text-body text-fg-subtle">$</span>
-          <input
-            inputMode="numeric"
-            placeholder="Other price"
-            aria-label={`Other price in US dollars${cadence}`}
-            value={custom}
-            onFocus={() => setPreset(null)}
-            onChange={(event) => {
-              setPreset(null);
-              setCustom(event.target.value.replace(/\D/g, "").slice(0, 5));
-            }}
-            className="w-full bg-transparent font-mono text-body text-fg outline-none placeholder:font-sans placeholder:text-fg-subtle"
-          />
-        </label>
+
+        <ul className="mt-5 space-y-1 rounded-xl bg-well px-4 py-3 text-small">
+          {cardSupport.perks.map((perk) => (
+            <li key={perk} className="flex justify-between gap-4">
+              <span className="text-fg-muted">{perk}</span>
+              <span className="text-fg">{cardSupport.included}</span>
+            </li>
+          ))}
+        </ul>
+
         <button
           type="button"
           onClick={open}
           disabled={!valid || pending}
-          className="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-violet text-small font-medium text-white transition-colors hover:bg-violet-deep active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet text-small font-medium text-white transition-colors hover:bg-violet-deep active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
         >
           {pending ? (
-            <LoaderCircle size={16} className="animate-spin" />
+            <HugeiconsIcon
+              icon={Loading03Icon}
+              size={16}
+              className="animate-spin"
+            />
           ) : (
             <SupportIcon size={16} />
           )}
           {valid ? `${action} $${amount}${cadence}` : "Choose a price"}
         </button>
         <p className="mt-3 flex gap-2 text-caption text-fg-muted">
-          <Info
+          <HugeiconsIcon
+            icon={InformationCircleIcon}
             size={14}
             className="mt-0.5 shrink-0 text-fg-subtle"
             aria-hidden="true"
@@ -166,7 +212,12 @@ export function CheckoutPanel() {
 
       <div className="mt-auto pt-5">
         <p className="flex gap-2.5 border-t border-border pt-4 text-small text-fg-muted">
-          <Lock size={16} className="mt-1 shrink-0" aria-hidden="true" />
+          <HugeiconsIcon
+            icon={SquareLock02Icon}
+            size={16}
+            className="mt-1 shrink-0"
+            aria-hidden="true"
+          />
           <span>
             Payments secured by{" "}
             <a

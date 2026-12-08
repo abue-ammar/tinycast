@@ -1,10 +1,13 @@
 "use client";
 
-import { Mail, TriangleAlert } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Alert02Icon, Mail01Icon } from "@hugeicons/core-free-icons";
+import Image from "next/image";
 import { useState } from "react";
 import { cryptoSupport, wallets } from "../../data/support";
+import { cn } from "../../lib/cn";
 import { CopyButton } from "../ui/copy-button";
-import { ChoiceChip } from "./choice-chip";
+import { choiceStyle, focusRing } from "./choice";
 
 const { unlisted } = cryptoSupport;
 const mailto = `mailto:${unlisted.email}?subject=${encodeURIComponent(unlisted.subject)}`;
@@ -19,78 +22,96 @@ export function CryptoPanel() {
 
   return (
     <>
-      <p className="text-small text-fg-muted">{cryptoSupport.intro}</p>
-      <fieldset className="mt-4">
+      <fieldset>
         <legend className="sr-only">Network</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-5 gap-2">
           {wallets.map((option) => (
-            <ChoiceChip
+            <label
               key={option.id}
-              name="network"
-              value={option.id}
-              checked={option === wallet}
-              onChange={() => setWallet(option)}
+              className={cn(
+                "flex h-12 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl px-1 text-caption font-medium sm:h-19",
+                focusRing,
+                choiceStyle(option === wallet),
+              )}
             >
-              <img
+              <input
+                type="radio"
+                name="network"
+                value={option.id}
+                checked={option === wallet}
+                onChange={() => setWallet(option)}
+                className="sr-only"
+              />
+              <Image
                 src={`/wallets/${option.id}.svg`}
                 alt=""
-                width={22}
-                height={22}
-                className="size-5.5"
+                width={26}
+                height={26}
+                className="size-6.5"
               />
-              {option.label}
-            </ChoiceChip>
+              <span className="max-w-full truncate max-sm:sr-only">
+                {option.label}
+              </span>
+            </label>
           ))}
         </div>
       </fieldset>
 
-      <div className="mt-5 grid items-center gap-5 sm:grid-cols-[164px_minmax(0,1fr)]">
+      <div className="mt-5 grid gap-5 sm:grid-cols-[150px_minmax(0,1fr)]">
         {/* Every code is in the page from the start, so switching networks never waits on one. */}
-        <div className="mx-auto w-full max-w-56 sm:max-w-none">
+        <div className="mx-auto w-full max-w-40 sm:max-w-none">
           {wallets.map((option) => (
-            <img
+            <Image
               key={option.id}
               src={`/wallets/${option.id}-qr.svg`}
               alt={`QR code for the ${option.network} address`}
-              width={164}
-              height={164}
+              width={150}
+              height={150}
               hidden={option !== wallet}
-              className="aspect-square w-full rounded-lg shadow-line"
+              className="aspect-square w-full rounded-xl shadow-line"
             />
           ))}
         </div>
 
-        <div className="min-w-0">
+        <div className="flex min-w-0 flex-col">
           <p className="font-mono text-eyebrow uppercase text-fg-muted">
             {wallet.network} address
           </p>
-          <p className="mt-2 select-all rounded-lg bg-well px-4 py-3 font-mono text-small text-fg">
+          <p className="mt-2 flex-1 content-center select-all rounded-xl bg-well px-4 py-3 font-mono text-small leading-relaxed text-fg">
             {groupsOfFour(wallet.address).map((group, index) => (
               <span key={index} className="mr-[0.6ch] inline-block last:mr-0">
                 {group}
               </span>
             ))}
           </p>
-          <CopyButton
-            key={wallet.id}
-            text={wallet.address}
-            subject={`${wallet.network} address`}
-            className="mt-2 h-11 w-full justify-center gap-2 rounded-lg bg-action text-small text-action-fg hover:opacity-90 active:translate-y-px"
-          />
-          <p className="mt-3 flex gap-2 text-caption text-fg-muted">
-            <TriangleAlert
-              size={14}
-              className="mt-0.5 shrink-0 text-fg-subtle"
-              aria-hidden="true"
-            />
-            {cryptoSupport.warning(wallet.network)}
-          </p>
         </div>
       </div>
 
+      <CopyButton
+        key={wallet.id}
+        text={wallet.address}
+        subject={`${wallet.network} address`}
+        label="Copy address"
+        className="mt-4 h-11 w-full justify-center gap-2 rounded-xl text-small text-fg shadow-line hover:shadow-line-hover active:translate-y-px"
+      />
+      <p className="mt-3 flex gap-2 text-caption text-fg-muted">
+        <HugeiconsIcon
+          icon={Alert02Icon}
+          size={14}
+          className="mt-0.5 shrink-0 text-fg-subtle"
+          aria-hidden="true"
+        />
+        {cryptoSupport.warning(wallet.network)}
+      </p>
+
       <div className="mt-auto pt-5">
         <p className="flex gap-2.5 border-t border-border pt-4 text-small text-fg-muted">
-          <Mail size={16} className="mt-1 shrink-0" aria-hidden="true" />
+          <HugeiconsIcon
+            icon={Mail01Icon}
+            size={16}
+            className="mt-1 shrink-0"
+            aria-hidden="true"
+          />
           <span>
             {unlisted.lead}{" "}
             <a

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Footer } from "../../components/footer";
 import { Nav } from "../../components/nav";
 import { SupportFlow } from "../../components/support/support-flow";
-import { SupporterCount } from "../../components/support/supporter-count";
 import { ogImage } from "../../data/site";
 import { supportHero } from "../../data/support";
 
@@ -39,7 +38,6 @@ function Intro() {
       >
         {supportHero.intro}
       </p>
-      <SupporterCount />
     </header>
   );
 }

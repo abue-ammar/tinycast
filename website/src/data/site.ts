@@ -24,7 +24,7 @@ export const site = {
   // per-asset cap lives here instead of `public/` — see website/README.md.
   cdn: "https://cdn.tinycast.dev",
   // Shown only until the build-time release lookup resolves, and if it fails.
-  fallbackVersion: "v0.9.7",
+  fallbackVersion: "v0.19.1",
   platform: "macOS 26+",
   license: "AGPL-3.0",
   licenseUrl: "https://github.com/abue-ammar/tinycast/blob/main/LICENSE",
@@ -36,13 +36,9 @@ export const site = {
 
 // The hero, in as few words as possible — headline plus one punchy line.
 export const hero = {
-  // Two lines, the break between the two sentences at every width. The first
-  // line opens on each of `swap` in turn, once, and settles on the first, so it
-  // ends as written; none is wider than "Everything", so the line never rewraps.
   // The second line ends bare, because the hero draws a caret after it.
   headline: {
-    swap: ["Everything", "Every app", "Every file", "Every clip", "Every note"],
-    rest: "on your Mac.",
+    first: "Everything on your Mac.",
     second: "One keystroke away",
   },
   sub: "A native, open source launcher for your Mac. It needs no account and sends no telemetry.",
@@ -52,7 +48,6 @@ export const hero = {
 
 export const nav = [
   { label: "Features", href: "/#features" },
-  { label: "Privacy", href: "/#privacy" },
   { label: "Docs", href: "/docs" },
   { label: "Changelog", href: "/changelog" },
 ] as const;

@@ -1,6 +1,7 @@
 "use client";
 
-import { Play } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { PlayIcon } from "@hugeicons/core-free-icons";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -65,10 +66,10 @@ export function Gallery() {
   return (
     <Section
       id="gallery"
-      index={2}
+      index={3}
       label="In action"
       title="Straight from the app."
-      intro="The palette at the top of this page is a recreation. These screenshots and videos come from Tinycast itself. Click to enlarge an image or play a video."
+      intro="These screenshots and videos come from Tinycast itself. Click to enlarge an image or play a video."
     >
       <div className="overflow-hidden rounded-xl border border-border/70 bg-surface shadow-xs">
         <div className="flex min-h-11 items-center gap-3 border-b border-border/60 px-4 py-1.5 font-mono text-micro uppercase text-fg-muted">
@@ -101,7 +102,11 @@ export function Gallery() {
                   {item.type === "video" && (
                     <span className="absolute inset-0 flex items-center justify-center">
                       <span className="flex size-16 items-center justify-center rounded-full bg-fg text-canvas transition-transform duration-200 group-hover:scale-105">
-                        <Play size={24} fill="currentColor" />
+                        <HugeiconsIcon
+                          icon={PlayIcon}
+                          size={24}
+                          fill="currentColor"
+                        />
                       </span>
                     </span>
                   )}

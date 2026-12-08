@@ -15,6 +15,7 @@
     "window-management",
     "window-layouts",
     "rooms",
-    "emoji"
+    "emoji",
+    "icloud-sync"
   ]
 }

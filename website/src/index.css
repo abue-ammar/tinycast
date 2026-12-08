@@ -34,6 +34,13 @@
   --tc-action-fg: #f7f7f8;
   --tc-border: #ededef;
   --tc-border-strong: #d0d1d5;
+  /* A control lifted off its track: paper on Light, a white wash on Dark. */
+  --tc-raised: #ffffff;
+  --tc-raised-edge: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+  /* The support card's own fill, a step off the canvas in Dark only. */
+  --tc-panel: #ffffff;
+  /* Violet as text. #a875ff is 3.2:1 on white, so Light takes a deeper shade of the same hue. */
+  --tc-violet-bright: #7330ea;
   /* The base every alpha overlay is mixed from — ink on light, light on ink. */
   --tc-tint: 0 0 0;
 
@@ -71,6 +78,10 @@
   --tc-action-fg: #000000;
   --tc-border: rgb(255 255 255 / 0.07);
   --tc-border-strong: rgb(255 255 255 / 0.11);
+  --tc-raised: rgb(255 255 255 / 0.06);
+  --tc-raised-edge: rgb(255 255 255 / 0.08) 0px 1px 0px 0px inset;
+  --tc-panel: #070707;
+  --tc-violet-bright: #a875ff;
   --tc-tint: 255 255 255;
 
   --tc-key:
@@ -107,17 +118,18 @@
   --color-action-fg: var(--tc-action-fg); /* text on action */
   --color-border: var(--tc-border); /* hairline borders */
   --color-border-strong: var(--tc-border-strong); /* hovered borders */
+  --color-raised: var(--tc-raised); /* a selected or lifted control */
+  --color-panel: var(--tc-panel); /* the support card */
   --color-kbd: var(--tc-kbd-fg); /* keycap glyph */
   --color-kbd-bg: var(--tc-kbd-bg); /* keycap fill */
   /* Alpha overlays mix from this, so `bg-tint/5` inverts with the theme. */
   --color-tint: rgb(var(--tc-tint));
 
-  /* Tinycast brand — violet mark from the app icon, cyan as its counter-tone.
-     Literal in both themes: they carry identity, not elevation. */
+  /* Tinycast brand — violet mark from the app icon. Literal in both themes, except
+     violet-bright, the text shade, which deepens in Light to stay readable. */
   --color-violet: #863bff;
-  --color-violet-bright: #a875ff;
+  --color-violet-bright: var(--tc-violet-bright);
   --color-violet-deep: #7e14ff;
-  --color-cyan: #47bfff;
 
   /* ── Typography ──────────────────────────────────────────────────────── */
   /* Supplied by next/font in app/layout.tsx, which self-hosts each face and
@@ -133,8 +145,6 @@
   --font-mono:
     var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
     Consolas, monospace;
-  /* Display only — the ethos pull quote. Never body copy. */
-  --font-serif: var(--font-instrument-serif), "Iowan Old Style", Georgia, serif;
 
   /* Named roles for the marketing page, added *alongside* Tailwind's default
      scale rather than replacing it. Resetting the namespace also deletes
@@ -178,40 +188,22 @@
   --text-title--line-height: 1.3;
   --text-title--letter-spacing: -0.01em;
 
-  /* The privacy zeros, set in mono. */
-  --text-stat: clamp(2.25rem, 1.5rem + 3.2vw, 3.75rem); /* 36→60px */
-  --text-stat--line-height: 1;
-  --text-stat--font-weight: 500;
-
   --text-heading: clamp(1.75rem, 1.2rem + 1.9vw, 2.375rem); /* 28→38px — h2 */
   --text-heading--line-height: 1.12;
   --text-heading--letter-spacing: -0.02em;
   --text-heading--font-weight: 700;
 
-  /* The hero palette at the app's own text styles, one point to one pixel. */
-  --text-demo-query: 1.25rem; /* 20px — the search field */
-  --text-demo-query--line-height: 1.3;
-  --text-demo-row: 0.8125rem; /* 13px — body: row titles */
-  --text-demo-row--line-height: 1.4;
-  --text-demo-callout: 0.75rem; /* 12px — kind labels, the action bar */
-  --text-demo-callout--line-height: 1.3;
-  --text-demo-section: 0.6875rem; /* 11px — subheadline: section headers */
-  --text-demo-section--line-height: 1.3;
-  --text-demo-key: 0.625rem; /* 10px — caption: keycaps */
-  --text-demo-key--line-height: 1;
-
-  /* The ethos pull quote, set in the serif. */
-  --text-quote: clamp(2rem, 1.2rem + 2.8vw, 3.6rem); /* 32→58px */
-  --text-quote--line-height: 1.05;
-  --text-quote--letter-spacing: -0.02em;
-  --text-quote--font-weight: 400;
-
-  /* Hero h1. Sized for the hero's left column, not the full page width, so
-     each headline line stays on one line beside the palette. */
+  /* Page h1 on the changelog and support pages. */
   --text-display: clamp(2.25rem, 1.3rem + 3.2vw, 3.625rem); /* 36→58px */
   --text-display--line-height: 1.1;
   --text-display--letter-spacing: -0.022em;
   --text-display--font-weight: 700;
+
+  /* The home hero's h1, larger because it has the full page width to itself. */
+  --text-hero: clamp(2.25rem, 0.9rem + 4.6vw, 4.75rem); /* 36→76px */
+  --text-hero--line-height: 1.05;
+  --text-hero--letter-spacing: -0.025em;
+  --text-hero--font-weight: 700;
 
   /* Spacing & radius use Tailwind's built-in scales — the 8px grid maps
      cleanly onto them (p-4 = 16px, p-6 = 24px, rounded-2xl = 16px, …). */
@@ -228,14 +220,13 @@
   --shadow-line-hover: inset 0 0 0 1px rgb(var(--tc-tint) / 0.22);
   /* A single inset top highlight — icon chips and other small raised surfaces. */
   --shadow-highlight: var(--tc-highlight);
-  /* A pressed chip — the "comes across" and ethos value pills. */
+  --shadow-raised: var(--tc-raised-edge);
+  /* A pressed chip. */
   --shadow-keycap: var(--tc-keycap);
   /* The demo palette floats on the brand gradient, so its drop is deep in both themes. */
   --shadow-palette:
     rgb(255 255 255 / 0.12) 0px 1px 0px 0px inset, rgb(0 0 0 / 0.16) 0 1px 2px,
     rgb(0 0 0 / 0.18) 0 8px 16px -4px, rgb(0 0 0 / 0.36) 0 32px 64px -16px;
-  /* A keycap: hairline plus a 1.5px floor, so it reads as pressable. */
-  --shadow-cap: 0 1.5px 0 var(--tc-border);
   /* The app screenshot: key treatment plus a deep ambient drop. */
   --shadow-window: var(--tc-window);
 }
@@ -341,6 +332,16 @@
   --yarl__thumbnails_thumbnail_active_border_color: #a875ff;
 }
 
+/* The caption gets its own band under the media and lets clicks through, so it
+   never covers a video's seek bar. */
+.yarl__root .yarl__slide {
+  padding-bottom: 64px;
+}
+
+.yarl__root .yarl__slide_captions_container {
+  pointer-events: none;
+}
+
 /* The page gutter: 16px on mobile, 24px from the sm breakpoint up. */
 @utility container-page {
   width: 100%;
@@ -361,25 +362,15 @@
   .bg-grid {
     background-image: radial-gradient(
       circle,
-      rgb(var(--tc-tint) / 0.14) 1px,
+      rgb(var(--tc-tint) / 0.2) 1px,
       transparent 1.5px
     );
-    background-size: 24px 24px;
+    background-size: 28px 28px;
     background-position: center top;
     mask-image: radial-gradient(
       ellipse 70% 60% at 50% 0%,
-      #000 30%,
+      #000 45%,
       transparent
-    );
-  }
-
-  /* The backdrop the demo palette sits on. Literal in both themes: it stands in
-     for a desktop picture, which has no light mode. */
-  .bg-brand-gradient {
-    background-image: linear-gradient(
-      150deg,
-      var(--color-violet),
-      var(--color-cyan)
     );
   }
 
@@ -414,129 +405,6 @@
         animation-range: 0 96px;
       }
     }
-  }
-
-  /* The demo's text caret. */
-  .demo-caret {
-    animation: caret-blink 1.05s steps(1) infinite;
-  }
-
-  /* ── Glass demo ────────────────────────────────────────────────────────
-     The hero's palette as macOS draws it: frosted material that blurs and
-     saturates the page behind it, with a hairline edge and a lit top. It
-     follows the theme the way Spotlight follows the system appearance. */
-  .glass-palette {
-    --glass-fill: rgb(246 246 248 / 0.62);
-    --glass-glint: rgb(255 255 255 / 0.7);
-    --glass-sheen: rgb(255 255 255 / 0.5);
-    --glass-edge-top: rgb(255 255 255 / 0.95);
-    --glass-edge-ring: rgb(255 255 255 / 0.35);
-    --glass-outline: rgb(0 0 0 / 0.1);
-    --glass-rim: rgb(255 255 255 / 1);
-    --glass-rim-far: rgb(255 255 255 / 0.5);
-    --glass-shadow: rgb(0 0 0 / 0.2);
-    --glass-grain: 0.09;
-    --glass-selection: rgb(0 0 0 / 0.09);
-    --glass-border: rgb(0 0 0 / 0.18);
-    --glass-control: rgb(255 255 255 / 0.45);
-    --glass-control-rim: rgb(255 255 255 / 0.8);
-    --glass-fg: #1d1d1f;
-    --glass-fg-muted: rgb(29 29 31 / 0.6);
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    /* SF Pro wherever the visitor has it, as the app is set in it. */
-    font-family: -apple-system, BlinkMacSystemFont, var(--font-sans);
-    background:
-      radial-gradient(120% 90% at 0% 0%, var(--glass-glint), transparent 55%),
-      linear-gradient(180deg, var(--glass-sheen), transparent 38%),
-      var(--glass-fill);
-    backdrop-filter: blur(20px) saturate(1.8);
-    box-shadow:
-      inset 0 1px 0 var(--glass-edge-top),
-      inset 0 0 0 1px var(--glass-edge-ring),
-      0 0 0 1px var(--glass-outline),
-      0 2px 6px rgb(0 0 0 / 0.04),
-      0 36px 90px -30px var(--glass-shadow);
-  }
-
-  .dark .glass-palette {
-    --glass-fill: rgb(38 38 42 / 0.5);
-    --glass-glint: rgb(255 255 255 / 0.09);
-    --glass-sheen: rgb(255 255 255 / 0.05);
-    --glass-edge-top: rgb(255 255 255 / 0.13);
-    --glass-edge-ring: rgb(255 255 255 / 0.04);
-    --glass-outline: rgb(0 0 0 / 0.6);
-    --glass-rim: rgb(255 255 255 / 0.32);
-    --glass-rim-far: rgb(255 255 255 / 0.1);
-    --glass-shadow: rgb(0 0 0 / 0.75);
-    --glass-grain: 0.14;
-    --glass-selection: rgb(255 255 255 / 0.1);
-    --glass-border: rgb(255 255 255 / 0.2);
-    --glass-control: rgb(255 255 255 / 0.05);
-    --glass-control-rim: rgb(255 255 255 / 0.14);
-    --glass-fg: #f5f5f7;
-    --glass-fg-muted: rgb(245 245 247 / 0.6);
-  }
-
-  /* The frost: a fine grain inside the glass, as the real material has. */
-  .glass-grain {
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    opacity: var(--glass-grain);
-    mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-
-  /* The rim: a 1px gradient border, brightest where light would catch the
-     top-left corner and again, fainter, at the bottom-right. */
-  .glass-palette::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    padding: 1px;
-    background: linear-gradient(
-      140deg,
-      var(--glass-rim),
-      transparent 30%,
-      transparent 70%,
-      var(--glass-rim-far)
-    );
-    mask:
-      linear-gradient(#000 0 0) content-box,
-      linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    pointer-events: none;
-  }
-
-  /* The footer's floating controls: clear glass over the rows passing under it. */
-  .glass-control {
-    background-color: var(--glass-control);
-    backdrop-filter: blur(12px) saturate(1.6);
-    box-shadow:
-      inset 0 1px 0 var(--glass-edge-top),
-      inset 0 0 0 1px var(--glass-control-rim),
-      0 1px 4px rgb(0 0 0 / 0.12);
-  }
-
-  /* The app's edge dissolve at rest: an 80px band, a quarter strength midway. */
-  .glass-dissolve {
-    mask-image: linear-gradient(
-      to bottom,
-      #000 calc(100% - 80px),
-      rgb(0 0 0 / 0.25) calc(100% - 40px),
-      transparent
-    );
-  }
-
-  /* An app icon's own depth: lit along its top, sitting a hair off the glass. */
-  .glass-app-icon {
-    box-shadow:
-      inset 0 0.5px 0 rgb(255 255 255 / 0.35),
-      inset 0 0 0 0.5px rgb(255 255 255 / 0.1),
-      0 0.5px 1.5px rgb(0 0 0 / 0.3);
   }
 
   /* A keyboard key. One complete rule rather than a stack of utilities: the
@@ -643,21 +511,13 @@
   }
 }
 
-@keyframes caret-blink {
-  50% {
-    opacity: 0;
-  }
-}
-
 /* ── Text motion ───────────────────────────────────────────────────────────
-   Words that swap letter by letter, and blocks that rise out of a blur as they
-   scroll into view. Every animation sits behind no-preference, so reduced
-   motion gets the finished page with nothing hidden. */
+   Blocks that rise out of a blur as they scroll into view. Every animation
+   sits behind no-preference, so reduced motion gets the finished page. */
 :root {
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-quart: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
-  --ease-swap: cubic-bezier(0.65, 0, 0.35, 1);
   --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
@@ -669,38 +529,6 @@
   }
 }
 
-/* Hidden words are zero wide, so the line holds the shown word's width before
-   any script runs. */
-.swap-words {
-  display: inline-grid;
-  white-space: nowrap;
-}
-
-.swap-word {
-  grid-area: 1 / 1;
-  justify-self: start;
-
-  & > span {
-    display: inline-block;
-    white-space: pre;
-  }
-
-  &:not([data-state="in"]) {
-    width: 0;
-
-    & > span {
-      opacity: 0;
-      filter: blur(0.1em);
-      translate: 0 -0.3em;
-      scale: 0.7;
-    }
-  }
-
-  &[data-state="out"] > span {
-    translate: 0 0.3em;
-  }
-}
-
 .reveal-word {
   display: inline-block;
 }
@@ -708,19 +536,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .blur-in {
     animation: blur-rise 0.7s var(--ease-settle) both;
-  }
-
-  .swap-words {
-    transition: width 0.6s var(--ease-swap);
-  }
-
-  .swap-word[data-state] > span {
-    transition:
-      opacity 0.45s var(--ease-swap),
-      filter 0.45s var(--ease-swap),
-      translate 0.55s var(--ease-pop),
-      scale 0.4s var(--ease-settle);
-    transition-delay: calc(var(--c) * 35ms);
   }
 
   :root[data-reveal-ready] {
@@ -762,225 +577,313 @@
   .rise {
     opacity: 1;
   }
-  .demo-caret {
-    animation: none;
-  }
 }
 
-/* ── Feature scenes ────────────────────────────────────────────────────────
-   The vector demos in the Features section. Base styles are each scene's last
-   frame; the animations below only replay the steps that lead there. */
-.scene * {
-  transform-box: fill-box;
-  transform-origin: center;
+/* ── Feature screen ────────────────────────────────────────────────────────
+   A Mac display in the Features section. The screen stays dark in both themes,
+   because the clips on it are of the app in Dark. */
+.feature-mac {
+  /* Silver in Light, so the dark screen sits in a frame rather than a black slab. */
+  --mac-bezel: #e3e3e6;
+  --mac-rim: #cfcfd4;
+  border-radius: clamp(14px, 2vw, 26px);
+  background: var(--mac-bezel);
+  padding: clamp(6px, 0.9vw, 12px);
+  box-shadow: inset 0 0 0 1px var(--mac-rim);
+  container-type: inline-size;
 }
 
-.scene-out,
-.scene-flash,
-.scene-travel {
-  opacity: 0;
+.dark .feature-mac {
+  --mac-bezel: #161618;
+  --mac-rim: #2c2c2e;
 }
 
-.scene-draw {
-  stroke-dasharray: 1;
+.dark .feature-mac {
+  --mac-bezel: #111113;
+  --mac-rim: #2a2a2d;
 }
 
-.scene-clip-select {
-  transform: translateY(38px);
+/* The app's icon tile: corners at 26% of the side, lit along the top by a fading inner edge. */
+.icon-tile {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 26%;
+  background: linear-gradient(var(--tile-top), var(--tile-bottom));
+  color: #fff;
 }
 
-.scene-window {
-  left: 51%;
-  width: 47%;
+.icon-tile svg {
+  width: 68%;
+  height: 68%;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .scene-type {
-    animation: scene-type 40ms linear var(--d) both;
-  }
-
-  .scene-caret {
-    animation:
-      scene-type 40ms linear var(--d, 0ms) both,
-      caret-blink 1.05s steps(1) var(--d, 0ms) infinite;
-  }
-
-  .scene-in {
-    animation: scene-in 0.6s var(--ease-settle) var(--d) both;
-  }
-
-  .scene-out {
-    animation: scene-out 0.35s var(--ease-settle) var(--d) both;
-  }
-
-  .scene-pop {
-    animation: scene-pop 0.55s var(--ease-pop) var(--d) both;
-  }
-
-  .scene-grow {
-    transform-origin: left center;
-    animation: scene-grow 0.6s var(--ease-settle) var(--d) both;
-  }
-
-  .scene-draw {
-    animation: scene-draw 0.6s var(--ease-settle) var(--d) both;
-  }
-
-  .scene-spin {
-    animation: scene-spin 0.7s var(--ease-pop) var(--d) both;
-  }
-
-  .scene-flash {
-    animation: scene-flash 0.9s ease-out var(--d) both;
-  }
-
-  .scene-travel {
-    animation: scene-travel 0.8s ease-in-out var(--d) both;
-  }
-
-  .scene-launcher-select {
-    animation: scene-launcher-select 3.6s var(--ease-glide) var(--d) both;
-  }
-
-  .scene-clip-select {
-    animation: scene-clip-select 0.5s var(--ease-glide) var(--d) both;
-  }
-
-  .scene-window {
-    animation: scene-window 5.6s var(--ease-glide) 300ms both;
-  }
-
-  .feature-progress {
-    animation: feature-progress 6.5s linear both;
-  }
-
-  .feature-showcase[data-paused] .feature-progress,
-  .feature-showcase[data-offscreen] :is(.feature-progress, .feature-stage *) {
-    animation-play-state: paused;
-  }
+.icon-tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: max(0.5px, 2%);
+  border-radius: inherit;
+  background: linear-gradient(
+    rgb(255 255 255 / 0.26),
+    rgb(255 255 255 / 0.03) 60%
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
 }
 
-@keyframes scene-type {
-  from {
-    opacity: 0;
-  }
+/* The clips' shape, over their shared first frame: the bare desktop, so a swap never flashes. */
+.feature-screen {
+  position: relative;
+  aspect-ratio: 2400 / 1558;
+  overflow: hidden;
+  border-radius: clamp(8px, 1.2vw, 15px);
+  background: #000 url("/desktop.jpg") center / cover;
 }
 
-@keyframes scene-in {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-    transform: translateY(4px);
-  }
+/* Laid out in the display's points: the clips frame 1260 of its 1512, so that is one point here. */
+.feature-menubar {
+  --pt: calc(100cqw / 1260);
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: max(10px, calc(20 * var(--pt)));
+  height: max(22px, calc(30 * var(--pt)));
+  padding: 0 max(10px, calc(20 * var(--pt)));
+  color: #fff;
+  font-size: max(10px, calc(13.5 * var(--pt)));
+  font-weight: 400;
+  line-height: 1;
 }
 
-@keyframes scene-out {
-  from {
-    opacity: 1;
-    filter: none;
-  }
-  to {
-    opacity: 0;
-    filter: blur(4px);
-  }
+.feature-menubar b {
+  font-weight: 500;
 }
 
-@keyframes scene-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-  }
+/* Baseline, so the logo's bottom sits on the text's baseline like the real one, in any font. */
+.feature-menubar-app {
+  display: flex;
+  align-items: baseline;
+  gap: max(6px, calc(13 * var(--pt)));
 }
 
-@keyframes scene-grow {
-  from {
-    transform: scaleX(0);
-  }
+.feature-menubar-menus {
+  display: flex;
+  gap: max(10px, calc(20 * var(--pt)));
 }
 
-@keyframes scene-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
+.feature-menubar-status {
+  display: flex;
+  align-items: center;
+  gap: max(8px, calc(17 * var(--pt)));
+  margin-left: auto;
+  white-space: nowrap;
 }
 
-@keyframes scene-spin {
-  from {
-    opacity: 0;
-    transform: rotate(-90deg) scale(0.4);
-  }
+.feature-menubar-clock {
+  display: flex;
+  gap: max(4px, calc(7 * var(--pt)));
 }
 
-@keyframes scene-flash {
-  25% {
-    opacity: 1;
-  }
+.feature-menubar svg {
+  display: block;
+  flex: none;
+  width: max(12px, calc(16 * var(--pt)));
+  height: max(12px, calc(16 * var(--pt)));
 }
 
-@keyframes scene-travel {
-  from {
-    transform: translateX(0);
-  }
-  15%,
-  85% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: translateX(36px);
-  }
+/* The Tinycast mark fills its whole box, where the other glyphs are padded, so it draws smaller. */
+.feature-menubar .feature-menubar-mark {
+  width: max(9px, calc(12 * var(--pt)));
+  height: max(9px, calc(12 * var(--pt)));
 }
 
-@keyframes scene-launcher-select {
-  0% {
-    opacity: 0;
-    transform: none;
-  }
-  8%,
-  28% {
-    opacity: 1;
-    transform: none;
-  }
-  38%,
-  55% {
-    transform: translateY(38px);
-  }
-  65%,
-  78% {
-    transform: translateY(106px);
-  }
-  90%,
-  100% {
-    transform: none;
-  }
+/* Dips just under the baseline, as round letters like "o" do. */
+.feature-menubar .feature-menubar-apple {
+  width: auto;
+  height: 0.85em;
+  aspect-ratio: 34 / 43;
+  translate: 0 0.05em;
 }
 
-@keyframes scene-clip-select {
-  from {
-    transform: none;
-  }
+/* The battery glyph fills only the middle of its square, so it draws larger to match the rest. */
+.feature-menubar .feature-menubar-battery {
+  width: max(16px, calc(22 * var(--pt)));
+  height: max(16px, calc(22 * var(--pt)));
 }
 
-@keyframes scene-window {
-  0%,
-  18% {
-    left: 2%;
-    width: 47%;
-  }
-  26%,
-  44% {
-    left: 34.5%;
-    width: 31%;
-  }
-  52%,
-  70% {
-    left: 2%;
-    width: 63%;
-  }
+.feature-demo,
+.feature-demo video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-@keyframes feature-progress {
-  from {
-    transform: scaleX(0);
+.feature-demo video {
+  object-fit: cover;
+}
+
+.feature-dock-anchor {
+  --dock-key: clamp(40px, 4.2vw, 54px);
+  --dock-gap: clamp(6px, 0.8vw, 10px);
+  --dock-pad: clamp(6px, 0.7vw, 10px);
+  position: absolute;
+  bottom: clamp(10px, 1.8vw, 24px);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.feature-dock {
+  display: flex;
+  gap: var(--dock-gap);
+  padding: var(--dock-pad);
+  border-radius: calc(var(--dock-key) * 0.3 + var(--dock-pad));
+  background: linear-gradient(
+    180deg,
+    rgb(44 44 48 / 0.72),
+    rgb(22 22 24 / 0.72)
+  );
+  backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 18px 40px -12px rgb(0 0 0 / 0.7);
+}
+
+.feature-dock button {
+  display: grid;
+  place-items: center;
+  width: var(--dock-key);
+  aspect-ratio: 1;
+  border-radius: calc(var(--dock-key) * 0.3);
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.09),
+    rgb(255 255 255 / 0.03)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 0 0 1px rgb(255 255 255 / 0.05);
+  color: rgb(255 255 255 / 0.6);
+  transition:
+    background 0.25s var(--ease-settle),
+    box-shadow 0.25s var(--ease-settle),
+    color 0.25s var(--ease-settle),
+    transform 0.35s var(--ease-pop);
+}
+
+.feature-dock button:hover {
+  color: #fff;
+  transform: translateY(-2px);
+}
+
+.feature-dock button[aria-selected="true"] {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.3),
+    rgb(255 255 255 / 0.12)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    0 10px 22px -8px rgb(0 0 0 / 0.8);
+  color: #fff;
+  transform: translateY(-3px) scale(1.1);
+}
+
+.feature-dock svg {
+  width: 44%;
+  height: 44%;
+}
+
+/* The keys are one size, so the active key's centre follows from its index. */
+.feature-dock-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: calc(
+    var(--dock-pad) + var(--active) * (var(--dock-key) + var(--dock-gap)) +
+      var(--dock-key) / 2
+  );
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: rgb(30 30 32 / 0.9);
+  backdrop-filter: blur(18px);
+  color: #fff;
+  font-size: clamp(12px, 1vw, 14px);
+  font-weight: 500;
+  white-space: nowrap;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    0 8px 20px -8px rgb(0 0 0 / 0.7);
+  transition: left 0.35s var(--ease-glide);
+}
+
+@media (width < 700px) {
+  /* Ends 89px below the clip's window, room for the tip and dock, but never past the clip. */
+  .feature-screen {
+    aspect-ratio: auto;
+    height: min(calc(68cqw + 89px), 94cqw);
+    background-position: center -6cqw;
+    background-size: auto 100cqw;
+  }
+  /* A square crop keeps the window readable; its empty top is cut so it sits under the menu bar. */
+  .feature-demo video {
+    top: -6cqw;
+    height: 100cqw;
+  }
+  /* Smaller, so the tip above the dock clears the window's bottom bar. */
+  .feature-dock-anchor {
+    --dock-key: 26px;
+    --dock-gap: 5px;
+    --dock-pad: 4px;
+  }
+  .feature-dock-tip {
+    bottom: calc(100% + 6px);
+    padding: 3px 8px;
+    border-radius: 7px;
+    font-size: 10px;
+  }
+  .feature-menubar-menus,
+  .feature-menubar-day {
+    display: none;
+  }
+  /* The desktop floors outweigh a phone-sized display, so the bar sets its own smaller ones. */
+  .feature-menubar {
+    gap: 8px;
+    height: 14px;
+    padding: 0 9px;
+    font-size: 8px;
+  }
+  .feature-menubar b {
+    font-weight: 400;
+  }
+  .feature-menubar-app {
+    gap: 5px;
+  }
+  .feature-menubar-status {
+    gap: 6px;
+  }
+  .feature-menubar-clock {
+    gap: 3px;
+  }
+  .feature-menubar svg {
+    width: 8px;
+    height: 8px;
+  }
+  .feature-menubar .feature-menubar-mark {
+    width: 5.5px;
+    height: 5.5px;
+  }
+  .feature-menubar .feature-menubar-battery {
+    width: 10px;
+    height: 10px;
+  }
+  .feature-dock-anchor {
+    bottom: 10px;
   }
 }

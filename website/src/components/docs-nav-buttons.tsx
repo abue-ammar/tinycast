@@ -2,7 +2,12 @@
 
 import { useSidebar } from "fumadocs-ui/components/sidebar/base";
 import { useSearchContext } from "fumadocs-ui/contexts/search";
-import { PanelLeft, Search } from "lucide-react";
+import { HugeiconsIcon, type HugeiconsIconProps } from "@hugeicons/react";
+import {
+  Search01Icon,
+  SidebarLeft01Icon,
+  SidebarRight01Icon,
+} from "@hugeicons/core-free-icons";
 import { iconButtonClass } from "./ui/icon-button";
 
 export function DocsSearchButton() {
@@ -17,8 +22,23 @@ export function DocsSearchButton() {
       title="Search the docs"
       className={iconButtonClass}
     >
-      <Search size={18} />
+      <HugeiconsIcon icon={Search01Icon} size={18} />
     </button>
+  );
+}
+
+// The desktop sidebar's collapse toggle: the chevron points where the sidebar will move.
+export function DocsSidebarCollapseIcon(
+  props: Omit<HugeiconsIconProps, "icon">,
+) {
+  const { collapsed } = useSidebar();
+
+  return (
+    <HugeiconsIcon
+      icon={collapsed ? SidebarRight01Icon : SidebarLeft01Icon}
+      aria-hidden="true"
+      {...props}
+    />
   );
 }
 
@@ -34,7 +54,10 @@ export function DocsSidebarButton() {
       aria-controls="nd-sidebar-mobile"
       className={iconButtonClass}
     >
-      <PanelLeft size={18} />
+      <HugeiconsIcon
+        icon={open ? SidebarRight01Icon : SidebarLeft01Icon}
+        size={18}
+      />
     </button>
   );
 }

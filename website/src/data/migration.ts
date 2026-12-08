@@ -1,7 +1,3 @@
-// Drives the "Moving over" block. The steps mirror the real import flow
-// (Settings → Backup → Raycast Export), and `transfers` matches the app's
-// `RaycastImportOptions` exactly — don't add anything the importer can't carry.
-
 export const migration = {
   title: "Bring your Raycast setup.",
   intro:
@@ -29,19 +25,5 @@ export const migration = {
       title: "Quit and reopen Tinycast",
       body: "Quit from the menu bar icon, because closing Settings isn't enough. Everything is in place after the restart.",
     },
-  ],
-  // Must match RaycastImportOptions in Features/Backup/Model/RaycastImport.swift.
-  transfers: [
-    "Shortcuts",
-    "Favorites",
-    "Clipboard history",
-    "Snippets",
-    "Quicklinks",
-    "Aliases",
-    "Emoji skin tone",
-    "Compact mode",
-    "Pop to root",
-    "Launch at login",
-    "Menu-bar preference",
   ],
 } as const;

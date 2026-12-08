@@ -1,6 +1,7 @@
 "use client";
 
-import { Bitcoin, CreditCard, type LucideIcon } from "lucide-react";
+import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { BitcoinIcon, CreditCardIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useState, type ReactNode } from "react";
 import { methods, type Method, type Plan } from "../../data/support";
 import { cn } from "../../lib/cn";
@@ -11,9 +12,9 @@ import { ThankYou } from "./thank-you";
 const THANKS_PARAM = "thanks";
 const METHOD_PARAM = "method";
 
-const methodIcons: Record<Method, LucideIcon> = {
-  crypto: Bitcoin,
-  card: CreditCard,
+const methodIcons: Record<Method, IconSvgElement> = {
+  crypto: BitcoinIcon,
+  card: CreditCardIcon,
 };
 
 function parsePlan(value: string | null): Plan | null {
@@ -32,35 +33,40 @@ function MethodTabs({
   onChange: (method: Method) => void;
 }) {
   return (
-    <fieldset className="flex gap-6 border-b border-border px-5 sm:px-6">
+    <fieldset className="px-3 pt-3 sm:px-4 sm:pt-4">
       <legend className="sr-only">Payment method</legend>
-      {methods.map((method) => {
-        const Icon = methodIcons[method.id];
-        const isSelected = method.id === value;
-        return (
-          <label
-            key={method.id}
-            className={cn(
-              "relative flex h-12 cursor-pointer items-center gap-2 text-small font-medium transition-colors",
-              "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-violet-bright",
-              isSelected
-                ? "text-fg after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:bg-violet"
-                : "text-fg-muted hover:text-fg",
-            )}
-          >
-            <input
-              type="radio"
-              name="method"
-              value={method.id}
-              checked={isSelected}
-              onChange={() => onChange(method.id)}
-              className="sr-only"
-            />
-            <Icon size={16} aria-hidden="true" />
-            {method.label}
-          </label>
-        );
-      })}
+      <div className="flex gap-1 rounded-xl bg-well p-1">
+        {methods.map((method) => {
+          const isSelected = method.id === value;
+          return (
+            <label
+              key={method.id}
+              className={cn(
+                "flex h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg text-small font-medium transition-colors",
+                "has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-violet-bright",
+                isSelected
+                  ? "bg-raised text-fg shadow-raised"
+                  : "text-fg-muted hover:text-fg",
+              )}
+            >
+              <input
+                type="radio"
+                name="method"
+                value={method.id}
+                checked={isSelected}
+                onChange={() => onChange(method.id)}
+                className="sr-only"
+              />
+              <HugeiconsIcon
+                icon={methodIcons[method.id]}
+                size={16}
+                aria-hidden="true"
+              />
+              {method.label}
+            </label>
+          );
+        })}
+      </div>
     </fieldset>
   );
 }
@@ -101,7 +107,7 @@ export function SupportFlow({ intro }: Props) {
     if (!plan) return;
     url.searchParams.delete(THANKS_PARAM);
     window.history.replaceState(window.history.state, "", url);
-    // oxlint-disable-next-line react/set-state-in-effect -- URL is only readable after hydration
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL is only readable after hydration
     setReturned(plan);
   }, []);
 
@@ -109,7 +115,7 @@ export function SupportFlow({ intro }: Props) {
     const linked = parseMethod(
       new URL(window.location.href).searchParams.get(METHOD_PARAM),
     );
-    // oxlint-disable-next-line react/set-state-in-effect -- URL is only readable after hydration
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- URL is only readable after hydration
     if (linked) setMethod(linked);
   }, []);
 
@@ -117,15 +123,11 @@ export function SupportFlow({ intro }: Props) {
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_580px] lg:gap-20">
       {intro}
       <div className="rise relative" style={{ animationDelay: "120ms" }}>
-        <span
-          aria-hidden="true"
-          className="mark-bloom pointer-events-none absolute inset-x-0 -top-16 h-72 opacity-60"
-        />
         <div className="relative lg:sticky lg:top-20">
           {returned ? (
             <ThankYou plan={returned} />
           ) : (
-            <div className="rounded-2xl bg-surface shadow-line">
+            <div className="rounded-2xl border border-border bg-panel">
               <MethodTabs value={method} onChange={setMethod} />
               <div className="grid p-5 sm:p-6">
                 <MethodPanel isActive={method === "card"}>

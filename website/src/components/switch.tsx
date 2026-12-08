@@ -1,4 +1,8 @@
-import { ArrowRight, Info } from "lucide-react";
+import { HugeiconsIcon } from "@hugeicons/react";
+import {
+  ArrowUpRight01Icon,
+  InformationCircleIcon,
+} from "@hugeicons/core-free-icons";
 import Image from "next/image";
 import { migration } from "../data/migration";
 import { Link } from "./ui/link";
@@ -8,7 +12,7 @@ export function Switch() {
   return (
     <Section
       id="switch"
-      index={5}
+      index={4}
       label="Moving over"
       title={migration.title}
       intro={migration.intro}
@@ -37,16 +41,17 @@ export function Switch() {
         <div className="overflow-hidden rounded-2xl ring-1 ring-border">
           <Image
             src="/import.png"
-            width={1800}
-            height={1192}
-            alt="Tinycast's Backup settings pane with a Raycast export selected and a list of categories to import."
+            width={2590}
+            height={1678}
+            alt="Tinycast's Backup settings pane, with Import from Raycast listing the categories it brings over."
             className="block h-auto w-full"
           />
         </div>
       </div>
 
       <p className="mt-10 flex gap-3 text-small text-fg-muted">
-        <Info
+        <HugeiconsIcon
+          icon={InformationCircleIcon}
           size={16}
           aria-hidden="true"
           className="mt-0.5 shrink-0 text-violet-bright"
@@ -55,20 +60,19 @@ export function Switch() {
           <strong className="font-medium text-fg">
             {migration.requirement.title}.
           </strong>{" "}
-          {migration.requirement.body}
+          {migration.requirement.body}{" "}
+          <Link
+            href="/docs/reference/import-from-raycast"
+            className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-violet-bright transition-colors hover:text-fg"
+          >
+            Read the import guide
+            <HugeiconsIcon
+              icon={ArrowUpRight01Icon}
+              size={14}
+              aria-hidden="true"
+            />
+          </Link>
         </span>
-      </p>
-
-      <p className="mt-6 text-small text-fg-muted">
-        <span className="text-fg">Comes across: </span>
-        {migration.transfers.join(" · ")}.{" "}
-        <Link
-          href="/docs/reference/import-from-raycast"
-          className="inline-flex items-center gap-1 text-fg underline decoration-border-strong underline-offset-4 transition-colors hover:decoration-violet-bright"
-        >
-          Read the import guide
-          <ArrowRight size={13} aria-hidden="true" />
-        </Link>
       </p>
     </Section>
   );
