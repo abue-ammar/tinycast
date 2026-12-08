@@ -165,7 +165,8 @@ function preview(event, markdown) {
         type: "preview", screenToken: event.screenToken, request: { id, itemID, query, filterID },
         detail: {
             markdown, isLoading: false, actions: [{ id: "inspect", title: "Inspect" }],
-            metadata: [{ label: "Item", value: itemID }]
+            metadata: [{ label: "Item", value: itemID }],
+            quickLook: mode === "preview-quick-look" ? { selection: itemID } : undefined
         }
     });
 }

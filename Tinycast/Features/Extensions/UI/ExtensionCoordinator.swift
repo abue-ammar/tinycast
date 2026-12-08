@@ -281,12 +281,23 @@ final class ExtensionCoordinator {
     }
 
     private func show(_ session: ExtensionSession, of id: ExtensionCommandID, bundle: ExtensionBundle) {
+        let allowsFileAccess = bundle.manifest.permissions.contains(.fileAccess)
+        let quickLookSession: ExtensionQuickLookSession? =
+            if allowsFileAccess {
+                ExtensionQuickLookSession(
+                    resolveURL: { [files] in
+                        try await files.previewURL($0, for: id.extensionID, command: id.command)
+                    },
+                    togglePanel: { [quickLook] in quickLook.toggle($0) }, closePanel: quickLook.close,
+                    showFailure: { [unowned core] in
+                        core.showMessage(String(localized: "Couldn’t preview this file."), tone: .danger)
+                    })
+            } else {
+                nil
+            }
         let screen = ExtensionScreenSession(
             run: session, palette: palette, files: files,
-            allowsFileAccess: bundle.manifest.permissions.contains(.fileAccess), quickLook: quickLook
-        ) { [unowned core] in
-            core.showMessage(String(localized: "Couldn’t preview this file."), tone: .danger)
-        }
+            allowsFileAccess: allowsFileAccess, quickLook: quickLookSession)
         shown = Shown(id: id, bundle: bundle, screen: screen)
         paletteCoordinator.showPalette(mode: .extensionCommand)
     }

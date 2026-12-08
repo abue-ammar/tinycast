@@ -225,6 +225,105 @@ struct ExtensionSessionTests {
         await ends(run)
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func quickLookCompletesOnlyForTheCurrentTarget(isCurrent: Bool, lookupFails: Bool) async throws {
+        let pending = AsyncStream<CheckedContinuation<URL, any Error>>.makeStream()
+        let url = scratch.url.appending(path: "preview.txt")
+        let target = ExtensionQuickLookSession.Target(
+            file: .init(selection: "file"), screenToken: UUID(), previewID: UUID())
+        var toggledURLs: [URL] = []
+        var failures = 0
+        let quickLook = ExtensionQuickLookSession(
+            resolveURL: { _ in try await withCheckedThrowingContinuation { pending.continuation.yield($0) } },
+            togglePanel: { toggledURLs.append($0) }, closePanel: {}, showFailure: { failures += 1 })
+
+        let palette = PaletteState()
+        palette.noteVisible(true)
+        let task = quickLook.toggle(target) { palette.isVisible }
+        var requests = pending.stream.makeAsyncIterator()
+        let complete = try #require(await requests.next())
+        palette.noteVisible(isCurrent)
+        if lookupFails {
+            complete.resume(throwing: ExtensionWire.HostCallError.fileUnavailable)
+        } else {
+            complete.resume(returning: url)
+        }
+        await task.value
+
+        #expect(toggledURLs == (isCurrent && !lookupFails ? [url] : []))
+        #expect(failures == (isCurrent && lookupFails ? 1 : 0))
+    }
+
+    @Test func aNewPreviewOfTheSameFileCancelsTheOldQuickLookLookup() async throws {
+        let pending = AsyncStream<CheckedContinuation<URL, Never>>.makeStream()
+        let file = ExtensionWire.FileTarget(selection: "file")
+        let screenToken = UUID()
+        let target = ExtensionQuickLookSession.Target(file: file, screenToken: screenToken, previewID: UUID())
+        var toggles = 0
+        var dismissals = 0
+        let quickLook = ExtensionQuickLookSession(
+            resolveURL: { _ in await withCheckedContinuation { pending.continuation.yield($0) } },
+            togglePanel: { _ in toggles += 1 }, closePanel: { dismissals += 1 },
+            showFailure: { Issue.record("Unexpected Quick Look failure.") })
+
+        let task = quickLook.toggle(target) { true }
+        var requests = pending.stream.makeAsyncIterator()
+        let complete = try #require(await requests.next())
+        quickLook.closeIfTargetChanged(to: target)
+        #expect(!task.isCancelled)
+        #expect(dismissals == 0)
+
+        let replacement = ExtensionQuickLookSession.Target(
+            file: file, screenToken: screenToken, previewID: UUID())
+        quickLook.closeIfTargetChanged(to: replacement)
+        #expect(task.isCancelled)
+        quickLook.close()
+
+        complete.resume(returning: scratch.url.appending(path: "preview.txt"))
+        await task.value
+        #expect(toggles == 0)
+        #expect(dismissals == 1)
+    }
+
+    @Test func changingSelectionClosesQuickLookAndUsesTheNewPreview() async throws {
+        let reports = AsyncStream<ExtensionWire.HostCall>.makeStream()
+        let shown = AsyncStream<URL>.makeStream()
+        let run = try await stub("preview-quick-look") { reports.continuation.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        palette.noteVisible(true)
+        let root = scratch.url
+        var dismissals = 0
+        let quickLook = ExtensionQuickLookSession(
+            resolveURL: { root.appending(path: $0.selection) },
+            togglePanel: { shown.continuation.yield($0) }, closePanel: { dismissals += 1 },
+            showFailure: { Issue.record("Unexpected Quick Look failure.") })
+        let screen = ExtensionScreenSession(
+            run: run, palette: palette, allowsFileAccess: true, quickLook: quickLook)
+        defer { screen.close() }
+        try run.launch()
+        var reported = reports.stream.makeAsyncIterator()
+        var previews = shown.stream.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "preview:a:"))
+
+        palette.selection = 1
+        screen.select("b")
+        #expect(await reported.next() == .copy(text: "preview:b:"))
+        screen.showQuickLook(try #require(screen.quickLookTarget))
+        #expect(await previews.next() == root.appending(path: "b"))
+
+        palette.selection = 2
+        screen.select("c")
+        #expect(dismissals == 1)
+        #expect(await reported.next() == .copy(text: "preview:c:"))
+        screen.showQuickLook(try #require(screen.quickLookTarget))
+        #expect(await previews.next() == root.appending(path: "c"))
+
+        screen.close()
+        #expect(dismissals == 2)
+        await ends(run)
+    }
+
     @Test func previewRetryKeepsTheItemButDropsItsResultAfterSelectionChanges() async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let run = try await stub("preview-retry") { report.yield($0) }
