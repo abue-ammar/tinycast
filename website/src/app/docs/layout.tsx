@@ -1,7 +1,10 @@
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import type { ReactNode } from "react";
 import { DocsProvider } from "../../components/docs-provider";
-import { DocsSidebarLinks } from "../../components/docs-sidebar-links";
+import {
+  DocsSidebarFooter,
+  DocsSidebarLinks,
+} from "../../components/docs-sidebar-links";
 import {
   DocsSearchButton,
   DocsSidebarButton,
@@ -20,7 +23,10 @@ export default function Layout({ children }: { children: ReactNode }) {
         // screen leaves a dead margin to the left of the sidebar. Full width
         // collapses that margin so the sidebar sits against the edge.
         containerProps={{ style: { "--fd-layout-width": "100%" } as never }}
-        sidebar={{ banner: <DocsSidebarLinks /> }}
+        sidebar={{
+          banner: <DocsSidebarLinks />,
+          footer: <DocsSidebarFooter />,
+        }}
         themeSwitch={{ enabled: false }}
         nav={{
           // Our own bar on phones, laid out like the site nav so nothing moves

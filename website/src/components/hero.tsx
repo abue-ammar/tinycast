@@ -82,7 +82,7 @@ export async function Hero() {
           </div>
 
           <ul
-            className="blur-in mt-8 flex flex-wrap gap-x-5 gap-y-2 font-mono text-micro uppercase text-fg-subtle"
+            className="blur-in mt-8 flex flex-wrap gap-x-5 gap-y-2 font-mono text-eyebrow uppercase text-fg-subtle"
             style={{ animationDelay: "300ms" }}
           >
             {hero.facts.map((fact) => (

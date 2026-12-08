@@ -9,6 +9,7 @@ import { iconButtonClass } from "./ui/icon-button";
 import { Link } from "./ui/link";
 import { StarCount } from "./ui/star-count";
 import { SiteBrand } from "./ui/site-brand";
+import { ThemeToggle } from "./ui/theme-toggle";
 
 const tileClass =
   "flex h-8 items-center justify-center gap-1.5 rounded-lg text-small text-fg-muted shadow-line transition-[color,background-color,box-shadow] hover:bg-tint/5 hover:text-fg hover:shadow-line-hover";
@@ -51,6 +52,16 @@ export async function DocsSidebarLinks() {
           <DiscordLogo size={16} />
         </a>
       </div>
+    </div>
+  );
+}
+
+// Fumadocs renders the sidebar footer at the foot of both the desktop sidebar and the phone drawer.
+export function DocsSidebarFooter() {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-small text-fg-muted">Appearance</span>
+      <ThemeToggle className="-mr-1.5" />
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useSidebar } from "fumadocs-ui/components/sidebar/base";
 import { useSearchContext } from "fumadocs-ui/contexts/search";
-import { HugeiconsIcon } from "@hugeicons/react";
+import { HugeiconsIcon, type HugeiconsIconProps } from "@hugeicons/react";
 import {
   Search01Icon,
   SidebarLeft01Icon,
@@ -24,6 +24,21 @@ export function DocsSearchButton() {
     >
       <HugeiconsIcon icon={Search01Icon} size={18} />
     </button>
+  );
+}
+
+// The desktop sidebar's collapse toggle: the chevron points where the sidebar will move.
+export function DocsSidebarCollapseIcon(
+  props: Omit<HugeiconsIconProps, "icon">,
+) {
+  const { collapsed } = useSidebar();
+
+  return (
+    <HugeiconsIcon
+      icon={collapsed ? SidebarRight01Icon : SidebarLeft01Icon}
+      aria-hidden="true"
+      {...props}
+    />
   );
 }
 

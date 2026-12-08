@@ -11,6 +11,10 @@ const config = {
   // Emits /docs/palette/index.html, the only shape a static host can serve.
   trailingSlash: true,
   reactCompiler: true,
+  turbopack: {
+    // Fumadocs' own icons, drawn from the site's icon pack instead of lucide.
+    resolveAlias: { "lucide-react": "./src/components/ui/fumadocs-icons.tsx" },
+  },
 };
 
 export default withMDX(config);
