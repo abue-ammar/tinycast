@@ -176,10 +176,11 @@ struct ExtensionMarkdownImage: View {
     }
 
     private var source: ExtensionPicture.Source? {
+        guard let bundle else { return nil }
         if url.scheme?.lowercased() == "https" {
-            return .remote(url, permissions: bundle?.manifest.permissions ?? [])
+            return .remote(url, extensionID: bundle.id, permissions: bundle.manifest.permissions)
         }
-        guard let bundle, url.scheme == nil, url.host() == nil else { return nil }
+        guard url.scheme == nil, url.host() == nil else { return nil }
         return .file(url.path(percentEncoded: false), root: bundle.assetsURL)
     }
 }
