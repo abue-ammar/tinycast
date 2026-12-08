@@ -3,16 +3,16 @@ import Foundation
 
 nonisolated extension ExtensionUI {
     public struct Grid: Codable, Sendable, Equatable {
-        public let sections: [Section]
+        public var sections: [Section]
         public let columns: Int
-        public let isLoading: Bool
+        public var isLoading: Bool
         /// When true the main app sends each search to the extension instead of filtering itself.
-        public let handlesSearch: Bool
+        public var handlesSearch: Bool
         public let searchPlaceholder: String?
-        public let usesPagination: Bool?
+        public var usesPagination: Bool?
         public let filter: Filter?
-        public let emptyState: EmptyState?
-        public let controls: CollectionControls?
+        public var emptyState: EmptyState?
+        public var controls: CollectionControls?
         public let layout: Layout?
 
         public init(
@@ -61,7 +61,7 @@ nonisolated extension ExtensionUI.Grid {
     public struct Section: Codable, Sendable, Equatable {
         public let title: String?
         public let subtitle: String?
-        public let items: [Item]
+        public var items: [Item]
 
         public init(title: String? = nil, subtitle: String? = nil, items: [Item]) {
             self.title = title

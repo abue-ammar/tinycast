@@ -589,21 +589,14 @@ final class ExtensionScreenSession {
 private nonisolated extension ExtensionUI {
     var pageTemplate: Self {
         switch self {
-        case .list(let list):
-            .list(
-                .init(
-                    sections: list.sections, isLoading: list.isLoading, handlesSearch: list.handlesSearch,
-                    searchPlaceholder: list.searchPlaceholder, usesPagination: list.usesPagination,
-                    filter: list.filter, emptyState: list.emptyState, showsPreview: list.showsPreview))
-        case .grid(let grid):
-            .grid(
-                .init(
-                    sections: grid.sections, columns: grid.columns, isLoading: grid.isLoading,
-                    handlesSearch: grid.handlesSearch, searchPlaceholder: grid.searchPlaceholder,
-                    usesPagination: grid.usesPagination, filter: grid.filter, emptyState: grid.emptyState,
-                    layout: grid.layout))
+        case .list(var list):
+            list.controls = nil
+            return .list(list)
+        case .grid(var grid):
+            grid.controls = nil
+            return .grid(grid)
         case .detail, .form, .menuBar:
-            self
+            return self
         }
     }
 

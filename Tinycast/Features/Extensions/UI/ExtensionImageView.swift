@@ -2,6 +2,7 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var extensionMediaVisible = true
+    @Entry var extensionRemoteImages: ExtensionDataImage.RemoteCache?
 }
 
 struct ExtensionImageView: View {
@@ -49,7 +50,9 @@ struct ExtensionImageView: View {
         case .deferred(let key):
             if let bundle { picture(.deferred(key, root: bundle.dataFolder)) }
         case .remote(let url):
-            picture(.remote(url, permissions: bundle?.manifest.permissions ?? []))
+            if let bundle {
+                picture(.remote(url, extensionID: bundle.id, permissions: bundle.manifest.permissions))
+            }
         case .fileIcon(let path):
             Image(nsImage: NSWorkspace.shared.icon(forFile: path))
                 .resizable()
@@ -103,6 +106,46 @@ extension ExtensionImageView {
             image: image, bundle: bundle, size: CGSize(width: side, height: side), symbolStyle: symbolStyle,
             loadImage: loadImage, tracksScrollVisibility: tracksScrollVisibility)
     }
+
+    static func menuIcon(
+        _ image: ExtensionUI.Image, bundle: ExtensionBundle, session: ExtensionScreenSession?,
+        remoteImages: ExtensionDataImage.RemoteCache,
+        style: SymbolStyle, maximumSide: CGFloat?, tracksScrollVisibility: Bool, surfaceVisible: Bool
+    ) -> PopoverMenuIcon {
+        if image.tint == nil, image.mask == nil, image.darkSource == nil, image.animated != true {
+            switch image.source {
+            case .symbol(let name) where NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil:
+                return .symbol(name)
+            case .asset(let path) where style == .glyph:
+                return .image(path: bundle.assetsURL.appending(path: path).path, stamp: bundle.iconStamp)
+            case .dataFile(let path) where style == .glyph:
+                let url = bundle.dataFolder.appending(path: path)
+                let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+                    .contentModificationDate
+                return .image(
+                    path: url.path,
+                    stamp: image.revision ?? modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
+            case .fileIcon(let path) where style == .glyph:
+                return .file(path: path)
+            default:
+                break
+            }
+        }
+        let run = session?.run
+        let token = run?.screen?.token
+        return .custom { [weak run] side in
+            AnyView(
+                ExtensionImageView(
+                    image: image, bundle: bundle, side: min(side, maximumSide ?? side), symbolStyle: style,
+                    loadImage: { [weak run] key in await run?.loadImage(key, on: token) },
+                    tracksScrollVisibility: tracksScrollVisibility
+                )
+                .frame(width: side, height: side)
+                .accessibilityHidden(style == .control)
+                .environment(\.extensionRemoteImages, remoteImages)
+                .environment(\.extensionMediaVisible, surfaceVisible))
+        }
+    }
 }
 
 extension ExtensionUI.Image {
@@ -116,7 +159,7 @@ private struct ExtensionPicture: View {
         case asset(URL)
         case file(String, root: URL)
         case deferred(String, root: URL)
-        case remote(URL, permissions: [ExtensionPermission])
+        case remote(URL, extensionID: String, permissions: [ExtensionPermission])
     }
 
     private struct Request: Equatable {
@@ -128,6 +171,7 @@ private struct ExtensionPicture: View {
 
     @Environment(\.displayScale) private var displayScale
     @Environment(\.extensionMediaVisible) private var surfaceVisible
+    @Environment(\.extensionRemoteImages) private var remoteImages
     let source: Source
     let revision: Int?
     let size: CGSize
@@ -205,9 +249,10 @@ private struct ExtensionPicture: View {
             } else {
                 frames = nil
             }
-        case .remote(let url, let permissions):
-            frames = await ExtensionDataImage.load(
-                url, permissions: permissions, maxPixel: request.maxPixel, animated: request.animated)
+        case .remote(let url, let extensionID, let permissions):
+            frames = await remoteImages?.load(
+                url, extensionID: extensionID, permissions: permissions, revision: request.revision,
+                maxPixel: request.maxPixel, animated: request.animated)
         }
         guard !Task.isCancelled else { return }
         guard let frames else {
