@@ -120,13 +120,12 @@ nonisolated extension ExtensionManifest {
         public let preferences: [Preference]?
         public let keywords: [String]?
         public let subtitle: String?
-        public let description: String?
         public let icon: String?
 
         public init(
             name: String, title: String, mode: Mode, interval: Interval? = nil, arguments: [Argument]? = nil,
             preferences: [Preference]? = nil, keywords: [String]? = nil, subtitle: String? = nil,
-            description: String? = nil, icon: String? = nil
+            icon: String? = nil
         ) {
             self.name = name
             self.title = title
@@ -136,7 +135,6 @@ nonisolated extension ExtensionManifest {
             self.preferences = preferences
             self.keywords = keywords
             self.subtitle = subtitle
-            self.description = description
             self.icon = icon
         }
     }

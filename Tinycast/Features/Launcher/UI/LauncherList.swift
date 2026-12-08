@@ -370,6 +370,5 @@ private struct AppRow: View {
                 .fill(fill)
         )
         .armedHover($hovered)
-        .help(app.help ?? "")
     }
 }

@@ -131,7 +131,6 @@ nonisolated extension ExtensionManifest {
             let path = "commands[\(index)]"
             if command.title.isEmpty { issues.append(.empty(field: "\(path).title")) }
             if command.subtitle?.isEmpty == true { issues.append(.empty(field: "\(path).subtitle")) }
-            if command.description?.isEmpty == true { issues.append(.empty(field: "\(path).description")) }
             if let keywords = command.keywords, !Self.validOptions(keywords, allowsEmpty: true) {
                 issues.append(.invalidOptions(field: "\(path).keywords"))
             }

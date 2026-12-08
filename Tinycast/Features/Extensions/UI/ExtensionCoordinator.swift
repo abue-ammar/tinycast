@@ -468,7 +468,7 @@ private extension AppEntry {
             id: ExtensionCommandID(extensionID: bundle.id, command: command.name).entryID,
             name: command.title, url: bundle.url, bundleID: nil, kind: .extensionCommand,
             subtitle: subtitle ?? command.subtitle ?? bundle.manifest.name,
-            help: command.description, keywords: (command.keywords ?? []) + [bundle.manifest.name],
+            keywords: (command.keywords ?? []) + [bundle.manifest.name],
             iconOverride: bundle.icon(for: command))
     }
 }
