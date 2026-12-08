@@ -20,6 +20,7 @@ nonisolated extension ExtensionWire {
         public let command: String
         public let reason: Reason
         public let preferences: [String: Value]
+        public let commandPreferences: [String: Value]?
         public let dataFolder: URL
         /// A BCP 47 language tag, such as `en-US`.
         public let locale: String
@@ -39,12 +40,14 @@ nonisolated extension ExtensionWire {
             appearance: Appearance,
             arguments: [String: String]? = nil,
             launchContext: String? = nil,
-            menuBarLastSuccess: Date? = nil
+            menuBarLastSuccess: Date? = nil,
+            commandPreferences: [String: Value]? = nil
         ) {
             self.api = api
             self.command = command
             self.reason = reason
             self.preferences = preferences
+            self.commandPreferences = commandPreferences
             self.dataFolder = dataFolder
             self.locale = locale
             self.appearance = appearance
@@ -146,11 +149,16 @@ nonisolated extension ExtensionWire {
         public let request: PreviewRequest
         public let screenToken: UUID?
         public let detail: ExtensionUI.Detail?
+        public let failed: Bool?
 
-        public init(request: PreviewRequest, screenToken: UUID? = nil, detail: ExtensionUI.Detail?) {
+        public init(
+            request: PreviewRequest, screenToken: UUID? = nil,
+            detail: ExtensionUI.Detail?, failed: Bool? = nil
+        ) {
             self.request = request
             self.screenToken = screenToken
             self.detail = detail
+            self.failed = failed
         }
     }
 
@@ -188,10 +196,12 @@ nonisolated extension ExtensionWire {
         case previewAction(action: String, request: PreviewRequest)
         /// A menu bar item chosen with a right click.
         case rightClick(action: String)
-        case submit(action: String, values: [String: Value])
+        case formChange(fieldID: String, value: ExtensionUI.Form.Value)
+        case formBlur(fieldID: String, value: ExtensionUI.Form.Value)
+        case submit(action: String, values: [String: ExtensionUI.Form.Value])
 
         private enum CodingKeys: String, CodingKey {
-            case type, text, filterID, item, itemID, action, values, id, key
+            case type, text, filterID, item, itemID, action, values, id, key, fieldID, value
         }
 
         private enum Tag: String, Codable {
@@ -201,11 +211,14 @@ nonisolated extension ExtensionWire {
             case loadImage = "load-image"
             case previewAction = "preview-action"
             case rightClick = "right-click"
+            case formChange = "form-change"
+            case formBlur = "form-blur"
         }
 
         public init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            switch try container.decode(Tag.self, forKey: .type) {
+            let tag = try container.decode(Tag.self, forKey: .type)
+            switch tag {
             case .search:
                 self = .search(
                     text: try container.decode(String.self, forKey: .text),
@@ -228,10 +241,17 @@ nonisolated extension ExtensionWire {
                     request: try PreviewRequest(from: decoder))
             case .rightClick:
                 self = .rightClick(action: try container.decode(String.self, forKey: .action))
+            case .formChange, .formBlur:
+                let fieldID = try container.decode(String.self, forKey: .fieldID)
+                let value = try container.decode(ExtensionUI.Form.Value.self, forKey: .value)
+                self =
+                    tag == .formChange
+                    ? .formChange(fieldID: fieldID, value: value)
+                    : .formBlur(fieldID: fieldID, value: value)
             case .submit:
                 self = .submit(
                     action: try container.decode(String.self, forKey: .action),
-                    values: try container.decode([String: Value].self, forKey: .values))
+                    values: try container.decode([String: ExtensionUI.Form.Value].self, forKey: .values))
             }
         }
 
@@ -265,6 +285,11 @@ nonisolated extension ExtensionWire {
             case .rightClick(let action):
                 try container.encode(Tag.rightClick, forKey: .type)
                 try container.encode(action, forKey: .action)
+            case .formChange(let fieldID, let value), .formBlur(let fieldID, let value):
+                let tag: Tag = if case .formChange = self { .formChange } else { .formBlur }
+                try container.encode(tag, forKey: .type)
+                try container.encode(fieldID, forKey: .fieldID)
+                try container.encode(value, forKey: .value)
             case .submit(let action, let values):
                 try container.encode(Tag.submit, forKey: .type)
                 try container.encode(action, forKey: .action)

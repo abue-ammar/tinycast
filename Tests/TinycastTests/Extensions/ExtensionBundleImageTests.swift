@@ -1,5 +1,7 @@
 import AppKit
 import ImageIO
+import SwiftUI
+import Synchronization
 import Testing
 import UniformTypeIdentifiers
 
@@ -39,6 +41,39 @@ struct ExtensionBundleImageTests {
         #expect(Self.bundle.nsImage(.asset("missing.png"), side: 16) == nil)
     }
 
+    @Test func aCommandUsesItsOwnBundledIconOrTheExtensionIcon() throws {
+        let scratch = try ScratchDirectory("command-icon")
+        let url = scratch.url.appending(path: "icon-probe.tcext", directoryHint: .isDirectory)
+        let resources = url.appending(path: "Contents/Resources", directoryHint: .isDirectory)
+        let assets = resources.appending(path: "assets", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+        let icon = assets.appending(path: "inspect.png")
+        try Self.writePNG(width: 8, to: icon)
+        let outside = scratch.url.appending(path: "outside.png")
+        try Self.writePNG(width: 8, to: outside)
+        try FileManager.default.createSymbolicLink(
+            at: assets.appending(path: "outside.png"), withDestinationURL: outside)
+        let commands: [ExtensionManifest.Command] = [
+            .init(name: "inspect", title: "Inspect", mode: .view, icon: "assets/inspect.png"),
+            .init(name: "review", title: "Review", mode: .view),
+            .init(name: "other", title: "Other", mode: .view, icon: "assets/outside.png")
+        ]
+        let manifest = ExtensionManifest(
+            api: .current, id: "icon-probe", name: "Icon Probe", version: "1.0.0", description: "Test bundle",
+            author: .init(name: "Test", github: "test"), categories: ["test"], icon: "assets/icon.png",
+            permissions: [], preferences: [], commands: commands)
+        try JSONEncoder().encode(manifest).write(to: resources.appending(path: "extension.json"))
+        let bundle = try ExtensionBundle.load(at: url, origin: .store)
+
+        guard case .image(let path, _) = bundle.icon(for: commands[0]) else {
+            Issue.record("Expected a bundled image")
+            return
+        }
+        #expect(path == icon.resolvingSymlinksInPath().path)
+        #expect(bundle.icon(for: commands[1]) == bundle.icon)
+        #expect(bundle.icon(for: commands[2]) == bundle.icon)
+    }
+
     @Test func remoteImagesRequireNetworkPermissionAndHTTPS() throws {
         let https = try #require(URL(string: "https://example.com/cover.png"))
         let http = try #require(URL(string: "http://example.com/cover.png"))
@@ -46,6 +81,82 @@ struct ExtensionBundleImageTests {
         #expect(!ExtensionDataImage.allowsDownload(https, permissions: [.fileAccess]))
         #expect(ExtensionDataImage.allowsDownload(https, permissions: [.network]))
         #expect(!ExtensionDataImage.allowsDownload(http, permissions: [.network]))
+    }
+
+    @Test func remoteArtworkReusesACompletedPreviewAndKeepsVariantsSeparate() async throws {
+        let (url, cache) = try artworkFixture(cacheControl: "max-age=600")
+        defer { ArtworkFixture.remove(url) }
+
+        for _ in 0..<2 {
+            let frames = try #require(
+                await cache.load(
+                    url, extensionID: "hello", permissions: [.network], revision: 1, maxPixel: 16,
+                    animated: true))
+            #expect(frames.count == 2)
+        }
+        #expect(ArtworkFixture.requests(for: url) == 1)
+        #expect(
+            await cache.load(
+                url, extensionID: "hello", permissions: [], revision: 1, maxPixel: 16, animated: true)
+                == nil)
+        #expect(ArtworkFixture.requests(for: url) == 1)
+
+        let still = try #require(
+            await cache.load(
+                url, extensionID: "hello", permissions: [.network], revision: 1, maxPixel: 16, animated: false
+            ))
+        #expect(still.count == 1)
+        let larger = try #require(
+            await cache.load(
+                url, extensionID: "hello", permissions: [.network], revision: 1, maxPixel: 24, animated: true)
+        )
+        #expect(larger.first?.image.width == 24)
+        #expect(
+            await cache.load(
+                url, extensionID: "hello", permissions: [.network], revision: 2, maxPixel: 16, animated: true)
+                != nil)
+        #expect(ArtworkFixture.requests(for: url) == 4)
+        #expect(
+            await cache.load(
+                url, extensionID: "weather", permissions: [.network], revision: 1, maxPixel: 16,
+                animated: true)
+                != nil)
+        #expect(ArtworkFixture.requests(for: url) == 5)
+
+        cache.removeAll()
+        #expect(
+            await cache.load(
+                url, extensionID: "hello", permissions: [.network], revision: 1, maxPixel: 16, animated: true)
+                != nil)
+        #expect(ArtworkFixture.requests(for: url) == 6)
+    }
+
+    @Test(arguments: ["no-store", "no-cache", "max-age=0", "max-age=60, no-store"])
+    func remoteArtworkThatRequiresAFreshRequestIsDownloadedAgain(_ cacheControl: String) async throws {
+        let (url, cache) = try artworkFixture(cacheControl: cacheControl)
+        defer { ArtworkFixture.remove(url) }
+        for _ in 0..<2 {
+            #expect(
+                await cache.load(
+                    url, extensionID: "hello", permissions: [.network], revision: nil, maxPixel: 16,
+                    animated: true)
+                    != nil)
+        }
+        #expect(ArtworkFixture.requests(for: url) == 2)
+    }
+
+    @Test func aTintedSymbolUsesExtensionArtworkInMenus() {
+        let cache = ExtensionDataImage.RemoteCache()
+        for style in [ExtensionImageView.SymbolStyle.glyph, .control] {
+            let icon = ExtensionImageView.menuIcon(
+                .symbol("clock", tint: .red), bundle: Self.bundle, session: nil, remoteImages: cache,
+                style: style, maximumSide: 14, tracksScrollVisibility: false, surfaceVisible: true)
+            guard case .custom(let view) = icon else {
+                Issue.record("The menu icon lost its tint")
+                continue
+            }
+            #expect(NSHostingView(rootView: view(20)).fittingSize == CGSize(width: 20, height: 20))
+        }
     }
 
     @Test func dataImageDecodingRejectsInvalidBytesAndOversizedDimensions() async throws {
@@ -98,22 +209,8 @@ struct ExtensionBundleImageTests {
 
     @Test func anAnimatedPreviewKeepsFrameDelaysAndAStaticPreviewUsesTheFirstFrame() async throws {
         let folder = try ScratchDirectory("extension-animation")
-        let url = folder.url.appending(path: "preview.gif")
-        let encoder = try #require(
-            CGImageDestinationCreateWithURL(url as CFURL, UTType.gif.identifier as CFString, 2, nil))
-        for (red, delay) in [(1.0, 0.25), (0.0, 0.5)] {
-            let context = try #require(
-                CGContext(
-                    data: nil, width: 32, height: 16, bitsPerComponent: 8, bytesPerRow: 0,
-                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-            context.setFillColor(red: red, green: 0, blue: 1 - red, alpha: 1)
-            context.fill(CGRect(x: 0, y: 0, width: 32, height: 16))
-            let frame = try #require(context.makeImage())
-            CGImageDestinationAddImage(
-                encoder, frame,
-                [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: delay]] as CFDictionary)
-        }
-        try #require(CGImageDestinationFinalize(encoder))
+        try Self.gif(width: 32, height: 16, delays: [0.25, 0.5])
+            .write(to: folder.url.appending(path: "preview.gif"))
 
         let frames = try #require(
             await ExtensionDataImage.load("preview.gif", in: folder.url, maxPixel: 16, animated: true))
@@ -123,6 +220,61 @@ struct ExtensionBundleImageTests {
 
         let still = try #require(await ExtensionDataImage.load("preview.gif", in: folder.url, maxPixel: 16))
         #expect(still.map(\.duration) == [.zero])
+    }
+
+    @Test(arguments: [10, 20, 30, 100])
+    func anAnimationAccountsForTheDecodedRowStride(_ count: Int) async throws {
+        let folder = try ScratchDirectory("extension-animation-stride")
+        try Self.gif(width: 320, height: 320, delays: Array(repeating: 0.1, count: count))
+            .write(to: folder.url.appending(path: "square.gif"))
+        let frames = try #require(
+            await ExtensionDataImage.load("square.gif", in: folder.url, maxPixel: 320, animated: true))
+        #expect(frames.count == count)
+        #expect(Set(frames.map(\.image.width)).count == 1)
+        #expect(frames.reduce(0) { $0 + $1.byteCount } <= 4 << 20)
+        if count == 10 { #expect(frames.first?.image.width == 320) }
+    }
+
+    @Test func aWideAnimationUsesTheAvailableBudgetForResolution() async throws {
+        let folder = try ScratchDirectory("extension-animation-landscape")
+        try Self.gif(width: 320, height: 180, delays: Array(repeating: 0.1, count: 20))
+            .write(to: folder.url.appending(path: "wide.gif"))
+        let frames = try #require(
+            await ExtensionDataImage.load("wide.gif", in: folder.url, maxPixel: 320, animated: true))
+        #expect(frames.count == 20)
+        #expect((frames.first?.image.width ?? 0) > 228)
+        #expect(frames.reduce(0) { $0 + $1.byteCount } <= 4 << 20)
+    }
+
+    private func artworkFixture(cacheControl: String) throws -> (URL, ExtensionDataImage.RemoteCache) {
+        let url = try #require(URL(string: "https://artwork.test/\(UUID()).gif"))
+        let bytes = try Self.gif(width: 32, height: 16, delays: [0.25, 0.5])
+        ArtworkFixture.add(url, data: bytes, cacheControl: cacheControl)
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.protocolClasses = [ArtworkFixture.self]
+        return (url, ExtensionDataImage.RemoteCache(session: URLSession(configuration: configuration)))
+    }
+
+    private static func gif(width: Int, height: Int, delays: [Double]) throws -> Data {
+        let data = NSMutableData()
+        let encoder = try #require(
+            CGImageDestinationCreateWithData(data, UTType.gif.identifier as CFString, delays.count, nil))
+        for (index, delay) in delays.enumerated() {
+            let red = CGFloat(index) / CGFloat(delays.count)
+            let context = try #require(
+                CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+            context.setFillColor(red: red, green: 0, blue: 1 - red, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            let frame = try #require(context.makeImage())
+            CGImageDestinationAddImage(
+                encoder, frame,
+                [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: delay]] as CFDictionary)
+        }
+        try #require(CGImageDestinationFinalize(encoder))
+        return data as Data
     }
 
     private static func writePNG(width: Int, to url: URL) throws {
@@ -139,4 +291,53 @@ struct ExtensionBundleImageTests {
         try #require(CGImageDestinationFinalize(encoder))
         try (data as Data).write(to: url, options: .atomic)
     }
+}
+
+private final class ArtworkFixture: URLProtocol {
+    private struct Response: Sendable {
+        let data: Data
+        let cacheControl: String
+        var requests = 0
+    }
+
+    private static let responses = Mutex<[URL: Response]>([:])
+
+    static func add(_ url: URL, data: Data, cacheControl: String) {
+        responses.withLock { $0[url] = Response(data: data, cacheControl: cacheControl) }
+    }
+
+    static func remove(_ url: URL) {
+        responses.withLock { $0[url] = nil }
+    }
+
+    static func requests(for url: URL) -> Int {
+        responses.withLock { $0[url]?.requests ?? 0 }
+    }
+
+    override static func canInit(with request: URLRequest) -> Bool {
+        request.url?.host() == "artwork.test"
+    }
+
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        guard let url = request.url else { return }
+        let fixture = Self.responses.withLock { responses in
+            responses[url]?.requests += 1
+            return responses[url]
+        }
+        guard let fixture,
+            let response = HTTPURLResponse(
+                url: url, statusCode: 200, httpVersion: nil,
+                headerFields: ["Content-Type": "image/gif", "Cache-Control": fixture.cacheControl])
+        else {
+            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            return
+        }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: fixture.data)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    override func stopLoading() {}
 }

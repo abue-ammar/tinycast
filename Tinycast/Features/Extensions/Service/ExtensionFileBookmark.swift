@@ -30,6 +30,8 @@ nonisolated struct ExtensionFileBookmark: Codable, Equatable, Sendable {
     private let data: Data
     private let identity: Identity
 
+    var isFolder: Bool { identity.isFolder }
+
     @concurrent static func create(for choice: URL, kind: ExtensionWire.FileKind?) async throws -> Self {
         guard choice.isFileURL else { throw ExtensionWire.HostCallError.fileUnavailable }
         let url = choice.resolvingSymlinksInPath()

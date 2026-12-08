@@ -120,6 +120,11 @@ Uninstall only from a launcher app's Actions menu, scoped to that app. Chat is s
 extension draws a List and a Form inside one mode, so `ExtensionCoordinator` sets `showsExtensionForm`
 whenever the tree becomes a Form or stops being one.
 
+Extension forms place each field title above its control. The grid uses two columns by default
+and accepts an author’s request for up to four. It wraps in declaration order and narrows to
+fit the available space. Separators span the full width. Field IDs keep the draft and keyboard
+focus attached to their controls as the grid changes.
+
 ### Navigation
 
 **The summon decides where a screen sits, not the mode.** `PaletteCoordinator.navigate(to:)` is the
@@ -195,11 +200,11 @@ a third screen; ringing round forever therefore never grows the stack past two.
 
 ### Inline row arguments
 
-A selected row can declare arguments, and they are typed **in the header, beside the search field**,
-not on a screen of their own. Two features answer this way, each owning its own strip: a quicklink
-through `QuicklinkArgumentsAccessory`, a custom command through `CustomCommandArgumentsAccessory`.
-Both draw the same fields, `DesignSystem/InlineArgumentFields`. The palette knows neither of them:
-`PaletteScreen.headerAccessory(at:focus:)` hands back a `PaletteHeaderAccessory`:
+A selected row can declare arguments in the header beside the search field. Quicklinks, custom
+commands and extension commands provide their own strips through their respective
+`QuicklinkArgumentsAccessory`, `CustomCommandArgumentsAccessory` and `ExtensionArgumentsAccessory`.
+All three draw `DesignSystem/InlineArgumentFields`. The palette gets its inputs from
+`PaletteScreen.headerAccessory(at:focus:)`, which returns a `PaletteHeaderAccessory` with
 a width, the field names in Tab order, the first field still owed a value, a menu for a field that is
 chosen rather than typed, and an opaque view. That costs the header its one simple rule, so it holds
 these invariants:
@@ -226,20 +231,17 @@ these invariants:
   from one local value.
 - Returning focus this way leaves the query selected, because AppKit selects the whole string as the
   field editor comes back; here that is the wanted reset rather than the hazard it is under ↵.
-- A field declaring `options=` is **chosen, not typed**: it hands back a `PopoverMenuContent` and the
-  palette opens it as `OpenMenu.argumentOptions`, the same window every other menu uses. There is no
-  second dropdown control to keep in step, which is the whole reason the accessory vends a menu rather
-  than a view of its own.
+- A choice field supplies the same `PopoverMenuContent` as the palette's other menus. Closing
+  `OpenMenu.argumentOptions` returns keyboard focus to the field that opened it. Tab continues
+  from that field.
 
-The typed values live on `PaletteState.commandArguments`, keyed by
-`PaletteState.argumentKey(entryID, field)` (the argument's name, or a custom command's positional
-`$1`–`$3`) and are cleared with the rest of the screen.
-`PaletteState.pendingArgumentEntryID` is how a _shortcut_ reaches them: a quicklink opened with values
-still missing shows its own screen and names the row, and the header focuses that row's first empty
-field instead of the search field. On first mount the view handles the pending request after landing;
-later requests wait a turn for the show's navigation to settle. A custom command has no screen of
-its own, so it also sets `argumentEntryID`, which lists that row alone in root search while the query
-is its name. Both are set **after** `showPalette`, since `prepare` clears them.
+Quicklinks and custom commands keep typed values in `PaletteState.commandArguments`, indexed by
+`PaletteState.argumentKey(entryID, field)`. Extension arguments use a draft for one command.
+Submitting it, changing the query or closing the palette clears the draft.
+
+`PaletteState.pendingArgumentEntryID` lets shortcuts focus the first missing field. A quicklink
+shows its own screen. Custom and extension commands set `argumentEntryID` to put the command
+alone in root search. Both writes follow `showPalette` because `prepare` clears them.
 
 The flat `selection` index is the single source of truth for highlight / activation and **must always
 match the visible row order**, including the card at index 0 when present: the calculator's (see

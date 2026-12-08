@@ -45,6 +45,42 @@ struct ExtensionFileAccessTests {
         #expect(try await reopened.selected(target, for: extensionID)?.path == chosen.path)
     }
 
+    @Test func filePreferencesUseTheCallingCommandsBookmark() async throws {
+        let shared = try makeFile("shared.txt")
+        let first = try makeFile("first/details.txt")
+        let second = try makeFile("second/details.txt")
+        let commandTarget = ExtensionWire.FileTarget(
+            selection: "input", relativePath: "details.txt", preferenceScope: .command)
+        let sharedTarget = ExtensionWire.FileTarget(selection: "input", preferenceScope: .extensionWide)
+        let files = ExtensionFileAccess(installed: installed, confirmTrash: { _ in false })
+        var record = ExtensionRecord()
+        record[file: "input"] = .init(title: "Shared", bookmark: try await .create(for: shared, kind: .file))
+        record[file: "first/input"] = .init(
+            title: "First", bookmark: try await .create(for: first.deletingLastPathComponent(), kind: .folder)
+        )
+        record[file: "second/input"] = .init(
+            title: "Second",
+            bookmark: try await .create(for: second.deletingLastPathComponent(), kind: .folder))
+        try installed.save(record, for: extensionID)
+
+        #expect(
+            try await files.selected(sharedTarget, for: extensionID, command: "first")?.path
+                == shared.resolvingSymlinksInPath().path)
+        #expect(
+            try await files.selected(commandTarget, for: extensionID, command: "first")?.path
+                == first.resolvingSymlinksInPath().path)
+        #expect(
+            try await files.selected(commandTarget, for: extensionID, command: "second")?.path
+                == second.resolvingSymlinksInPath().path)
+        #expect(try await files.selected(commandTarget, for: extensionID, command: "third") == nil)
+        #expect(try await files.selected(commandTarget, for: extensionID) == nil)
+        let forged = ExtensionWire.FileTarget(selection: "first/input", preferenceScope: .extensionWide)
+        #expect(try await files.selected(forged, for: extensionID, command: "second") == nil)
+        record[file: "first/input"] = nil
+        try installed.save(record, for: extensionID)
+        #expect(try await files.selected(commandTarget, for: extensionID, command: "first") == nil)
+    }
+
     @Test func aMovedOrDeletedFileCannotBeSubstitutedByAReplacement() async throws {
         let original = try makeFile("initial.txt")
         let moved = scratch.url.appending(path: "moved.txt")
@@ -109,6 +145,36 @@ struct ExtensionFileAccessTests {
         complete.resume(returning: file)
         await #expect(throws: CancellationError.self) { try await choice.value }
         #expect(try await files.selected(.init(selection: "input"), for: extensionID) == nil)
+    }
+
+    @Test func quickLookUsesOnlyPreviewableFilesInsideTheExtensionsSelection() async throws {
+        let report = try makeFile("Reports.txt/Report.txt")
+        let folder = report.deletingLastPathComponent()
+        let outside = try makeFile("Outside.txt")
+        try FileManager.default.createSymbolicLink(
+            at: folder.appending(path: "Shortcut.txt"), withDestinationURL: outside)
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _ in folder }, confirmTrash: { _ in false })
+        _ = try await files.choose(.folder, named: "reports", for: extensionID)
+
+        let target = ExtensionWire.FileTarget(selection: "reports", relativePath: "Report.txt")
+        #expect(
+            try await files.previewURL(target, for: extensionID).path == report.resolvingSymlinksInPath().path
+        )
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.previewURL(target, for: "another-extension")
+        }
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.previewURL(.init(selection: "reports"), for: extensionID)
+        }
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.previewURL(
+                .init(selection: "reports", relativePath: "Shortcut.txt"), for: extensionID)
+        }
+        try FileManager.default.removeItem(at: report)
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.previewURL(target, for: extensionID)
+        }
     }
 
     @Test func exportCopiesOnlyAStagedFileAndRefusesAnExistingDestination() async throws {

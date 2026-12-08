@@ -8,12 +8,21 @@ nonisolated extension ExtensionWire {
     }
 
     public struct FileTarget: Codable, Sendable, Equatable {
+        public enum PreferenceScope: String, Codable, Sendable, Equatable {
+            case extensionWide = "extension"
+            case command
+        }
+
         public let selection: String
         public let relativePath: String?
+        public let preferenceScope: PreferenceScope?
 
-        public init(selection: String, relativePath: String? = nil) {
+        public init(
+            selection: String, relativePath: String? = nil, preferenceScope: PreferenceScope? = nil
+        ) {
             self.selection = selection
             self.relativePath = relativePath
+            self.preferenceScope = preferenceScope
         }
     }
 

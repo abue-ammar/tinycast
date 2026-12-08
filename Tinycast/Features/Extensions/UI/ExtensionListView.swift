@@ -175,11 +175,7 @@ private struct ExtensionListAccessory: View {
         case .text(let text):
             Text(text).foregroundStyle(.secondary)
         case .tag(let text, let color):
-            let fill = color.nsColor.map(Color.init(nsColor:))
-            Text(text)
-                .padding(.horizontal, metrics.spacing.sm)
-                .padding(.vertical, metrics.spacing.xxs)
-                .background(fill?.opacity(0.2) ?? Theme.Colors.controlSurface, in: Capsule())
+            ExtensionTag(title: text, color: color)
         case .date(let date):
             Text(date, format: .dateTime.year().month().day())
                 .foregroundStyle(.secondary)
@@ -191,5 +187,19 @@ private struct ExtensionListAccessory: View {
             .tooltip(tooltip, alignment: .trailing)
             .accessibilityRepresentation { Text(tooltip) }
         }
+    }
+}
+
+struct ExtensionTag: View {
+    @Environment(\.metrics) private var metrics
+    let title: String
+    let color: ExtensionUI.Color
+
+    var body: some View {
+        let fill = color.nsColor.map(Color.init(nsColor:))
+        Text(verbatim: title)
+            .padding(.horizontal, metrics.spacing.sm)
+            .padding(.vertical, metrics.spacing.xxs)
+            .background(fill?.opacity(0.2) ?? Theme.Colors.controlSurface, in: Capsule())
     }
 }

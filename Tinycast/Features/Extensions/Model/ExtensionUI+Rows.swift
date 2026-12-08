@@ -7,6 +7,10 @@ nonisolated extension ExtensionUI {
         let actions: [Action]
     }
 
+    enum RenderChange {
+        case refresh, layout, newScreen
+    }
+
     /// List and Grid items in section order; a Detail is one row; a Form or a MenuBar has none.
     var rows: [Row] {
         switch self {
@@ -81,12 +85,18 @@ nonisolated extension ExtensionUI {
         }
     }
 
-    func isAnotherScreen(than previous: ExtensionUI) -> Bool {
+    func renderChange(from previous: ExtensionUI) -> RenderChange {
         switch (self, previous) {
         case (.list, .list), (.grid, .grid), (.detail, .detail), (.form, .form), (.menuBar, .menuBar):
-            return false
+            return .refresh
+        case (.list, .grid), (.grid, .list):
+            let nextRows = rows
+            guard !nextRows.isEmpty else { return .layout }
+            let previousIDs = Set(previous.rows.lazy.map(\.id))
+            return previousIDs.isEmpty || nextRows.contains { previousIDs.contains($0.id) }
+                ? .layout : .newScreen
         default:
-            return true
+            return .newScreen
         }
     }
 

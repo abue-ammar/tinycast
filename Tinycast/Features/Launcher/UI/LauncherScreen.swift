@@ -197,6 +197,7 @@ struct LauncherScreen: PaletteScreen {
             return ExtensionArgumentsAccessory.make(
                 command: command, entryID: entry.id, vm: vm,
                 metrics: core.settings.interfaceSize.metrics, focus: focus,
+                onOpenOptions: openArgumentOptions,
                 onSubmit: { activate(at: selection) })
         }
         guard entry.kind == .customCommand else { return nil }

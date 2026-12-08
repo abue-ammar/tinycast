@@ -32,6 +32,7 @@ struct ExtensionScreenView: View {
             .onChange(of: selectedRow) { session?.select(selectedRow) }
             .onChange(of: actions) { onActionsChange() }
             .onChange(of: session?.failedPage) { onActionsChange() }
+            .onChange(of: session?.failedPreview) { onActionsChange() }
             .onChange(of: vm.followToken) { scrollToFollow() }
     }
 
@@ -53,7 +54,7 @@ struct ExtensionScreenView: View {
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
                 noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage)
             if list.showsPreview == true {
-                listWithPreview(rows)
+                listWithPreview(rows, loadImage: loadImage)
             } else {
                 rows
             }
@@ -62,16 +63,22 @@ struct ExtensionScreenView: View {
                 grid: grid, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
                 noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage)
-        case .detail(let detail) where !detail.markdown.isEmpty || detail.metadata?.isEmpty == false:
+        case .detail(let detail)
+        where !detail.markdown.isEmpty || detail.metadata?.isEmpty == false
+            || session?.quickLookTarget != nil:
             ExtensionDetailView(
-                detail: detail, restoredOffset: restoredOffset,
+                detail: detail, bundle: bundle, loadImage: loadImage, openQuickLook: quickLookAction,
+                restoredOffset: restoredOffset,
                 noteScroll: { session?.noteScroll(.offset($0), on: token) })
         case .list, .grid, .detail:
             empty(isLoading: session?.isLoading == true, state: session?.emptyState, loadImage: loadImage)
-        case .form:
-            if let form = session?.form {
-                ExtensionFormView(form: form, openMenuCorner: openMenuCorner, openInputMenu: openInputMenu)
-                    .id(ObjectIdentifier(form))
+        case .form(let tree):
+            if let session, let form = session.form {
+                ExtensionFormView(
+                    form: form, columns: tree.columns, canChoose: session.canChoose, choose: session.choose,
+                    openMenuCorner: openMenuCorner, openInputMenu: openInputMenu
+                )
+                .id(ObjectIdentifier(form))
             }
         case .menuBar:
             Color.clear
@@ -80,7 +87,9 @@ struct ExtensionScreenView: View {
         }
     }
 
-    private func listWithPreview(_ rows: ExtensionListView) -> some View {
+    private func listWithPreview(
+        _ rows: ExtensionListView, loadImage: @escaping (String) async -> String?
+    ) -> some View {
         GeometryReader { geometry in
             let divider = Theme.Size.hairline
             let sideBySide =
@@ -96,19 +105,33 @@ struct ExtensionScreenView: View {
                     .fill(Theme.Colors.separator)
                     .frame(width: sideBySide ? divider : nil, height: sideBySide ? nil : divider)
                     .accessibilityHidden(true)
-                previewPane
+                previewPane(loadImage: loadImage)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
     }
 
     @ViewBuilder
-    private var previewPane: some View {
-        if let preview = session?.preview, let detail = preview.detail {
-            ExtensionDetailView(detail: detail)
-                .id(preview.request.id)
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Preview")
+    private func previewPane(loadImage: @escaping (String) async -> String?) -> some View {
+        if let session, let failed = session.failedPreview {
+            VStack(spacing: metrics.spacing.sm) {
+                Text("Couldn’t load preview.")
+                    .font(metrics.typography.rowTrailing)
+                    .foregroundStyle(.secondary)
+                BarButton(action: { session.retryPreview(failed) }) {
+                    Text("Retry").font(metrics.typography.bar)
+                }
+            }
+            .padding(metrics.spacing.md)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Preview")
+        } else if let preview = session?.preview, let detail = preview.detail {
+            ExtensionDetailView(
+                detail: detail, bundle: bundle, loadImage: loadImage, openQuickLook: quickLookAction
+            )
+            .id(preview.request.id)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Preview")
         } else if session?.isLoadingPreview == true {
             ProgressView()
                 .controlSize(.small)
@@ -116,6 +139,11 @@ struct ExtensionScreenView: View {
         } else {
             Color.clear.accessibilityHidden(true)
         }
+    }
+
+    private var quickLookAction: (() -> Void)? {
+        guard let session, let target = session.quickLookTarget else { return nil }
+        return { [weak session] in session?.showQuickLook(target) }
     }
 
     @ViewBuilder

@@ -363,7 +363,8 @@ final class AppCore {
     /// Both processes: Settings lists the commands, and only the main app runs them.
     @ObservationIgnored private(set) lazy var extensionCoordinator = ExtensionCoordinator(
         settings: settings, appIndex: appIndex, palette: palette,
-        paletteCoordinator: paletteCoordinator, core: self)
+        paletteCoordinator: paletteCoordinator, files: extensionFiles, quickLook: windowController.quickLook,
+        core: self)
 
     @ObservationIgnored private lazy var windowController = PaletteWindowController(core: self)
     /// Every pill shares this panel, so a later one replaces the earlier rather than stacking.

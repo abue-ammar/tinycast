@@ -10,7 +10,17 @@ struct ExtensionScreen: PaletteScreen {
     let refreshActions: () -> Void
     let scrollToFollow: () -> Void
 
-    private var session: ExtensionScreenSession? { coordinator.shown?.screen }
+    private var session: ExtensionScreenSession? {
+        vm.mode == .extensionCommand ? coordinator.shown?.screen : nil
+    }
+
+    var filter: ExtensionUI.Filter? { session?.filter }
+    var isLoading: Bool { session?.isLoading == true }
+
+    var filterIndex: Int? {
+        guard let session, let filter = session.filter else { return nil }
+        return filter.choices.firstIndex { $0.id == session.filterID } ?? 0
+    }
 
     /// Narrowed by the query, so the rows and what is drawn are one list.
     private var ui: ExtensionUI? { session?.ui(matching: vm.query) }
@@ -45,7 +55,7 @@ struct ExtensionScreen: PaletteScreen {
     }
 
     func hasActions(at selection: Int) -> Bool {
-        actionList(at: selection).hasMenuRows || session?.failedPage != nil
+        actionList(at: selection).hasMenuRows || session?.failedPage != nil || session?.failedPreview != nil
     }
 
     func ownsVerticalKeys(at selection: Int) -> Bool { isForm }
@@ -59,7 +69,6 @@ struct ExtensionScreen: PaletteScreen {
     func actions(at selection: Int) -> PopoverMenuContent? {
         let actions = actionList(at: selection)
         let session = session
-        guard actions.hasMenuRows || session?.failedPage != nil else { return nil }
         let primary = actions.primary
         var shortcuts: Set<ExtensionActionShortcut> = []
         let row = menuItems(
@@ -70,6 +79,12 @@ struct ExtensionScreen: PaletteScreen {
             preview: actions.request,
             primaryID: primary?.preview == nil ? nil : primary?.action.id, shortcuts: &shortcuts)
         var items = row + preview
+        if let failed = session?.failedPreview {
+            items.append(
+                PopoverMenuItem(
+                    title: String(localized: "Retry Preview"), systemImage: "arrow.clockwise"
+                ) { [weak session] in session?.retryPreview(failed) })
+        }
         if let failed = session?.failedPage {
             let retry = PopoverMenuItem(
                 title: String(localized: "Retry"), systemImage: "arrow.clockwise"
@@ -78,7 +93,7 @@ struct ExtensionScreen: PaletteScreen {
             }
             items.append(retry)
         }
-        return PopoverMenuContent(items: items)
+        return items.isEmpty ? nil : PopoverMenuContent(items: items)
     }
 
     private func menuItems(
@@ -149,6 +164,14 @@ struct ExtensionScreen: PaletteScreen {
 
     func secondary(at selection: Int) -> Bool { false }
 
+    func perform(_ shortcut: PaletteShortcut, at selection: Int) -> Bool {
+        guard case .quickLook = shortcut, let session, let target = session.quickLookTarget else {
+            return false
+        }
+        session.showQuickLook(target)
+        return true
+    }
+
     /// A Grid moves by visual row and by cell; everything else by the palette's own step.
     func move(_ delta: Int, axis: PaletteAxis, from selection: Int) -> Int? {
         guard case .grid(let grid)? = ui else { return nil }
@@ -172,7 +195,9 @@ struct ExtensionScreen: PaletteScreen {
                 scroll: scroll,
                 openMenuCorner: openMenuCorner, openInputMenu: openInputMenu, onActivate: activate(at:),
                 onActions: showActions(at:), actions: actionList(at: selection),
-                onActionsChange: refreshActions, scrollToFollow: scrollToFollow))
+                onActionsChange: refreshActions, scrollToFollow: scrollToFollow
+            )
+            .environment(\.extensionRemoteImages, coordinator.remoteImages))
     }
 
     private func showActions(at selection: Int) {
@@ -180,38 +205,53 @@ struct ExtensionScreen: PaletteScreen {
         if hasActions(at: selection) { openActions() }
     }
 
-    private func icon(for image: ExtensionUI.Image?) -> PopoverMenuIcon {
-        guard let image, let bundle = coordinator.shown?.bundle else { return .blank }
-        if image.darkSource != nil || image.animated == true {
-            return renderedIcon(image, bundle: bundle)
-        }
-        switch image.source {
-        case .symbol(let name):
-            return .symbol(name)
-        case .asset(let path):
-            return .image(path: bundle.assetsURL.appending(path: path).path, stamp: bundle.iconStamp)
-        case .dataFile(let path):
-            let url = bundle.dataFolder.appending(path: path)
-            let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey])
-                .contentModificationDate
-            return .image(
-                path: url.path,
-                stamp: image.revision ?? modified.map { Int($0.timeIntervalSince1970 * 1000) } ?? 0)
-        case .deferred, .remote:
-            return renderedIcon(image, bundle: bundle)
-        case .fileIcon(let path):
-            return .file(path: path)
-        }
+    func filterButton(
+        isOpen: Bool, metrics: InterfaceMetrics, action: @escaping () -> Void
+    ) -> AnyView? {
+        guard let session, let filter = session.filter,
+            let option = filter.choices.first(where: { $0.id == session.filterID })
+        else { return nil }
+        let size = metrics.scaled(Theme.Typography.menuSymbolSize)
+        return AnyView(
+            HeaderMenuButton(
+                title: option.title,
+                icon: icon(
+                    for: option.image, style: .control, maximumSide: size, tracksScrollVisibility: false),
+                isOpen: isOpen, help: "\(filter.title)  ⌘P", action: action
+            )
+            .accessibilityLabel(Text(filter.title))
+            .accessibilityValue(Text(option.title))
+            .frame(maxWidth: metrics.size.fileSearchFilterMenuWidth, alignment: .trailing))
     }
 
-    private func renderedIcon(_ image: ExtensionUI.Image, bundle: ExtensionBundle) -> PopoverMenuIcon {
-        let run = session?.run
-        let token = run?.screen?.token
-        return .custom { [weak run] side in
-            AnyView(
-                ExtensionImageView(
-                    image: image, bundle: bundle, side: side, symbolStyle: .glyph,
-                    loadImage: { [weak run] key in await run?.loadImage(key, on: token) }))
+    func filterMenu(metrics: InterfaceMetrics) -> PopoverMenuContent? {
+        guard let session, let filter = session.filter else { return nil }
+        let size = metrics.scaled(Theme.Typography.menuSymbolSize)
+        var items: [PopoverMenuItem] = []
+        for group in filter.groups {
+            let followsGroup = !items.isEmpty
+            for (index, option) in group.options.enumerated() {
+                items.append(
+                    PopoverMenuItem(
+                        title: option.title,
+                        icon: icon(for: option.image, style: .control, maximumSide: size),
+                        sectionTitle: index == 0 ? group.title : nil,
+                        startsSection: index == 0 && followsGroup,
+                        detail: option.subtitle, isCurrent: option.id == session.filterID
+                    ) { [weak session] in session?.selectFilter(option.id) })
+            }
         }
+        return PopoverMenuContent(header: filter.title, items: items)
+    }
+
+    private func icon(
+        for image: ExtensionUI.Image?, style: ExtensionImageView.SymbolStyle = .glyph,
+        maximumSide: CGFloat? = nil, tracksScrollVisibility: Bool = true
+    ) -> PopoverMenuIcon {
+        guard let image, let bundle = coordinator.shown?.bundle else { return .blank }
+        return ExtensionImageView.menuIcon(
+            image, bundle: bundle, session: session, remoteImages: coordinator.remoteImages,
+            style: style, maximumSide: maximumSide,
+            tracksScrollVisibility: tracksScrollVisibility, surfaceVisible: vm.isVisible)
     }
 }

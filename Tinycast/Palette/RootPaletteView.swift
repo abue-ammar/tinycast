@@ -128,11 +128,7 @@ struct RootPaletteView: View {
         case .dictionary:
             return DictionaryScreen(session: dictionary, core: core, vm: vm)
         case .extensionCommand:
-            return ExtensionScreen(
-                coordinator: core.extensionCoordinator, vm: vm, openMenuCorner: menuCorner,
-                openInputMenu: openInputOptions, openActions: openActions,
-                refreshActions: { refreshMenu(.actions) },
-                scrollToFollow: followExtensionSelection)
+            return extensionScreen
         case .calculatorHistory:
             return CalculatorHistoryScreen(
                 history: calcHistory, currencyRates: currencyRates, core: core, vm: vm,
@@ -152,8 +148,12 @@ struct RootPaletteView: View {
 
     private var menuOpen: Bool { openMenu != nil }
 
-    private var extensionSession: ExtensionScreenSession? {
-        vm.mode == .extensionCommand ? core.extensionCoordinator.shown?.screen : nil
+    private var extensionScreen: ExtensionScreen {
+        ExtensionScreen(
+            coordinator: core.extensionCoordinator, vm: vm, openMenuCorner: menuCorner,
+            openInputMenu: openInputOptions, openActions: openActions,
+            refreshActions: { refreshMenu(.actions) },
+            scrollToFollow: followExtensionSelection)
     }
 
     // MARK: - Popover menu content
@@ -267,8 +267,7 @@ struct RootPaletteView: View {
         case .dictionaryScope:
             return headerMenu(dictionaryScopeContent, width: metrics.size.fileSearchFilterMenuWidth)
         case .extensionFilter:
-            guard let session = extensionSession, let filter = session.filter else { return nil }
-            let content = extensionFilterContent(filter, in: session)
+            guard let content = extensionScreen.filterMenu(metrics: metrics) else { return nil }
             return headerMenu(content, width: metrics.size.menuWidth)
         case .aiModel:
             return headerMenu(
@@ -435,7 +434,7 @@ struct RootPaletteView: View {
             }
             // A narrower list means the old index points at a different row, or at none.
             .onChange(of: vm.clipboardFilter) { land(restoringSelection: true) }
-            .onChange(of: extensionSession?.filter) { refreshMenu(.extensionFilter) }
+            .onChange(of: extensionScreen.filter) { refreshMenu(.extensionFilter) }
             // The filter is part of the query, so narrowing re-runs it rather than thinning rows.
             .onChange(of: vm.fileSearchFilter) {
                 land()
@@ -815,7 +814,7 @@ struct RootPaletteView: View {
                     action: toggleDictionaryScope)
             }
             if !isCollapsed, vm.mode == .extensionCommand {
-                ExtensionHeaderProgress(isLoading: vm.isVisible && extensionSession?.isLoading == true)
+                ExtensionHeaderProgress(isLoading: vm.isVisible && extensionScreen.isLoading)
                 extensionFilterButton
             }
             if !isCollapsed, vm.mode == .ai {
@@ -1072,64 +1071,11 @@ struct RootPaletteView: View {
 
     @ViewBuilder
     private var extensionFilterButton: some View {
-        if let session = extensionSession, let filter = session.filter,
-            let option = filter.choices.first(where: { $0.id == session.filterID })
-        {
+        if let button = extensionScreen.filterButton(
+            isOpen: openMenu == .extensionFilter, metrics: metrics, action: toggleExtensionFilter
+        ) {
             headerGutter(width: metrics.spacing.md)
-            HeaderMenuButton(
-                title: option.title, icon: extensionFilterIcon(option.image, in: session, inMenu: false),
-                isOpen: openMenu == .extensionFilter,
-                help: "\(filter.title)  ⌘P", action: toggleExtensionFilter
-            )
-            .accessibilityLabel(Text(filter.title))
-            .accessibilityValue(Text(option.title))
-            .frame(maxWidth: metrics.size.fileSearchFilterMenuWidth, alignment: .trailing)
-        }
-    }
-
-    private func extensionFilterContent(
-        _ filter: ExtensionUI.Filter, in session: ExtensionScreenSession
-    ) -> PopoverMenuContent {
-        var items: [PopoverMenuItem] = []
-        for group in filter.groups {
-            let followsGroup = !items.isEmpty
-            for (index, option) in group.options.enumerated() {
-                items.append(
-                    PopoverMenuItem(
-                        title: option.title,
-                        icon: extensionFilterIcon(option.image, in: session, inMenu: true),
-                        sectionTitle: index == 0 ? group.title : nil,
-                        startsSection: index == 0 && followsGroup,
-                        detail: option.subtitle, isCurrent: option.id == session.filterID
-                    ) { session.selectFilter(option.id) })
-            }
-        }
-        return PopoverMenuContent(header: filter.title, items: items)
-    }
-
-    private func extensionFilterIcon(
-        _ image: ExtensionUI.Image?, in session: ExtensionScreenSession, inMenu: Bool
-    ) -> PopoverMenuIcon {
-        guard let image else { return .blank }
-        if case .symbol(let name) = image.source, image.tint == nil, image.mask == nil,
-            image.darkSource == nil,
-            NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
-        {
-            return .symbol(name)
-        }
-        guard let bundle = core.extensionCoordinator.shown?.bundle else { return .blank }
-        let run = session.run
-        let token = run.screen?.token
-        let iconSize = metrics.scaled(Theme.Typography.menuSymbolSize)
-        return .custom { [weak run] side in
-            AnyView(
-                ExtensionImageView(
-                    image: image, bundle: bundle, side: min(side, iconSize), symbolStyle: .control,
-                    loadImage: { [weak run] key in await run?.loadImage(key, on: token) },
-                    tracksScrollVisibility: inMenu
-                )
-                .frame(width: side, height: side)
-                .accessibilityHidden(true))
+            button
         }
     }
 
@@ -1138,14 +1084,13 @@ struct RootPaletteView: View {
             closeMenus()
             return
         }
-        guard let session = extensionSession, let filter = session.filter else { return }
-        let active = filter.choices.firstIndex(where: { $0.id == session.filterID }) ?? 0
+        guard let active = extensionScreen.filterIndex else { return }
         open(.extensionFilter, highlighting: active)
     }
 
     private func performFilterAction() -> Bool {
         switch PaletteFilterAction.resolve(
-            collapsed: isCollapsed, mode: vm.mode, hasExtensionFilter: extensionSession?.filter != nil)
+            collapsed: isCollapsed, mode: vm.mode, hasExtensionFilter: extensionScreen.filter != nil)
         {
         case .clipboardFilter: toggleClipboardFilter()
         case .fileSearchFilter: toggleFileSearchFilter()
@@ -1244,7 +1189,12 @@ struct RootPaletteView: View {
 
     private func closeMenus() {
         menuPanel.hide()
-        if menuOpen { searchFocused = !screen.hidesSearchField }
+        if openMenu == .argumentOptions, let field = argumentOptionsField {
+            searchFocused = false
+            argumentFocused = field
+        } else if menuOpen {
+            searchFocused = !screen.hidesSearchField
+        }
         openMenu = nil
         actionSubmenus = []
         argumentOptionsField = nil
@@ -1257,8 +1207,18 @@ struct RootPaletteView: View {
     private func openInputOptions(
         _ content: PopoverMenuContent, corner: MenuPanelCorner, selection: Int
     ) {
+        let menu = OpenMenu.inputOptions(corner)
+        if openMenu == menu {
+            guard !content.items.isEmpty else { return closeMenus() }
+            inputOptions = content
+            if let menuContent, !(0..<menuContent.rowCount).contains(menuSelection) {
+                menuSelection = menuContent.preferredSelection ?? menuContent.firstSelectable
+            }
+            syncMenuPanel(presenting: false)
+            return
+        }
         inputOptions = content
-        open(.inputOptions(corner), highlighting: selection)
+        open(menu, highlighting: selection)
     }
 
     private func menuQueryChanged() {
@@ -1492,10 +1452,15 @@ struct RootPaletteView: View {
             enterSubmenu(id)
             return
         }
+        if case .inputOptions = openMenu, inputOptions?.keepsOpen == true {
+            content.activate(index)
+            return
+        }
         // Close first: an action opening a window must find the palette key, or nothing hides it.
+        let wasChoosingArgument = openMenu == .argumentOptions
         closeMenus()
         // A mouse click on a row takes the caret with it; menus close back into the field.
-        if argumentFocused == nil, !vm.showsForm { searchFocused = true }
+        if !wasChoosingArgument, argumentFocused == nil, !vm.showsForm { searchFocused = true }
         content.activate(index)
     }
 

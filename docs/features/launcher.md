@@ -680,7 +680,9 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
   ⌘K after the row's actions and apply to the item and query that produced the preview.
 - **Deferred images load when visible** in List rows, Grid cells and the Actions menu. Each command
   can load four images at a time across those surfaces. Scrolling an image out of view or closing its
-  surface cancels the load. Remote artwork requires the extension's `network` permission.
+  surface cancels the load. Symbols scale to fit their slot. Remote artwork requires the extension's
+  `network` permission. Fresh, cacheable remote previews can be reused after scrolling or reopening a
+  command. Tinycast keeps them in a bounded memory cache.
 - **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
   field's value. A collection's empty state can show its own icon and offer an action through the
   same keys and footer.
@@ -694,7 +696,8 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
   control, then returns one screen at a time in the same worker, then closes the palette at the command
   root. Back restores the query, highlighted row and scroll against the latest tree. A removed row
   falls back to the closest remaining index. An ordinary List or Grid refresh keeps the query on
-  the current screen even when every result changes.
+  the current screen even when every result changes. Switching between a List and Grid with shared
+  item IDs keeps the query and follows the highlighted item if it is still in the results.
 - **An action can clear its collection query on success** while the same screen and query are still
   current. The extension hears the new search text for a List or Grid that handles search.
 - **Closing a command with a back stack releases its screens and stops the worker.** A process that

@@ -188,7 +188,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         ImageThumbnail.purgePreviews()
         FilePreviewThumbnail.purgePreviews()
         IconCache.purgeFitted()
-        if core.extensionCoordinator.shown?.screen.usesNavigation == true {
+        if let screen = core.extensionCoordinator.shown?.screen, screen.usesNavigation || screen.form != nil {
             popToRootNow()
         } else {
             schedulePopToRoot()
@@ -265,7 +265,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             quickLook.noteKeyLost()
             return
         }
-        if core.extensionCoordinator.shown?.screen.run.hasForegroundReply == true {
+        if core.extensionCoordinator.shown?.screen.hasForegroundInteraction == true {
             panel?.level = .normal
             return
         }

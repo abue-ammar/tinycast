@@ -75,6 +75,9 @@ final class ExtensionScreenSession {
     }
 
     private let palette: PaletteState
+    private let files: ExtensionFileAccess?
+    private let allowsFileAccess: Bool
+    private let quickLook: ExtensionQuickLookSession?
     private var backStack: [Frame] = []
     private var collection: ExtensionCollectionSession?
     private var previewLoad: PreviewLoad?
@@ -86,10 +89,21 @@ final class ExtensionScreenSession {
     @ObservationIgnored private var returning: Frame?
     @ObservationIgnored private var scrollAnchor: ScrollAnchor?
     @ObservationIgnored private var restoredScroll: (anchor: ScrollAnchor, followToken: UUID)?
+    @ObservationIgnored private var formPicker:
+        (
+            fieldID: String, kind: ExtensionUI.Form.Picker,
+            task: Task<Void, Never>
+        )?
 
-    init(run: ExtensionSession, palette: PaletteState) {
+    init(
+        run: ExtensionSession, palette: PaletteState, files: ExtensionFileAccess? = nil,
+        allowsFileAccess: Bool = false, quickLook: ExtensionQuickLookSession? = nil
+    ) {
         self.run = run
         self.palette = palette
+        self.files = files
+        self.allowsFileAccess = allowsFileAccess
+        self.quickLook = quickLook
         run.isShown = true
         run.onUIChange = { [weak self] in self?.uiChanged(from: $0) }
         run.onPage = { [weak self] in self?.receivePage($0) }
@@ -99,6 +113,10 @@ final class ExtensionScreenSession {
         run.popScreen = { [weak self] in self?.pop() ?? false }
         run.clearQuery = { [weak self] in self?.clearQuery(for: $0) ?? false }
         uiChanged(from: nil)
+    }
+
+    isolated deinit {
+        formPicker?.task.cancel()
     }
 
     var usesNavigation: Bool { run.screen != nil }
@@ -152,6 +170,29 @@ final class ExtensionScreenSession {
     var isLoadingPreview: Bool {
         guard let previewLoad, previewLoad.reply == nil else { return false }
         return isCurrentPreview(previewLoad)
+    }
+
+    var failedPreview: ExtensionWire.PreviewRequest? {
+        guard let preview, preview.failed == true else { return nil }
+        return preview.request
+    }
+
+    var quickLookTarget: ExtensionQuickLookSession.Target? {
+        guard allowsFileAccess, quickLook != nil, palette.isVisible, palette.mode == .extensionCommand,
+            run.state == .running
+        else { return nil }
+        if case .detail(let detail)? = ui, let file = detail.quickLook {
+            return .init(file: file, screenToken: run.screen?.token, previewID: nil)
+        }
+        if let preview, let file = preview.detail?.quickLook {
+            return .init(file: file, screenToken: run.screen?.token, previewID: preview.request.id)
+        }
+        return nil
+    }
+
+    func showQuickLook(_ target: ExtensionQuickLookSession.Target) {
+        guard target == quickLookTarget else { return }
+        quickLook?.toggle(target) { [weak self] in self?.quickLookTarget == target }
     }
 
     func ui(matching query: String) -> ExtensionUI? {
@@ -223,6 +264,11 @@ final class ExtensionScreenSession {
         run.send(.loadPage(request), retainedPageGeneration: collection?.displayedGeneration)
     }
 
+    func retryPreview(_ failed: ExtensionWire.PreviewRequest) {
+        guard failed == failedPreview else { return }
+        loadPreview(for: failed.itemID)
+    }
+
     func select(_ row: String?) {
         guard run.ui != nil else { return }
         run.send(.select(item: row))
@@ -289,6 +335,41 @@ final class ExtensionScreenSession {
         perform(target)
     }
 
+    var hasForegroundInteraction: Bool { formPicker != nil || run.hasForegroundReply }
+
+    func canChoose(_ kind: ExtensionUI.Form.Picker) -> Bool {
+        files != nil && (kind == .application || allowsFileAccess)
+    }
+
+    func choose(_ kind: ExtensionUI.Form.Picker, for fieldID: String) {
+        guard run.state == .running, palette.isVisible, formPicker == nil, canChoose(kind), let files,
+            let form, form.fields.contains(where: { $0.id == fieldID && $0.kind == .picker(kind) })
+        else { return }
+        form.focusedField = fieldID
+        let task = Task { [weak self] in
+            defer {
+                if !Task.isCancelled, let self {
+                    formPicker = nil
+                    if palette.isVisible { palette.focusToken = UUID() }
+                }
+            }
+            do {
+                guard let selection = try await files.chooseFormValue(kind),
+                    !Task.isCancelled, let self, self.form === form, run.state == .running, palette.isVisible
+                else { return }
+                form.setPickedValue(selection.value, title: selection.title, for: fieldID)
+            } catch {
+                if !Task.isCancelled, let self, palette.isVisible { run.onActionFailure?() }
+            }
+        }
+        formPicker = (fieldID, kind, task)
+    }
+
+    private func cancelFormPicker() {
+        formPicker?.task.cancel()
+        formPicker = nil
+    }
+
     func noteScroll(_ anchor: ScrollAnchor?, on token: UUID?) {
         guard token == run.screen?.token else { return }
         scrollAnchor = anchor
@@ -318,6 +399,8 @@ final class ExtensionScreenSession {
 
     private func present(_ id: String?, returningTo frame: Frame? = nil) {
         form?.cancelSubmission()
+        cancelFormPicker()
+        quickLook?.close()
         run.present(id)
         collection = nil
         previewLoad = nil
@@ -338,6 +421,8 @@ final class ExtensionScreenSession {
     }
 
     private func reset() {
+        cancelFormPicker()
+        quickLook?.close()
         backStack.removeAll()
         collection = nil
         previewLoad = nil
@@ -379,6 +464,7 @@ final class ExtensionScreenSession {
         let followsAction = actionQueryGeneration == palette.queryGeneration
         actionQueryGeneration = nil
         if palette.mode == .extensionCommand, let template = run.ui, template.usesPagination {
+            cancelFormPicker()
             form = nil
             if let selectedID {
                 requestedPageSelection = (selectedID, palette.queryGeneration)
@@ -414,9 +500,25 @@ final class ExtensionScreenSession {
     }
 
     private func updateForm() {
-        guard case .form(let tree)? = ui else { return form = nil }
-        guard let draft = form ?? returning?.form else { return form = ExtensionFormSession(tree) }
-        draft.update(to: tree)
+        guard case .form(let tree)? = ui else {
+            cancelFormPicker()
+            form = nil
+            return
+        }
+        if let picker = formPicker,
+            !tree.fields.contains(where: { $0.id == picker.fieldID && $0.kind == .picker(picker.kind) })
+        {
+            cancelFormPicker()
+        }
+        guard let draft = form ?? returning?.form else {
+            let canPickFiles = canChoose(.file)
+            form = ExtensionFormSession(tree, allowsFileAccess: canPickFiles) { [weak self] source, input in
+                guard let self, form === source, palette.isVisible else { return }
+                run.send(input)
+            }
+            return
+        }
+        draft.update(to: tree, restoring: form == nil)
         if form == nil { form = draft }
     }
 
@@ -437,7 +539,8 @@ final class ExtensionScreenSession {
 
     private func moveHighlight(from previous: ExtensionUI, afterAction: Bool) {
         guard let ui, let rows = self.ui(matching: palette.query)?.rows else { return }
-        if !usesNavigation, ui.isAnotherScreen(than: previous) {
+        let change = ui.renderChange(from: previous)
+        if !usesNavigation, change == .newScreen {
             queryReset = nil
             if afterAction { palette.query = "" }
             palette.selection = 0
@@ -447,9 +550,9 @@ final class ExtensionScreenSession {
         }
         let previousRows = previous.filtered(by: palette.query).rows
         let index = ExtensionUI.restoredHighlight(id: nil, index: palette.selection, in: previousRows)
-        if ui.handlesSearch, index == 0, !ui.showsPreview { return }
+        if change != .layout, ui.handlesSearch, index == 0, !ui.showsPreview { return }
         let moved = ExtensionUI.highlight(index, from: previousRows, to: rows)
-        guard moved != palette.selection else { return }
+        guard change == .layout || moved != palette.selection else { return }
         palette.selection = moved
         palette.followToken = UUID()
     }
@@ -546,12 +649,17 @@ final class ExtensionScreenSession {
     }
 
     private func updatePreview() {
+        defer { quickLook?.closeIfTargetChanged(to: quickLookTarget) }
         guard let itemID = selectedPreviewItemID else { return retirePreview() }
         if let previewLoad, previewLoad.request.itemID == itemID,
             previewLoad.queryGeneration == palette.queryGeneration, previewLoad.request.filterID == filterID
         {
             return
         }
+        loadPreview(for: itemID)
+    }
+
+    private func loadPreview(for itemID: String) {
         let request = ExtensionWire.PreviewRequest(
             id: UUID(), itemID: itemID, query: palette.query, filterID: filterID)
         previewLoad = PreviewLoad(request: request, queryGeneration: palette.queryGeneration)
@@ -588,21 +696,14 @@ final class ExtensionScreenSession {
 private nonisolated extension ExtensionUI {
     var pageTemplate: Self {
         switch self {
-        case .list(let list):
-            .list(
-                .init(
-                    sections: list.sections, isLoading: list.isLoading, handlesSearch: list.handlesSearch,
-                    searchPlaceholder: list.searchPlaceholder, usesPagination: list.usesPagination,
-                    filter: list.filter, emptyState: list.emptyState, showsPreview: list.showsPreview))
-        case .grid(let grid):
-            .grid(
-                .init(
-                    sections: grid.sections, columns: grid.columns, isLoading: grid.isLoading,
-                    handlesSearch: grid.handlesSearch, searchPlaceholder: grid.searchPlaceholder,
-                    usesPagination: grid.usesPagination, filter: grid.filter, emptyState: grid.emptyState,
-                    layout: grid.layout))
+        case .list(var list):
+            list.controls = nil
+            return .list(list)
+        case .grid(var grid):
+            grid.controls = nil
+            return .grid(grid)
         case .detail, .form, .menuBar:
-            self
+            return self
         }
     }
 

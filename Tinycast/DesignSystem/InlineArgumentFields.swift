@@ -8,6 +8,28 @@ struct InlineArgument: Equatable {
     var options: [String] = []
     /// Never marked as owed: leaving it empty is an answer.
     var isOptional = false
+    var isSecure = false
+    var prompt: String?
+    var help: String?
+
+    func optionsMenu(value: Binding<String>, allowsClear: Bool = false) -> PopoverMenuContent? {
+        guard !options.isEmpty else { return nil }
+        var items = options.map { option in
+            PopoverMenuItem(title: option, icon: .blank, isCurrent: value.wrappedValue == option) {
+                value.wrappedValue = option
+            }
+        }
+        if allowsClear {
+            items.insert(
+                PopoverMenuItem(
+                    title: String(localized: "None"),
+                    icon: .blank, isCurrent: value.wrappedValue.isEmpty
+                ) {
+                    value.wrappedValue = ""
+                }, at: 0)
+        }
+        return PopoverMenuContent(header: title, items: items)
+    }
 }
 
 struct InlineArgumentFields: View {
@@ -100,7 +122,8 @@ private struct ArgumentFieldChrome: ViewModifier {
 
     private var help: String {
         if isOwed { return String(localized: "\(argument.title) — required") }
-        return argument.isOptional ? String(localized: "\(argument.title) — optional") : argument.title
+        return argument.help
+            ?? (argument.isOptional ? String(localized: "\(argument.title) — optional") : argument.title)
     }
 
     private var fill: Color {
@@ -128,17 +151,25 @@ private struct ArgumentField: View {
     @State private var hovered = false
 
     var body: some View {
-        TextField(text: $text, prompt: Text(argument.title).foregroundStyle(Theme.Colors.textTertiary)) {
-            Text(argument.title)
+        field
+            .accessibilityLabel(Text(verbatim: argument.title))
+            .textFieldStyle(.plain)
+            .font(metrics.typography.rowTrailing)
+            .tint(Theme.Colors.textPrimary)
+            .onSubmit(onSubmit)
+            .modifier(
+                ArgumentFieldChrome(
+                    argument: argument, isFocused: isFocused, isOwed: isOwed && text.isEmpty,
+                    hovered: $hovered))
+    }
+    @ViewBuilder
+    private var field: some View {
+        let prompt = Text(argument.prompt ?? argument.title).foregroundStyle(Theme.Colors.textTertiary)
+        if argument.isSecure {
+            SecureField(text: $text, prompt: prompt) { Text(argument.title) }
+        } else {
+            TextField(text: $text, prompt: prompt) { Text(argument.title) }
         }
-        .textFieldStyle(.plain)
-        .font(metrics.typography.rowTrailing)
-        .tint(Theme.Colors.textPrimary)
-        .onSubmit(onSubmit)
-        .modifier(
-            ArgumentFieldChrome(
-                argument: argument, isFocused: isFocused, isOwed: isOwed && text.isEmpty,
-                hovered: $hovered))
     }
 }
 
@@ -175,14 +206,14 @@ private struct ArgumentChoiceField: View {
         // The chrome draws the focused edge, so AppKit's blue ring would be a second one.
         .focusEffectDisabled()
         .onTapGesture(perform: onOpen)
-        .onKeyPress(keys: [.return, KeyEquivalent("\u{3}")]) { _ in
+        .onKeyPress(keys: [.return, .space, KeyEquivalent("\u{3}")]) { _ in
             onOpen()
             return .handled
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(argument.title))
         .accessibilityValue(Text(text.isEmpty ? String(localized: "No value") : text))
-        .accessibilityHint(Text("Opens a list of choices"))
+        .accessibilityHint(argument.help.map(Text.init(verbatim:)) ?? Text("Opens a list of choices"))
         .accessibilityAddTraits(.isButton)
     }
 }

@@ -21,7 +21,7 @@ struct ExtensionCollectionSession {
         self.queryGeneration = queryGeneration
         firstRequest = .init(query: query, filterID: filterID, generation: UUID())
         pending = firstRequest
-        if let previous, !template.isAnotherScreen(than: previous.ui) {
+        if let previous, template.renderChange(from: previous.ui) != .newScreen {
             ui = previous.ui
             displayedGeneration = previous.displayedGeneration
             keepsSelection =
@@ -96,38 +96,36 @@ struct ExtensionCollectionSession {
 
     private func joining(_ page: ExtensionUI, to previous: ExtensionUI, replacing: Bool) -> ExtensionUI? {
         switch (previous, page) {
-        case (.list(let list), .list(let batch)):
-            return .list(
-                .init(
-                    sections: append(batch.sections, to: replacing ? [] : list.sections, items: \.items) {
-                        .init(title: $0.title, subtitle: $0.subtitle, items: $1)
-                    }, handlesSearch: true, searchPlaceholder: list.searchPlaceholder, usesPagination: true,
-                    filter: list.filter, emptyState: batch.emptyState ?? list.emptyState,
-                    showsPreview: list.showsPreview))
-        case (.grid(let grid), .grid(let batch)):
-            return .grid(
-                .init(
-                    sections: append(batch.sections, to: replacing ? [] : grid.sections, items: \.items) {
-                        .init(title: $0.title, subtitle: $0.subtitle, items: $1)
-                    }, columns: grid.columns, handlesSearch: true, searchPlaceholder: grid.searchPlaceholder,
-                    usesPagination: true, filter: grid.filter,
-                    emptyState: batch.emptyState ?? grid.emptyState,
-                    layout: grid.layout
-                ))
+        case (.list(var list), .list(let batch)):
+            list.sections = append(batch.sections, to: replacing ? [] : list.sections, items: \.items)
+            list.isLoading = false
+            list.handlesSearch = true
+            list.usesPagination = true
+            list.emptyState = batch.emptyState ?? list.emptyState
+            list.controls = nil
+            return .list(list)
+        case (.grid(var grid), .grid(let batch)):
+            grid.sections = append(batch.sections, to: replacing ? [] : grid.sections, items: \.items)
+            grid.isLoading = false
+            grid.handlesSearch = true
+            grid.usesPagination = true
+            grid.emptyState = batch.emptyState ?? grid.emptyState
+            grid.controls = nil
+            return .grid(grid)
         default:
             return nil
         }
     }
 
     private func append<Section, Item: Identifiable>(
-        _ sections: [Section], to previous: [Section], items: KeyPath<Section, [Item]>,
-        makeSection: (Section, [Item]) -> Section
+        _ sections: [Section], to previous: [Section], items: WritableKeyPath<Section, [Item]>
     ) -> [Section] {
         var ids = Set(previous.lazy.flatMap { $0[keyPath: items] }.map(\.id))
         return previous
             + sections.compactMap { section in
-                let newItems = section[keyPath: items].filter { ids.insert($0.id).inserted }
-                return newItems.isEmpty ? nil : makeSection(section, newItems)
+                var section = section
+                section[keyPath: items] = section[keyPath: items].filter { ids.insert($0.id).inserted }
+                return section[keyPath: items].isEmpty ? nil : section
             }
     }
 }

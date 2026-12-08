@@ -27,7 +27,9 @@ extension ExtensionBundle {
 
     private func picture(_ source: ExtensionUI.Image.Source) -> NSImage? {
         switch source {
-        case .symbol(let name): NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        case .symbol(let name):
+            NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(textStyle: .body))
         case .asset(let path): NSImage(contentsOf: assetsURL.appending(path: path))
         case .dataFile(let path):
             (try? ExtensionDataImage.decodeThumbnail(path, in: dataFolder, maxPixel: 64)).map {

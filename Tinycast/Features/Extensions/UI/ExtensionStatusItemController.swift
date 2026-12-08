@@ -51,6 +51,11 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         status.menu = menu
+        if let button = status.button {
+            let size = NSFont.menuBarFont(ofSize: 0).pointSize
+            button.font = .monospacedDigitSystemFont(ofSize: size, weight: .regular)
+            button.imagePosition = .imageLeading
+        }
         drawButton()
     }
 
@@ -98,6 +103,9 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         if snapshotRun != nil { restoreSnapshot() }
         session = started
         started.isShown = isOpen
+        let defaults =
+            bundle.manifest.commands.first { $0.name == id.command }?.suppliedArguments(in: [:]) ?? [:]
+        let transient = (started.start.arguments ?? [:]) != defaults || started.start.launchContext != nil
         started.onUIChange = { [weak self, weak started] _ in
             guard let self, let started, session === started else { return }
             if started.state == .gone {
@@ -106,7 +114,6 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
                 return
             }
             guard case .menuBar(let snapshot)? = started.ui else { return }
-            let transient = started.start.arguments != nil || started.start.launchContext != nil
             show(snapshot, transientRun: transient ? ObjectIdentifier(started) : nil)
             if !isOpen, !snapshot.isLoading {
                 started.stop(.closed, finishingMenuAction: actionSession === started)
@@ -182,9 +189,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private func drawButton() {
         status.isVisible = snapshot?.isHidden != true
         guard let button = status.button else { return }
-        let image = snapshot?.image.flatMap { bundle.nsImage($0, side: Self.imageSide) }
-        button.image = image
-        button.imagePosition = .imageLeading
+        button.image = snapshot?.image.flatMap { bundle.nsImage($0, side: Self.imageSide) }
         button.toolTip = snapshot?.tooltip
         button.setAccessibilityLabel(snapshot?.title ?? title)
         drawTitle()
@@ -199,7 +204,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         guard status.isVisible, let countdown = snapshot?.countdown, let at = countdownDate(countdown),
             at > now
         else {
-            if button.title != fallback { button.title = fallback }
+            button.title = fallback
             button.setAccessibilityValue(nil)
             return
         }
@@ -213,7 +218,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
             case (.second, _): .minuteSecond(padMinuteToLength: 2)
             }
         let text = duration.formatted(.time(pattern: pattern))
-        if button.title != text { button.title = text }
+        button.title = text
         button.setAccessibilityValue(
             duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide)))
         let next = at - (seconds - precision)

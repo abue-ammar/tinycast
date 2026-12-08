@@ -15,11 +15,14 @@ final class ExtensionCoordinator {
     private(set) var entries: [AppEntry] = []
     private(set) var bundles: [String: ExtensionBundle] = [:]
     private(set) var shown: Shown?
+    let remoteImages = ExtensionDataImage.RemoteCache()
 
     private let settings: AppSettings
     private let appIndex: AppIndex
     private let palette: PaletteState
     private let paletteCoordinator: PaletteCoordinator
+    private let files: ExtensionFileAccess
+    private let quickLook: PaletteQuickLookController
     private unowned let core: AppCore
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
     @ObservationIgnored private var statusItems: [ExtensionCommandID: ExtensionStatusItemController] = [:]
@@ -29,12 +32,15 @@ final class ExtensionCoordinator {
 
     init(
         settings: AppSettings, appIndex: AppIndex, palette: PaletteState,
-        paletteCoordinator: PaletteCoordinator, core: AppCore
+        paletteCoordinator: PaletteCoordinator, files: ExtensionFileAccess,
+        quickLook: PaletteQuickLookController, core: AppCore
     ) {
         self.settings = settings
         self.appIndex = appIndex
         self.palette = palette
         self.paletteCoordinator = paletteCoordinator
+        self.files = files
+        self.quickLook = quickLook
         self.core = core
     }
 
@@ -100,7 +106,10 @@ final class ExtensionCoordinator {
     /// A screen whose extension is no longer listed is left, so it never shows a command that's gone.
     private func publish(_ found: [ExtensionBundle]) {
         let listed = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        if listed != bundles { bundles = listed }
+        if listed != bundles {
+            remoteImages.removeAll()
+            bundles = listed
+        }
         if ProcessRole.current == .main {
             core.extensionDeadlines.setExtensions(listed.mapValues(\.manifest.name))
             if settings.extensionsEnabled { applyPowerExtensions(listed) }
@@ -272,7 +281,24 @@ final class ExtensionCoordinator {
     }
 
     private func show(_ session: ExtensionSession, of id: ExtensionCommandID, bundle: ExtensionBundle) {
-        shown = Shown(id: id, bundle: bundle, screen: ExtensionScreenSession(run: session, palette: palette))
+        let allowsFileAccess = bundle.manifest.permissions.contains(.fileAccess)
+        let quickLookSession: ExtensionQuickLookSession? =
+            if allowsFileAccess {
+                ExtensionQuickLookSession(
+                    resolveURL: { [files] in
+                        try await files.previewURL($0, for: id.extensionID, command: id.command)
+                    },
+                    togglePanel: { [quickLook] in quickLook.toggle($0) }, closePanel: quickLook.close,
+                    showFailure: { [unowned core] in
+                        core.showMessage(String(localized: "Couldn’t preview this file."), tone: .danger)
+                    })
+            } else {
+                nil
+            }
+        let screen = ExtensionScreenSession(
+            run: session, palette: palette, files: files,
+            allowsFileAccess: allowsFileAccess, quickLook: quickLookSession)
+        shown = Shown(id: id, bundle: bundle, screen: screen)
         paletteCoordinator.showPalette(mode: .extensionCommand)
     }
 
@@ -291,22 +317,22 @@ final class ExtensionCoordinator {
 
     func saveSettings(_ record: ExtensionRecord, secrets: [String: String], for id: String) throws {
         let installed = core.installedExtensions
+        let previous = installed.record(for: id)
         let changed =
-            if let bundle = bundles[id], installed.record(for: id).preferences == record.preferences {
+            if let bundle = bundles[id], previous.preferences == record.preferences,
+                previous.filePreferences == record.filePreferences
+            {
                 try installed.secrets(for: bundle.manifest) != secrets.filter { !$0.value.isEmpty }
             } else {
                 true
             }
-        if changed {
-            core.extensions.invalidate(id)
-            clearMenuBarSnapshots(for: id)
-        }
         try installed.save(record, secrets: secrets, for: id)
-        if changed {
-            applyBackground()
-            for (command, item) in statusItems where command.extensionID == id {
-                item.refresh(.launch)
-            }
+        guard changed else { return }
+        core.extensions.invalidate(id)
+        clearMenuBarSnapshots(for: id)
+        applyBackground()
+        for (command, item) in statusItems where command.extensionID == id {
+            item.refresh(.launch)
         }
     }
 
@@ -436,12 +462,13 @@ final class ExtensionCoordinator {
 }
 
 private extension AppEntry {
-    /// Named as the extension wrote it, under the subtitle it set or the extension's name.
+    /// A live subtitle temporarily takes the place of the manifest subtitle.
     init(_ bundle: ExtensionBundle, command: ExtensionManifest.Command, subtitle: String?) {
         self.init(
             id: ExtensionCommandID(extensionID: bundle.id, command: command.name).entryID,
             name: command.title, url: bundle.url, bundleID: nil, kind: .extensionCommand,
-            subtitle: subtitle ?? bundle.manifest.name,
-            iconOverride: bundle.icon)
+            subtitle: subtitle ?? command.subtitle ?? bundle.manifest.name,
+            keywords: (command.keywords ?? []) + [bundle.manifest.name],
+            iconOverride: bundle.icon(for: command))
     }
 }

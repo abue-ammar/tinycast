@@ -242,11 +242,11 @@ struct ExtensionModelTests {
     private static let emptyForm = ExtensionUI.form(ExtensionUI.Form(fields: [], actions: []))
 
     @Test(arguments: [
-        (list("a"), grid("a")), (list("a"), grid("b")), (list("a"), detail),
+        (list("a"), grid("b")), (grid("a"), list("b")), (list("a"), detail),
         (list("a"), emptyForm), (emptyForm, list("a")), (detail, list("a"))
     ])
-    func aChangeInTreeKindIsAnotherScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {
-        #expect(next.isAnotherScreen(than: previous))
+    func aDifferentTreeOpensAnotherScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {
+        #expect(next.renderChange(from: previous) == .newScreen)
     }
 
     @Test(arguments: [
@@ -254,7 +254,57 @@ struct ExtensionModelTests {
         (list("a"), list()), (detail, detail), (emptyForm, emptyForm)
     ])
     func aTreeThatCarriesOnIsTheSameScreen(_ previous: ExtensionUI, _ next: ExtensionUI) {
-        #expect(!next.isAnotherScreen(than: previous))
+        #expect(next.renderChange(from: previous) == .refresh)
+    }
+
+    @Test(arguments: [
+        (list("a", "b"), grid("b", "a")), (grid("a"), list("a")),
+        (list(), grid("a")), (grid("a"), list())
+    ])
+    func theSameCollectionCanChangeLayouts(_ previous: ExtensionUI, _ next: ExtensionUI) {
+        #expect(next.renderChange(from: previous) == .layout)
+    }
+
+    @Test func aPagedLayoutChangeKeepsTheLoadedSelectionWhileRefreshing() {
+        var previous = ExtensionCollectionSession(
+            template: Self.list(), previous: nil, query: "rain", filterID: nil, queryGeneration: 1)
+        let request = previous.firstRequest
+        let received = previous.receive(
+            .init(request: request, screenToken: nil, page: .init(Self.list("a", "b"))))
+        #expect(received)
+
+        let replacement = ExtensionCollectionSession(
+            template: Self.grid(), previous: previous, query: "rain", filterID: nil, queryGeneration: 1)
+        #expect(replacement.keepsSelection)
+        #expect(replacement.displayedGeneration == request.generation)
+        #expect(replacement.ui.rows.map(\.id) == ["a", "b"])
+    }
+
+    @Test func aGridPageUpdatesRowsAndKeepsTheTemplatePresentation() {
+        let filter = ExtensionUI.Filter(title: "Media", options: [.init(id: "photos", title: "Photos")])
+        let layout = ExtensionUI.Grid.Layout(aspectRatio: 1.5, contentMode: .fill, inset: 6)
+        let template = ExtensionUI.Grid(
+            sections: [], columns: 4, isLoading: true, searchPlaceholder: "Search media",
+            usesPagination: true, filter: filter, controls: .init(searchText: "preset"), layout: layout)
+        var collection = ExtensionCollectionSession(
+            template: .grid(template), previous: nil, query: "rain", filterID: "photos", queryGeneration: 1)
+        let rain = ExtensionUI.Grid.Item(id: "rain", image: .symbol("cloud.rain"))
+        let batch = ExtensionUI.Grid(sections: [.init(subtitle: "Today", items: [rain, rain])], columns: 2)
+        let received = collection.receive(
+            .init(request: collection.firstRequest, screenToken: nil, page: .init(.grid(batch))))
+        #expect(received)
+        guard case .grid(let joined) = collection.ui else {
+            Issue.record("Expected the joined Grid")
+            return
+        }
+        #expect(joined.sections == [.init(subtitle: "Today", items: [rain])])
+        #expect(joined.layout == layout)
+        #expect(joined.columns == 4)
+        #expect(joined.filter == filter)
+        #expect(joined.searchPlaceholder == "Search media")
+        #expect(joined.controls == nil)
+        #expect(joined.handlesSearch)
+        #expect(!joined.isLoading)
     }
 
     @Test(arguments: [

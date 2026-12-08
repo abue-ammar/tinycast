@@ -102,7 +102,8 @@ struct ExtensionSessionTests {
             Issue.record("Expected the submitted values.")
             return
         }
-        let submitted = try JSONDecoder().decode([String: ExtensionWire.Value].self, from: Data(payload.utf8))
+        let submitted = try JSONDecoder().decode(
+            [String: ExtensionUI.Form.Value].self, from: Data(payload.utf8))
         #expect(
             submitted == [
                 "title": .text(""), "team": .text("second"), "day": .text("2026-11-01"),
@@ -220,6 +221,149 @@ struct ExtensionSessionTests {
         #expect(await reported.next() == .copy(text: "action"))
         #expect(screen.preview == nil)
         #expect(!screen.isLoadingPreview)
+        screen.close()
+        await ends(run)
+    }
+
+    @Test(arguments: [false, true], [false, true])
+    func quickLookCompletesOnlyForTheCurrentTarget(isCurrent: Bool, lookupFails: Bool) async throws {
+        let pending = AsyncStream<CheckedContinuation<URL, any Error>>.makeStream()
+        let url = scratch.url.appending(path: "preview.txt")
+        let target = ExtensionQuickLookSession.Target(
+            file: .init(selection: "file"), screenToken: UUID(), previewID: UUID())
+        var toggledURLs: [URL] = []
+        var failures = 0
+        let quickLook = ExtensionQuickLookSession(
+            resolveURL: { _ in try await withCheckedThrowingContinuation { pending.continuation.yield($0) } },
+            togglePanel: { toggledURLs.append($0) }, closePanel: {}, showFailure: { failures += 1 })
+
+        let palette = PaletteState()
+        palette.noteVisible(true)
+        let task = quickLook.toggle(target) { palette.isVisible }
+        var requests = pending.stream.makeAsyncIterator()
+        let complete = try #require(await requests.next())
+        palette.noteVisible(isCurrent)
+        if lookupFails {
+            complete.resume(throwing: ExtensionWire.HostCallError.fileUnavailable)
+        } else {
+            complete.resume(returning: url)
+        }
+        await task.value
+
+        #expect(toggledURLs == (isCurrent && !lookupFails ? [url] : []))
+        #expect(failures == (isCurrent && lookupFails ? 1 : 0))
+    }
+
+    @Test func aNewPreviewOfTheSameFileCancelsTheOldQuickLookLookup() async throws {
+        let pending = AsyncStream<CheckedContinuation<URL, Never>>.makeStream()
+        let file = ExtensionWire.FileTarget(selection: "file")
+        let screenToken = UUID()
+        let target = ExtensionQuickLookSession.Target(file: file, screenToken: screenToken, previewID: UUID())
+        var toggles = 0
+        var dismissals = 0
+        let quickLook = ExtensionQuickLookSession(
+            resolveURL: { _ in await withCheckedContinuation { pending.continuation.yield($0) } },
+            togglePanel: { _ in toggles += 1 }, closePanel: { dismissals += 1 },
+            showFailure: { Issue.record("Unexpected Quick Look failure.") })
+
+        let task = quickLook.toggle(target) { true }
+        var requests = pending.stream.makeAsyncIterator()
+        let complete = try #require(await requests.next())
+        quickLook.closeIfTargetChanged(to: target)
+        #expect(!task.isCancelled)
+        #expect(dismissals == 0)
+
+        let replacement = ExtensionQuickLookSession.Target(
+            file: file, screenToken: screenToken, previewID: UUID())
+        quickLook.closeIfTargetChanged(to: replacement)
+        #expect(task.isCancelled)
+        quickLook.close()
+
+        complete.resume(returning: scratch.url.appending(path: "preview.txt"))
+        await task.value
+        #expect(toggles == 0)
+        #expect(dismissals == 1)
+    }
+
+    @Test func changingSelectionClosesQuickLookAndUsesTheNewPreview() async throws {
+        let reports = AsyncStream<ExtensionWire.HostCall>.makeStream()
+        let shown = AsyncStream<URL>.makeStream()
+        let run = try await stub("preview-quick-look") { reports.continuation.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        palette.noteVisible(true)
+        let root = scratch.url
+        var dismissals = 0
+        let quickLook = ExtensionQuickLookSession(
+            resolveURL: { root.appending(path: $0.selection) },
+            togglePanel: { shown.continuation.yield($0) }, closePanel: { dismissals += 1 },
+            showFailure: { Issue.record("Unexpected Quick Look failure.") })
+        let screen = ExtensionScreenSession(
+            run: run, palette: palette, allowsFileAccess: true, quickLook: quickLook)
+        defer { screen.close() }
+        try run.launch()
+        var reported = reports.stream.makeAsyncIterator()
+        var previews = shown.stream.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "preview:a:"))
+
+        palette.selection = 1
+        screen.select("b")
+        #expect(await reported.next() == .copy(text: "preview:b:"))
+        screen.showQuickLook(try #require(screen.quickLookTarget))
+        #expect(await previews.next() == root.appending(path: "b"))
+
+        palette.selection = 2
+        screen.select("c")
+        #expect(dismissals == 1)
+        #expect(await reported.next() == .copy(text: "preview:c:"))
+        screen.showQuickLook(try #require(screen.quickLookTarget))
+        #expect(await previews.next() == root.appending(path: "c"))
+
+        screen.close()
+        #expect(dismissals == 2)
+        await ends(run)
+    }
+
+    @Test func previewRetryKeepsTheItemButDropsItsResultAfterSelectionChanges() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub("preview-retry") { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        var reported = reports.makeAsyncIterator()
+
+        _ = await reported.next()
+        let failure = try #require(screen.failedPreview)
+        #expect(!screen.isLoadingPreview)
+        screen.retryPreview(failure)
+        screen.retryPreview(failure)
+        guard case .copy(let payload)? = await reported.next() else {
+            Issue.record("Expected the retry request.")
+            return
+        }
+        let retry = try JSONDecoder().decode(ExtensionWire.PreviewRequest.self, from: Data(payload.utf8))
+        #expect(retry.id != failure.id)
+        #expect(retry.itemID == failure.itemID)
+        #expect(retry.query == failure.query)
+        #expect(retry.filterID == failure.filterID)
+        #expect(screen.isLoadingPreview)
+        #expect(screen.failedPreview == nil)
+
+        palette.selection = 1
+        screen.select("b")
+        screen.retryPreview(failure)
+        _ = await reported.next()
+        #expect(screen.preview?.request.itemID == "b")
+        #expect(screen.preview?.detail == nil)
+        #expect(screen.failedPreview == nil)
+        #expect(!screen.isLoadingPreview)
+
+        palette.selection = 0
+        screen.select("a")
+        _ = await reported.next()
+        #expect(screen.preview?.detail?.markdown == "a:")
         screen.close()
         await ends(run)
     }
@@ -514,6 +658,39 @@ struct ExtensionSessionTests {
         #expect(await reported.next() == .copy(text: "preset"))
         #expect(palette.query == "preset")
         #expect(palette.selection == 0)
+
+        screen.close()
+        await ends(run)
+    }
+
+    @Test func switchingBetweenListAndGridKeepsTheSearchAndSelectedItem() async throws {
+        let run = try await stub("layout-switch")
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+
+        palette.query = "rain"
+        screen.queryChanged(to: palette.query)
+        let listAction = try #require(screen.actions(at: palette.selection).primary)
+        let listFollowToken = palette.followToken
+        screen.perform(listAction)
+        await renders(2, in: run)
+
+        #expect(palette.query == "rain")
+        #expect(palette.selection == 1)
+        #expect(screen.actions(at: palette.selection).rowID == "a")
+        #expect(palette.followToken != listFollowToken)
+
+        let gridAction = try #require(screen.actions(at: palette.selection).primary)
+        screen.perform(gridAction)
+        await renders(3, in: run)
+
+        #expect(palette.query == "rain")
+        #expect(palette.selection == 0)
+        #expect(screen.actions(at: palette.selection).rowID == "a")
 
         screen.close()
         await ends(run)
