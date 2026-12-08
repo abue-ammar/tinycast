@@ -564,6 +564,39 @@ struct ExtensionSessionTests {
         await ends(run)
     }
 
+    @Test func switchingBetweenListAndGridKeepsTheSearchAndSelectedItem() async throws {
+        let run = try await stub("layout-switch")
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+        await renders(1, in: run)
+
+        palette.query = "rain"
+        screen.queryChanged(to: palette.query)
+        let listAction = try #require(screen.actions(at: palette.selection).primary)
+        let listFollowToken = palette.followToken
+        screen.perform(listAction)
+        await renders(2, in: run)
+
+        #expect(palette.query == "rain")
+        #expect(palette.selection == 1)
+        #expect(screen.actions(at: palette.selection).rowID == "a")
+        #expect(palette.followToken != listFollowToken)
+
+        let gridAction = try #require(screen.actions(at: palette.selection).primary)
+        screen.perform(gridAction)
+        await renders(3, in: run)
+
+        #expect(palette.query == "rain")
+        #expect(palette.selection == 0)
+        #expect(screen.actions(at: palette.selection).rowID == "a")
+
+        screen.close()
+        await ends(run)
+    }
+
     @Test func stoppingRetiresTheConfirmationAndKeepsDrainingOrdinaryCalls() async throws {
         let executable = try await stubExecutable()
         let (choices, presented) = AsyncStream.makeStream(of: (@MainActor (Bool) -> Void).self)
