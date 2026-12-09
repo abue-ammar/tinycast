@@ -233,7 +233,8 @@ these invariants:
   field editor comes back; here that is the wanted reset rather than the hazard it is under ↵.
 - A choice field supplies the same `PopoverMenuContent` as the palette's other menus. Closing
   `OpenMenu.argumentOptions` returns keyboard focus to the field that opened it. Tab continues
-  from that field.
+  from that field. Space opens the choices. Return and keypad Enter open the choices when the
+  field is empty and submit when it has a value.
 
 Quicklinks and custom commands keep typed values in `PaletteState.commandArguments`, indexed by
 `PaletteState.argumentKey(entryID, field)`. Extension arguments use a draft for one command.
