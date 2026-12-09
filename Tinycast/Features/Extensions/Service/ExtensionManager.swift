@@ -248,10 +248,17 @@ final class ExtensionManager {
 
     private func ended(_ session: ExtensionSession) {
         let id = session.extensionID
-        guard running[id]?.session === session else { return }
+        guard running[id]?.session === session else {
+            waiting[id]?.removeAll { $0.session === session }
+            if waiting[id]?.isEmpty == true { waiting[id] = nil }
+            return
+        }
         running[id] = nil
-        guard var queue = waiting.removeValue(forKey: id), !queue.isEmpty else { return }
-        let next = queue.removeFirst()
+        guard var queue = waiting.removeValue(forKey: id),
+            let nextIndex = queue.firstIndex(where: { $0.session.state == .spawning })
+        else { return }
+        let next = queue[nextIndex]
+        queue.removeFirst(nextIndex + 1)
         if !queue.isEmpty { waiting[id] = queue }
         launch(next)
     }
