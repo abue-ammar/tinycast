@@ -9,6 +9,8 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct ExtensionBundleImageTests {
+    private typealias MenuArtwork = ExtensionBundle.MenuArtwork
+
     private static let bundle = ExtensionBundle(
         url: URL(filePath: "/nonexistent/hello.tcext"), location: URL(filePath: "/nonexistent/hello.tcext"),
         manifest: ExtensionManifest(
@@ -19,26 +21,86 @@ struct ExtensionBundleImageTests {
         origin: .store, iconStamp: 0)
 
     @Test func anUntintedSymbolStaysATemplateFittedToTheSide() throws {
-        let image = try #require(Self.bundle.nsImage(.symbol("clock"), side: 16))
+        let image = try #require(ExtensionBundle.nsImage(.symbol("clock"), side: 16))
         #expect(image.isTemplate)
         #expect(max(image.size.width, image.size.height) == 16)
     }
 
     @Test func aSymbolTintedPrimaryStaysATemplate() throws {
-        #expect(try #require(Self.bundle.nsImage(.symbol("clock", tint: .primary), side: 16)).isTemplate)
+        #expect(try #require(ExtensionBundle.nsImage(.symbol("clock", tint: .primary), side: 16)).isTemplate)
     }
 
     @Test func aColouredSymbolIsNoTemplate() throws {
-        #expect(try !#require(Self.bundle.nsImage(.symbol("clock", tint: .red), side: 16)).isTemplate)
+        #expect(try !#require(ExtensionBundle.nsImage(.symbol("clock", tint: .red), side: 16)).isTemplate)
     }
 
     @Test func aMaskedUntintedSymbolStaysATemplate() throws {
         let masked = ExtensionUI.Image(.symbol("clock"), mask: .circle)
-        #expect(try #require(Self.bundle.nsImage(masked, side: 16)).isTemplate)
+        #expect(try #require(ExtensionBundle.nsImage(masked, side: 16)).isTemplate)
     }
 
-    @Test func aMissingPictureIsNoImage() {
-        #expect(Self.bundle.nsImage(.asset("missing.png"), side: 16) == nil)
+    @Test(arguments: [false, true])
+    func statusMenuArtworkReusesThumbnailsAndRefreshesReplacedFiles(isAsset: Bool) async throws {
+        let scratch = try ScratchDirectory("status-artwork")
+        let bundle = ExtensionBundle(
+            url: scratch.url, location: scratch.url, manifest: Self.bundle.manifest, origin: .store,
+            iconStamp: 0)
+        let root = isAsset ? bundle.assetsURL : scratch.url
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let name = "preview.png"
+        let url = root.appending(path: name)
+        let source: MenuArtwork.Source = isAsset ? .asset(name) : .dataFile(name)
+        try Self.writePNG(width: 128, to: url)
+        let originalDate = try #require(
+            url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)
+
+        let cold = await MenuArtwork.prepare(
+            [source], in: bundle, dataFolder: scratch.url, reusing: [:])
+        let original = try #require(cold[source]?.image)
+        #expect(original.width == 64)
+        let warm = await MenuArtwork.prepare(
+            [source], in: bundle, dataFolder: scratch.url, reusing: cold)
+        #expect(warm[source]?.image === original)
+
+        let replacement = root.appending(path: "replacement.png")
+        try Self.writePNG(width: 12, to: replacement)
+        try FileManager.default.setAttributes(
+            [.modificationDate: originalDate], ofItemAtPath: replacement.path)
+        try #require(rename(replacement.path, url.path) == 0)
+        let refreshed = await MenuArtwork.prepare(
+            [source], in: bundle, dataFolder: scratch.url, reusing: warm)
+        let updated = try #require(refreshed[source]?.image)
+        #expect(updated !== original)
+        #expect(updated.width != original.width || updated.height != original.height)
+
+        try FileManager.default.removeItem(at: url)
+        let deleted = await MenuArtwork.prepare(
+            [source], in: bundle, dataFolder: scratch.url, reusing: refreshed)
+        #expect(deleted[source] == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func aDecodingPictureKeepsTheLastOneAndNeverShowsTheTitle(replacesASymbol: Bool) throws {
+        let scratch = try ScratchDirectory("status-artwork-pending")
+        let id = ExtensionCommandID(extensionID: "hello", command: "clock")
+        let snapshots = ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json"))
+        let picture = ExtensionUI.MenuBar(image: .asset("picture.png"), sections: [])
+        snapshots.setMenuBar(
+            replacesASymbol ? .init(image: .symbol("clock"), sections: []) : picture, for: id)
+        let status = NSStatusBar().statusItem(withLength: NSStatusItem.variableLength)
+        let item = ExtensionStatusItemController(
+            id: id, title: "Clock", bundle: Self.bundle, snapshots: snapshots, status: status
+        ) { _, _, _ in nil }
+        defer { item.remove() }
+        let button = try #require(status.button)
+        let shown = button.image
+        if replacesASymbol {
+            try #require(shown != nil)
+            snapshots.setMenuBar(picture, for: id)
+            item.clearSnapshot()
+        }
+        #expect(button.image === shown)
+        #expect(button.title.isEmpty)
     }
 
     @Test func aCommandUsesItsOwnBundledIconOrTheExtensionIcon() throws {

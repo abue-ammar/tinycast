@@ -7,6 +7,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         _ reason: ExtensionWire.Start.Reason, _ arguments: [String: String], _ launchContext: String?
     ) -> ExtensionSession?
 
+    private typealias Artwork = ExtensionBundle.MenuArtwork
     private static let imageSide: CGFloat = 16
 
     private struct Action {
@@ -26,11 +27,16 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private var snapshot: ExtensionUI.MenuBar?
     private var snapshotRun: ObjectIdentifier?
     private var actionGeneration = UUID()
-    /// Until its run ends.
     private var session: ExtensionSession?
     private weak var actionSession: ExtensionSession?
     private var isOpen = false
     private var countdownTimer: Timer?
+    private var artworkSources: Set<Artwork.Source> = []
+    private var thumbnails: [Artwork.Source: Artwork.Thumbnail] = [:]
+    private var artworkTask: Task<Void, Never>?
+    private var needsArtworkRefresh = false
+    private var buttonAwaitsArtwork = false
+    private var menuArtwork: [(item: NSMenuItem, image: ExtensionUI.Image)] = []
 
     init(
         id: ExtensionCommandID, title: String, bundle: ExtensionBundle, snapshots: ExtensionSnapshotStore,
@@ -56,17 +62,22 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
             button.font = .monospacedDigitSystemFont(ofSize: size, weight: .regular)
             button.imagePosition = .imageLeading
         }
-        drawButton()
+        drawSnapshot()
     }
 
     isolated deinit {
         countdownTimer?.invalidate()
+        artworkTask?.cancel()
     }
 
     func remove() {
         session = nil
         countdownTimer?.invalidate()
         countdownTimer = nil
+        cancelArtworkRefresh()
+        artworkSources.removeAll()
+        thumbnails.removeAll()
+        menuArtwork.removeAll()
         actionGeneration = UUID()
         snapshots.discardMemoryMenuBar(for: id)
         menu.cancelTracking()
@@ -83,6 +94,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         menu.cancelTracking()
         isOpen = false
         menu.removeAllItems()
+        menuArtwork.removeAll()
         restoreSnapshot()
     }
 
@@ -127,21 +139,20 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         if incoming.isLoading, visible == snapshot, transientRun == snapshotRun { return }
         snapshot = visible
         snapshotRun = transientRun
-        drawButton()
-        if isOpen { rebuildMenu() }
+        drawSnapshot()
     }
 
     private func restoreSnapshot() {
         snapshot = snapshots.menuBar(for: id)
         snapshotRun = nil
-        drawButton()
-        if isOpen { rebuildMenu() }
+        drawSnapshot()
     }
 
     // MARK: - NSMenuDelegate
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         rebuildMenu()
+        refreshArtwork()
     }
 
     func menuWillOpen(_ menu: NSMenu) {
@@ -186,10 +197,67 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
 
     // MARK: - Drawing
 
+    private func drawSnapshot() {
+        let sources = Artwork.sources(in: snapshot)
+        if sources != artworkSources {
+            cancelArtworkRefresh()
+            artworkSources = sources
+            thumbnails = thumbnails.filter { sources.contains($0.key) }
+        }
+        refreshArtwork()
+        drawButton()
+        if isOpen { rebuildMenu() }
+    }
+
+    private func refreshArtwork() {
+        guard !artworkSources.isEmpty else { return }
+        if artworkTask != nil {
+            needsArtworkRefresh = true
+            return
+        }
+        artworkTask = Task { [weak self, artworkSources, bundle, thumbnails] in
+            let updated = await Artwork.prepare(
+                artworkSources, in: bundle, dataFolder: bundle.dataFolder, reusing: thumbnails)
+            guard !Task.isCancelled, let self else { return }
+            artworkTask = nil
+            applyThumbnails(updated)
+            if needsArtworkRefresh {
+                needsArtworkRefresh = false
+                refreshArtwork()
+            }
+        }
+    }
+
+    private func cancelArtworkRefresh() {
+        artworkTask?.cancel()
+        artworkTask = nil
+        needsArtworkRefresh = false
+    }
+
+    private func applyThumbnails(_ updated: [Artwork.Source: Artwork.Thumbnail]) {
+        let previous = thumbnails
+        thumbnails = updated
+        func changed(_ image: ExtensionUI.Image?) -> Bool {
+            guard let source = Artwork.Source(image) else { return false }
+            return previous[source]?.image !== updated[source]?.image
+        }
+        if buttonAwaitsArtwork || changed(snapshot?.image) { drawButton() }
+        for (item, image) in menuArtwork where changed(image) {
+            item.image = menuImage(image)
+        }
+    }
+
+    private func menuImage(_ image: ExtensionUI.Image) -> NSImage? {
+        let thumbnail = Artwork.Source(image).flatMap { thumbnails[$0]?.image }
+        return ExtensionBundle.nsImage(image, side: Self.imageSide, thumbnail: thumbnail)
+    }
+
     private func drawButton() {
         status.isVisible = snapshot?.isHidden != true
         guard let button = status.button else { return }
-        button.image = snapshot?.image.flatMap { bundle.nsImage($0, side: Self.imageSide) }
+        let source = Artwork.Source(snapshot?.image)
+        buttonAwaitsArtwork = artworkTask != nil && source.map { thumbnails[$0] == nil } == true
+        if !buttonAwaitsArtwork { button.image = snapshot?.image.flatMap(menuImage) }
         button.toolTip = snapshot?.tooltip
         button.setAccessibilityLabel(snapshot?.title ?? title)
         drawTitle()
@@ -199,7 +267,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         countdownTimer?.invalidate()
         countdownTimer = nil
         guard let button = status.button else { return }
-        let fallback = snapshot?.title ?? (button.image == nil ? title : "")
+        let fallback = snapshot?.title ?? (button.image == nil && !buttonAwaitsArtwork ? title : "")
         let now = Date.now
         guard status.isVisible, let countdown = snapshot?.countdown, let at = countdownDate(countdown),
             at > now
@@ -231,6 +299,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
 
     private func rebuildMenu() {
         menu.removeAllItems()
+        menuArtwork.removeAll(keepingCapacity: true)
         guard let snapshot else {
             let loading = NSMenuItem(title: String(localized: "Loading…"), action: nil, keyEquivalent: "")
             loading.isEnabled = false
@@ -275,7 +344,10 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private func menuItem(_ title: String, subtitle: String?, image: ExtensionUI.Image?) -> NSMenuItem {
         let menuItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         menuItem.subtitle = subtitle
-        menuItem.image = image.flatMap { bundle.nsImage($0, side: Self.imageSide) }
+        if let image {
+            menuItem.image = menuImage(image)
+            if Artwork.Source(image) != nil { menuArtwork.append((menuItem, image)) }
+        }
         // The extension chose the image, so it shows even where macOS 27 hides menu images.
         if #available(macOS 27, *) { menuItem.preferredImageVisibility = .visible }
         return menuItem
