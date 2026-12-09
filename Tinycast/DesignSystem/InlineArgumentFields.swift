@@ -64,7 +64,7 @@ struct InlineArgumentFields: View {
                     ArgumentChoiceField(
                         argument: argument, text: value(argument.id),
                         isFocused: focused == argument.id, isOwed: isOwed,
-                        onOpen: { openOptions(argument.id) }
+                        onOpen: { openOptions(argument.id) }, onSubmit: onSubmit
                     )
                     .focused($focused, equals: argument.id)
                 }
@@ -181,6 +181,7 @@ private struct ArgumentChoiceField: View {
     let isFocused: Bool
     let isOwed: Bool
     let onOpen: () -> Void
+    let onSubmit: () -> Void
     @State private var hovered = false
 
     var body: some View {
@@ -206,8 +207,12 @@ private struct ArgumentChoiceField: View {
         // The chrome draws the focused edge, so AppKit's blue ring would be a second one.
         .focusEffectDisabled()
         .onTapGesture(perform: onOpen)
-        .onKeyPress(keys: [.return, .space, KeyEquivalent("\u{3}")]) { _ in
-            onOpen()
+        .onKeyPress(keys: [.return, .space, KeyEquivalent("\u{3}")], phases: .down) { press in
+            if press.key == .space || text.isEmpty {
+                onOpen()
+            } else {
+                onSubmit()
+            }
             return .handled
         }
         .accessibilityElement(children: .ignore)
