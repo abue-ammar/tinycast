@@ -233,8 +233,8 @@ nonisolated enum ExtensionDataImage {
         }
     }
 
-    static func decodeThumbnail(_ path: String, in root: URL, maxPixel: Int) throws -> CGImage {
-        let data = try ExtensionStagedFile.read(path, in: root, maximumBytes: maximumBytes)
+    static func decodeThumbnail(_ file: Int32, size: off_t, maxPixel: Int) throws -> CGImage {
+        let data = try ExtensionStagedFile.read(file, size: size, maximumBytes: maximumBytes)
         return try thumbnail(in: source(for: data), at: 0, maxPixel: maxPixel)
     }
 

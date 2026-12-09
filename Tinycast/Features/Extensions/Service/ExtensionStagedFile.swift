@@ -30,12 +30,16 @@ nonisolated enum ExtensionStagedFile {
 
     static func read(_ path: String, in root: URL, maximumBytes: Int) throws -> Data {
         try withFile(path, in: root) { file, info in
-            let tooLarge = ExtensionWire.HostCallError.failure(message: "The staged file is too large.")
-            guard info.st_size <= maximumBytes else { throw tooLarge }
-            let handle = FileHandle(fileDescriptor: file, closeOnDealloc: false)
-            let data = try handle.read(upToCount: maximumBytes + 1) ?? Data()
-            guard data.count <= maximumBytes else { throw tooLarge }
-            return data
+            try read(file, size: info.st_size, maximumBytes: maximumBytes)
         }
+    }
+
+    static func read(_ file: Int32, size: off_t, maximumBytes: Int) throws -> Data {
+        let tooLarge = ExtensionWire.HostCallError.failure(message: "The staged file is too large.")
+        guard size <= maximumBytes else { throw tooLarge }
+        let handle = FileHandle(fileDescriptor: file, closeOnDealloc: false)
+        let data = try handle.read(upToCount: maximumBytes + 1) ?? Data()
+        guard data.count <= maximumBytes else { throw tooLarge }
+        return data
     }
 }
