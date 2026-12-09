@@ -254,11 +254,8 @@ final class ExtensionManager {
             return
         }
         running[id] = nil
-        guard var queue = waiting.removeValue(forKey: id),
-            let nextIndex = queue.firstIndex(where: { $0.session.state == .spawning })
-        else { return }
-        let next = queue[nextIndex]
-        queue.removeFirst(nextIndex + 1)
+        guard var queue = waiting.removeValue(forKey: id), !queue.isEmpty else { return }
+        let next = queue.removeFirst()
         if !queue.isEmpty { waiting[id] = queue }
         launch(next)
     }
