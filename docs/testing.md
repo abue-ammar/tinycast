@@ -416,6 +416,10 @@ instrument then shows an interval that never closes.
 Measure before optimising, and measure the same way twice. For cold launch: quit fully, relaunch, time
 it three times, take the median.
 
+Aim for about 100 MB of RAM or less with Extensions off. With Extensions on, usage varies by
+workload. For 30–40 installed extensions, the rough target is under 350 MB total. Keep memory as
+low as possible after the palette closes, ideally back at baseline.
+
 ### Recorded baselines
 
 Measured at the end of the 2026 refactor, on `main`. Useful as orders of magnitude, not as contracts.
@@ -423,7 +427,7 @@ Measured at the end of the 2026 refactor, on `main`. Useful as orders of magnitu
 |                                           | Value                                                                                                                                                                |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Release binary                            | 3,655,736 B (from 3,471,592 B at the start of the refactor)                                                                                                          |
-| Resident memory                           | 40–80 MB in normal use; the hard ceiling is 100 MB                                                                                                                   |
+| Resident memory                           | 40–80 MB in normal use                                                                                                                                              |
 | `SettingsPaneScanner` warm scan           | 0.014 ms (16.5 ms cold), 52 panes                                                                                                                                    |
 | Largest view / owner                      | `RootPaletteView` 662 lines, `AppCore` 284 lines                                                                                                                     |
 | Comment density                           | 1,653 of 27,289 source lines (6.1%)                                                                                                                                  |

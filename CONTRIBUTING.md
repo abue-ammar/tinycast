@@ -9,11 +9,13 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) too. It covers notifications, spa
 
 > **Don't hurry your code. Make sure it works well and is well designed. Don't worry about timing.**
 
+Aim for about 100 MB of RAM or less with Extensions off. With Extensions on, usage varies by
+workload. For 30–40 installed extensions, the rough target is under 350 MB total. Keep memory as
+low as possible after the palette closes, ideally back at baseline.
+
 ## Non-negotiables
 
-- **RAM.** Under 100 MB, always. No feature is worth going over.
-- **No leaks.** Leak-test before you submit. Zero leaks, no retain cycles, memory back to baseline
-  after the palette closes.
+- **No leaks.** Leak-test before you submit. Zero leaks, no retain cycles.
 - **Design.** New UI must look like it shipped with the app: spacing, type, radii and motion from the
   existing tokens ([`docs/ui.md`](docs/ui.md)). If you genuinely need a new one, justify it in the PR.
 - **No bloat.** Tinycast stays minimal on purpose: quality over quantity. A clean patch still gets
