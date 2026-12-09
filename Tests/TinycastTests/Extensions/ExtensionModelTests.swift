@@ -307,6 +307,77 @@ struct ExtensionModelTests {
         #expect(!joined.isLoading)
     }
 
+    @Test(arguments: [list(), grid()])
+    func matchingBoundaryHeadingsMergeAfterDeduplicatingRows(_ template: ExtensionUI) throws {
+        let first = Self.page(
+            [
+                ("Today", "Local", ["a"]),
+                ("Today", "Local", ["b", "d"])
+            ], like: template)
+        let next = Self.page(
+            [
+                ("Yesterday", nil, ["a", "d"]),
+                ("Today", "Local", ["d", "c", "c", "f"]),
+                ("Today", "Local", ["e"])
+            ], like: template)
+        let joined = try Self.joinedPages(first, next, template: template)
+        let expected = Self.page(
+            [
+                ("Today", "Local", ["a"]),
+                ("Today", "Local", ["b", "d", "c", "f"]),
+                ("Today", "Local", ["e"])
+            ], like: template)
+
+        #expect(joined == expected)
+    }
+
+    @Test(arguments: [list(), grid()])
+    func aSharedTitleWithDifferentSubtitlesKeepsBothSections(_ template: ExtensionUI) throws {
+        let first = Self.page([("Today", "Local", ["a"])], like: template)
+        let next = Self.page([("Today", "Shared", ["b"])], like: template)
+        let joined = try Self.joinedPages(first, next, template: template)
+        let expected = Self.page([("Today", "Local", ["a"]), ("Today", "Shared", ["b"])], like: template)
+
+        #expect(joined == expected)
+    }
+
+    private static func page(
+        _ sections: [(title: String?, subtitle: String?, ids: [String])], like template: ExtensionUI
+    ) -> ExtensionUI {
+        if case .grid(let grid) = template {
+            let sections = sections.map { section in
+                ExtensionUI.Grid.Section(
+                    title: section.title, subtitle: section.subtitle,
+                    items: section.ids.map { .init(id: $0, image: .symbol("star"), title: $0) })
+            }
+            return .grid(
+                .init(sections: sections, columns: grid.columns, handlesSearch: true, usesPagination: true))
+        }
+        let sections = sections.map { section in
+            ExtensionUI.List.Section(
+                title: section.title, subtitle: section.subtitle,
+                items: section.ids.map { .init(id: $0, title: $0) })
+        }
+        return .list(.init(sections: sections, handlesSearch: true, usesPagination: true))
+    }
+
+    private static func joinedPages(
+        _ first: ExtensionUI, _ next: ExtensionUI, template: ExtensionUI,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws -> ExtensionUI {
+        var collection = ExtensionCollectionSession(
+            template: template, previous: nil, query: "", filterID: nil, queryGeneration: 1)
+        let receivedFirst = collection.receive(
+            .init(request: collection.firstRequest, page: .init(first, nextCursor: "next")))
+        try #require(receivedFirst, sourceLocation: sourceLocation)
+        let request = try #require(collection.nextPage, sourceLocation: sourceLocation)
+        let beganNext = collection.begin(request)
+        try #require(beganNext, sourceLocation: sourceLocation)
+        let receivedNext = collection.receive(.init(request: request, page: .init(next)))
+        try #require(receivedNext, sourceLocation: sourceLocation)
+        return collection.ui
+    }
+
     @Test(arguments: [
         (1, list("a", "b"), list("new", "a", "b"), 2), (2, list("a", "b", "c"), list("c", "b", "a"), 0),
         (1, list("a", "b", "c"), list("a", "c"), 1), (0, list(), list("a", "b"), 0)

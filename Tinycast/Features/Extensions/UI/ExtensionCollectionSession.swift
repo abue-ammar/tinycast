@@ -97,7 +97,9 @@ struct ExtensionCollectionSession {
     private func joining(_ page: ExtensionUI, to previous: ExtensionUI, replacing: Bool) -> ExtensionUI? {
         switch (previous, page) {
         case (.list(var list), .list(let batch)):
-            list.sections = append(batch.sections, to: replacing ? [] : list.sections, items: \.items)
+            list.sections = append(
+                batch.sections, to: replacing ? [] : list.sections, items: \.items,
+                heading: { ($0.title, $0.subtitle) })
             list.isLoading = false
             list.handlesSearch = true
             list.usesPagination = true
@@ -105,7 +107,9 @@ struct ExtensionCollectionSession {
             list.controls = nil
             return .list(list)
         case (.grid(var grid), .grid(let batch)):
-            grid.sections = append(batch.sections, to: replacing ? [] : grid.sections, items: \.items)
+            grid.sections = append(
+                batch.sections, to: replacing ? [] : grid.sections, items: \.items,
+                heading: { ($0.title, $0.subtitle) })
             grid.isLoading = false
             grid.handlesSearch = true
             grid.usesPagination = true
@@ -118,14 +122,29 @@ struct ExtensionCollectionSession {
     }
 
     private func append<Section, Item: Identifiable>(
-        _ sections: [Section], to previous: [Section], items: WritableKeyPath<Section, [Item]>
+        _ sections: [Section], to previous: [Section], items: WritableKeyPath<Section, [Item]>,
+        heading: (Section) -> (title: String?, subtitle: String?)
     ) -> [Section] {
         var ids = Set(previous.lazy.flatMap { $0[keyPath: items] }.map(\.id))
-        return previous
-            + sections.compactMap { section in
-                var section = section
-                section[keyPath: items] = section[keyPath: items].filter { ids.insert($0.id).inserted }
-                return section[keyPath: items].isEmpty ? nil : section
-            }
+        let incoming = sections.compactMap { section -> Section? in
+            let uniqueItems = section[keyPath: items].filter { ids.insert($0.id).inserted }
+            guard !uniqueItems.isEmpty else { return nil }
+            var section = section
+            section[keyPath: items] = uniqueItems
+            return section
+        }
+
+        guard let lastIndex = previous.indices.last, let first = incoming.first else {
+            return previous + incoming
+        }
+        let lastHeading = heading(previous[lastIndex])
+        guard lastHeading.title != nil || lastHeading.subtitle != nil, lastHeading == heading(first) else {
+            return previous + incoming
+        }
+
+        var joined = previous
+        joined[lastIndex][keyPath: items].append(contentsOf: first[keyPath: items])
+        joined.append(contentsOf: incoming.dropFirst())
+        return joined
     }
 }
