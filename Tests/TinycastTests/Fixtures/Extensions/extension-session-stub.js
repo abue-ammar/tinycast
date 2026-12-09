@@ -305,6 +305,8 @@ for (let message = receive(); message; message = receive()) {
             render(2, "two");
             render(1, "one");
             request(1, { type: "read-clipboard" });
+        } else if (mode === "finish") {
+            send({ type: "finish", hud: "Finished" });
         } else if (isPreview()) {
             renderPreviewList();
         } else if (mode === "plain-list") {

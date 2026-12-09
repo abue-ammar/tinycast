@@ -92,31 +92,10 @@ struct ExtensionHostCallTests {
     #if DEBUG
         @Test(.timeLimit(.minutes(1)), arguments: [ExtensionWire.Stop.Reason.extensionsOff, .closed])
         func disablingRevokesHostCallsAndDropsQueuedRuns(_ reason: ExtensionWire.Stop.Reason) async throws {
-            let url = scratch.url.appending(path: "revoke.tcext", directoryHint: .isDirectory)
-            let manifest = ExtensionManifest(
-                api: .current, id: "revoke", name: "Revoke", version: "1.0.0", description: "Test bundle",
-                author: .init(name: "Test", github: "test"), categories: [], icon: "assets/icon.png",
-                permissions: [], preferences: [],
-                commands: [
-                    .init(name: "revoke", title: "Revoke", mode: .view),
-                    .init(name: "queued", title: "Queued", mode: .noView)
-                ])
-            let bundle = ExtensionBundle(
-                url: url, location: url, manifest: manifest, origin: .developer, iconStamp: 0)
-            let executable = bundle.executableURL
-            try FileManager.default.createDirectory(
-                at: executable.deletingLastPathComponent(), withIntermediateDirectories: true)
-            let stub = try await NodeScript(
-                "Extensions/extension-session-stub.js", in: scratch, named: "revoke")
-            try stub.writeLauncher(to: executable)
-
-            let manager = ExtensionManager(
-                installed: InstalledExtensionStore(fileURL: scratch.url.appending(path: "installed.json")),
-                snapshots: ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json")),
-                hostCalls: runner(trusted: false), openSettings: { _ in }, showMessage: { _, _ in },
-                dataFolder: { [scratch] _ in scratch.url.appending(path: "data") })
-            manager.setEnabled(true)
-            manager.setDeveloperMode(true)
+            let (manager, bundle) = try await developerExtension(commands: [
+                .init(name: "revoke", title: "Revoke", mode: .view),
+                .init(name: "queued", title: "Queued", mode: .noView)
+            ])
             let running = try #require(manager.run(bundle, command: "revoke", reason: .user))
             defer { manager.setEnabled(false) }
             for await settled in Observations({ running.revision > 0 || running.state == .gone })
@@ -142,6 +121,64 @@ struct ExtensionHostCallTests {
             for await state in Observations({ running.state }) where state == .gone { break }
             #expect(effects.messages.isEmpty)
             #expect(manager.workerProcessIdentifiers.isEmpty)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func dismissingAQueuedCommandLeavesTheExtensionAvailable() async throws {
+            let (manager, bundle) = try await developerExtension(commands: [
+                .init(name: "revoke", title: "Revoke", mode: .view),
+                .init(name: "queued", title: "Queued", mode: .view),
+                .init(name: "finish", title: "Finish", mode: .noView)
+            ])
+            defer { manager.setEnabled(false) }
+            let running = try #require(manager.run(bundle, command: "revoke", reason: .user))
+            for await settled in Observations({ running.revision > 0 || running.state == .gone })
+            where settled { break }
+            try #require(running.state == .running)
+
+            running.stop(.closed)
+            let queued = try #require(manager.run(bundle, command: "queued", reason: .user))
+            try #require(queued.state == .spawning)
+            queued.stop(.closed)
+            #expect(queued.state == .gone)
+            #expect(running.state == .stopping)
+            for await state in Observations({ running.state }) where state == .gone { break }
+
+            let next = try #require(manager.run(bundle, command: "finish", reason: .user))
+            try #require(next.state == .running)
+            for await state in Observations({ next.state }) where state == .gone { break }
+            #expect(effects.messages == ["closed", "Finished"])
+            #expect(manager.workerProcessIdentifiers.isEmpty)
+        }
+
+        private func developerExtension(
+            commands: [ExtensionManifest.Command]
+        ) async throws -> (
+            ExtensionManager, ExtensionBundle
+        ) {
+            let url = scratch.url.appending(path: "test-extension.tcext", directoryHint: .isDirectory)
+            let manifest = ExtensionManifest(
+                api: .current, id: "test-extension", name: "Test Extension", version: "1.0.0",
+                description: "Test bundle", author: .init(name: "Test", github: "test"), categories: [],
+                icon: "assets/icon.png", permissions: [], preferences: [], commands: commands)
+            let bundle = ExtensionBundle(
+                url: url, location: url, manifest: manifest, origin: .developer, iconStamp: 0)
+            let executable = bundle.executableURL
+            try FileManager.default.createDirectory(
+                at: executable.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let stub = try await NodeScript(
+                "Extensions/extension-session-stub.js", in: scratch, named: "extension-session-stub")
+            try stub.writeLauncher(to: executable)
+
+            let manager = ExtensionManager(
+                installed: InstalledExtensionStore(fileURL: scratch.url.appending(path: "installed.json")),
+                snapshots: ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json")),
+                hostCalls: runner(trusted: false), openSettings: { _ in },
+                showMessage: { [effects] text, _ in effects.messages.append(text) },
+                dataFolder: { [scratch] _ in scratch.url.appending(path: "data") })
+            manager.setEnabled(true)
+            manager.setDeveloperMode(true)
+            return (manager, bundle)
         }
     #endif
 
