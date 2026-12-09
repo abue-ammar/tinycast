@@ -79,6 +79,30 @@ struct ExtensionBundleImageTests {
         #expect(deleted[source] == nil)
     }
 
+    @Test(arguments: [false, true])
+    func aDecodingPictureKeepsTheLastOneAndNeverShowsTheTitle(replacesASymbol: Bool) throws {
+        let scratch = try ScratchDirectory("status-artwork-pending")
+        let id = ExtensionCommandID(extensionID: "hello", command: "clock")
+        let snapshots = ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json"))
+        let picture = ExtensionUI.MenuBar(image: .asset("picture.png"), sections: [])
+        snapshots.setMenuBar(
+            replacesASymbol ? .init(image: .symbol("clock"), sections: []) : picture, for: id)
+        let status = NSStatusBar().statusItem(withLength: NSStatusItem.variableLength)
+        let item = ExtensionStatusItemController(
+            id: id, title: "Clock", bundle: Self.bundle, snapshots: snapshots, status: status
+        ) { _, _, _ in nil }
+        defer { item.remove() }
+        let button = try #require(status.button)
+        let shown = button.image
+        if replacesASymbol {
+            try #require(shown != nil)
+            snapshots.setMenuBar(picture, for: id)
+            item.clearSnapshot()
+        }
+        #expect(button.image === shown)
+        #expect(button.title.isEmpty)
+    }
+
     @Test func aCommandUsesItsOwnBundledIconOrTheExtensionIcon() throws {
         let scratch = try ScratchDirectory("command-icon")
         let url = scratch.url.appending(path: "icon-probe.tcext", directoryHint: .isDirectory)

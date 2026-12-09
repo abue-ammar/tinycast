@@ -129,11 +129,10 @@ extension ExtensionBundle {
         }
 
         @concurrent static func prepare(
-            _ sources: Set<Source>, in bundle: ExtensionBundle, dataFolder: URL?,
+            _ sources: Set<Source>, in bundle: ExtensionBundle, dataFolder: URL,
             reusing previous: [Source: Thumbnail]
         ) async -> [Source: Thumbnail] {
             let assets = bundle.assetsURL
-            let dataFolder = dataFolder ?? bundle.dataFolder
             var thumbnails: [Source: Thumbnail] = [:]
             thumbnails.reserveCapacity(sources.count)
             for source in sources {

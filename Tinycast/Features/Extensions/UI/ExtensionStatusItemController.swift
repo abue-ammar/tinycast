@@ -20,7 +20,6 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private let title: String
     let bundle: ExtensionBundle
     private let snapshots: ExtensionSnapshotStore
-    private let dataFolder: URL?
     private let countdownDate: (ExtensionUI.MenuBar.Countdown) -> Date?
     private let run: Run
     private let status: NSStatusItem
@@ -28,7 +27,6 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private var snapshot: ExtensionUI.MenuBar?
     private var snapshotRun: ObjectIdentifier?
     private var actionGeneration = UUID()
-    /// Until its run ends.
     private var session: ExtensionSession?
     private weak var actionSession: ExtensionSession?
     private var isOpen = false
@@ -37,11 +35,11 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private var thumbnails: [Artwork.Source: Artwork.Thumbnail] = [:]
     private var artworkTask: Task<Void, Never>?
     private var needsArtworkRefresh = false
+    private var buttonAwaitsArtwork = false
     private var menuArtwork: [(item: NSMenuItem, image: ExtensionUI.Image)] = []
 
     init(
         id: ExtensionCommandID, title: String, bundle: ExtensionBundle, snapshots: ExtensionSnapshotStore,
-        dataFolder: URL? = nil,
         status: NSStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength),
         countdownDate: @escaping (ExtensionUI.MenuBar.Countdown) -> Date? = { _ in nil },
         run: @escaping Run
@@ -50,7 +48,6 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         self.title = title
         self.bundle = bundle
         self.snapshots = snapshots
-        self.dataFolder = dataFolder
         self.status = status
         self.countdownDate = countdownDate
         self.run = run
@@ -207,9 +204,9 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
             artworkSources = sources
             thumbnails = thumbnails.filter { sources.contains($0.key) }
         }
+        refreshArtwork()
         drawButton()
         if isOpen { rebuildMenu() }
-        refreshArtwork()
     }
 
     private func refreshArtwork() {
@@ -218,9 +215,9 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
             needsArtworkRefresh = true
             return
         }
-        artworkTask = Task { [weak self, artworkSources, bundle, dataFolder, thumbnails] in
+        artworkTask = Task { [weak self, artworkSources, bundle, thumbnails] in
             let updated = await Artwork.prepare(
-                artworkSources, in: bundle, dataFolder: dataFolder, reusing: thumbnails)
+                artworkSources, in: bundle, dataFolder: bundle.dataFolder, reusing: thumbnails)
             guard !Task.isCancelled, let self else { return }
             artworkTask = nil
             applyThumbnails(updated)
@@ -244,7 +241,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
             guard let source = Artwork.Source(image) else { return false }
             return previous[source]?.image !== updated[source]?.image
         }
-        if changed(snapshot?.image) { drawButton() }
+        if buttonAwaitsArtwork || changed(snapshot?.image) { drawButton() }
         for (item, image) in menuArtwork where changed(image) {
             item.image = menuImage(image)
         }
@@ -258,7 +255,9 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private func drawButton() {
         status.isVisible = snapshot?.isHidden != true
         guard let button = status.button else { return }
-        button.image = snapshot?.image.flatMap(menuImage)
+        let source = Artwork.Source(snapshot?.image)
+        buttonAwaitsArtwork = artworkTask != nil && source.map { thumbnails[$0] == nil } == true
+        if !buttonAwaitsArtwork { button.image = snapshot?.image.flatMap(menuImage) }
         button.toolTip = snapshot?.tooltip
         button.setAccessibilityLabel(snapshot?.title ?? title)
         drawTitle()
@@ -268,7 +267,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         countdownTimer?.invalidate()
         countdownTimer = nil
         guard let button = status.button else { return }
-        let fallback = snapshot?.title ?? (button.image == nil ? title : "")
+        let fallback = snapshot?.title ?? (button.image == nil && !buttonAwaitsArtwork ? title : "")
         let now = Date.now
         guard status.isVisible, let countdown = snapshot?.countdown, let at = countdownDate(countdown),
             at > now
