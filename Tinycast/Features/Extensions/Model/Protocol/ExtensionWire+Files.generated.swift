@@ -7,6 +7,55 @@ nonisolated extension ExtensionWire {
         case folder
     }
 
+    public static let maximumSelectedFiles = 64
+
+    public enum FileSelectionSource: String, Codable, Sendable, Equatable {
+        case finder
+        case filePicker = "file-picker"
+        case folderPicker = "folder-picker"
+    }
+
+    public enum FileSelection: Codable, Sendable, Equatable {
+        case selected(url: URL, target: FileTarget)
+        case failed(name: String?, error: HostCallError)
+
+        private enum CodingKeys: String, CodingKey {
+            case type, url, target, name, error
+        }
+
+        private enum Tag: String, Codable {
+            case selected, failed
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            switch try container.decode(Tag.self, forKey: .type) {
+            case .selected:
+                self = .selected(
+                    url: try container.decode(URL.self, forKey: .url),
+                    target: try container.decode(FileTarget.self, forKey: .target))
+            case .failed:
+                self = .failed(
+                    name: try container.decodeIfPresent(String.self, forKey: .name),
+                    error: try container.decode(HostCallError.self, forKey: .error))
+            }
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            switch self {
+            case .selected(let url, let target):
+                try container.encode(Tag.selected, forKey: .type)
+                try container.encode(url, forKey: .url)
+                try container.encode(target, forKey: .target)
+            case .failed(let name, let error):
+                try container.encode(Tag.failed, forKey: .type)
+                try container.encodeIfPresent(name, forKey: .name)
+                try container.encode(error, forKey: .error)
+            }
+        }
+    }
+
     public struct FileTarget: Codable, Sendable, Equatable {
         public enum PreferenceScope: String, Codable, Sendable, Equatable {
             case extensionWide = "extension"

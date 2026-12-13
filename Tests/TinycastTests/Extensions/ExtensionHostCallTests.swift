@@ -14,6 +14,7 @@ struct ExtensionHostCallTests {
         var filePastes: [pid_t] = []
         var messages: [String] = []
         var selectionReads = 0
+        var pickerSelection: [URL]?
         var permissionSettingsOpened = 0
         var settingsOpened: [String] = []
         var launches:
@@ -53,11 +54,14 @@ struct ExtensionHostCallTests {
             }, onAccountChanged: { _ in })
         files = ExtensionFileAccess(
             installed: installed,
-            pick: { _, _ in
-                Issue.record("Unexpected file picker")
-                return nil
+            pick: { [effects] _, _, _ in
+                guard let selection = effects.pickerSelection else {
+                    Issue.record("Unexpected file picker")
+                    return []
+                }
+                return selection
             },
-            readFinder: { throw NSError(domain: NSOSStatusErrorDomain, code: -1743) },
+            readFinder: { _ in throw NSError(domain: NSOSStatusErrorDomain, code: -1743) },
             confirmTrash: { _ in false })
     }
 
@@ -153,6 +157,36 @@ struct ExtensionHostCallTests {
             for await state in Observations({ next.state }) where state == .gone { break }
             #expect(effects.messages == ["closed", "Finished"])
             #expect(manager.workerProcessIdentifiers.isEmpty)
+        }
+
+        @Test(.timeLimit(.minutes(1)))
+        func temporaryFileTargetsExpireWithTheRunningWorker() async throws {
+            let (manager, bundle) = try await developerExtension(commands: [
+                .init(name: "revoke", title: "Revoke", mode: .view)
+            ])
+            defer { manager.setEnabled(false) }
+            let running = try #require(manager.run(bundle, command: "revoke", reason: .user))
+            for await settled in Observations({ running.revision > 0 || running.state == .gone })
+            where settled { break }
+            try #require(running.state == .running)
+            let file = scratch.url.appending(path: "input.txt")
+            try Data("text".utf8).write(to: file)
+            effects.pickerSelection = [file]
+            let call = runner(trusted: false).perform(
+                .selectFiles(.filePicker), from: .init(extensionID: bundle.id, command: "revoke"),
+                showsUI: true, permissions: [.fileAccess])
+            guard case .asyncReply(true, _, let pick) = call,
+                case .success(.text(let text)) = await pick()
+            else { Issue.record("Expected a foreground selection"); return }
+            let items = try JSONDecoder().decode([ExtensionWire.FileSelection].self, from: Data(text.utf8))
+            guard case .selected(let url, let target) = items.first else {
+                Issue.record("Missing selection")
+                return
+            }
+            #expect(try await files.selected(target, for: bundle.id) == url)
+            running.stop(.closed)
+            for await state in Observations({ running.state }) where state == .gone { break }
+            #expect(try await files.selected(target, for: bundle.id) == nil)
         }
 
         private func developerExtension(
@@ -494,6 +528,7 @@ struct ExtensionHostCallTests {
         let runner = runner(trusted: false)
         let calls: [ExtensionWire.HostCall] = [
             .chooseFile(kind: .file, selection: "input"), .finderSelection(selection: "input"),
+            .selectFiles(.finder), .selectFiles(.filePicker), .selectFiles(.folderPicker),
             .exportFile(stagedName: "report.txt", name: "report.txt"),
             .fileOperation(.trash, target: .init(selection: "input")),
             .fileOperation(.openWith, target: .init(selection: "input")),
@@ -507,12 +542,13 @@ struct ExtensionHostCallTests {
             guard case .reply(.failure(.failure)) = runner.perform(call, from: Self.caller, showsUI: true)
             else { Issue.record("File action bypassed its manifest disclosure"); continue }
         }
-        guard
-            case .asyncReply(true, _, let readFinder) = runner.perform(
-                .finderSelection(selection: "input"), from: Self.caller, showsUI: true,
-                permissions: [.fileAccess])
-        else { Issue.record("Expected a Finder request"); return }
-        #expect(await readFinder() == .failure(.fileAccessDenied))
+        for call: ExtensionWire.HostCall in [.finderSelection(selection: "input"), .selectFiles(.finder)] {
+            guard
+                case .asyncReply(true, _, let readFinder) = runner.perform(
+                    call, from: Self.caller, showsUI: true, permissions: [.fileAccess])
+            else { Issue.record("Expected a Finder request"); continue }
+            #expect(await readFinder() == .failure(.fileAccessDenied))
+        }
     }
 
     @Test func openWithNeedsBothDisclosuresAndKeepsTheRunVisible() async {

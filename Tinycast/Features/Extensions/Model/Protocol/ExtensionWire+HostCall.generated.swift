@@ -112,6 +112,7 @@ nonisolated extension ExtensionWire {
         case open(URL)
         case chooseFile(kind: FileKind, selection: String)
         case finderSelection(selection: String)
+        case selectFiles(FileSelectionSource)
         case selectedFile(FileTarget)
         case fileOperation(FileOperation, target: FileTarget)
         case exportFile(stagedName: String, name: String)
@@ -144,6 +145,7 @@ nonisolated extension ExtensionWire {
         private enum CodingKeys: String, CodingKey {
             case type, text, title, message, destructiveLabel, url, command, arguments, context, background
             case id, generation, screen, replacing, origin, action, clearQuery, authorization
+            case source
             case kind, selection, file, operation, stagedName, name, bundleID, target, requestPermission
             case assertion, targets, uid, list, due, format, toast, byteCount
         }
@@ -182,6 +184,7 @@ nonisolated extension ExtensionWire {
             case open
             case chooseFile = "choose-file"
             case finderSelection = "finder-selection"
+            case selectFiles = "select-files"
             case selectedFile = "selected-file"
             case fileOperation = "file-operation"
             case exportFile = "export-file"
@@ -283,6 +286,8 @@ nonisolated extension ExtensionWire {
                     selection: try container.decode(String.self, forKey: .selection))
             case .finderSelection:
                 self = .finderSelection(selection: try container.decode(String.self, forKey: .selection))
+            case .selectFiles:
+                self = .selectFiles(try container.decode(FileSelectionSource.self, forKey: .source))
             case .selectedFile:
                 self = .selectedFile(try container.decode(FileTarget.self, forKey: .file))
             case .fileOperation:
@@ -461,6 +466,9 @@ nonisolated extension ExtensionWire {
             case .finderSelection(let selection):
                 try container.encode(Tag.finderSelection, forKey: .type)
                 try container.encode(selection, forKey: .selection)
+            case .selectFiles(let source):
+                try container.encode(Tag.selectFiles, forKey: .type)
+                try container.encode(source, forKey: .source)
             case .selectedFile(let file):
                 try container.encode(Tag.selectedFile, forKey: .type)
                 try container.encode(file, forKey: .file)

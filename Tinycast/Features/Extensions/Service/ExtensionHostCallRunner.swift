@@ -253,6 +253,11 @@ struct ExtensionHostCallRunner {
                     .text($0.absoluteString)
                 }
             }
+        case .selectFiles(let source):
+            guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
+            return fileReply(keepsVisible: true) {
+                try Self.encodedValue(await files.selectFiles(from: source, for: command.extensionID))
+            }
         case .selectedFile(let target):
             guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
             return fileReply {
@@ -363,7 +368,7 @@ struct ExtensionHostCallRunner {
         switch call {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .popScreen, .clearQuery, .returnToLauncher,
-            .chooseFile, .finderSelection, .fileOperation, .exportFile, .openInApplication,
+            .chooseFile, .finderSelection, .selectFiles, .fileOperation, .exportFile, .openInApplication,
             .copyFile, .copyPNG, .pasteFile, .pasteSelectedFile, .automationTarget(_, true),
             .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
             .sampleColor, .audioOutputs, .setAudioOutput, .requestReminderAccess, .createReminder,
