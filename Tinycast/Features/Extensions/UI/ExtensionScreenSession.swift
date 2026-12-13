@@ -236,7 +236,7 @@ final class ExtensionScreenSession {
         currentAction = nil
     }
 
-    func canReturnToLauncher(for action: UUID) -> Bool {
+    func ownsAction(_ action: UUID) -> Bool {
         guard palette.isVisible, palette.mode == .extensionCommand else { return false }
         if let form { return form.isCurrentSubmission(action) }
         return isCurrentAction(action)

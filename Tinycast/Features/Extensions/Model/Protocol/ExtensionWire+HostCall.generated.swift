@@ -98,6 +98,8 @@ nonisolated extension ExtensionWire {
         case setAudioOutput(uid: String)
         case batteryStatus
         case paste(text: String)
+        case pasteFile(stagedName: String, byteCount: Int, action: UUID)
+        case pasteSelectedFile(FileTarget, action: UUID)
         case showHUD(String)
         case showToast(id: UUID, content: Toast, origin: UUID?)
         case updateToast(id: UUID, content: Toast)
@@ -143,7 +145,7 @@ nonisolated extension ExtensionWire {
             case type, text, title, message, destructiveLabel, url, command, arguments, context, background
             case id, generation, screen, replacing, origin, action, clearQuery, authorization
             case kind, selection, file, operation, stagedName, name, bundleID, target, requestPermission
-            case assertion, targets, uid, list, due, format, toast
+            case assertion, targets, uid, list, due, format, toast, byteCount
         }
 
         private enum Tag: String, Codable {
@@ -166,6 +168,8 @@ nonisolated extension ExtensionWire {
             case batteryStatus = "battery-status"
             case readClipboard = "read-clipboard"
             case paste
+            case pasteFile = "paste-file"
+            case pasteSelectedFile = "paste-selected-file"
             case hud
             case showToast = "show-toast"
             case updateToast = "update-toast"
@@ -238,6 +242,15 @@ nonisolated extension ExtensionWire {
             case .batteryStatus: self = .batteryStatus
             case .readClipboard: self = .readClipboard
             case .paste: self = .paste(text: try container.decode(String.self, forKey: .text))
+            case .pasteFile:
+                self = .pasteFile(
+                    stagedName: try container.decode(String.self, forKey: .stagedName),
+                    byteCount: try container.decode(Int.self, forKey: .byteCount),
+                    action: try container.decode(UUID.self, forKey: .action))
+            case .pasteSelectedFile:
+                self = .pasteSelectedFile(
+                    try container.decode(FileTarget.self, forKey: .file),
+                    action: try container.decode(UUID.self, forKey: .action))
             case .hud: self = .showHUD(try container.decode(String.self, forKey: .text))
             case .showToast:
                 self = .showToast(
@@ -397,6 +410,15 @@ nonisolated extension ExtensionWire {
             case .paste(let text):
                 try container.encode(Tag.paste, forKey: .type)
                 try container.encode(text, forKey: .text)
+            case .pasteFile(let name, let byteCount, let action):
+                try container.encode(Tag.pasteFile, forKey: .type)
+                try container.encode(name, forKey: .stagedName)
+                try container.encode(byteCount, forKey: .byteCount)
+                try container.encode(action, forKey: .action)
+            case .pasteSelectedFile(let file, let action):
+                try container.encode(Tag.pasteSelectedFile, forKey: .type)
+                try container.encode(file, forKey: .file)
+                try container.encode(action, forKey: .action)
             case .showHUD(let text):
                 try container.encode(Tag.hud, forKey: .type)
                 try container.encode(text, forKey: .text)

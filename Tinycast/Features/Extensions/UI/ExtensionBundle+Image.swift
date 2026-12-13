@@ -72,30 +72,12 @@ extension ExtensionBundle {
             }
         }
 
-        private struct Stamp: Equatable, Sendable {
-            let device: dev_t
-            let inode: ino_t
-            let modifiedSeconds: Int
-            let modifiedNanoseconds: Int
-            let changedSeconds: Int
-            let changedNanoseconds: Int
-
-            init(_ info: stat) {
-                device = info.st_dev
-                inode = info.st_ino
-                modifiedSeconds = info.st_mtimespec.tv_sec
-                modifiedNanoseconds = info.st_mtimespec.tv_nsec
-                changedSeconds = info.st_ctimespec.tv_sec
-                changedNanoseconds = info.st_ctimespec.tv_nsec
-            }
-        }
-
         struct Thumbnail: Sendable {
-            private let stamp: Stamp
+            private let stamp: ExtensionStagedFile.Stamp
             let image: CGImage?
 
             fileprivate init(_ info: stat, reusing previous: Self?, decode: () -> CGImage?) {
-                stamp = Stamp(info)
+                stamp = ExtensionStagedFile.Stamp(info)
                 image = previous?.stamp == stamp ? previous?.image : decode()
             }
         }

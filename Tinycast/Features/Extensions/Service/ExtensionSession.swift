@@ -376,8 +376,14 @@ final class ExtensionSession {
         case .reply(let result): sendReply(result, to: request.id)
         case .interaction(let present): beginInteraction(for: request.id, present: present)
         case .asyncReply(let keepsVisible, let cancellation, let operation):
+            let closesPalette =
+                switch request.call {
+                case .pasteFile, .pasteSelectedFile: true
+                default: false
+                }
             beginAsyncReply(
-                for: request.id, keepsVisible: keepsVisible, cancellation: cancellation, operation: operation)
+                for: request.id, keepsVisible: keepsVisible, cancellation: cancellation,
+                closesPalette: closesPalette, operation: operation)
         }
     }
 
@@ -442,6 +448,7 @@ final class ExtensionSession {
 
     private func beginAsyncReply(
         for id: Int, keepsVisible: Bool, cancellation: ExtensionHostCallRunner.Reply,
+        closesPalette: Bool,
         operation: @escaping @MainActor () async -> ExtensionHostCallRunner.Reply
     ) {
         guard state == .running else { return sendReply(cancellation, to: id) }
@@ -453,6 +460,8 @@ final class ExtensionSession {
             lastActivity = .now
             if keepsVisible { startLimitTimer() }
             sendReply(result, to: id)
+            // Closing the palette stops the worker and cancels its pending replies.
+            if closesPalette, case .success = result { _ = perform(.closePalette) }
         }
         pendingReplies[id] = PendingReply(keepsVisible: keepsVisible, cancellation: cancellation, task: task)
         if keepsVisible { startLimitTimer() }

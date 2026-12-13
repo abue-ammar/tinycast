@@ -337,6 +337,7 @@ final class AppCore {
             paste: { [unowned self] in extensionCoordinator.paste($0) },
             selectedText: { [unowned self] in extensionCoordinator.selectedText },
             clipboard: extensionClipboard,
+            filePasteTarget: { [unowned self] in extensionCoordinator.filePasteTarget(for: $0, action: $1) },
             processes: ExtensionProcessController(
                 protectedProcessIDs: { [weak self] in self?.extensions.workerProcessIdentifiers ?? [] },
                 confirm: { [unowned self] title, targets, action in

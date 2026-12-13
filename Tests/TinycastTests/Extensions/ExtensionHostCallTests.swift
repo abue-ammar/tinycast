@@ -11,6 +11,7 @@ import Testing
 struct ExtensionHostCallTests {
     private final class Effects {
         var pasted: [String] = []
+        var filePastes: [pid_t] = []
         var messages: [String] = []
         var selectionReads = 0
         var permissionSettingsOpened = 0
@@ -28,6 +29,7 @@ struct ExtensionHostCallTests {
     private let deadlines: ExtensionDeadlineScheduler
     private let power: ExtensionPowerScheduler
     private let authorization: ExtensionAuthorizationManager
+    private let installed: InstalledExtensionStore
     private let files: ExtensionFileAccess
 
     init() throws {
@@ -40,7 +42,7 @@ struct ExtensionHostCallTests {
             fileURL: scratch.url.appending(path: "power.json"), runningBundleIDs: { [] },
             acquire: { _, _ in 1 }, release: { _ in }, observePower: { _ in nil })
         power.setExtensions([Self.caller.extensionID])
-        let installed = InstalledExtensionStore(
+        installed = InstalledExtensionStore(
             fileURL: scratch.url.appending(path: "installed.json"),
             keychain: KeychainSecretStore(scope: UUID().uuidString))
         authorization = ExtensionAuthorizationManager(
@@ -639,6 +641,189 @@ struct ExtensionHostCallTests {
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(!FileManager.default.fileExists(atPath: published.path))
+    }
+
+    private func pasteRunner(
+        _ board: NSPasteboard, action: UUID, write: ((NSPasteboardItem) -> Bool)? = nil
+    ) -> ExtensionHostCallRunner {
+        var calls = runner(trusted: true)
+        calls.clipboard = ExtensionClipboard(
+            pasteboard: board, directory: scratch.url.appending(path: "snapshots"), writeItem: write)
+        calls.filePasteTarget = { $0 == Self.caller && $1 == action ? .current : nil }
+        calls.postPaste = { [effects] pid in
+            effects.filePastes.append(pid)
+            return true
+        }
+        return calls
+    }
+
+    private func pasteResult(
+        _ call: ExtensionWire.HostCall, using calls: ExtensionHostCallRunner,
+        permissions: [ExtensionPermission] = [.paste], foreground: Bool = true
+    ) async -> ExtensionHostCallRunner.Reply {
+        switch calls.perform(
+            call, from: Self.caller, showsUI: foreground, permissions: permissions, dataFolder: scratch.url)
+        {
+        case .reply(let reply): return reply
+        case .asyncReply(_, _, let perform): return await perform()
+        case .interaction:
+            Issue.record("Unexpected paste interaction")
+            return .failure(.foregroundRequired)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func filePastePublishesTheOriginalBytesForOneTarget(selected: Bool) async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let action = UUID()
+        let calls = pasteRunner(board, action: action)
+        let name = selected ? "Café.dat" : "original.gif"
+        let bytes = Data([0x47, 0x49, 0x46, 0, 255])
+        let file = scratch.url.appending(path: name)
+        try bytes.write(to: file)
+        let call: ExtensionWire.HostCall
+        if selected {
+            let folder = try await ExtensionFileBookmark.create(for: scratch.url, kind: .folder)
+            try installed.saveSelectedFile(folder, named: "input", for: Self.caller.extensionID)
+            call = .pasteSelectedFile(.init(selection: "input", relativePath: name), action: action)
+        } else {
+            call = .pasteFile(stagedName: name, byteCount: bytes.count, action: action)
+        }
+        let permissions: [ExtensionPermission] = selected ? [.paste, .fileAccess] : [.paste]
+        try #require(await pasteResult(call, using: calls, permissions: permissions) == .success(nil))
+        #expect(effects.filePastes == [NSRunningApplication.current.processIdentifier])
+        let snapshot = try #require(PasteboardFiles.urls(on: board).first)
+        #expect(snapshot.lastPathComponent == name)
+        #expect(board.data(forType: ClipboardManager.internalType) != nil)
+        try FileManager.default.removeItem(at: file)
+        #expect(try Data(contentsOf: snapshot) == bytes)
+    }
+
+    @Test func filePasteRequiresAnActiveDestinationAndDeclaredGrants() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let action = UUID()
+        var calls = pasteRunner(board, action: action)
+        let change = board.changeCount
+        let staged = ExtensionWire.HostCall.pasteFile(stagedName: "a", byteCount: 1, action: action)
+        let selected = ExtensionWire.HostCall.pasteSelectedFile(.init(selection: "a"), action: action)
+        for call in [staged, selected] {
+            #expect(await pasteResult(call, using: calls, foreground: false) == .failure(.foregroundRequired))
+            guard case .failure(.failure) = await pasteResult(call, using: calls, permissions: [.fileAccess])
+            else { Issue.record("Missing paste disclosure was accepted"); return }
+        }
+        guard case .failure(.failure) = await pasteResult(selected, using: calls) else {
+            Issue.record("Missing file access disclosure was accepted")
+            return
+        }
+        calls.isAccessibilityTrusted = { false }
+        #expect(await pasteResult(staged, using: calls) == .failure(.permissionOff))
+        calls.isAccessibilityTrusted = { true }
+        calls.filePasteTarget = { _, _ in nil }
+        #expect(await pasteResult(staged, using: calls) == .failure(.applicationUnavailable))
+        #expect(board.changeCount == change)
+        #expect(effects.filePastes.isEmpty)
+    }
+
+    @Test func filePasteRefusesMissingEscapedUnfinishedAndOversizeFiles() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let action = UUID()
+        let calls = pasteRunner(board, action: action)
+        let change = board.changeCount
+        let short = scratch.url.appending(path: "short")
+        try Data([1]).write(to: short)
+        try Data().write(to: scratch.url.appending(path: "empty"))
+        try FileManager.default.createSymbolicLink(
+            at: scratch.url.appending(path: "link"), withDestinationURL: short)
+        let large = scratch.url.appending(path: "large")
+        let size = (16 << 20) + 1
+        try Data().write(to: large)
+        let handle = try FileHandle(forWritingTo: large)
+        try handle.truncate(atOffset: UInt64(size))
+        try handle.close()
+        for (name, count) in [
+            ("missing", 1), ("../short", 1), ("link", 1), ("short", 2), ("empty", 0), ("large", size)
+        ] {
+            let call = ExtensionWire.HostCall.pasteFile(stagedName: name, byteCount: count, action: action)
+            guard case .failure = await pasteResult(call, using: calls) else {
+                Issue.record("Accepted \(name)")
+                continue
+            }
+        }
+        #expect(board.changeCount == change)
+        #expect(effects.filePastes.isEmpty)
+    }
+
+    @Test func aReplacedSelectionNeverReachesThePasteboard() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let action = UUID()
+        let calls = pasteRunner(board, action: action)
+        let file = scratch.url.appending(path: "sample.dat")
+        try Data([1]).write(to: file)
+        let bookmark = try await ExtensionFileBookmark.create(for: file, kind: .file)
+        try installed.saveSelectedFile(bookmark, named: "input", for: Self.caller.extensionID)
+        try Data([2]).write(to: file, options: .atomic)
+        let call = ExtensionWire.HostCall.pasteSelectedFile(.init(selection: "input"), action: action)
+        let change = board.changeCount
+        #expect(
+            await pasteResult(call, using: calls, permissions: [.paste, .fileAccess])
+                == .failure(.fileUnavailable))
+        #expect(board.changeCount == change)
+        #expect(effects.filePastes.isEmpty)
+    }
+
+    enum PasteFailure: CaseIterable { case write, clipboard, destination, permission }
+
+    @Test(arguments: PasteFailure.allCases)
+    func aFailedOrSupersededWriteNeverSendsPaste(_ failure: PasteFailure) async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let action = UUID()
+        var available = true
+        var trusted = true
+        var attempted = false
+        var calls = pasteRunner(board, action: action) { item in
+            attempted = true
+            if failure == .write { return false }
+            let written = board.writeObjects([item])
+            if failure == .clipboard { _ = Paster.copyPlainText("superseded", to: board) }
+            if failure == .destination { available = false }
+            if failure == .permission { trusted = false }
+            return written
+        }
+        calls.filePasteTarget = { _, _ in available ? .current : nil }
+        calls.isAccessibilityTrusted = { trusted }
+        try Data([1]).write(to: scratch.url.appending(path: "file"))
+        let call = ExtensionWire.HostCall.pasteFile(stagedName: "file", byteCount: 1, action: action)
+        guard case .failure = await pasteResult(call, using: calls) else {
+            Issue.record("Expected a failed handoff")
+            return
+        }
+        #expect(attempted)
+        if failure == .write {
+            let folder = scratch.url.appending(path: "snapshots")
+            #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+        }
+        #expect(effects.filePastes.isEmpty)
+    }
+
+    @Test func anUnavailablePasteEventFailsTheHandoff() async throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let action = UUID()
+        var calls = pasteRunner(board, action: action)
+        var attempts = 0
+        calls.postPaste = { _ in
+            attempts += 1
+            return false
+        }
+        try Data([1]).write(to: scratch.url.appending(path: "file"))
+        let call = ExtensionWire.HostCall.pasteFile(stagedName: "file", byteCount: 1, action: action)
+        #expect(await pasteResult(call, using: calls) == .failure(.applicationUnavailable))
+        #expect(attempts == 1)
     }
 
     @Test func notificationCallsRequireManifestDisclosure() {

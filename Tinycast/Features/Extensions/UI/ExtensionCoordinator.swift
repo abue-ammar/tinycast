@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// Extension commands: launcher rows, the run funnel, the screen, menu bar items and schedules.
 @MainActor
@@ -328,7 +328,7 @@ final class ExtensionCoordinator {
             allowsFileAccess: allowsFileAccess, quickLook: quickLookSession)
         session.returnToLauncher = { [weak self, weak session] action, clearQuery in
             guard let self, let screen = shown?.screen, screen.run === session,
-                screen.canReturnToLauncher(for: action)
+                screen.ownsAction(action)
             else { return false }
             leaveScreen(clearQuery: clearQuery)
             return true
@@ -465,6 +465,13 @@ final class ExtensionCoordinator {
         let target = paletteCoordinator.targetApp
         if paletteCoordinator.isVisible { paletteCoordinator.hidePalette(restoreFocus: false) }
         Paster.pasteString(text, previousApp: target)
+    }
+
+    func filePasteTarget(for command: ExtensionCommandID, action: UUID) -> NSRunningApplication? {
+        guard let shown, shown.id == command, shown.screen.ownsAction(action),
+            let target = paletteCoordinator.targetApp, target != .current, target == FrontmostApp.current
+        else { return nil }
+        return target
     }
 
     /// Nil for Tinycast's own window: reading it from here would wait on ourselves.

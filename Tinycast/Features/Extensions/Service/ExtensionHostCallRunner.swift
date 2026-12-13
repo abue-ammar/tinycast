@@ -46,6 +46,8 @@ struct ExtensionHostCallRunner {
     let paste: (String) -> Void
     let selectedText: () -> String?
     var clipboard: ExtensionClipboard?
+    var filePasteTarget: (ExtensionCommandID, UUID) -> NSRunningApplication? = { _, _ in nil }
+    var postPaste: (pid_t) -> Bool = { Paster.postCommandV(toPid: $0) }
     var colorSampler = ExtensionColorSampler()
     var processes = ExtensionProcessController()
     var automationTarget: @MainActor (String, Bool) async throws -> ExtensionWire.AutomationTarget =
@@ -335,6 +337,18 @@ struct ExtensionHostCallRunner {
             guard isAccessibilityTrusted() else { return .reply(.failure(.permissionOff)) }
             paste(text)
             return .reply(.success(nil))
+        case .pasteFile(let name, let byteCount, let action):
+            guard let dataFolder, ExtensionFileBookmark.isFilename(name), name.utf8.count <= 255 else {
+                return .reply(.failure(.fileUnavailable))
+            }
+            return pasteFile(for: command, action: action, permissions: permissions, byteCount: byteCount) {
+                dataFolder.appending(path: name, directoryHint: .notDirectory)
+            }
+        case .pasteSelectedFile(let file, let action):
+            guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
+            return pasteFile(for: command, action: action, permissions: permissions) {
+                try await files.selected(file, for: command.extensionID, command: command.command)
+            }
         case .selectedText:
             guard permissions.contains(.accessibility) else {
                 return failure("Declare accessibility in the extension manifest to read selected text.")
@@ -349,7 +363,7 @@ struct ExtensionHostCallRunner {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .popScreen, .clearQuery, .returnToLauncher,
             .chooseFile, .finderSelection, .fileOperation, .exportFile, .openInApplication,
-            .copyFile, .copyPNG, .automationTarget(_, true),
+            .copyFile, .copyPNG, .pasteFile, .pasteSelectedFile, .automationTarget(_, true),
             .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
             .sampleColor, .audioOutputs, .setAudioOutput, .requestReminderAccess, .createReminder,
             .completeReminder, .recognizeScreenRegion, .recognizeClipboardImage, .createQRCode, .convertImage,
@@ -362,6 +376,44 @@ struct ExtensionHostCallRunner {
             .accessToken, .selectedFile, .launch(_, _, _, true), .automationTarget(_, false), .powerStatus,
             .batteryStatus, .reminderLists, .reminders:
             nil
+        }
+    }
+
+    private func pasteFile(
+        for command: ExtensionCommandID, action: UUID, permissions: [ExtensionPermission],
+        byteCount: Int? = nil, source: @escaping @MainActor () async throws -> URL?
+    ) -> Outcome {
+        guard permissions.contains(.paste) else {
+            return failure("Declare paste in the extension manifest to paste a file.")
+        }
+        guard isAccessibilityTrusted() else { return .reply(.failure(.permissionOff)) }
+        guard let clipboard, let target = filePasteTarget(command, action), !target.isTerminated else {
+            return .reply(.failure(.applicationUnavailable))
+        }
+        let pid = target.processIdentifier
+        func validateDestination() throws {
+            try Task.checkCancellation()
+            guard isAccessibilityTrusted() else { throw ExtensionWire.HostCallError.permissionOff }
+            guard !target.isTerminated, filePasteTarget(command, action) == target,
+                NSRunningApplication(processIdentifier: pid) == target
+            else { throw ExtensionWire.HostCallError.applicationUnavailable }
+        }
+        return fileReply(cancellation: .failure(.foregroundRequired)) {
+            try Task.checkCancellation()
+            guard let url = try await source() else { throw ExtensionWire.HostCallError.fileUnavailable }
+            let paste = ExtensionClipboard.Paste(
+                byteCount: byteCount,
+                validate: {
+                    guard try await source() == url else { throw ExtensionWire.HostCallError.fileUnavailable }
+                    try validateDestination()
+                },
+                post: {
+                    try validateDestination()
+                    guard postPaste(pid) else { throw ExtensionWire.HostCallError.applicationUnavailable }
+                })
+            try await clipboard.copyFile(
+                url.lastPathComponent, from: url.deletingLastPathComponent(), paste: paste)
+            return nil
         }
     }
 
