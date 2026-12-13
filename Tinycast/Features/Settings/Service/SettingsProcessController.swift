@@ -54,7 +54,7 @@ final class SettingsProcessController {
             return
         }
         let mirror = core.makeSharedStateMirror { [weak link] in link?.send(.changed($0)) }
-        link.onReceive = { [weak self] in self?.receive($0) }
+        link.onReceive = { [weak self] message, _ in self?.receive(message) }
         link.onClose = { [weak self] error in self?.didClose(error: error) }
         self.link = link
         self.mirror = mirror

@@ -113,7 +113,10 @@ struct PipeFramingTests {
     @Test func theLinkDeliversLargeFramesInOrder() async throws {
         let link = try await echoingPeer()
         let (replies, reply) = AsyncStream.makeStream(of: Message.self)
-        link.onReceive = { reply.yield($0) }
+        link.onReceive = { message, bytes in
+            #expect(bytes == (try? JSONEncoder().encode(message).count))
+            reply.yield(message)
+        }
         link.onClose = { _ in reply.finish() }
         link.start()
         let messages = [Self.large, Message(text: "second")]

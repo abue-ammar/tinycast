@@ -106,7 +106,7 @@ final class ExtensionScreenSession {
         self.quickLook = quickLook
         run.isShown = true
         run.onUIChange = { [weak self] in self?.uiChanged(from: $0) }
-        run.onPage = { [weak self] in self?.receivePage($0) }
+        run.onPage = { [weak self] in self?.receivePage($0, payloadBytes: $1) }
         run.onPreview = { [weak self] in self?.receivePreview($0) }
         run.onFormSubmission = { [weak self] in self?.form?.completeSubmission($0) }
         run.navigate = { [weak self] in self?.navigate(to: $0, replacing: $1) ?? false }
@@ -141,6 +141,14 @@ final class ExtensionScreenSession {
     var nextPage: ExtensionWire.PageRequest? {
         guard collection?.queryGeneration == palette.queryGeneration else { return nil }
         return collection?.nextPage
+    }
+
+    var reachedPageLimit: Bool {
+        collection?.queryGeneration == palette.queryGeneration && collection?.reachedLimit == true
+    }
+
+    var selectionGeneration: UUID? {
+        collection?.displayedGeneration ?? collection?.failedRequest?.generation
     }
 
     var failedPage: ExtensionWire.PageRequest? {
@@ -271,7 +279,7 @@ final class ExtensionScreenSession {
 
     func select(_ row: String?) {
         guard run.ui != nil else { return }
-        run.send(.select(item: row))
+        run.send(.select(item: row), retainedPageGeneration: selectionGeneration)
         updatePreview()
         if let row, let nextPage, collection?.isInLastRow(row) == true {
             loadNextPage(nextPage)
@@ -595,12 +603,12 @@ final class ExtensionScreenSession {
         run.send(.loadPage(collection.firstRequest), retainedPageGeneration: collection.displayedGeneration)
     }
 
-    private func receivePage(_ reply: ExtensionWire.PageReply) {
+    private func receivePage(_ reply: ExtensionWire.PageReply, payloadBytes: Int) {
         guard palette.mode == .extensionCommand, collection?.queryGeneration == palette.queryGeneration else {
             return
         }
         let previous = collection?.keepsSelection == true ? collection?.ui : nil
-        guard collection?.receive(reply) == true else { return }
+        guard collection?.receive(reply, payloadBytes: payloadBytes) == true else { return }
         if let returning {
             if let nextPage, (collection?.pageCount ?? 0) < returning.pageCount {
                 loadNextPage(nextPage)

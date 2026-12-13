@@ -19,9 +19,15 @@ struct ExtensionScreenView: View {
     let onActionsChange: () -> Void
     let scrollToFollow: () -> Void
 
-    private var selectedRow: String? {
+    private struct Selection: Equatable {
+        let id: String?
+        let generation: UUID?
+    }
+
+    private var selectedRow: Selection {
         let rows = ui?.rows ?? []
-        return rows.indices.contains(selection) ? rows[selection].id : nil
+        let id = rows.indices.contains(selection) ? rows[selection].id : nil
+        return Selection(id: id, generation: session?.selectionGeneration)
     }
 
     var body: some View {
@@ -29,7 +35,7 @@ struct ExtensionScreenView: View {
             .id(session?.run.screen?.token)
             .environment(\.extensionMediaVisible, vm.isVisible)
             .onChange(of: vm.queryGeneration, initial: true) { session?.queryChanged(to: vm.query) }
-            .onChange(of: selectedRow) { session?.select(selectedRow) }
+            .onChange(of: selectedRow) { _, row in session?.select(row.id) }
             .onChange(of: actions) { onActionsChange() }
             .onChange(of: session?.failedPage) { onActionsChange() }
             .onChange(of: session?.failedPreview) { onActionsChange() }

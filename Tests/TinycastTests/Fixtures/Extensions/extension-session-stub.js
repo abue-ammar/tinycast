@@ -273,7 +273,10 @@ function handleFiltered(event) {
     }
     if (type !== "load-page") return;
 
-    if (filterID === "personal" && cursor) {
+    if (query === "endless") {
+        const index = Number(cursor ?? 0);
+        page(event, [String(index)], String(index + 1));
+    } else if (filterID === "personal" && cursor) {
         latePage = event;
     } else if (filterID === "personal") {
         page(event, ["personal"], "tail");

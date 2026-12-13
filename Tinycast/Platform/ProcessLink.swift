@@ -7,7 +7,7 @@ let roleMaximumFrameBytes = 32 << 20
 /// Typed messages both ways between two Tinycast processes, delivered on the main actor in order.
 @MainActor
 final class ProcessLink<Outgoing: Encodable & Sendable, Incoming: Decodable & Sendable> {
-    var onReceive: ((Incoming) -> Void)?
+    var onReceive: ((Incoming, _ payloadBytes: Int) -> Void)?
     var onClose: ((Error?) -> Void)?
     private(set) var isOpen = true
 
@@ -104,13 +104,13 @@ final class ProcessLink<Outgoing: Encodable & Sendable, Incoming: Decodable & Se
         guard isOpen, receiver == nil else { return }
         let reading = reading
         let maximumFrameBytes = maximumFrameBytes
-        let (messages, continuation) = AsyncThrowingStream.makeStream(of: Incoming.self)
+        let (frames, continuation) = AsyncThrowingStream.makeStream(of: (Incoming, Int).self)
         reader.async {
             do {
-                while let message = try autoreleasepool(invoking: {
-                    try PipeFraming.read(Incoming.self, from: reading, maximum: maximumFrameBytes)
+                while let frame = try autoreleasepool(invoking: {
+                    try PipeFraming.readFrame(Incoming.self, from: reading, maximum: maximumFrameBytes)
                 }) {
-                    if case .terminated = continuation.yield(message) { return }
+                    if case .terminated = continuation.yield(frame) { return }
                 }
                 continuation.finish()
             } catch {
@@ -119,7 +119,7 @@ final class ProcessLink<Outgoing: Encodable & Sendable, Incoming: Decodable & Se
         }
         receiver = Task { [weak self] in
             do {
-                for try await message in messages { self?.onReceive?(message) }
+                for try await (message, bytes) in frames { self?.onReceive?(message, bytes) }
                 self?.finish(nil)
             } catch {
                 self?.finish(error)

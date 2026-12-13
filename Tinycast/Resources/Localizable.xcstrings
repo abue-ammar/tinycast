@@ -76558,6 +76558,58 @@
         }
       }
     },
+    "Narrow your search to see more results." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grenze deine Suche ein, um weitere Ergebnisse zu sehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acota la búsqueda para ver más resultados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affinez votre recherche pour voir plus de résultats."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索条件を絞り込むと、さらに結果を表示できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "더 많은 결과를 보려면 검색 범위를 좁히세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refine a busca para ver mais resultados."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уточните запрос, чтобы увидеть больше результатов."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "缩小搜索范围以查看更多结果。"
+          }
+        }
+      }
+    },
     "Navigate back or close window" : {
       "localizations" : {
         "de" : {

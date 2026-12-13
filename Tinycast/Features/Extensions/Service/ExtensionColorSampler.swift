@@ -29,7 +29,7 @@ final class ExtensionColorSampler {
             isSampling = false
         }
         let (selections, continuation) = AsyncStream<Selection>.makeStream()
-        link.onReceive = { continuation.yield($0) }
+        link.onReceive = { message, _ in continuation.yield(message) }
         link.onClose = { _ in continuation.finish() }
         link.start()
         for await selection in selections {

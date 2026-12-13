@@ -1,6 +1,8 @@
 import Foundation
 
 struct ExtensionCollectionSession {
+    private static let maximumPages = 32
+
     let template: ExtensionUI
     let queryGeneration: UInt64
     let firstRequest: ExtensionWire.PageRequest
@@ -10,6 +12,9 @@ struct ExtensionCollectionSession {
     private(set) var pending: ExtensionWire.PageRequest?
     private(set) var failedRequest: ExtensionWire.PageRequest?
     private(set) var pageCount = 0
+    private(set) var reachedLimit = false
+    private var remainingBytes = ExtensionWire.maximumFrameBytes
+    private var itemIDs: Set<String> = []
     private var nextCursor: String?
     private var loadedCursors: Set<String> = []
 
@@ -35,8 +40,7 @@ struct ExtensionCollectionSession {
     }
 
     var nextPage: ExtensionWire.PageRequest? {
-        guard failedRequest == nil else { return nil }
-        return nextCursor.map {
+        nextCursor.map {
             .init(
                 query: firstRequest.query, filterID: firstRequest.filterID,
                 generation: firstRequest.generation, cursor: $0)
@@ -72,10 +76,16 @@ struct ExtensionCollectionSession {
         return request
     }
 
-    mutating func receive(_ reply: ExtensionWire.PageReply) -> Bool {
+    mutating func receive(_ reply: ExtensionWire.PageReply, payloadBytes: Int) -> Bool {
         guard pending == reply.request else { return false }
         pending = nil
+        nextCursor = nil
+        if reply.page != nil, payloadBytes > remainingBytes {
+            reachedLimit = true
+            return true
+        }
         let isFirst = reply.request.cursor == nil
+        let previousCount = itemIDs.count
         let base = isFirst ? template : ui
         guard let page = reply.page, let updated = joining(page.ui, to: base, replacing: isFirst) else {
             failedRequest = reply.request
@@ -89,12 +99,18 @@ struct ExtensionCollectionSession {
         ui = updated
         displayedGeneration = reply.request.generation
         pageCount += 1
+        remainingBytes -= payloadBytes
         if let cursor = reply.request.cursor { loadedCursors.insert(cursor) }
-        nextCursor = page.nextCursor.flatMap { loadedCursors.contains($0) ? nil : $0 }
+        guard itemIDs.count > previousCount, let next = page.nextCursor, !loadedCursors.contains(next)
+        else { return true }
+        reachedLimit = pageCount == Self.maximumPages || remainingBytes == 0
+        if !reachedLimit { nextCursor = next }
         return true
     }
 
-    private func joining(_ page: ExtensionUI, to previous: ExtensionUI, replacing: Bool) -> ExtensionUI? {
+    private mutating func joining(
+        _ page: ExtensionUI, to previous: ExtensionUI, replacing: Bool
+    ) -> ExtensionUI? {
         switch (previous, page) {
         case (.list(var list), .list(let batch)):
             list.sections = append(
@@ -121,13 +137,12 @@ struct ExtensionCollectionSession {
         }
     }
 
-    private func append<Section, Item: Identifiable>(
+    private mutating func append<Section, Item: Identifiable>(
         _ sections: [Section], to previous: [Section], items: WritableKeyPath<Section, [Item]>,
         heading: (Section) -> (title: String?, subtitle: String?)
-    ) -> [Section] {
-        var ids = Set(previous.lazy.flatMap { $0[keyPath: items] }.map(\.id))
+    ) -> [Section] where Item.ID == String {
         let incoming = sections.compactMap { section -> Section? in
-            let uniqueItems = section[keyPath: items].filter { ids.insert($0.id).inserted }
+            let uniqueItems = section[keyPath: items].filter { itemIDs.insert($0.id).inserted }
             guard !uniqueItems.isEmpty else { return nil }
             var section = section
             section[keyPath: items] = uniqueItems

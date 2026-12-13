@@ -80,7 +80,7 @@ final class ExtensionSession {
     }
     /// A render replaced the last one, or the session ended and renders no more.
     @ObservationIgnored var onUIChange: ((_ previous: ExtensionUI?) -> Void)?
-    @ObservationIgnored var onPage: ((ExtensionWire.PageReply) -> Void)?
+    @ObservationIgnored var onPage: ((ExtensionWire.PageReply, _ payloadBytes: Int) -> Void)?
     @ObservationIgnored var onPreview: ((ExtensionWire.PreviewReply) -> Void)?
     @ObservationIgnored var onFormSubmission: ((ExtensionWire.FormSubmission) -> Void)?
     @ObservationIgnored var navigate: ((_ screen: String, _ replacing: Bool) -> Bool)?
@@ -169,7 +169,7 @@ final class ExtensionSession {
         standardError = Self.keepTail(
             of: errors.fileHandleForReading, limit: standardErrorLimit, extensionID: extensionID)
         self.link = link
-        link.onReceive = { [weak self] in self?.receive($0) }
+        link.onReceive = { [weak self] in self?.receive($0, payloadBytes: $1) }
         link.onClose = { [weak self] _ in self?.end() }
         link.start()
         state = .running
@@ -244,14 +244,14 @@ final class ExtensionSession {
         stop(reason)
     }
 
-    private func receive(_ message: ExtensionWire.ToMainApp) {
+    private func receive(_ message: ExtensionWire.ToMainApp, payloadBytes: Int) {
         lastActivity = .now
         switch message {
         case .request(let request):
             reply(to: request)
         case .page(let page):
             guard state == .running, page.screenToken == screen?.token else { return }
-            onPage?(page)
+            onPage?(page, payloadBytes)
         case .preview(let preview):
             guard state == .running, preview.screenToken == screen?.token else { return }
             onPreview?(preview)

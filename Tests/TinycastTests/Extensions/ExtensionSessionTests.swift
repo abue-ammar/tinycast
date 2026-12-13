@@ -488,7 +488,7 @@ struct ExtensionSessionTests {
         #expect(await reported.next() == .copy(text: "load:closing:first"))
         #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2", "new-3"])
         screen.close()
-        run.onPage = { _ in Issue.record("A stopping session received a page") }
+        run.onPage = { _, _ in Issue.record("A stopping session received a page") }
         await ends(run)
     }
 
@@ -502,6 +502,55 @@ struct ExtensionSessionTests {
         await ends(session)
         #expect(session.state == .gone)
         #expect(calls == [.copy(text: "closed")])
+    }
+
+    @Test(arguments: ["filtered-paged-list", "filtered-paged-grid"])
+    func aBoundedSearchRestoresSelectionAndNewSearchesCanPage(_ command: String) async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub(command) { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        palette.query = "endless"
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "load:personal:endless:first"))
+        for index in 1..<32 {
+            screen.loadNextPage(try #require(screen.nextPage))
+            #expect(await reported.next() == .copy(text: "load:personal:endless:\(index)"))
+        }
+        #expect(screen.reachedPageLimit)
+        #expect(screen.nextPage == nil)
+        #expect(screen.failedPage == nil)
+        #expect(!screen.isLoading)
+        palette.selection = 31
+        screen.select("31")
+        screen.perform("push")
+        await renders(2, in: run)
+        try #require(screen.pop())
+        #expect(await reported.next() == .copy(text: "load:personal:endless:first"))
+        for index in 1..<32 {
+            #expect(await reported.next() == .copy(text: "load:personal:endless:\(index)"))
+        }
+        #expect(screen.reachedPageLimit)
+        #expect(screen.actions(at: palette.selection).rowID == "31")
+
+        screen.selectFilter("work")
+        #expect(await reported.next() == .copy(text: "load:work:endless:first"))
+        #expect(!screen.reachedPageLimit)
+        let tail = try #require(screen.nextPage)
+        palette.query = "other"
+        screen.queryChanged(to: palette.query)
+        #expect(await reported.next() == .copy(text: "load:work:other:first"))
+        #expect(!screen.reachedPageLimit)
+        #expect(screen.selectionGeneration != tail.generation)
+        screen.close()
+        screen.close()
+        await ends(run)
+        report.finish()
+        #expect(await reported.next() == nil)
     }
 
     @Test(arguments: ["filtered-paged-list", "filtered-paged-grid"])
