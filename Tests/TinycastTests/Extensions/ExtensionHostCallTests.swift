@@ -496,6 +496,7 @@ struct ExtensionHostCallTests {
             .chooseFile(kind: .file, selection: "input"), .finderSelection(selection: "input"),
             .exportFile(stagedName: "report.txt", name: "report.txt"),
             .fileOperation(.trash, target: .init(selection: "input")),
+            .fileOperation(.openWith, target: .init(selection: "input")),
             .openInApplication(bundleID: "com.microsoft.VSCode", target: .file(.init(selection: "input")))
         ]
         for call in calls {
@@ -512,6 +513,23 @@ struct ExtensionHostCallTests {
                 permissions: [.fileAccess])
         else { Issue.record("Expected a Finder request"); return }
         #expect(await readFinder() == .failure(.fileAccessDenied))
+    }
+
+    @Test func openWithNeedsBothDisclosuresAndKeepsTheRunVisible() async {
+        let call = ExtensionWire.HostCall.fileOperation(.openWith, target: .init(selection: "input"))
+        for permission in [ExtensionPermission.fileAccess, .openApplications] {
+            guard case .failure(.failure) = reply(to: call, trusted: false, permissions: [permission]) else {
+                Issue.record("One disclosure was sufficient to open a file in another app")
+                continue
+            }
+        }
+        let outcome = runner(trusted: false).perform(
+            call, from: Self.caller, showsUI: true, permissions: [.fileAccess, .openApplications])
+        guard case .asyncReply(true, _, let open) = outcome else {
+            Issue.record("Expected a foreground file chooser")
+            return
+        }
+        #expect(await open() == .failure(.fileUnavailable))
     }
 
     @Test func automationRequiresTheDisclosedBundleAndForegroundConsent() async throws {
@@ -988,6 +1006,28 @@ struct ExtensionHostCallTests {
         let call = ExtensionWire.HostCall.confirm(
             title: "Reset?", message: "Reset the counter.", destructiveLabel: "Reset")
         #expect(reply(to: call, trusted: false, showsUI: false) == .failure(.foregroundRequired))
+    }
+
+    @Test(arguments: [kVK_Escape, kVK_Return])
+    func openWithAcceptsOrCancelsTheKeyboardChoice(_ keyCode: Int) async throws {
+        let preferences = try ScratchDefaults("open-with")
+        let keys = try [kVK_DownArrow, keyCode].map { key in
+            try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: 0, context: nil, characters: "",
+                    charactersIgnoringModifiers: "", isARepeat: false, keyCode: UInt16(key)))
+        }
+        let dialogs = DialogController(
+            settings: AppSettings(defaults: preferences.defaults, domain: preferences.name),
+            onPresentationChanged: { _ in },
+            orderPanel: { panel in
+                for event in keys { panel.sendEvent(event) }
+                #expect(panel.onKey == nil)
+            })
+        let choice = await dialogs.chooseApplication(
+            for: scratch.url.appending(path: "Report.txt"), names: ["Viewer", "Editor"], defaultIndex: 0)
+        #expect(choice == (keyCode == kVK_Escape ? nil : 1))
     }
 
     @Test(arguments: [kVK_Escape, kVK_Return])

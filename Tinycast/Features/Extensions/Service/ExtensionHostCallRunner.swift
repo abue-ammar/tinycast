@@ -261,7 +261,10 @@ struct ExtensionHostCallRunner {
             }
         case .fileOperation(let operation, let target):
             guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
-            return fileReply(keepsVisible: operation == .trash) {
+            if operation == .openWith, !permissions.contains(.openApplications) {
+                return applicationDisclosureFailure
+            }
+            return fileReply(keepsVisible: operation == .trash || operation == .openWith) {
                 .bool(
                     try await files.perform(
                         operation, on: target, for: command.extensionID, command: command.command))
@@ -274,9 +277,7 @@ struct ExtensionHostCallRunner {
                 }
             }
         case .openInApplication(let bundleID, let target):
-            guard permissions.contains(.openApplications) else {
-                return failure("Declare open-applications in the extension manifest to open another app.")
-            }
+            guard permissions.contains(.openApplications) else { return applicationDisclosureFailure }
             if case .file = target, !permissions.contains(.fileAccess) { return fileDisclosureFailure }
             return fileReply {
                 try await files.open(
@@ -490,6 +491,10 @@ struct ExtensionHostCallRunner {
 
     private var fileDisclosureFailure: Outcome {
         failure("Declare file-access in the extension manifest to use files outside its data folder.")
+    }
+
+    private var applicationDisclosureFailure: Outcome {
+        failure("Declare open-applications in the extension manifest to open another app.")
     }
 
     private func fileReply(

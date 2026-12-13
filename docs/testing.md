@@ -261,7 +261,7 @@ If a change touches anything in the right column, the suite on the left is manda
 | `ExtensionRecordTests`      | `Extensions/Model/ExtensionRecord.swift`: the values a run is sent, the ones that no longer fit their preference left out, a secret never read from the record, which required preferences are missing, the menu bar and background defaults, which commands show in the menu bar and which refresh in the background, a hidden menu bar command never refreshing; and which permissions need Accessibility |
 | `InstalledExtensionStoreTests` | `Extensions/Service/InstalledExtensionStore.swift` on a scratch file and Keychain scope: a record read back by the next store, a secret in the Keychain and never in the file, a cleared secret's item removed, a record saved alone keeping the secret, a removed extension leaving nothing, a failed write keeping nothing |
 | `ExtensionAuthorizationTests` and `MCPOAuthTests.CallbackListener` | Account-scoped credentials, one rotation for concurrent callers, expired authorization codes, revoked refresh, account switching, sign-out during refresh, uninstall, and callbacks arriving after cancellation |
-| `ExtensionFileAccessTests` | Exact picker choice, same-name replacement, local bookmark storage, folder boundaries, cancellation, staged export collisions, targeted file and bookmark opens, and ordering the capture handoff |
+| `ExtensionFileAccessTests` | Exact picker choice, same-name replacement, local bookmark storage, folder boundaries, cancellation, staged export collisions, targeted file and bookmark opens, and ordering the capture handoff. Open With covers the default handler, a different selection, cancellation, missing or removed apps, replaced files and lost read access. |
 | `ExtensionHostCallTests`    | Both disable switches in `ExtensionManager` reject late calls and drop queued runs. `ExtensionHostCallRunner` checks clipboard and selection disclosures, Accessibility and foreground paste. File paste covers scoped selections, staged file sizes, snapshot lifetime, failed writes, lost destinations and permission changes. The suite also covers opening Permissions and extension settings, sibling launches and failures, subtitle and menu invalidation scope, Automation targets and consent, cancellation and power assertion grants. |
 | `ExtensionSnapshotStoreTests` | `Extensions/Service/ExtensionSnapshotStore.swift` on a scratch file: public snapshot and last-success restoration, private snapshots staying in memory, old unclassified snapshots purged, a loading refresh keeping the previous result, policy changes and account invalidation clearing snapshots, and subtitle and scheduler timestamp persistence |
 | `ExtensionUIAppKitTests`    | `Extensions/UI/ExtensionUI+AppKit.swift`: a shortcut key's menu key equivalent and modifier mask, one a menu can't show, named and hex colours, one Tinycast can't read |
@@ -573,6 +573,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 
 ### Launcher and icons
 
+- Run Open With on a temporary file from a filtered extension list. Check that the default app
+  is marked. Press Escape and verify the query and row stay selected. Press Return again, use
+  the arrows to choose another app and press Return. Verify the file opens there and the default
+  stays unchanged.
 - Every installed app appears; Settings panes appear under System Settings; running apps show the dot
 - Icons render with no placeholder flash on reopen, and Settings ▸ Applications scrolls without hitching,
   even with the scrollbar thumb dragged from end to end in under a second

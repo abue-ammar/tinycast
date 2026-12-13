@@ -594,6 +594,8 @@ alike.
   `Tooltip` tile holding one outlined `KeyCapChip` per key the panel actually handles (`↵`, `esc`,
   or `⌘` `↵`). Only those keys are ever advertised, so a shown cap cannot drift from dialog behavior.
   **↵ runs the default action and Escape cancels.** Extension confirmations default to Cancel.
+  In Open With, ↑/↓ select a compatible app for the file. The default app remains marked as
+  the selection moves. Escape keeps the extension's query and selected row.
   Arrow keys walk the volume slider along the same 5% grid the volume commands use (`DialogPanel`
   reports `.increment` / `.decrement` and `DialogController` applies `VolumeLevel.stepped`, so the
   panel never learns what a volume step is); click-away resolves as a dismissal. A snippet's

@@ -296,6 +296,9 @@ final class AppCore {
                 title: String(localized: "Move “\(url.lastPathComponent)” to Trash?"), message: url.path,
                 symbol: "trash", tone: .danger, confirmTitle: String(localized: "Move to Trash"),
                 confirmRole: .destructive)
+        },
+        chooseApplication: { [unowned self] file, names, defaultIndex in
+            await dialogs.chooseApplication(for: file, names: names, defaultIndex: defaultIndex)
         })
     @ObservationIgnored private(set) lazy var extensionAuthorization = ExtensionAuthorizationManager(
         installed: installedExtensions

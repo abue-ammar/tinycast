@@ -102,6 +102,19 @@ final class DialogController: NSObject, NSWindowDelegate {
         return Float32(volume.level)
     }
 
+    func chooseApplication(for file: URL, names: [String], defaultIndex: Int?) async -> Int? {
+        let choice = ApplicationChoice(names: names, defaultIndex: defaultIndex)
+        let request = DialogRequest(
+            title: String(localized: "Open With"), message: file.lastPathComponent, symbol: nil,
+            actions: [
+                DialogAction(title: String(localized: "Open")),
+                DialogAction(title: String(localized: "Cancel"), role: .cancel)
+            ],
+            defaultIndex: 0, cancelIndex: 1, accessory: .applications(choice))
+        guard await present(request) == 0 else { return nil }
+        return choice.selection
+    }
+
     func fillSnippetArguments(
         snippetName: String, arguments: [SnippetTemplateEngine.MissingArgument]
     ) async -> [String: String]? {
@@ -156,7 +169,7 @@ final class DialogController: NSObject, NSWindowDelegate {
             case nil, .volume: metrics.size.dialogCompactWidth
             case .snippetArguments(let arguments) where arguments.asksOnlyForChoices:
                 metrics.size.dialogCompactWidth
-            case .snippetArguments, .clipboardText: metrics.size.dialogWidth
+            case .applications, .snippetArguments, .clipboardText: metrics.size.dialogWidth
             }
         let content = hostingView(
             DialogView(
@@ -178,9 +191,13 @@ final class DialogController: NSObject, NSWindowDelegate {
             case .confirm:
                 finish(request.defaultIndex, for: id)
             case .increment, .decrement:
-                // Keying the slider lands on the same values Volume Up/Down produce.
-                guard case .volume(let volume) = request.accessory else { return }
-                volume.level = VolumeLevel.stepped(volume.level, up: key == .increment)
+                switch request.accessory {
+                case .volume(let volume):
+                    volume.level = VolumeLevel.stepped(volume.level, up: key == .increment)
+                case .applications(let choice):
+                    choice.move(by: key == .increment ? -1 : 1)
+                default: break
+                }
             case .tab, .backtab:
                 guard case .snippetArguments(let arguments) = request.accessory else { return }
                 arguments.moveFocus(backwards: key == .backtab)

@@ -201,6 +201,127 @@ struct ExtensionFileAccessTests {
             ])
     }
 
+    @Test(arguments: [true, false])
+    func openWithMarksTheDefaultAndOnlyOpensTheChosenHandler(_ cancel: Bool) async throws {
+        let file = try makeFile("Report.md")
+        let editor = try makeCompanion(bundleID: "example.editor", name: "Editor")
+        let viewer = try makeCompanion(bundleID: "example.viewer", name: "Viewer")
+        var opened: [URL] = []
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _ in file }, confirmTrash: { _ in false },
+            handlers: { _ in ([editor, viewer, editor], viewer) },
+            chooseApplication: { url, names, preferred in
+                #expect(url == file.resolvingSymlinksInPath())
+                #expect(names == ["Viewer", "Editor"])
+                #expect(preferred == 0)
+                return cancel ? nil : 1
+            },
+            application: { _ in
+                Issue.record("A bundle lookup could substitute a different copy"); return nil
+            },
+            openInApplication: { url, application in
+                #expect(url == file.resolvingSymlinksInPath())
+                opened.append(application)
+            })
+        _ = try await files.choose(.file, named: "input", for: extensionID)
+        let completed = try await files.perform(.openWith, on: .init(selection: "input"), for: extensionID)
+        #expect(completed == !cancel)
+        #expect(opened == (cancel ? [] : [editor]))
+    }
+
+    @Test func openWithRejectsFoldersAndMissingHandlersBeforePrompting() async throws {
+        let file = try makeFile("Folder/Report.txt")
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _ in file.deletingLastPathComponent() },
+            confirmTrash: { _ in false }, handlers: { _ in ([], nil) },
+            chooseApplication: { _, _, _ in
+                Issue.record("No valid choices"); return nil
+            })
+        _ = try await files.choose(.folder, named: "folder", for: extensionID)
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.perform(.openWith, on: .init(selection: "folder"), for: extensionID)
+        }
+        let target = ExtensionWire.FileTarget(selection: "folder", relativePath: "Report.txt")
+        await #expect(throws: ExtensionWire.HostCallError.applicationUnavailable) {
+            try await files.perform(.openWith, on: target, for: extensionID)
+        }
+    }
+
+    @Test func openWithRejectsAReplacedChildOfTheSameSelectedFolder() async throws {
+        let file = try makeFile("Folder/Report.txt")
+        let app = try makeCompanion(bundleID: "example.editor")
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _ in file.deletingLastPathComponent() },
+            confirmTrash: { _ in false }, handlers: { _ in ([app], nil) },
+            chooseApplication: { _, _, preferred in
+                #expect(preferred == nil)
+                #expect(throws: Never.self) { try Data("replacement".utf8).write(to: file, options: .atomic) }
+                return 0
+            },
+            openInApplication: { _, _ in Issue.record("The file changed during the choice") })
+        _ = try await files.choose(.folder, named: "folder", for: extensionID)
+        let target = ExtensionWire.FileTarget(selection: "folder", relativePath: "Report.txt")
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.perform(.openWith, on: target, for: extensionID)
+        }
+    }
+
+    @Test func openWithResolvesTheSelectionAgainEvenIfTheOriginalFileStillExists() async throws {
+        let file = try makeFile("Report.md")
+        let replacement = try await ExtensionFileBookmark.create(for: makeFile("Other.md"), kind: .file)
+        let app = try makeCompanion(bundleID: "example.editor")
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _ in file }, confirmTrash: { _ in false },
+            handlers: { _ in ([app], app) },
+            chooseApplication: { _, _, _ in
+                #expect(throws: Never.self) {
+                    try installed.saveSelectedFile(replacement, named: "input", for: extensionID)
+                }
+                return 0
+            },
+            openInApplication: { _, _ in Issue.record("The selection changed during the choice") })
+        _ = try await files.choose(.file, named: "input", for: extensionID)
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.perform(.openWith, on: .init(selection: "input"), for: extensionID)
+        }
+    }
+
+    @Test func openWithRejectsAnAppRemovedWhileTheChooserIsOpen() async throws {
+        let file = try makeFile("Report.md")
+        let app = try makeCompanion(bundleID: "example.editor")
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _ in file }, confirmTrash: { _ in false },
+            handlers: { _ in ([app], app) },
+            chooseApplication: { _, _, _ in
+                #expect(throws: Never.self) { try FileManager.default.removeItem(at: app) }
+                return 0
+            },
+            openInApplication: { _, _ in Issue.record("No fallback after the chosen app disappears") })
+        _ = try await files.choose(.file, named: "input", for: extensionID)
+        await #expect(throws: ExtensionWire.HostCallError.applicationUnavailable) {
+            try await files.perform(.openWith, on: .init(selection: "input"), for: extensionID)
+        }
+    }
+
+    @Test func openWithRechecksAccessAfterTheChoice() async throws {
+        let file = try makeFile("Private.txt")
+        let app = try makeCompanion(bundleID: "example.editor")
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _ in file }, confirmTrash: { _ in false },
+            handlers: { _ in ([app], app) },
+            chooseApplication: { _, _, _ in
+                #expect(throws: Never.self) {
+                    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+                }
+                return 0
+            },
+            openInApplication: { _, _ in Issue.record("The file is no longer readable") })
+        _ = try await files.choose(.file, named: "input", for: extensionID)
+        await #expect(throws: ExtensionWire.HostCallError.fileAccessDenied) {
+            try await files.perform(.openWith, on: .init(selection: "input"), for: extensionID)
+        }
+    }
+
     @Test func targetedOpenPassesTheExactURLToTheChosenAppAndHidesBeforeDeepLink() async throws {
         let item = try makeFile("Café work.code-workspace")
         let editor = URL(filePath: "/test/Editor.app")
@@ -229,9 +350,14 @@ struct ExtensionFileAccessTests {
         ) {}
         let bookmark = try #require(URL(string: "https://example.com/bookmark"))
         try await files.open(.website(bookmark), in: "com.example.browser", for: extensionID) {}
-        try await files.open(.deepLink(link), in: "com.example.companion", for: extensionID) {
-            events.append("hide")
+        let handoff = Task {
+            try await files.open(.deepLink(link), in: "com.example.companion", for: extensionID) {
+                events.append("hide")
+                // Closing the screen cancels the worker's pending replies.
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
         }
+        try await handoff.value
         #expect(
             opens.map(\.absoluteString) == [
                 item.resolvingSymlinksInPath().absoluteString, bookmark.absoluteString,
@@ -273,8 +399,8 @@ struct ExtensionFileAccessTests {
         }
     }
 
-    private func makeCompanion(bundleID: String) throws -> URL {
-        let companion = scratch.url.appending(path: "Companion.app", directoryHint: .isDirectory)
+    private func makeCompanion(bundleID: String, name: String = "Companion") throws -> URL {
+        let companion = scratch.url.appending(path: "\(name).app", directoryHint: .isDirectory)
         let contents = companion.appending(path: "Contents", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
         let info: [String: Any] = [

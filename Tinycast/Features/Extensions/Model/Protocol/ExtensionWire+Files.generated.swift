@@ -28,6 +28,7 @@ nonisolated extension ExtensionWire {
 
     public enum FileOperation: String, Codable, Sendable, Equatable {
         case open
+        case openWith = "open-with"
         case reveal
         case trash
     }

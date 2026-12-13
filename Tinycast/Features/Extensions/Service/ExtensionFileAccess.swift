@@ -4,11 +4,15 @@ import UniformTypeIdentifiers
 @MainActor
 final class ExtensionFileAccess {
     typealias Pick = @MainActor (ExtensionWire.FileKind, String?) async throws -> URL?
+    typealias Handlers = @Sendable (URL) -> (urls: [URL], preferred: URL?)
+    typealias ChooseApplication = @MainActor (URL, [String], Int?) async -> Int?
 
     private let installed: InstalledExtensionStore
     private let pick: Pick
     private let readFinder: @MainActor () async throws -> URL?
     private let confirmTrash: @MainActor (URL) async -> Bool
+    private let handlers: Handlers
+    private let chooseApplication: ChooseApplication
     private let application: (String) -> URL?
     private let openInApplication: @MainActor (URL, URL) async throws -> Void
     private var selecting = false
@@ -19,6 +23,11 @@ final class ExtensionFileAccess {
             try await AppLauncher.finderSelection()
         },
         confirmTrash: @escaping @MainActor (URL) async -> Bool,
+        handlers: @escaping Handlers = { file in
+            let workspace = NSWorkspace.shared
+            return (workspace.urlsForApplications(toOpen: file), workspace.urlForApplication(toOpen: file))
+        },
+        chooseApplication: @escaping ChooseApplication = { _, _, _ in nil },
         application: @escaping (String) -> URL? = {
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
         },
@@ -30,6 +39,8 @@ final class ExtensionFileAccess {
         self.pick = pick
         self.readFinder = readFinder
         self.confirmTrash = confirmTrash
+        self.handlers = handlers
+        self.chooseApplication = chooseApplication
         self.application = application
         self.openInApplication = openInApplication
     }
@@ -129,6 +140,27 @@ final class ExtensionFileAccess {
                 throw ExtensionWire.HostCallError.failure(
                     message: "Tinycast couldn't open the selected file.")
             }
+        case .openWith:
+            return try await withSelection {
+                let grant = bookmark(for: target, extensionID: extensionID, command: command)
+                let (identity, apps, preferred) = try await Self.applications(for: url, using: handlers)
+                try Task.checkCancellation()
+                guard let index = await chooseApplication(url, apps.map(\.name), preferred) else {
+                    return false
+                }
+                try Task.checkCancellation()
+                guard try await selected(target, for: extensionID, command: command) == url else {
+                    throw ExtensionWire.HostCallError.fileUnavailable
+                }
+                let app = apps[index]
+                try await Self.verify(app, for: url, identity: identity, using: handlers)
+                try Task.checkCancellation()
+                guard bookmark(for: target, extensionID: extensionID, command: command) == grant else {
+                    throw ExtensionWire.HostCallError.fileUnavailable
+                }
+                try await open(url, in: app.url)
+                return true
+            }
         case .reveal:
             AppLauncher.showInFinder(url)
         case .trash:
@@ -141,6 +173,58 @@ final class ExtensionFileAccess {
             try await Self.trash(url, identity: identity)
         }
         return true
+    }
+
+    nonisolated private struct Handler: Equatable, Sendable {
+        let url: URL
+        let bundleID: String
+        let identity: ExtensionFileBookmark.Identity
+
+        let name: String
+
+        init?(_ url: URL) {
+            guard let bundleID = Bundle(url: url)?.bundleIdentifier,
+                let identity = try? ExtensionFileBookmark.Identity(url), identity.isFolder
+            else { return nil }
+            self.url = url
+            self.bundleID = bundleID
+            self.identity = identity
+            name = EntryNaming.strippingAppExtension(FileManager.default.displayName(atPath: url.path))
+        }
+    }
+
+    @concurrent private static func applications(
+        for url: URL, using handlers: Handlers
+    ) async throws
+        -> (ExtensionFileBookmark.Identity, [Handler], Int?)
+    {
+        let identity = try readableFile(url)
+        var (urls, preferred) = handlers(url)
+        if let preferred, let index = urls.firstIndex(of: preferred), index != 0 {
+            urls.insert(urls.remove(at: index), at: 0)
+        }
+        var seen = Set<String>()
+        let apps = urls.compactMap(Handler.init).filter { seen.insert($0.bundleID).inserted }
+        guard !apps.isEmpty else { throw ExtensionWire.HostCallError.applicationUnavailable }
+        return (identity, apps, apps.firstIndex { $0.url == preferred })
+    }
+
+    @concurrent private static func verify(
+        _ app: Handler, for url: URL, identity: ExtensionFileBookmark.Identity, using handlers: Handlers
+    ) async throws {
+        try Task.checkCancellation()
+        let compatible = handlers(url).urls.contains(app.url)
+        guard try readableFile(url) == identity else { throw ExtensionWire.HostCallError.fileUnavailable }
+        guard compatible, Handler(app.url) == app else {
+            throw ExtensionWire.HostCallError.applicationUnavailable
+        }
+    }
+
+    nonisolated private static func readableFile(_ url: URL) throws -> ExtensionFileBookmark.Identity {
+        let identity = try ExtensionFileBookmark.Identity(url)
+        guard !identity.isFolder else { throw ExtensionWire.HostCallError.fileUnavailable }
+        guard access(url.path, R_OK) == 0 else { throw ExtensionFileBookmark.accessError(errno) }
+        return identity
     }
 
     func export(_ stagedName: String, as name: String, from dataFolder: URL) async throws -> URL? {
@@ -186,10 +270,16 @@ final class ExtensionFileAccess {
         }
         try Task.checkCancellation()
         if case .deepLink = target { hidePalette() }
+        try await open(url, in: application)
+    }
+
+    private func open(_ url: URL, in application: URL) async throws {
         do {
             try await openInApplication(url, application)
         } catch is CancellationError {
             throw CancellationError()
+        } catch let error as CocoaError where url.isFileURL && error.code == .fileReadNoPermission {
+            throw ExtensionWire.HostCallError.fileAccessDenied
         } catch {
             throw ExtensionWire.HostCallError.failure(
                 message: "The selected application couldn't open the target.")
