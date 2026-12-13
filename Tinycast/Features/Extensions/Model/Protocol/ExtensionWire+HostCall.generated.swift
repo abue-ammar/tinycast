@@ -119,6 +119,7 @@ nonisolated extension ExtensionWire {
         case navigate(screen: String, replacing: Bool, origin: UUID?)
         case popScreen(origin: UUID?)
         case clearQuery(action: UUID)
+        case returnToLauncher(action: UUID, clearQuery: Bool)
         case selectedText
         /// Opens Tinycast's Permissions settings, which `open` cannot reach: it takes https only.
         case openPermissionSettings
@@ -140,7 +141,7 @@ nonisolated extension ExtensionWire {
 
         private enum CodingKeys: String, CodingKey {
             case type, text, title, message, destructiveLabel, url, command, arguments, context, background
-            case id, generation, screen, replacing, origin, action, authorization
+            case id, generation, screen, replacing, origin, action, clearQuery, authorization
             case kind, selection, file, operation, stagedName, name, bundleID, target, requestPermission
             case assertion, targets, uid, list, due, format, toast
         }
@@ -186,6 +187,7 @@ nonisolated extension ExtensionWire {
             case navigate
             case popScreen = "pop-screen"
             case clearQuery = "clear-query"
+            case returnToLauncher = "return-to-launcher"
             case selectedText = "selected-text"
             case openPermissionSettings = "open-permission-settings"
             case openSettings = "open-settings"
@@ -296,6 +298,10 @@ nonisolated extension ExtensionWire {
                 self = .popScreen(origin: try container.decodeIfPresent(UUID.self, forKey: .origin))
             case .clearQuery:
                 self = .clearQuery(action: try container.decode(UUID.self, forKey: .action))
+            case .returnToLauncher:
+                self = .returnToLauncher(
+                    action: try container.decode(UUID.self, forKey: .action),
+                    clearQuery: try container.decode(Bool.self, forKey: .clearQuery))
             case .selectedText: self = .selectedText
             case .openPermissionSettings: self = .openPermissionSettings
             case .openSettings: self = .openSettings
@@ -465,6 +471,10 @@ nonisolated extension ExtensionWire {
             case .clearQuery(let action):
                 try container.encode(Tag.clearQuery, forKey: .type)
                 try container.encode(action, forKey: .action)
+            case .returnToLauncher(let action, let clearQuery):
+                try container.encode(Tag.returnToLauncher, forKey: .type)
+                try container.encode(action, forKey: .action)
+                try container.encode(clearQuery, forKey: .clearQuery)
             case .selectedText:
                 try container.encode(Tag.selectedText, forKey: .type)
             case .openPermissionSettings:

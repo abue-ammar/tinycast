@@ -878,6 +878,104 @@ struct ExtensionSessionTests {
         #expect(pill.messages == ["Importing…", "Importing 50%…", "Import failed", "Retrying…", "Retrying…"])
     }
 
+    @Test func onlyTheLatestVisibleActionCanReturnToTheLauncher() async throws {
+        let run = try await stub("navigation")
+        let palette = PaletteState()
+        palette.noteVisible(true)
+        palette.push(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        let (requests, report) = AsyncStream.makeStream(of: UUID.self)
+        run.returnToLauncher = { action, clearQuery in
+            #expect(!clearQuery)
+            report.yield(action)
+            return false
+        }
+        try run.launch()
+        await renders(1, in: run)
+        var iterator = requests.makeAsyncIterator()
+        screen.perform("return")
+        let first = try #require(await iterator.next())
+        #expect(screen.canReturnToLauncher(for: first))
+        screen.perform("return")
+        let second = try #require(await iterator.next())
+        #expect(!screen.canReturnToLauncher(for: first))
+        #expect(screen.canReturnToLauncher(for: second))
+        palette.noteVisible(false)
+        #expect(!screen.canReturnToLauncher(for: second))
+        screen.paletteDidHide()
+        palette.noteVisible(true)
+        #expect(!screen.canReturnToLauncher(for: second))
+
+        screen.perform("push")
+        await renders(2, in: run)
+        screen.perform("return")
+        let pushed = try #require(await iterator.next())
+        #expect(screen.canReturnToLauncher(for: pushed))
+        try #require(run.navigate?("replacement", true) == true)
+        await renders(3, in: run)
+        #expect(!screen.canReturnToLauncher(for: pushed))
+        screen.perform("return")
+        let replacement = try #require(await iterator.next())
+        #expect(screen.canReturnToLauncher(for: replacement))
+        try #require(screen.pop())
+        await renders(4, in: run)
+        #expect(!screen.canReturnToLauncher(for: replacement))
+        screen.perform("return")
+        let last = try #require(await iterator.next())
+        #expect(screen.canReturnToLauncher(for: last))
+        palette.query = "new search"
+        #expect(!screen.canReturnToLauncher(for: last))
+        palette.query = ""
+        #expect(!screen.canReturnToLauncher(for: last))
+        screen.close()
+        #expect(run.returnToLauncher == nil)
+        await ends(run)
+    }
+
+    @Test func aBackgroundWorkerCannotReturnEvenWithAShownSurface() async throws {
+        let run = session(
+            running: try await stubExecutable(), command: "background-return", reason: .command)
+        run.isShown = true
+        run.returnToLauncher = { _, _ in
+            Issue.record("A background worker reached the palette.")
+            return true
+        }
+        try run.launch()
+        await renders(1, in: run)
+        #expect(run.ui == .detail(.init(markdown: "foreground-required")))
+        run.stop(.closed)
+        await ends(run)
+    }
+
+    @Test func returningFromAFormCannotDiscardANewerDraft() async throws {
+        let run = try await stub("return-form")
+        let palette = PaletteState()
+        palette.noteVisible(true)
+        palette.push(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        let (requests, report) = AsyncStream.makeStream(of: UUID.self)
+        run.returnToLauncher = { action, clearQuery in
+            #expect(clearQuery)
+            report.yield(action)
+            return false
+        }
+        try run.launch()
+        await renders(1, in: run)
+        let form = try #require(screen.form)
+        form.set(.text("first"), for: "title")
+        screen.submitForm()
+        var iterator = requests.makeAsyncIterator()
+        let submission = try #require(await iterator.next())
+        #expect(screen.canReturnToLauncher(for: submission))
+        #expect(!screen.canReturnToLauncher(for: UUID()))
+        form.set(.text("second"), for: "title")
+        #expect(!screen.canReturnToLauncher(for: submission))
+        screen.close()
+        await ends(run)
+    }
+
     @Test func aWorkerExitReleasesItsStackAndAnOldScreenCannotRender() async throws {
         let run = try await stub("navigation")
         let palette = PaletteState()

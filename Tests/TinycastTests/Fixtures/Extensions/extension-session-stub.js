@@ -310,6 +310,8 @@ for (let message = receive(); message; message = receive()) {
             request(1, { type: "read-clipboard" });
         } else if (mode === "finish") {
             send({ type: "finish", hud: "Finished" });
+        } else if (mode === "background-return") {
+            request(1, { type: "return-to-launcher", action: crypto.randomUUID(), clearQuery: true });
         } else if (isPreview()) {
             renderPreviewList();
         } else if (mode === "plain-list") {
@@ -318,7 +320,7 @@ for (let message = receive(); message; message = receive()) {
             renderControlled(["a", "b"], { searchText: "seed", selectedItemID: "b" });
         } else if (mode === "layout-switch") {
             renderLayout(false);
-        } else if (mode === "recoverable-form") {
+        } else if (mode === "recoverable-form" || mode === "return-form") {
             renderForm();
         } else if (mode === "toast") {
             render(1, "one");
@@ -344,8 +346,13 @@ for (let message = receive(); message; message = receive()) {
             request(1, { type: "copy", text: JSON.stringify({ revision, input }) });
         }
         if (mode === "confirm" && message.input.action === "exit") process.exit(0);
-        if (mode === "navigation") {
+        if (mode === "navigation" || mode === "return-form") {
             if (message.input.action === "exit") process.exit(1);
+            if (message.input.action === "return" || message.input.action === "save") {
+                request(requestID++, {
+                    type: "return-to-launcher", action: message.actionToken, clearQuery: message.input.type === "submit"
+                });
+            }
             if (message.input.action === "push") {
                 request(revision, {
                     type: "navigate", screen: String(revision), replacing: false, origin: message.screenToken
@@ -426,7 +433,7 @@ for (let message = receive(); message; message = receive()) {
             render(++revision, message.id, message.token);
         }
         if (mode === "navigation") {
-            render(++revision, message.id, message.token);
+            render(++revision, message.id ?? "root", message.token);
             render(revision + 1, "stale screen");
         }
         if (isPaged()) {
@@ -461,6 +468,7 @@ for (let message = receive(); message; message = receive()) {
         else if (mode !== "stubborn") process.exit(0);
         break;
     case "reply":
+        if (mode === "background-return") render(1, message.error?.type ?? "accepted");
         if (mode === "late-launch" && message.id === 7) {
             render(2, message.error?.type ?? "accepted");
             process.exit(0);

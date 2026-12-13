@@ -303,8 +303,8 @@ struct ExtensionHostCallRunner {
         case .closePalette:
             closePalette()
             return .reply(.success(nil))
-        case .navigate, .popScreen, .clearQuery, .showToast, .updateToast, .waitForToastAction,
-            .dismissToast:
+        case .navigate, .popScreen, .clearQuery, .returnToLauncher,
+            .showToast, .updateToast, .waitForToastAction, .dismissToast:
             return .reply(.failure(.foregroundRequired))
         case .openPermissionSettings:
             openPermissionSettings()
@@ -347,8 +347,9 @@ struct ExtensionHostCallRunner {
     private static func backgroundDenial(for call: ExtensionWire.HostCall) -> ExtensionWire.HostCallError? {
         switch call {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
-            .requestDeadlineNotifications, .navigate, .popScreen, .clearQuery, .chooseFile, .finderSelection,
-            .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG, .automationTarget(_, true),
+            .requestDeadlineNotifications, .navigate, .popScreen, .clearQuery, .returnToLauncher,
+            .chooseFile, .finderSelection, .fileOperation, .exportFile, .openInApplication,
+            .copyFile, .copyPNG, .automationTarget(_, true),
             .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
             .sampleColor, .audioOutputs, .setAudioOutput, .requestReminderAccess, .createReminder,
             .completeReminder, .recognizeScreenRegion, .recognizeClipboardImage, .createQRCode, .convertImage,

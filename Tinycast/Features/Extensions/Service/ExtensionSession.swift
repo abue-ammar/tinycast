@@ -86,6 +86,7 @@ final class ExtensionSession {
     @ObservationIgnored var navigate: ((_ screen: String, _ replacing: Bool) -> Bool)?
     @ObservationIgnored var popScreen: (() -> Bool)?
     @ObservationIgnored var clearQuery: ((_ action: UUID) -> Bool)?
+    @ObservationIgnored var returnToLauncher: ((_ action: UUID, _ clearQuery: Bool) -> Bool)?
     @ObservationIgnored var onFinish: ((_ hud: String?) -> Void)?
     @ObservationIgnored var onActionFailure: (() -> Void)?
     /// Once, whichever way the session ends.
@@ -360,6 +361,12 @@ final class ExtensionSession {
                 return sendReply(.failure(.foregroundRequired), to: request.id)
             }
             return sendReply(.success(.bool(clearQuery(action))), to: request.id)
+        case .returnToLauncher(let action, let clearQuery):
+            guard start.reason == .user else {
+                return sendReply(.failure(.foregroundRequired), to: request.id)
+            }
+            let accepted = state == .running && isShown && returnToLauncher?(action, clearQuery) == true
+            return sendReply(.success(.bool(accepted)), to: request.id)
         case .showToast, .updateToast, .waitForToastAction, .dismissToast:
             return handleToast(request)
         default:

@@ -23,6 +23,40 @@ struct PaletteNavigationTests {
         #expect(!Self.searchingLauncher().canGoBack)
     }
 
+    @Test(arguments: ["", "C++ & café"], [false, true])
+    func returningToSearchUsesOnlyTheLauncherQuery(_ original: String, clear: Bool) {
+        let state = Self.searchingLauncher()
+        state.noteVisible(true)
+        state.query = original
+        state.push(mode: .clipboard)
+        state.query = "another screen"
+        state.push(mode: .extensionCommand)
+        state.query = "extension search"
+        state.extensionArgumentDraft = .init(
+            entryID: "fixture", values: ["token": "secret"], launchContext: "{}")
+        state.noteEditingField(true)
+        let focus = state.focusToken
+
+        state.returnToLauncher(clearQuery: clear)
+
+        #expect(state.isVisible)
+        #expect(state.mode == .launcher)
+        #expect(!state.canGoBack)
+        #expect(state.query == (clear ? "" : original))
+        #expect(state.extensionArgumentDraft == nil)
+        #expect(!state.isEditingField)
+        #expect(state.focusToken != focus)
+    }
+
+    @Test func aDirectlyOpenedCommandReturnsToAnEmptySearch() {
+        let state = Self.searchingLauncher()
+        state.prepare(mode: .extensionCommand)
+        state.query = "only in the command"
+        state.returnToLauncher(clearQuery: false)
+        #expect(state.mode == .launcher)
+        #expect(state.query.isEmpty)
+    }
+
     @Test func closingTheLauncherDiscardsExtensionInputEvenWhenTheQueryIsPreserved() {
         let state = Self.searchingLauncher()
         let id = ExtensionCommandID(extensionID: "fixture", command: "search").entryID

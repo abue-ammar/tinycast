@@ -578,6 +578,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   even with the scrollbar thumb dragged from end to end in under a second
 - An app removed since the last open drops out after a reopen
 - Learned ranking still surfaces your habitual result for a short query
+- Return from a packed extension row and a nested Form. Try keeping and clearing the launcher
+  query, then type without clicking. Verify the command stops and its visit saves no search term.
+  A delayed return after Back or reopening the palette must leave the active screen alone.
 - An application row drags onto the Dock and into a Finder window as a copy, never a move, and a
   landed drop hides the palette; a click still launches; no other kind of row drags
 - With two copies of one app indexed (same bundle ID, different folders), ↵ on each opens that

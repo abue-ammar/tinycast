@@ -455,12 +455,13 @@ scores 1, exactly like one never opened, and is pruned on load. Its search terms
 only while the score is above 1 and the entry was opened in the last 17 days, which is what lets a
 stale habit stop overriding the alignment.
 
-Every pick through `LauncherCoordinator.launch` is a visit, with the query as it was typed: a list
-click, a result, a favorite by ⌘-digit, the ⌘K Open row. A global shortcut
-is not a visit, and neither is a fallback or a query-driven row. A category listing records the visit
-and not the word. `rank` reads the store once per pass through `snapshot()` (one clock read, not one
-per candidate), and the memos key on the ranking, alias, visibility, favorites and shortcut revisions
-and the sensitivity, so a launch or a reset invalidates them.
+`LauncherCoordinator.launch` records a visit for a list click, a result, a favorite by ⌘-digit or
+the ⌘K Open row. Global shortcuts, fallbacks and query-driven rows are excluded. A category listing
+or an extension view command records the visit without saving the search term.
+
+`rank` reads the store and the clock once per pass through `snapshot()`. The memos key on the
+ranking, alias, visibility, favorites and shortcut revisions and the sensitivity, so a launch or
+a reset invalidates them.
 
 Learned data stays on device in `launcher-ranking.json`; a result that has learned ranking offers a
 per-item reset in its Actions menu, and users can clear all learned ranking in General Settings.
@@ -644,8 +645,8 @@ prompting, and replies `permissionOff` while it is off.
 `.extensionCommand` palette screen; a second press of its shortcut closes it. A no-view command closes
 the palette first, and its HUD shows only because the user started it. It opens the screen only to
 say that a permission is off. A status item draws its latest snapshot and stops its worker after
-the menu closes. Leaving the extension screen sends `stop(closed)`. A hidden palette keeps the
-screen until Pop to Root Search changes the mode.
+the menu closes. Leaving the extension screen sends `stop(closed)`. Hiding the palette closes a
+Form or a command that has navigated immediately. Other screens follow Pop to Root Search.
 
 [Extension links](deeplinks.md#input) and commands from the same extension can supply named
 text and choice values. A foreground launch prompts for missing required values. A sibling
@@ -705,6 +706,11 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
   item IDs keeps the query and follows the highlighted item if it is still in the results.
 - **An action can clear its collection query on success** while the same screen and query are still
   current. The extension hears the new search text for a List or Grid that handles search.
+- **An action can return to launcher search** from any depth, including the first screen. The
+  launcher stays open and focuses its search field. Tinycast restores the query from the launcher's
+  own frame unless the action requests an empty search. A direct launch has no query to restore.
+  The extension receives only the outcome. A new action, navigation, an edited query or form draft,
+  or hiding the palette invalidates a pending return.
 - **Closing a command with a back stack releases its screens and stops the worker.** A process that
   ends while its screen is visible leaves a Detail drawn by Tinycast.
 

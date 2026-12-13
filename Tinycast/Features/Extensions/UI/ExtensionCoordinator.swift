@@ -326,6 +326,13 @@ final class ExtensionCoordinator {
         let screen = ExtensionScreenSession(
             run: session, palette: palette, files: files,
             allowsFileAccess: allowsFileAccess, quickLook: quickLookSession)
+        session.returnToLauncher = { [weak self, weak session] action, clearQuery in
+            guard let self, let screen = shown?.screen, screen.run === session,
+                screen.canReturnToLauncher(for: action)
+            else { return false }
+            leaveScreen(clearQuery: clearQuery)
+            return true
+        }
         shown = Shown(id: id, bundle: bundle, screen: screen)
         paletteCoordinator.showPalette(mode: .extensionCommand)
     }
@@ -336,8 +343,8 @@ final class ExtensionCoordinator {
         shown = nil
     }
 
-    private func leaveScreen() {
-        if palette.mode == .extensionCommand { palette.prepare(mode: .launcher) }
+    private func leaveScreen(clearQuery: Bool = true) {
+        if palette.mode == .extensionCommand { palette.returnToLauncher(clearQuery: clearQuery) }
         closeScreen()
     }
 
