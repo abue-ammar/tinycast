@@ -437,6 +437,10 @@ for (let message = receive(); message; message = receive()) {
         break;
     case "stop":
         if (mode === "menu-toast") break;
+        if (mode === "late-launch") {
+            request(7, { type: "launch", command: "search", arguments: { query: "late" }, background: false });
+            break;
+        }
         if (isPaged() && latePage) page(latePage, ["stopped"]);
         if (mode === "farewell") render(2, "after stop");
         if (mode === "invalidated") {
@@ -457,6 +461,10 @@ for (let message = receive(); message; message = receive()) {
         else if (mode !== "stubborn") process.exit(0);
         break;
     case "reply":
+        if (mode === "late-launch" && message.id === 7) {
+            render(2, message.error?.type ?? "accepted");
+            process.exit(0);
+        }
         if (mode === "menu-toast" && message.id === 1) {
             render(++revision, String(message.confirmed));
             process.exit(0);

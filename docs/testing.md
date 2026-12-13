@@ -970,6 +970,11 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
   `tinycast-dev://`
 - Type into a quicklink's and a custom command's argument fields, then ⇧⌘C: the link carries the
   values, and opening it fills the same fields
+- Copy an extension command link with text, a choice and a secure field filled. Open it in a
+  fresh Dev process. Only text and choice travel in the URL, and the launcher asks for the secure
+  field again. Try an invalid choice and check that no consent dialog appears.
+- Remove a developer link while the consent dialog is open. Always Allow must leave the worker
+  stopped and the allowance list unchanged.
 - Right-click a shortcut field in Settings (a command, a quicklink): Copy
   Deeplink copies its link. The onboarding shortcut keys and General's App Launcher field offer no menu
 - The note switcher's link button, and Copy Deeplink in the AI Chat sidebar and window menu, copy a

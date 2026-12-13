@@ -24,6 +24,9 @@ enum DeepLink: Equatable, Sendable {
                 host: url.host(percentEncoded: false)?.lowercased() ?? "",
                 path: String(url.path(percentEncoded: false).dropFirst()), input: input)
         else { return nil }
+        if case .entry(.extensionCommand, _) = link, !items.isEmpty {
+            guard items.count == 1, !input.isEmpty, input.context == nil else { return nil }
+        }
         self = link
     }
 

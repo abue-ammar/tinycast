@@ -342,6 +342,8 @@ final class ExtensionSession {
             return sendReply(.failure(.failure(message: "This run was invalidated.")), to: request.id)
         }
         switch request.call {
+        case .launch where !acceptsActionFeedback:
+            return sendReply(.failure(.failure(message: "This run is ending.")), to: request.id)
         case .navigate(let id, let replacing, let origin):
             guard state == .running, isShown, let navigate else {
                 return sendReply(.failure(.foregroundRequired), to: request.id)

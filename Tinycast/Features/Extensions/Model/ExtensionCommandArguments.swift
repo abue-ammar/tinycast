@@ -8,6 +8,20 @@ nonisolated extension ExtensionManifest.Command {
     func suppliedArguments(in input: [String: String]) -> [String: String] {
         arguments?.reduce(into: [:]) { $0[$1.name] = $1.value(in: input) } ?? [:]
     }
+
+    func acceptsLaunchArguments(_ values: [String: String]) -> Bool {
+        values.allSatisfy { name, value in
+            guard let field = arguments?.first(where: { $0.name == name }) else { return false }
+            return field.kind == .text || (field.kind == .choice && field.accepts(value))
+        }
+    }
+
+    func linkArguments(in draft: [String: String]) -> [String: String] {
+        arguments?.reduce(into: [:]) { values, field in
+            guard field.kind != .secure, let value = draft[field.name], field.accepts(value) else { return }
+            values[field.name] = value
+        } ?? [:]
+    }
 }
 
 nonisolated extension ExtensionManifest.Command.Argument {
@@ -17,7 +31,7 @@ nonisolated extension ExtensionManifest.Command.Argument {
         return nil
     }
 
-    private func accepts(_ text: String) -> Bool {
+    fileprivate func accepts(_ text: String) -> Bool {
         guard text.contains(where: { !$0.isWhitespace }) else { return false }
         return kind != .choice || options?.contains(text) == true
     }

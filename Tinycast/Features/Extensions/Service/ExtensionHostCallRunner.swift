@@ -29,7 +29,11 @@ struct ExtensionHostCallRunner {
     let openPermissionSettings: () -> Void
     let openSettings: (_ extensionID: String) -> Void
     /// False when no run started, such as for a command it lacks or a menu bar item it hides.
-    let launch: (_ command: ExtensionCommandID, _ context: String?, _ inBackground: Bool) -> Bool
+    let launch:
+        (
+            _ command: ExtensionCommandID, _ arguments: [String: String], _ context: String?,
+            _ inBackground: Bool
+        ) -> Bool
     let setSubtitle: (_ command: ExtensionCommandID, _ subtitle: String?) -> Void
     let invalidateMenuBar: (_ command: ExtensionCommandID) -> Bool
     let showMessage: (String) -> Void
@@ -308,9 +312,9 @@ struct ExtensionHostCallRunner {
         case .openSettings:
             openSettings(command.extensionID)
             return .reply(.success(nil))
-        case .launch(let name, let context, let inBackground):
+        case .launch(let name, let arguments, let context, let inBackground):
             let target = ExtensionCommandID(extensionID: command.extensionID, command: name)
-            guard launch(target, context, inBackground) else {
+            guard launch(target, arguments, context, inBackground) else {
                 return failure("\(name) didn't start.")
             }
             return .reply(.success(nil))
@@ -351,10 +355,10 @@ struct ExtensionHostCallRunner {
             .recognizeImage, .showToast, .updateToast, .waitForToastAction, .dismissToast:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
-            .launch(_, _, false):
+            .launch(_, _, _, false):
             .failure(message: "A run the user didn't start shows no UI.")
         case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar,
-            .accessToken, .selectedFile, .launch(_, _, true), .automationTarget(_, false), .powerStatus,
+            .accessToken, .selectedFile, .launch(_, _, _, true), .automationTarget(_, false), .powerStatus,
             .batteryStatus, .reminderLists, .reminders:
             nil
         }

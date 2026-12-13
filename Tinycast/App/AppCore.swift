@@ -315,7 +315,9 @@ final class AppCore {
                 settingsCoordinator.showSettings(tab: .permissions)
             },
             openSettings: { [unowned self] in openExtensionSettings($0) },
-            launch: { [unowned self] in extensionCoordinator.launch($0, context: $1, inBackground: $2) },
+            launch: { [unowned self] in
+                extensionCoordinator.launch($0, arguments: $1, context: $2, inBackground: $3)
+            },
             setSubtitle: { [unowned self] in extensionCoordinator.setSubtitle($1, for: $0) },
             invalidateMenuBar: { [unowned self] in extensionCoordinator.invalidateMenuBarSnapshot($0) },
             showMessage: { [unowned self] in showMessage($0) },

@@ -504,6 +504,20 @@ struct ExtensionSessionTests {
         #expect(calls == [.copy(text: "closed")])
     }
 
+    @Test(arguments: [true, false])
+    func onlyAFinishingMenuActionCanLaunchAfterStop(_ finishingMenuAction: Bool) async throws {
+        var calls: [ExtensionWire.HostCall] = []
+        let run = try await stub("late-launch") { calls.append($0) }
+        try run.launch()
+        await renders(1, in: run)
+        run.stop(.closed, finishingMenuAction: finishingMenuAction)
+        await ends(run)
+        let launch = ExtensionWire.HostCall.launch(
+            command: "search", arguments: ["query": "late"], context: nil, inBackground: false)
+        #expect(calls == (finishingMenuAction ? [launch] : []))
+        #expect(run.ui == .detail(.init(markdown: finishingMenuAction ? "accepted" : "failure")))
+    }
+
     @Test(arguments: ["filtered-paged-list", "filtered-paged-grid"])
     func aBoundedSearchRestoresSelectionAndNewSearchesCanPage(_ command: String) async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)

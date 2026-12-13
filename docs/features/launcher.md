@@ -647,6 +647,11 @@ say that a permission is off. A status item draws its latest snapshot and stops 
 the menu closes. Leaving the extension screen sends `stop(closed)`. A hidden palette keeps the
 screen until Pop to Root Search changes the mode.
 
+[Extension links](deeplinks.md#input) and commands from the same extension can supply named
+text and choice values. A foreground launch prompts for missing required values. A sibling
+command can also pass private context, which stays in the draft until the user submits or
+dismisses it. A background launch cannot prompt or open a view.
+
 The main app owns power assertions declared by an installed extension. It releases them on expiry,
 when the watched app's last instance quits, when Extensions is turned off, or on uninstall. Closing
 or hiding the extension menu leaves its assertions active without a worker. One-shot reasons are

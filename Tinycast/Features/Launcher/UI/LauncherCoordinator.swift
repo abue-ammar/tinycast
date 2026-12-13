@@ -311,7 +311,14 @@ final class LauncherCoordinator {
     }
 
     func deepLink(for app: AppEntry) -> URL? {
-        core.deepLinkCoordinator.url(forEntryID: app.id, values: argumentValues(for: app))
+        if app.kind == .extensionCommand, let draft = core.palette.extensionDraft(for: app.id) {
+            guard let id = ExtensionCommandID(entryID: app.id),
+                let command = core.extensionCoordinator.command(for: id)
+            else { return nil }
+            return core.deepLinkCoordinator.url(
+                forEntryID: app.id, values: command.linkArguments(in: draft.values))
+        }
+        return core.deepLinkCoordinator.url(forEntryID: app.id, values: argumentValues(for: app))
     }
 
     func deepLink(for action: HotKeyAction) -> URL? {

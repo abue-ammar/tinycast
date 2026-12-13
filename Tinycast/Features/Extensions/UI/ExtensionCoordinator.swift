@@ -90,6 +90,15 @@ final class ExtensionCoordinator {
         return task
     }
 
+    func whenCommandsReady(_ perform: @escaping @MainActor () -> Void) {
+        guard let scan = refreshTask else { return perform() }
+        Task {
+            await scan.value
+            guard !scan.isCancelled, !Task.isCancelled else { return }
+            perform()
+        }
+    }
+
     private var isDeveloperModeOn: Bool {
         #if DEBUG
             settings.extensionDeveloperMode
@@ -107,6 +116,12 @@ final class ExtensionCoordinator {
     private func publish(_ found: [ExtensionBundle]) {
         let listed = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         if listed != bundles {
+            if let draft = palette.extensionArgumentDraft,
+                let id = ExtensionCommandID(entryID: draft.entryID),
+                listed[id.extensionID] != bundles[id.extensionID]
+            {
+                palette.clearExtensionArguments()
+            }
             remoteImages.removeAll()
             bundles = listed
         }
@@ -184,28 +199,40 @@ final class ExtensionCoordinator {
     func run(_ id: ExtensionCommandID, arguments: [String: String] = [:], launchContext: String? = nil) {
         guard settings.extensionsEnabled else { return }
         // A second press of the command's shortcut closes its screen, as in every palette mode.
-        if isShowingScreen(of: id) { return paletteCoordinator.hidePalette() }
+        if arguments.isEmpty, isShowingScreen(of: id) { return paletteCoordinator.hidePalette() }
         if let found = lookUp(id) {
             return start(
                 id, bundle: found.bundle, command: found.command, arguments: arguments,
                 launchContext: launchContext)
         }
         // A chord can name a command packed or installed since the last scan.
-        guard let scan = refresh() else { return }
-        Task {
-            await scan.value
-            guard !scan.isCancelled, settings.extensionsEnabled, let found = lookUp(id) else { return }
-            start(
-                id, bundle: found.bundle, command: found.command, arguments: arguments,
-                launchContext: launchContext)
+        guard arguments.isEmpty, launchContext == nil else { return }
+        if refreshTask == nil { refresh() }
+        whenCommandsReady { [weak self] in
+            guard let self, settings.extensionsEnabled, let found = lookUp(id) else { return }
+            start(id, bundle: found.bundle, command: found.command, arguments: [:], launchContext: nil)
         }
     }
 
+    func launchTarget(
+        for id: ExtensionCommandID
+    ) -> (bundle: ExtensionBundle, command: ExtensionManifest.Command)? {
+        guard settings.extensionsEnabled, let found = lookUp(id),
+            let api = found.bundle.manifest.api, ExtensionAPIVersion.current.canRun(api)
+        else { return nil }
+        return found
+    }
+
     /// Another command of the extension asked; in the background it shows no UI.
-    func launch(_ id: ExtensionCommandID, context: String?, inBackground: Bool) -> Bool {
-        guard settings.extensionsEnabled, let found = lookUp(id) else { return false }
+    func launch(
+        _ id: ExtensionCommandID, arguments: [String: String], context: String?, inBackground: Bool
+    ) -> Bool {
+        guard let found = launchTarget(for: id), found.command.acceptsLaunchArguments(arguments)
+        else { return false }
         guard inBackground else {
-            start(id, bundle: found.bundle, command: found.command, arguments: [:], launchContext: context)
+            start(
+                id, bundle: found.bundle, command: found.command, arguments: arguments, launchContext: context
+            )
             return true
         }
         switch found.command.mode {
@@ -213,10 +240,11 @@ final class ExtensionCoordinator {
             return false
         case .noView:
             return core.extensions.run(
-                found.bundle, command: id.command, reason: .command, launchContext: context)
+                found.bundle, command: id.command, reason: .command, arguments: arguments,
+                launchContext: context)
                 != nil
         case .menuBar:
-            return statusItems[id]?.refresh(.command, launchContext: context) ?? false
+            return statusItems[id]?.refresh(.command, arguments: arguments, launchContext: context) ?? false
         }
     }
 
@@ -457,6 +485,9 @@ final class ExtensionCoordinator {
         guard let bundle = bundles[id.extensionID],
             let command = bundle.manifest.commands.first(where: { $0.name == id.command })
         else { return nil }
+        #if DEBUG
+            if bundle.origin == .developer, !isDeveloperModeOn { return nil }
+        #endif
         return (bundle, command)
     }
 }

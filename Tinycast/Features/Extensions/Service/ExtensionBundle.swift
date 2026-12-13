@@ -71,6 +71,11 @@ struct ExtensionBundle: Sendable, Equatable {
             commandIcons: commandIcons(in: url, manifest: manifest))
     }
 
+    @concurrent func isCurrent() async -> Bool {
+        (try? Self.load(at: location, origin: origin)) == self
+            && FileManager.default.isExecutableFile(atPath: executableURL.path)
+    }
+
     private static func commandIcons(in bundle: URL, manifest: ExtensionManifest) -> [String: EntryIcon] {
         let resources = bundle.appending(path: "Contents/Resources", directoryHint: .isDirectory)
         return Set(manifest.commands.compactMap(\.icon)).reduce(into: [:]) { icons, path in

@@ -15,7 +15,9 @@ struct ExtensionHostCallTests {
         var selectionReads = 0
         var permissionSettingsOpened = 0
         var settingsOpened: [String] = []
-        var launches: [(command: ExtensionCommandID, context: String?, inBackground: Bool)] = []
+        var launches:
+            [(command: ExtensionCommandID, arguments: [String: String], context: String?, inBackground: Bool)] =
+                []
         var subtitles: [ExtensionCommandID: String?] = [:]
         var invalidated: [ExtensionCommandID] = []
     }
@@ -66,7 +68,7 @@ struct ExtensionHostCallTests {
             openPermissionSettings: { [effects] in effects.permissionSettingsOpened += 1 },
             openSettings: { [effects] in effects.settingsOpened.append($0) },
             launch: { [effects] in
-                effects.launches.append(($0, $1, $2))
+                effects.launches.append(($0, $1, $2, $3))
                 return launches
             },
             setSubtitle: { [effects] in effects.subtitles[$0] = $1 },
@@ -739,12 +741,17 @@ struct ExtensionHostCallTests {
         #expect(effects.settingsOpened == ["hello"])
     }
 
-    @Test func aLaunchNamesACommandOfTheCallersExtension() {
-        let call = ExtensionWire.HostCall.launch(command: "clock", context: "{}", inBackground: true)
-        #expect(reply(to: call, trusted: false, showsUI: false) == .success(nil))
+    @Test(arguments: [true, false])
+    func aLaunchNamesACommandOfTheCallersExtension(_ background: Bool) {
+        let arguments = ["query": "C++ & café", "mode": "Exact"]
+        let call = ExtensionWire.HostCall.launch(
+            command: "clock", arguments: arguments, context: "{}", inBackground: background)
+        #expect(reply(to: call, trusted: false, showsUI: !background) == .success(nil))
         #expect(
             effects.launches.map(\.command) == [ExtensionCommandID(extensionID: "hello", command: "clock")])
+        #expect(effects.launches.map(\.arguments) == [arguments])
         #expect(effects.launches.map(\.context) == ["{}"])
+        #expect(effects.launches.map(\.inBackground) == [background])
     }
 
     @Test func aRunTheUserDidNotStartLaunchesOnlyInTheBackground() {
