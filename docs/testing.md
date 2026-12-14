@@ -573,6 +573,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 
 ### Launcher and icons
 
+- Open a packed extension with a slow first load. Check that only the centered puzzle piece
+  and **Loading…** appear. Reopen with cached rows and verify they stay visible during refresh.
+  The header should show no spinner in either case.
 - Open a packed List with a saved filter other than the first option. Check the first search
   or page request and the filter value. Change the choice, open a detail and go Back. Reopen
   the command with that choice removed and check for one request using the first option.

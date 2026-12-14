@@ -15,7 +15,6 @@ struct ExtensionScreen: PaletteScreen {
     }
 
     var filter: ExtensionUI.Filter? { session?.filter }
-    var isLoading: Bool { session?.isLoading == true }
 
     var filterIndex: Int? {
         guard let session, let filter = session.filter else { return nil }
