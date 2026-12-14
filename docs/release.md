@@ -100,7 +100,7 @@ checks that its bundle and signing identifiers agree and remain distinct from th
 
 ### Automatic macOS fallback
 
-The [queue watcher](../.github/workflows/macos-fallback.yml) runs from `main`. Enable it separately
+The [fallback workflow](../.github/workflows/macos-fallback.yml) runs from `main`. Enable it separately
 in each repository.
 
 1. Connect the repository to [Groundbox](https://groundbox.dev/docs/ci) and check its macOS capacity.
@@ -111,15 +111,13 @@ in each repository.
    the **repository variable** `MACOS_FALLBACK` to `groundbox-macos` under **Settings → Secrets and
    variables → Actions → Variables**. Remove it to disable automatic fallback.
 
-After three minutes in the queue, the watcher requests cancellation. It waits for the original
-run to finish and checks again for any runner or executed step. Only a confirmed, unassigned
-cancellation can trigger a single [retry of the same run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
-The watcher also handles a GitHub acquisition timeout if the queue check missed it.
+GitHub keeps the job until a Mac starts it or GitHub reports that it failed to acquire a runner.
+A late pickup runs on GitHub. The fallback never cancels a queued job.
 
-An assigned runner, a manual cancellation or a failed build stops automatic recovery. If a Mac
-starts during cancellation, inspect the original run and check the tag and assets before retrying.
-Manual retries use GitHub. The watcher never signs, uploads, dispatches the website or sends an
-announcement.
+Only a failed first attempt with GitHub's runner acquisition error, no assigned runner and zero
+steps qualifies for a single [retry of the same run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
+The retry keeps the original commit and build number. A manual cancellation, a failed build or
+missing evidence stops recovery. Manual retries use GitHub.
 
 ### Release notes
 
