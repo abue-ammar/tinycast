@@ -11,13 +11,9 @@ and no appcast: the release feed the website already reads is the feed the app r
 update && brew upgrade` therefore skips Tinycast entirely: it is never reported outdated, never
   re-downloaded, and a self-updated copy is never trashed or rolled back. `brew install`, `brew
 uninstall` and `brew list` keep working unchanged.
-- **The archive is a zip, never the DMG.** A zip expands with `ditto`; a DMG would have to be mounted,
-  which means a volume, a Spotlight handle and a detach that can fail. A release published without a
-  zip is not installable and is not offered.
-- **The zip is chosen by architecture.** A stable release carries a thin arm64 zip and a
-  `-Universal-` one. Intel takes the universal zip and is offered _nothing_ if it is missing, since a
-  thin build would install and then refuse to launch; Apple silicon prefers the thin zip and falls
-  back to universal.
+- **The updater selects `Tinycast-<version>.zip` by name.** A release without that exact archive
+  is skipped. Only its matching `.zip.sig` can supply the release signature. Other assets can appear
+  in any order.
 - **A downloaded update is never quarantined.** macOS sets that flag for sandboxed downloaders and
   for apps that opt in with `LSFileQuarantineEnabled`, and Tinycast is neither. `Quarantine` checks
   anyway, and an app that still carries the flag is refused rather than installed.
@@ -91,10 +87,6 @@ prerelease sorts below the release it leads to, and `beta.10` above `beta.9`. Ev
 to nil, so an off-shape tag can never be offered as an update. A release whose tag disagrees with
 its `prerelease` flag is treated as mis-published and skipped.
 
-The Intel build is _not_ a channel. It shares the stable tag, version, bundle id and signature, so it
-resolves to `.stable` like any other; `ReleaseArchitecture` picks its asset, and nothing about
-identity changes.
-
 ## Checking
 
 `UpdateCheckStore` copies `CurrencyRateStore`: a private `.ephemeral`, `urlCache = nil` session, a
@@ -163,24 +155,21 @@ setting, clipboard entry, note or snippet is affected by an update, by `brew upg
 
 ## Releasing into it
 
-`.github/workflows/release.yml` publishes two assets from one build: the DMG people download by hand
-and the cask installs, and `Tinycast-<version>.zip` for the updater. A stable run adds a
-`Tinycast-Universal-<version>` pair from its `universal` job, uploaded second so the thin zip stays
-first in the asset list: builds predating architecture-aware selection take whichever comes first.
-The zip is made with
+`.github/workflows/release.yml` publishes the DMG, updater zip and its signature from a single arm64
+build for either channel. The packaging script creates the zip with this command.
 
 ```sh
 ditto -c -k --keepParent --sequesterRsrc "$APP" "dist/$ZIP_FILE"
 ```
 
-which is the only zip that leaves the code signature verifiable: plain `zip` drops symlinks and
-breaks the seal, and the signature check above would then reject every update.
+`ditto` preserves the symlinks the app’s code signature covers. Plain `zip` drops them and
+breaks the seal.
 
 The body it publishes is composed by `Scripts/release-notes.sh`: GitHub's generated changelog first,
 then `<!-- tinycast:install -->`, then the install text. The app does not read the body. Anything a
 release wants the website's changelog to show has to go above that marker; see
 [release.md](../release.md#release-notes).
 
-**Every cask must declare `auto_updates true`**, in homebrew/cask and in the tap. Without it Homebrew
+**Both Homebrew casks must declare `auto_updates true`.** Without it Homebrew
 compares its Caskroom receipt against the cask version, sees a self-updated app as outdated forever,
 and re-installs over it on the next `brew upgrade`.

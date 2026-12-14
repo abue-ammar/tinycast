@@ -88,71 +88,46 @@ struct UpdatesTests {
 
     @Test func theLatestStableReleaseKeepsItsPublishedMetadata() throws {
         let expected = try #require(AppVersion("0.3.0"))
-        let release = try #require(
-            ReleaseFeed.newest(from: channelFeed, channel: .stable, architecture: .appleSilicon))
+        let release = try #require(ReleaseFeed.newest(from: channelFeed, channel: .stable))
         #expect(release.version == expected)
         #expect(release.tag == "v0.3.0")
         #expect(release.assetSize == 1024)
-        #expect(release.assetURL.absoluteString.hasSuffix(".zip"))
+        #expect(release.assetURL.lastPathComponent == "Tinycast-0.3.0.zip")
         #expect(release.publishedAt != nil)
     }
 
     @Test func betaTakesTheNewestPrerelease() throws {
         let expected = try #require(AppVersion("0.4.0-beta.2"))
-        let release = try #require(
-            ReleaseFeed.newest(from: channelFeed, channel: .beta, architecture: .appleSilicon))
+        let release = try #require(ReleaseFeed.newest(from: channelFeed, channel: .beta))
         #expect(release.version == expected)
+        #expect(release.assetURL.lastPathComponent == "Tinycast-0.4.0-beta.2.zip")
     }
 
     @Test func developmentNeverGetsAnOfferEvenWhenTheFeedHasReleases() throws {
-        #expect(
-            try ReleaseFeed.newest(from: channelFeed, channel: .development, architecture: .appleSilicon)
-                == nil)
+        #expect(try ReleaseFeed.newest(from: channelFeed, channel: .development) == nil)
     }
 
     @Test(arguments: [Data(), Data("not json".utf8), Data("[]".utf8)])
     func invalidOrEmptyReleaseFeedsHaveNoOffer(_ body: Data) {
-        #expect(ReleaseFeed.newest(from: body, channel: .stable, architecture: .appleSilicon) == nil)
+        #expect(ReleaseFeed.newest(from: body, channel: .stable) == nil)
     }
 
     @Test(arguments: [
         Release(tag: "v0.3.0", draft: true), Release(tag: "v0.3.0", assets: []),
-        Release(tag: "v0.3.0", assets: ["Tinycast-x.dmg"]), Release(tag: "nightly"),
-        Release(tag: "v0.3.0-beta.1")
+        Release(tag: "v0.3.0", assets: ["Tinycast-0.3.0.dmg"]),
+        Release(tag: "v0.3.0", assets: ["Tinycast-Universal-0.3.0.zip"]),
+        Release(tag: "v0.3.0", assets: ["Tinycast-0.2.0.zip"]),
+        Release(tag: "nightly"), Release(tag: "v0.3.0-beta.1")
     ])
     private func theFeedSkipsUninstallableReleases(_ release: Release) throws {
         let body = try JSONEncoder().encode([release])
-        #expect(ReleaseFeed.newest(from: body, channel: .stable, architecture: .appleSilicon) == nil)
+        #expect(ReleaseFeed.newest(from: body, channel: .stable) == nil)
     }
 
     @Test func aBadEntryDoesNotHideAnInstallableRelease() throws {
         let body = try JSONEncoder().encode([Release(tag: "v0.3.0"), Release(tag: "junk")])
         let expected = try #require(AppVersion("0.3.0"))
-        let release = try #require(
-            ReleaseFeed.newest(from: body, channel: .stable, architecture: .appleSilicon))
-        #expect(release.version == expected)
-    }
-
-    @Test(arguments: [(ReleaseArchitecture.intel, true), (.appleSilicon, false)])
-    func eachArchitecturePrefersItsCompatibleZip(
-        _ architecture: ReleaseArchitecture, _ universal: Bool
-    ) throws {
-        let body = try feedWithAssets(["Tinycast-0.3.0.zip", "Tinycast-Universal-0.3.0.zip"])
-        let release = try #require(
-            ReleaseFeed.newest(from: body, channel: .stable, architecture: architecture))
-        #expect(release.assetURL.absoluteString.contains("-Universal-") == universal)
-    }
-
-    @Test func aThinOnlyReleaseCannotBeOfferedToIntel() throws {
-        let body = try feedWithAssets(["Tinycast-0.3.0.zip"])
-        #expect(ReleaseFeed.newest(from: body, channel: .stable, architecture: .intel) == nil)
-    }
-
-    @Test func appleSiliconFallsBackToUniversal() throws {
-        let body = try feedWithAssets(["Tinycast-Universal-0.3.0.zip"])
-        let expected = try #require(AppVersion("0.3.0"))
-        let release = try #require(
-            ReleaseFeed.newest(from: body, channel: .stable, architecture: .appleSilicon))
+        let release = try #require(ReleaseFeed.newest(from: body, channel: .stable))
         #expect(release.version == expected)
     }
 
@@ -180,26 +155,19 @@ struct UpdatesTests {
         }
     }
 
-    @Test(arguments: [
-        (ReleaseArchitecture.appleSilicon, "Tinycast-1.0.0.zip.sig"),
-        (.intel, "Tinycast-Universal-1.0.0.zip.sig")
-    ])
-    func aZipUsesItsOwnSignature(_ architecture: ReleaseArchitecture, _ signatureName: String) throws {
-        let body = try feedWithAssets(
-            [
-                "Tinycast-1.0.0.dmg", "Tinycast-1.0.0.zip", "Tinycast-1.0.0.zip.sig",
-                "Tinycast-Universal-1.0.0.zip", "Tinycast-Universal-1.0.0.zip.sig"
-            ], tag: "v1.0.0")
-        let release = try #require(
-            ReleaseFeed.newest(from: body, channel: .stable, architecture: architecture))
-        let signature = try #require(release.signatureURL)
-        #expect(signature.lastPathComponent == signatureName)
+    @Test func aMixedReleaseUsesTheVersionedZipAndItsOwnSignature() throws {
+        let body = try feedWithAssets([
+            "Tinycast-Universal-1.0.0.zip", "Tinycast-Universal-1.0.0.zip.sig",
+            "Tinycast-1.0.0.dmg", "Tinycast-1.0.0.zip", "Tinycast-1.0.0.zip.sig"
+        ])
+        let release = try #require(ReleaseFeed.newest(from: body, channel: .stable))
+        #expect(release.assetURL.lastPathComponent == "Tinycast-1.0.0.zip")
+        #expect(release.signatureURL?.lastPathComponent == "Tinycast-1.0.0.zip.sig")
     }
 
     @Test func anUnsignedZipCanStillBeOfferedForIdentityVerification() throws {
-        let body = try feedWithAssets(["Tinycast-1.0.0.zip"], tag: "v1.0.0")
-        let release = try #require(
-            ReleaseFeed.newest(from: body, channel: .stable, architecture: .appleSilicon))
+        let body = try feedWithAssets(["Tinycast-1.0.0.zip", "Tinycast-Universal-1.0.0.zip.sig"])
+        let release = try #require(ReleaseFeed.newest(from: body, channel: .stable))
         #expect(release.signatureURL == nil)
     }
 
@@ -297,12 +265,12 @@ struct UpdatesTests {
         let publishedAt = "2026-01-05T12:00:00Z"
 
         init(
-            tag: String, prerelease: Bool = false, draft: Bool = false, assets: [String] = ["Tinycast-x.zip"]
+            tag: String, prerelease: Bool = false, draft: Bool = false, assets: [String]? = nil
         ) {
             self.tag = tag
             self.prerelease = prerelease
             self.draft = draft
-            self.assets = assets.map(Asset.init(name:))
+            self.assets = (assets ?? ["Tinycast-\(tag.dropFirst()).zip"]).map(Asset.init(name:))
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -322,7 +290,7 @@ struct UpdatesTests {
         }
     }
 
-    private func feedWithAssets(_ assets: [String], tag: String = "v0.3.0") throws -> Data {
-        try JSONEncoder().encode([Release(tag: tag, assets: assets)])
+    private func feedWithAssets(_ assets: [String]) throws -> Data {
+        try JSONEncoder().encode([Release(tag: "v1.0.0", assets: assets)])
     }
 }

@@ -2,7 +2,7 @@ name: Release
 
 run-name: "Tinycast ${{ inputs.version }} · ${{ inputs.channel }} #${{ github.run_number }}"
 
-# Beta builds get an auto-incrementing suffix so re-running never collides.
+# A new dispatch increments the beta suffix. A queue retry keeps the same build number.
 on:
   workflow_dispatch:
     inputs:
@@ -26,14 +26,11 @@ env:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: >-
+      ${{ vars.MACOS_FALLBACK == 'groundbox-macos' && github.run_attempt == '2' &&
+          github.triggering_actor == 'github-actions[bot]' && 'groundbox-macos' || 'xcode-27' }}
+    concurrency: release-${{ inputs.channel }}-${{ inputs.version }}
     environment: release
-    # Consumed by the `universal` job, so the channel identity is derived in exactly one place.
-    outputs:
-      full_version: ${{ steps.meta.outputs.full_version }}
-      display_name: ${{ steps.meta.outputs.display_name }}
-      bundle_id: ${{ steps.meta.outputs.bundle_id }}
-      profile: ${{ steps.meta.outputs.profile }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,26 +42,23 @@ jobs:
         run: ./Scripts/check-migrations.sh
 
       - name: Select Xcode 27
-        run: |
-          # Real folders only: an image's Xcode_27.N.app symlink can point at a release candidate.
-          XCODE_PATH="$(find -E /Applications -maxdepth 1 -type d -regex '.*/Xcode_27(\.[0-9]+)*\.app' | sort -V | tail -n1)"
-          if [ -z "$XCODE_PATH" ]; then
-            echo "::error::No released Xcode 27.x found on this runner. Installed Xcodes:"
-            ls /Applications | grep -i xcode || true
-            exit 1
-          fi
-          echo "Using $XCODE_PATH"
-          echo "DEVELOPER_DIR=$XCODE_PATH/Contents/Developer" >> "$GITHUB_ENV"
+        run: ./Scripts/select-xcode.sh
 
       - name: Compute release metadata
         id: meta
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          BASE_VERSION: ${{ inputs.version }}
         run: |
-          CHANNEL="${{ github.event.inputs.channel }}"
-          BASE_VERSION="${{ github.event.inputs.version }}"
+          if [[ ! "$BASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a base version such as 0.2.0"
+            exit 1
+          fi
           # Each channel is a distinct side-by-side app with its own name, bundle id and cask.
           case "$CHANNEL" in
             beta)   SUFFIX="-beta.${GITHUB_RUN_NUMBER}";  DISPLAY="Tinycast Beta";  BUNDLE="com.abueammar.tinycast.beta";  CASK="tinycast@beta";  PRERELEASE=true ;;
             stable) SUFFIX="";                            DISPLAY="Tinycast";       BUNDLE="com.abueammar.tinycast";       CASK="tinycast";       PRERELEASE=false ;;
+            *) echo "::error::Unknown release channel"; exit 1 ;;
           esac
           PROFILE="$( [ "$CHANNEL" = beta ] && echo "Tinycast Beta Developer ID" || echo "Tinycast Developer ID")"
           FULL="${BASE_VERSION}${SUFFIX}"
@@ -78,6 +72,17 @@ jobs:
             echo "prerelease=${PRERELEASE}"
             echo "profile=${PROFILE}"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Check for an existing tag or release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.meta.outputs.full_version }}
+        run: |
+          tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
+          if git show-ref --verify --quiet "refs/tags/$TAG" || grep -Fxq "$TAG" <<< "$tags"; then
+            echo "::error::$TAG already exists. Inspect its release and assets before retrying."
+            exit 1
+          fi
 
       - name: Import signing certificate
         env:
@@ -105,7 +110,6 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
           PROFILE: ${{ steps.meta.outputs.profile }}
         run: |
-          # ARCHS pinned: trusting ARCHS_STANDARD once let a thin arm64 build reach Intel users.
           xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Release \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
@@ -116,16 +120,28 @@ jobs:
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             build
 
-      # Apple silicon users pay for no Intel slice, and a bundled helper is shipped code too.
-      - name: Assert the build is arm64-only
+      - name: Check Apple silicon and macOS 26 support
         env:
           DISPLAY_NAME: ${{ steps.meta.outputs.display_name }}
         run: |
           APP="$RUNNER_TEMP/DerivedData/Build/Products/Release/${DISPLAY_NAME}.app"
-          for BIN in "$APP/Contents/MacOS/${DISPLAY_NAME}" "$APP/Contents/Helpers/ClipboardTextHelper" "$APP/Contents/Helpers/FileIndexHelper" "$APP/Contents/Helpers/Tinycast Dictation.app/Contents/MacOS/Tinycast Dictation"; do
+          PLIST_MIN="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist")"
+          if [ "$PLIST_MIN" != "26.0" ]; then
+            echo "::error::expected LSMinimumSystemVersion 26.0, got $PLIST_MIN"
+            exit 1
+          fi
+          for BIN in "$APP/Contents/MacOS/${DISPLAY_NAME}" \
+            "$APP/Contents/Helpers/ClipboardTextHelper" \
+            "$APP/Contents/Helpers/FileIndexHelper" \
+            "$APP/Contents/Helpers/Tinycast Dictation.app/Contents/MacOS/Tinycast Dictation"; do
             SLICES="$(lipo -archs "$BIN")"
             if [ "$SLICES" != "arm64" ]; then
               echo "::error::${BIN##*/}: expected arm64 alone, got '$SLICES'"
+              exit 1
+            fi
+            MINOS="$(xcrun vtool -show-build-version "$BIN" | awk '/minos/{print $2}')"
+            if [ "$MINOS" != "26.0" ]; then
+              echo "::error::${BIN##*/}: expected a macOS 26.0 floor, got minos=$MINOS"
               exit 1
             fi
           done
@@ -181,12 +197,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v${{ steps.meta.outputs.full_version }}"
+          existing="$(git ls-remote --refs origin "refs/tags/$TAG")"
+          if [ -n "$existing" ]; then
+            echo "::error::$TAG appeared during the build. Stopping before publication."
+            exit 1
+          fi
           PRERELEASE_FLAG=""
           if [ "${{ steps.meta.outputs.prerelease }}" = "true" ]; then
             PRERELEASE_FLAG="--prerelease"
           fi
           # --notes-file, never --generate-notes: gh would put the install text above the changelog.
           gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
             "dist/${{ steps.meta.outputs.dmg_file }}" \
             "dist/${{ steps.meta.outputs.zip_file }}" \
             "dist/${{ steps.meta.outputs.zip_file }}.sig" \
@@ -245,135 +267,3 @@ jobs:
             }' > payload.json
           curl -fsS -X POST -H "Content-Type: application/json" -d @payload.json \
             "${DISCORD_WEBHOOK_URL}?with_components=true"
-
-  # macOS 26 is the last release to boot on Intel, so stable also ships a universal build.
-  universal:
-    needs: build
-    if: github.event.inputs.channel == 'stable'
-    runs-on: xcode-27
-    environment: release
-    env:
-      VERSION: ${{ needs.build.outputs.full_version }}
-      DISPLAY_NAME: ${{ needs.build.outputs.display_name }}
-      BUNDLE_ID: ${{ needs.build.outputs.bundle_id }}
-      PROFILE: ${{ needs.build.outputs.profile }}
-      CASK: tinycast-universal
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Select Xcode 27
-        run: |
-          # Real folders only: an image's Xcode_27.N.app symlink can point at a release candidate.
-          XCODE_PATH="$(find -E /Applications -maxdepth 1 -type d -regex '.*/Xcode_27(\.[0-9]+)*\.app' | sort -V | tail -n1)"
-          if [ -z "$XCODE_PATH" ]; then
-            echo "::error::No released Xcode 27.x found on this runner. Installed Xcodes:"
-            ls /Applications | grep -i xcode || true
-            exit 1
-          fi
-          echo "Using $XCODE_PATH"
-          echo "DEVELOPER_DIR=$XCODE_PATH/Contents/Developer" >> "$GITHUB_ENV"
-
-      - name: Import signing certificate
-        env:
-          P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
-          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
-        run: ./Scripts/import-signing-identity.sh
-
-      - name: Install the provisioning profile
-        run: ./Scripts/install-provisioning-profile.sh "Config/Profiles/${PROFILE// /_}.provisionprofile"
-
-      - name: Build app
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
-        run: |
-          xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Release \
-            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$SIGNING_IDENTITY" DEVELOPMENT_TEAM=J656U8XZ93 \
-            OTHER_CODE_SIGN_FLAGS="--timestamp" \
-            PRODUCT_NAME="$DISPLAY_NAME" TINYCAST_BUNDLE_IDENTIFIER="$BUNDLE_ID" \
-            TINYCAST_ENTITLEMENTS=Tinycast/TinycastCloud.entitlements TINYCAST_PROVISIONING_PROFILE="$PROFILE" \
-            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
-            build
-
-      # A silently-dropped ARCHS override, app or helper, would ship a thin build as universal.
-      - name: Assert both slices on the shipping binaries
-        run: |
-          APP="$RUNNER_TEMP/DerivedData/Build/Products/Release/${DISPLAY_NAME}.app"
-          PLIST_MIN="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist")"
-          echo "LSMinimumSystemVersion=$PLIST_MIN"
-          if [ "$PLIST_MIN" != "26.0" ]; then
-            echo "::error::expected LSMinimumSystemVersion 26.0, got $PLIST_MIN"
-            exit 1
-          fi
-          for BIN in "$APP/Contents/MacOS/${DISPLAY_NAME}" "$APP/Contents/Helpers/ClipboardTextHelper" "$APP/Contents/Helpers/FileIndexHelper" "$APP/Contents/Helpers/Tinycast Dictation.app/Contents/MacOS/Tinycast Dictation"; do
-            SLICES="$(lipo -archs "$BIN")"
-            echo "${BIN##*/}: arch=$SLICES"
-            for A in arm64 x86_64; do
-              case " $SLICES " in
-                *" $A "*) ;;
-                *) echo "::error::${BIN##*/}: no $A slice — this is not a universal build"; exit 1 ;;
-              esac
-              MINOS="$(xcrun vtool -arch "$A" -show-build-version "$BIN" | awk '/minos/{print $2}')"
-              if [ "$MINOS" != "26.0" ]; then
-                echo "::error::${BIN##*/} $A: expected a macOS 26.0 floor, got minos=$MINOS"
-                exit 1
-              fi
-            done
-          done
-
-      - name: Assert the signature is notarizable
-        run: ./Scripts/verify-signature.sh "$RUNNER_TEMP/DerivedData/Build/Products/Release/${DISPLAY_NAME}.app"
-
-      - name: Notarize DMG and ZIP
-        env:
-          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
-          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
-          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-        run: |
-          ./Scripts/package-release.sh "$RUNNER_TEMP/DerivedData/Build/Products/Release/${DISPLAY_NAME}.app" \
-            "dist/Tinycast-Universal-${VERSION}.dmg" "dist/Tinycast-Universal-${VERSION}.zip"
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Tinycast-Universal-${{ needs.build.outputs.full_version }}
-          path: dist/
-
-      # Uploaded second, so clients predating arch-aware selection still take the thin zip first.
-      - name: Attach to the GitHub Release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "v${VERSION}" \
-            "dist/Tinycast-Universal-${VERSION}.dmg" \
-            "dist/Tinycast-Universal-${VERSION}.zip" \
-            "dist/Tinycast-Universal-${VERSION}.zip.sig"
-
-      - name: Update Homebrew cask
-        env:
-          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-        run: |
-          if [ -z "${TAP_TOKEN}" ]; then
-            echo "::warning::HOMEBREW_TAP_TOKEN secret not set — skipping cask bump."
-            exit 0
-          fi
-          SHA="$(shasum -a 256 "dist/Tinycast-Universal-${VERSION}.dmg" | awk '{print $1}')"
-          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/abue-ammar/homebrew-tinycast.git" tap
-          CASK_FILE="tap/Casks/${CASK}.rb"
-          if [ ! -f "$CASK_FILE" ]; then
-            echo "::error::$CASK_FILE not found in tap."
-            exit 1
-          fi
-          sed -i '' -E "s|^  version \".*\"|  version \"${VERSION}\"|" "$CASK_FILE"
-          sed -i '' -E "s|^  sha256 \".*\"|  sha256 \"${SHA}\"|" "$CASK_FILE"
-          cd tap
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "Casks/${CASK}.rb"
-          if git diff --cached --quiet; then
-            echo "No cask changes to commit."
-          else
-            git commit -m "${CASK} ${VERSION}"
-            git push
-          fi
