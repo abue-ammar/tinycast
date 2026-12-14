@@ -58,17 +58,17 @@ There is no CI workflow and no automated reviewer, so the whole bar in
 Choose **Actions** → **Release** → **Run workflow** and set the channel and version.
 
 - **channel**: `beta` or `stable`. Each builds a distinct app (`Tinycast Beta.app` / `Tinycast.app`)
-  with its own bundle id, alongside the local `Tinycast Dev.app`. Beta gets an auto-incrementing
-  `-beta.N` suffix (`N` = the Actions run number) so re-running never collides; stable ships the
-  version as-is.
+  with its own bundle id, alongside the local `Tinycast Dev.app`. A new beta dispatch adds
+  `-beta.N` using the Actions run number. A retry keeps that number. Stable ships the version as-is.
 - **version**: base semver, e.g. `0.2.0`.
 
 Its first step is `Scripts/check-migrations.sh`: a migration that a stable release already shipped
 stops the run until it is deleted ([migrations.md](migrations.md)). The check reads tags and history,
 so the checkout fetches every commit without blobs.
 
-It builds on an `xcode-27` runner with the newest released Xcode 27 and publishes a GitHub Release
-tagged `v<full-version>` with the DMG, zip and signature. Beta is marked as a prerelease. On success
+It requests GitHub's `xcode-27` runner first and selects a released Xcode 27. The workflow checks
+for an existing tag or release before signing. It publishes the DMG, zip and signature under
+`v<full-version>` at the original commit. Beta is marked as a prerelease. On success
 it also announces the release on Discord. A stable run also dispatches the Website workflow, because
 the site reads the latest version and the [changelog](https://tinycast.dev/changelog/) from GitHub at
 build time.
@@ -97,6 +97,29 @@ into Development, then **Deploy Schema Changes** in the CloudKit Console takes i
 Channel builds override `TINYCAST_BUNDLE_IDENTIFIER`, not the target-wide `PRODUCT_BUNDLE_IDENTIFIER`.
 The Dictation helper derives its own identifier with a `.dictation` suffix; signature verification
 checks that its bundle and signing identifiers agree and remain distinct from the main app.
+
+### Automatic macOS fallback
+
+The [queue watcher](../.github/workflows/macos-fallback.yml) runs from `main`. Enable it separately
+in each repository.
+
+1. Connect the repository to [Groundbox](https://groundbox.dev/docs/ci) and check its macOS capacity.
+2. In **Actions → macOS fallback → Run workflow**, select `main`. Run once on `xcode-27` and once
+   on `groundbox-macos` at the same commit. Check pickup time, the Xcode 27 build number, release
+   tools and unsigned build. These checks have read-only access and skip the release environment.
+3. Once the provider is trusted with [release credentials](signing.md#2-the-release-secrets), set
+   the **repository variable** `MACOS_FALLBACK` to `groundbox-macos` under **Settings → Secrets and
+   variables → Actions → Variables**. Remove it to disable automatic fallback.
+
+After three minutes in the queue, the watcher requests cancellation. It waits for the original
+run to finish and checks again for any runner or executed step. Only a confirmed, unassigned
+cancellation can trigger a single [retry of the same run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
+The watcher also handles a GitHub acquisition timeout if the queue check missed it.
+
+An assigned runner, a manual cancellation or a failed build stops automatic recovery. If a Mac
+starts during cancellation, inspect the original run and check the tag and assets before retrying.
+Manual retries use GitHub. The watcher never signs, uploads, dispatches the website or sends an
+announcement.
 
 ### Release notes
 

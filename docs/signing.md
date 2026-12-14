@@ -46,6 +46,9 @@ Now local builds (Xcode, VS Code F5, `xcodebuild`) sign with it, and you grant A
 
 Releases read seven secrets from the repo's `release` environment (**Settings → Environments**). The
 environment deploys from `main` only, so a workflow pushed to any other branch can never read them.
+Enabling [automatic fallback](release.md#automatic-macos-fallback) lets Groundbox run the same
+signing and notarization steps on a retry. Keep the secrets in this environment. The manual
+runner check builds without them.
 
 | Secret                              | Holds                                                                                           |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------- |

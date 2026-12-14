@@ -2,7 +2,7 @@ name: Release
 
 run-name: "Tinycast ${{ inputs.version }} · ${{ inputs.channel }} #${{ github.run_number }}"
 
-# Beta builds get an auto-incrementing suffix so re-running never collides.
+# A new dispatch increments the beta suffix. A queue retry keeps the same build number.
 on:
   workflow_dispatch:
     inputs:
@@ -26,7 +26,10 @@ env:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: >-
+      ${{ vars.MACOS_FALLBACK == 'groundbox-macos' && github.run_attempt == '2' &&
+          github.triggering_actor == 'github-actions[bot]' && 'groundbox-macos' || 'xcode-27' }}
+    concurrency: release-${{ inputs.channel }}-${{ inputs.version }}
     environment: release
     steps:
       - uses: actions/checkout@v7
@@ -39,26 +42,23 @@ jobs:
         run: ./Scripts/check-migrations.sh
 
       - name: Select Xcode 27
-        run: |
-          # Real folders only: an image's Xcode_27.N.app symlink can point at a release candidate.
-          XCODE_PATH="$(find -E /Applications -maxdepth 1 -type d -regex '.*/Xcode_27(\.[0-9]+)*\.app' | sort -V | tail -n1)"
-          if [ -z "$XCODE_PATH" ]; then
-            echo "::error::No released Xcode 27.x found on this runner. Installed Xcodes:"
-            ls /Applications | grep -i xcode || true
-            exit 1
-          fi
-          echo "Using $XCODE_PATH"
-          echo "DEVELOPER_DIR=$XCODE_PATH/Contents/Developer" >> "$GITHUB_ENV"
+        run: ./Scripts/select-xcode.sh
 
       - name: Compute release metadata
         id: meta
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          BASE_VERSION: ${{ inputs.version }}
         run: |
-          CHANNEL="${{ github.event.inputs.channel }}"
-          BASE_VERSION="${{ github.event.inputs.version }}"
+          if [[ ! "$BASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a base version such as 0.2.0"
+            exit 1
+          fi
           # Each channel is a distinct side-by-side app with its own name, bundle id and cask.
           case "$CHANNEL" in
             beta)   SUFFIX="-beta.${GITHUB_RUN_NUMBER}";  DISPLAY="Tinycast Beta";  BUNDLE="com.abueammar.tinycast.beta";  CASK="tinycast@beta";  PRERELEASE=true ;;
             stable) SUFFIX="";                            DISPLAY="Tinycast";       BUNDLE="com.abueammar.tinycast";       CASK="tinycast";       PRERELEASE=false ;;
+            *) echo "::error::Unknown release channel"; exit 1 ;;
           esac
           PROFILE="$( [ "$CHANNEL" = beta ] && echo "Tinycast Beta Developer ID" || echo "Tinycast Developer ID")"
           FULL="${BASE_VERSION}${SUFFIX}"
@@ -72,6 +72,17 @@ jobs:
             echo "prerelease=${PRERELEASE}"
             echo "profile=${PROFILE}"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Check for an existing tag or release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.meta.outputs.full_version }}
+        run: |
+          tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
+          if git show-ref --verify --quiet "refs/tags/$TAG" || grep -Fxq "$TAG" <<< "$tags"; then
+            echo "::error::$TAG already exists. Inspect its release and assets before retrying."
+            exit 1
+          fi
 
       - name: Import signing certificate
         env:
@@ -186,12 +197,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v${{ steps.meta.outputs.full_version }}"
+          existing="$(git ls-remote --refs origin "refs/tags/$TAG")"
+          if [ -n "$existing" ]; then
+            echo "::error::$TAG appeared during the build. Stopping before publication."
+            exit 1
+          fi
           PRERELEASE_FLAG=""
           if [ "${{ steps.meta.outputs.prerelease }}" = "true" ]; then
             PRERELEASE_FLAG="--prerelease"
           fi
           # --notes-file, never --generate-notes: gh would put the install text above the changelog.
           gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
             "dist/${{ steps.meta.outputs.dmg_file }}" \
             "dist/${{ steps.meta.outputs.zip_file }}" \
             "dist/${{ steps.meta.outputs.zip_file }}.sig" \
