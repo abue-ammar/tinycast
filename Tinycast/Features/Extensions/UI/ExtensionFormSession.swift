@@ -67,6 +67,10 @@ final class ExtensionFormSession {
 
     var isSubmitting: Bool { submission != nil }
 
+    func isCurrentSubmission(_ id: UUID) -> Bool {
+        submission?.id == id && editedFields.isEmpty
+    }
+
     init(
         _ form: ExtensionUI.Form, allowsFileAccess: Bool = true,
         onInput: @escaping (ExtensionFormSession, ExtensionWire.Input) -> Void = { _, _ in }

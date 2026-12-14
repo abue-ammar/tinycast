@@ -147,6 +147,10 @@ that returning looks like never having left) and offers four motions over it:
 | `pushCarryingQuery(mode:)` | the same step, with the query and row kept: Tab's hop into the ring        |
 | `pop()`                    | restore the screen underneath; `false` when this one is the root           |
 
+An extension action can finish its command with the palette still open. `returnToLauncher(clearQuery:)`
+prepares a fresh root and can restore the last launcher frame's query with the caret at the end.
+It leaves the window and its close timer alone.
+
 `pop()` bumps `followToken` rather than `resetToken`: the reset token exists to land a list afresh,
 which would throw away the very selection being restored. The native editors opt into
 `pop(preservingSelection: true)` so `restoredSelection` also carries that row through the mode and query

@@ -253,6 +253,7 @@ final class ExtensionManager {
             if waiting[id]?.isEmpty == true { waiting[id] = nil }
             return
         }
+        hostCalls.files.clearTemporarySelections(for: id)
         running[id] = nil
         guard var queue = waiting.removeValue(forKey: id), !queue.isEmpty else { return }
         let next = queue.removeFirst()

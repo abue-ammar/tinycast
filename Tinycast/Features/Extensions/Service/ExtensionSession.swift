@@ -80,12 +80,13 @@ final class ExtensionSession {
     }
     /// A render replaced the last one, or the session ended and renders no more.
     @ObservationIgnored var onUIChange: ((_ previous: ExtensionUI?) -> Void)?
-    @ObservationIgnored var onPage: ((ExtensionWire.PageReply) -> Void)?
+    @ObservationIgnored var onPage: ((ExtensionWire.PageReply, _ payloadBytes: Int) -> Void)?
     @ObservationIgnored var onPreview: ((ExtensionWire.PreviewReply) -> Void)?
     @ObservationIgnored var onFormSubmission: ((ExtensionWire.FormSubmission) -> Void)?
     @ObservationIgnored var navigate: ((_ screen: String, _ replacing: Bool) -> Bool)?
     @ObservationIgnored var popScreen: (() -> Bool)?
     @ObservationIgnored var clearQuery: ((_ action: UUID) -> Bool)?
+    @ObservationIgnored var returnToLauncher: ((_ action: UUID, _ clearQuery: Bool) -> Bool)?
     @ObservationIgnored var onFinish: ((_ hud: String?) -> Void)?
     @ObservationIgnored var onActionFailure: (() -> Void)?
     /// Once, whichever way the session ends.
@@ -118,7 +119,7 @@ final class ExtensionSession {
 
     var hasForegroundReply: Bool { pendingReplies.values.contains(where: \.keepsVisible) }
 
-    private var acceptsActionFeedback: Bool {
+    private var acceptsActionCalls: Bool {
         state == .running || (state == .stopping && finishingMenuAction)
     }
 
@@ -169,7 +170,7 @@ final class ExtensionSession {
         standardError = Self.keepTail(
             of: errors.fileHandleForReading, limit: standardErrorLimit, extensionID: extensionID)
         self.link = link
-        link.onReceive = { [weak self] in self?.receive($0) }
+        link.onReceive = { [weak self] in self?.receive($0, payloadBytes: $1) }
         link.onClose = { [weak self] _ in self?.end() }
         link.start()
         state = .running
@@ -212,29 +213,39 @@ final class ExtensionSession {
     func stop(_ reason: ExtensionWire.Stop.Reason, finishingMenuAction: Bool = false) {
         switch state {
         case .spawning:
-            end()
+            return end()
         case .running:
-            self.finishingMenuAction = finishingMenuAction
             state = .stopping
             idleTimer?.cancel()
+            limitTimer?.cancel()
             link?.send(.stop(ExtensionWire.Stop(reason: reason)))
-            if !finishingMenuAction { dismissToast() }
-            cancelInteraction()
-            cancelAsyncReplies()
             cancelImageLoads()
-            killTimer = Task { [weak self, stopTimeout] in
-                try? await Task.sleep(for: stopTimeout)
-                guard !Task.isCancelled, let self, state == .stopping else { return }
-                Self.logger.error("\(self.extensionID, privacy: .public) outlived its stop and was killed")
-                link?.terminate()
-            }
         case .stopping:
-            if self.finishingMenuAction, !finishingMenuAction {
-                self.finishingMenuAction = false
-                dismissToast()
-            }
+            guard self.finishingMenuAction, !finishingMenuAction else { return }
         case .gone:
             return
+        }
+        self.finishingMenuAction = finishingMenuAction
+        if !finishingMenuAction {
+            dismissToast()
+            cancelInteraction()
+            cancelAsyncReplies()
+        }
+        updateStopTimer()
+    }
+
+    private func updateStopTimer() {
+        if pendingInteraction != nil || hasForegroundReply {
+            killTimer?.cancel()
+            killTimer = nil
+            return
+        }
+        guard killTimer == nil else { return }
+        killTimer = Task { [weak self, stopTimeout] in
+            try? await Task.sleep(for: stopTimeout)
+            guard !Task.isCancelled, let self, state == .stopping else { return }
+            Self.logger.error("\(self.extensionID, privacy: .public) outlived its stop and was killed")
+            link?.terminate()
         }
     }
 
@@ -244,14 +255,14 @@ final class ExtensionSession {
         stop(reason)
     }
 
-    private func receive(_ message: ExtensionWire.ToMainApp) {
+    private func receive(_ message: ExtensionWire.ToMainApp, payloadBytes: Int) {
         lastActivity = .now
         switch message {
         case .request(let request):
             reply(to: request)
         case .page(let page):
             guard state == .running, page.screenToken == screen?.token else { return }
-            onPage?(page)
+            onPage?(page, payloadBytes)
         case .preview(let preview):
             guard state == .running, preview.screenToken == screen?.token else { return }
             onPreview?(preview)
@@ -261,7 +272,7 @@ final class ExtensionSession {
             guard state == .running, reply.screenToken == screen?.token else { return }
             onFormSubmission?(reply)
         case .actionFailure(let screenToken):
-            guard !isInvalidated, screenToken == screen?.token, acceptsActionFeedback else { return }
+            guard !isInvalidated, screenToken == screen?.token, acceptsActionCalls else { return }
             onActionFailure?()
         case .render(let render):
             guard !isInvalidated, state != .gone, render.revision > revision,
@@ -342,6 +353,11 @@ final class ExtensionSession {
             return sendReply(.failure(.failure(message: "This run was invalidated.")), to: request.id)
         }
         switch request.call {
+        case .launch(_, _, _, _, let origin):
+            guard acceptsActionCalls, origin == screen?.token else {
+                return sendReply(
+                    .failure(.failure(message: "This command is no longer current.")), to: request.id)
+            }
         case .navigate(let id, let replacing, let origin):
             guard state == .running, isShown, let navigate else {
                 return sendReply(.failure(.foregroundRequired), to: request.id)
@@ -358,6 +374,12 @@ final class ExtensionSession {
                 return sendReply(.failure(.foregroundRequired), to: request.id)
             }
             return sendReply(.success(.bool(clearQuery(action))), to: request.id)
+        case .returnToLauncher(let action, let clearQuery):
+            guard start.reason == .user else {
+                return sendReply(.failure(.foregroundRequired), to: request.id)
+            }
+            let accepted = state == .running && isShown && returnToLauncher?(action, clearQuery) == true
+            return sendReply(.success(.bool(accepted)), to: request.id)
         case .showToast, .updateToast, .waitForToastAction, .dismissToast:
             return handleToast(request)
         default:
@@ -367,8 +389,14 @@ final class ExtensionSession {
         case .reply(let result): sendReply(result, to: request.id)
         case .interaction(let present): beginInteraction(for: request.id, present: present)
         case .asyncReply(let keepsVisible, let cancellation, let operation):
+            let closesPalette =
+                switch request.call {
+                case .pasteFile, .pasteSelectedFile: true
+                default: false
+                }
             beginAsyncReply(
-                for: request.id, keepsVisible: keepsVisible, cancellation: cancellation, operation: operation)
+                for: request.id, keepsVisible: keepsVisible, cancellation: cancellation,
+                closesPalette: closesPalette, operation: operation)
         }
     }
 
@@ -376,7 +404,7 @@ final class ExtensionSession {
         guard let presentToast else {
             return sendReply(.failure(.foregroundRequired), to: request.id)
         }
-        guard acceptsActionFeedback else { return sendReply(.success(.bool(false)), to: request.id) }
+        guard acceptsActionCalls else { return sendReply(.success(.bool(false)), to: request.id) }
         let toast: PresentedToast
         switch request.call {
         case .showToast(let id, let content, let origin) where origin == screen?.token:
@@ -433,17 +461,21 @@ final class ExtensionSession {
 
     private func beginAsyncReply(
         for id: Int, keepsVisible: Bool, cancellation: ExtensionHostCallRunner.Reply,
+        closesPalette: Bool,
         operation: @escaping @MainActor () async -> ExtensionHostCallRunner.Reply
     ) {
-        guard state == .running else { return sendReply(cancellation, to: id) }
+        guard acceptsActionCalls else { return sendReply(cancellation, to: id) }
         guard pendingReplies[id] == nil else { return }
         let task = Task { [weak self] in
+            guard !Task.isCancelled else { return }
             let result = await operation()
             guard !Task.isCancelled, let self else { return }
             pendingReplies[id] = nil
             lastActivity = .now
             if keepsVisible { startLimitTimer() }
             sendReply(result, to: id)
+            // Closing the palette stops the worker and cancels its pending replies.
+            if closesPalette, case .success = result { _ = perform(.closePalette) }
         }
         pendingReplies[id] = PendingReply(keepsVisible: keepsVisible, cancellation: cancellation, task: task)
         if keepsVisible { startLimitTimer() }
@@ -459,7 +491,7 @@ final class ExtensionSession {
     }
 
     private func beginInteraction(for requestID: Int, present: ExtensionHostCallRunner.Interaction) {
-        guard state == .running else { return sendReply(.success(.bool(false)), to: requestID) }
+        guard acceptsActionCalls else { return sendReply(.success(.bool(false)), to: requestID) }
         guard pendingInteraction?.requestID != requestID else { return }
         guard pendingInteraction == nil else {
             return sendReply(
@@ -546,6 +578,7 @@ final class ExtensionSession {
     }
 
     private func startLimitTimer() {
+        if state == .stopping { return updateStopTimer() }
         limitTimer?.cancel()
         guard let timeLimit, state == .running, !hasVisibleSurface else { return }
         limitTimer = Task { [weak self] in

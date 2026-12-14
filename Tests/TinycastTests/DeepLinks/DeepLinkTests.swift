@@ -235,6 +235,83 @@ struct DeepLinkTests {
 
     // MARK: - Field values
 
+    private static let search = ExtensionManifest.Command(
+        name: "search", title: "Search", mode: .view,
+        arguments: [
+            .init(name: "query", title: "Query", isRequired: true),
+            .init(name: "mode", title: "Mode", kind: .choice, options: ["All", "Exact"], defaultValue: "All"),
+            .init(name: "token", title: "Token", isRequired: true, kind: .secure)
+        ])
+
+    @Test func extensionLinksCarryOnlyTheDraftsDeclaredPublicValues() throws {
+        let id = ExtensionCommandID(extensionID: "example", command: "search")
+        let draft = ["query": " C++ & café ", "mode": "Exact", "token": "secret", "other": "private"]
+        let values = Self.search.linkArguments(in: draft)
+        #expect(values == ["query": " C++ & café ", "mode": "Exact"])
+        #expect(Self.search.linkArguments(in: ["query": "  ", "token": "secret"]).isEmpty)
+        let input = DeepLinkInput(arguments: .named(values))
+        let url = try #require(DeepLink.url(forEntryID: id.entryID, scheme: Self.scheme, input: input))
+        #expect(DeepLink(url: url, scheme: Self.scheme) == .entry(.extensionCommand(id), input))
+        #expect(DeepLinkConsentPolicy.requiresConsent(.extensionCommand(id), input: .none))
+        #expect(
+            DeepLinkConsentPolicy.parts(ofKey: DeepLinkConsentPolicy.key(entryID: id.entryID, input: input))?
+                .input == input)
+        #expect(input.arguments(for: Self.search) == values)
+        #expect(Self.search.missingArgument(in: values)?.name == "token")
+        #expect(DeepLinkInput.none.arguments(for: Self.search) == [:])
+    }
+
+    @Test func copiedExtensionArgumentsRespectTheSizeOfTheSerializedParameter() throws {
+        let id = ExtensionCommandID(extensionID: "example", command: "search")
+        let overhead = #"{"query":""}"#.utf8.count
+        let text = String(repeating: "a", count: DeepLinkInput.maximumParameterBytes - overhead)
+        let full = DeepLinkInput(arguments: .named(["query": text]))
+        let url = try #require(DeepLink.url(forEntryID: id.entryID, scheme: Self.scheme, input: full))
+        #expect(DeepLink(url: url, scheme: Self.scheme) == .entry(.extensionCommand(id), full))
+
+        let fallback = try #require(
+            DeepLinkInput(queryItems: [.init(name: "fallbackText", value: text + "a")]))
+        let draft = try #require(fallback.arguments(for: Self.search))
+        let oversized = DeepLinkInput(arguments: .named(Self.search.linkArguments(in: draft)))
+        #expect(DeepLink.url(forEntryID: id.entryID, scheme: Self.scheme, input: oversized) == nil)
+    }
+
+    @Test func fallbackTextFillsOnlyAnUnambiguousTextFieldAndKeepsChoiceDefaults() throws {
+        let input = DeepLinkInput(fallbackText: "C++ & café")
+        let values = try #require(input.arguments(for: Self.search))
+        #expect(values == ["query": "C++ & café"])
+        #expect(Self.search.suppliedArguments(in: values) == ["query": "C++ & café", "mode": "All"])
+        let fields = try #require(Self.search.arguments)
+        let multiple = ExtensionManifest.Command(
+            name: "two", title: "Two", mode: .view, arguments: [fields[0], .init(name: "next", title: "Next")]
+        )
+        let noText = ExtensionManifest.Command(
+            name: "none", title: "None", mode: .view, arguments: Array(fields.dropFirst()))
+        #expect(input.arguments(for: multiple) == nil)
+        #expect(input.arguments(for: noText) == nil)
+    }
+
+    @Test(arguments: [
+        ["other": "x"], ["query": "ok", "token": "secret"], ["token": ""], ["mode": "invalid"], ["mode": ""]
+    ])
+    func linksAndSiblingLaunchesRejectTheEntireInvalidInput(_ values: [String: String]) {
+        #expect(!Self.search.acceptsLaunchArguments(values))
+        #expect(DeepLinkInput(arguments: .named(values)).arguments(for: Self.search) == nil)
+    }
+
+    @Test(arguments: [
+        "fallbackText=first&fallbackText=second", "arguments=%7B%7D&other=value", "context=%7B%7D",
+        "fallbackText=x&arguments=%7B%7D", "launchType=background"
+    ])
+    func anExtensionLinkCannotSmuggleExtraParameters(_ query: String) {
+        #expect(Self.parse("tinycast://extension-command/example/search?" + query) == nil)
+    }
+
+    @Test func extensionLinksNeverTakePositionalArgumentsOrPrivateContext() {
+        #expect(DeepLinkInput(arguments: .positional(["value"])).arguments(for: Self.search) == nil)
+        #expect(DeepLinkInput(context: .fields(["query": "private"])).arguments(for: Self.search) == nil)
+    }
+
     @Test func positionalValuesFillFieldsInOrderAndDropExtras() {
         let input = DeepLinkInput(
             fallbackText: "ignored", arguments: .positional(["main", "fix", "x", "extra"]))

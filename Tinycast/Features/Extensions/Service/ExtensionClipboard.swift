@@ -2,14 +2,28 @@ import AppKit
 
 @MainActor
 final class ExtensionClipboard {
+    nonisolated struct Paste: Sendable {
+        let byteCount: Int?
+        let validate: @MainActor () async throws -> Void
+        let post: @MainActor () throws -> Void
+
+        func accepts(_ size: off_t) -> Bool {
+            guard size > 0 else { return false }
+            if let byteCount { return size == byteCount }
+            return true
+        }
+    }
+
     private let pasteboard: NSPasteboard
     private let directory: URL
+    private let writeItem: (NSPasteboardItem) -> Bool
     private var isCopying = false
     private var cleanup: Task<Void, Never>?
 
-    init(pasteboard: NSPasteboard, directory: URL) {
+    init(pasteboard: NSPasteboard, directory: URL, writeItem: ((NSPasteboardItem) -> Bool)? = nil) {
         self.pasteboard = pasteboard
         self.directory = directory
+        self.writeItem = writeItem ?? { pasteboard.writeObjects([$0]) }
     }
 
     isolated deinit { cleanup?.cancel() }
@@ -18,11 +32,12 @@ final class ExtensionClipboard {
         pasteboard.string(forType: .string)
     }
 
-    func copyFile(_ name: String, from root: URL) async throws {
+    func copyFile(_ name: String, from root: URL, paste: Paste? = nil) async throws {
         try beginCopy(name)
         defer { isCopying = false }
-        let url = try await Self.snapshot(name, from: root, in: directory)
+        let url = try await Self.snapshot(name, from: root, in: directory, paste: paste)
         do {
+            try await paste?.validate()
             try Task.checkCancellation()
             try write(url.dataRepresentation, as: .fileURL)
         } catch {
@@ -30,6 +45,12 @@ final class ExtensionClipboard {
             throw error
         }
         startCleanup()
+        guard let paste else { return }
+        let change = pasteboard.changeCount
+        guard pasteboard.data(forType: .fileURL) == url.dataRepresentation,
+            pasteboard.changeCount == change
+        else { throw ExtensionWire.HostCallError.failure(message: "The clipboard changed before delivery.") }
+        try paste.post()
     }
 
     func copyPNG(_ name: String, from root: URL) async throws {
@@ -65,7 +86,7 @@ final class ExtensionClipboard {
             item.setData(Data(), forType: ClipboardManager.internalType)
         else { throw error }
         pasteboard.clearContents()
-        guard pasteboard.writeObjects([item]) else { throw error }
+        guard writeItem(item) else { throw error }
     }
 
     func startCleanup() {
@@ -105,11 +126,19 @@ final class ExtensionClipboard {
     }
 
     @concurrent private static func snapshot(
-        _ name: String, from root: URL, in directory: URL
+        _ name: String, from root: URL, in directory: URL, paste: Paste?
     ) async throws
         -> URL
     {
-        let data = try ExtensionStagedFile.read(name, in: root, maximumBytes: 16 << 20)
+        try Task.checkCancellation()
+        let (data, original) = try ExtensionStagedFile.withFile(name, in: root) { file, info in
+            if let paste, !paste.accepts(info.st_size) {
+                throw ExtensionWire.HostCallError.fileUnavailable
+            }
+            let data = try ExtensionStagedFile.read(file, size: info.st_size, maximumBytes: 16 << 20)
+            guard data.count == info.st_size else { throw ExtensionWire.HostCallError.fileUnavailable }
+            return (data, ExtensionStagedFile.Stamp(info))
+        }
         try Task.checkCancellation()
         let folder = directory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(
@@ -117,6 +146,12 @@ final class ExtensionClipboard {
         let url = folder.appending(path: name, directoryHint: .notDirectory)
         do {
             try data.write(to: url, options: .atomic)
+            if paste != nil {
+                let current = try ExtensionStagedFile.withFile(name, in: root) { _, info in
+                    ExtensionStagedFile.Stamp(info)
+                }
+                guard current == original else { throw ExtensionWire.HostCallError.fileUnavailable }
+            }
         } catch {
             try? FileManager.default.removeItem(at: folder)
             throw error

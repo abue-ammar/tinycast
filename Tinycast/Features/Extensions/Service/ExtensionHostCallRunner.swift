@@ -29,7 +29,11 @@ struct ExtensionHostCallRunner {
     let openPermissionSettings: () -> Void
     let openSettings: (_ extensionID: String) -> Void
     /// False when no run started, such as for a command it lacks or a menu bar item it hides.
-    let launch: (_ command: ExtensionCommandID, _ context: String?, _ inBackground: Bool) -> Bool
+    let launch:
+        (
+            _ command: ExtensionCommandID, _ arguments: [String: String], _ context: String?,
+            _ inBackground: Bool
+        ) -> Bool
     let setSubtitle: (_ command: ExtensionCommandID, _ subtitle: String?) -> Void
     let invalidateMenuBar: (_ command: ExtensionCommandID) -> Bool
     let showMessage: (String) -> Void
@@ -42,6 +46,8 @@ struct ExtensionHostCallRunner {
     let paste: (String) -> Void
     let selectedText: () -> String?
     var clipboard: ExtensionClipboard?
+    var filePasteTarget: (ExtensionCommandID, UUID) -> NSRunningApplication? = { _, _ in nil }
+    var postPaste: (pid_t) -> Bool = { Paster.postCommandV(toPid: $0) }
     var colorSampler = ExtensionColorSampler()
     var processes = ExtensionProcessController()
     var automationTarget: @MainActor (String, Bool) async throws -> ExtensionWire.AutomationTarget =
@@ -247,6 +253,11 @@ struct ExtensionHostCallRunner {
                     .text($0.absoluteString)
                 }
             }
+        case .selectFiles(let source):
+            guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
+            return fileReply(keepsVisible: true) {
+                try Self.encodedValue(await files.selectFiles(from: source, for: command.extensionID))
+            }
         case .selectedFile(let target):
             guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
             return fileReply {
@@ -255,7 +266,10 @@ struct ExtensionHostCallRunner {
             }
         case .fileOperation(let operation, let target):
             guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
-            return fileReply(keepsVisible: operation == .trash) {
+            if operation == .openWith, !permissions.contains(.openApplications) {
+                return applicationDisclosureFailure
+            }
+            return fileReply(keepsVisible: operation == .trash || operation == .openWith) {
                 .bool(
                     try await files.perform(
                         operation, on: target, for: command.extensionID, command: command.command))
@@ -268,9 +282,7 @@ struct ExtensionHostCallRunner {
                 }
             }
         case .openInApplication(let bundleID, let target):
-            guard permissions.contains(.openApplications) else {
-                return failure("Declare open-applications in the extension manifest to open another app.")
-            }
+            guard permissions.contains(.openApplications) else { return applicationDisclosureFailure }
             if case .file = target, !permissions.contains(.fileAccess) { return fileDisclosureFailure }
             return fileReply {
                 try await files.open(
@@ -299,8 +311,8 @@ struct ExtensionHostCallRunner {
         case .closePalette:
             closePalette()
             return .reply(.success(nil))
-        case .navigate, .popScreen, .clearQuery, .showToast, .updateToast, .waitForToastAction,
-            .dismissToast:
+        case .navigate, .popScreen, .clearQuery, .returnToLauncher,
+            .showToast, .updateToast, .waitForToastAction, .dismissToast:
             return .reply(.failure(.foregroundRequired))
         case .openPermissionSettings:
             openPermissionSettings()
@@ -308,9 +320,9 @@ struct ExtensionHostCallRunner {
         case .openSettings:
             openSettings(command.extensionID)
             return .reply(.success(nil))
-        case .launch(let name, let context, let inBackground):
+        case .launch(let name, let arguments, let context, let inBackground, _):
             let target = ExtensionCommandID(extensionID: command.extensionID, command: name)
-            guard launch(target, context, inBackground) else {
+            guard launch(target, arguments, context, inBackground) else {
                 return failure("\(name) didn't start.")
             }
             return .reply(.success(nil))
@@ -331,6 +343,18 @@ struct ExtensionHostCallRunner {
             guard isAccessibilityTrusted() else { return .reply(.failure(.permissionOff)) }
             paste(text)
             return .reply(.success(nil))
+        case .pasteFile(let name, let byteCount, let action):
+            guard let dataFolder, ExtensionFileBookmark.isFilename(name), name.utf8.count <= 255 else {
+                return .reply(.failure(.fileUnavailable))
+            }
+            return pasteFile(for: command, action: action, permissions: permissions, byteCount: byteCount) {
+                dataFolder.appending(path: name, directoryHint: .notDirectory)
+            }
+        case .pasteSelectedFile(let file, let action):
+            guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
+            return pasteFile(for: command, action: action, permissions: permissions) {
+                try await files.selected(file, for: command.extensionID, command: command.command)
+            }
         case .selectedText:
             guard permissions.contains(.accessibility) else {
                 return failure("Declare accessibility in the extension manifest to read selected text.")
@@ -343,20 +367,59 @@ struct ExtensionHostCallRunner {
     private static func backgroundDenial(for call: ExtensionWire.HostCall) -> ExtensionWire.HostCallError? {
         switch call {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
-            .requestDeadlineNotifications, .navigate, .popScreen, .clearQuery, .chooseFile, .finderSelection,
-            .fileOperation, .exportFile, .openInApplication, .copyFile, .copyPNG, .automationTarget(_, true),
+            .requestDeadlineNotifications, .navigate, .popScreen, .clearQuery, .returnToLauncher,
+            .chooseFile, .finderSelection, .selectFiles, .fileOperation, .exportFile, .openInApplication,
+            .copyFile, .copyPNG, .pasteFile, .pasteSelectedFile, .automationTarget(_, true),
             .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
             .sampleColor, .audioOutputs, .setAudioOutput, .requestReminderAccess, .createReminder,
             .completeReminder, .recognizeScreenRegion, .recognizeClipboardImage, .createQRCode, .convertImage,
             .recognizeImage, .showToast, .updateToast, .waitForToastAction, .dismissToast:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
-            .launch(_, _, false):
+            .launch(_, _, _, false, _):
             .failure(message: "A run the user didn't start shows no UI.")
         case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar,
-            .accessToken, .selectedFile, .launch(_, _, true), .automationTarget(_, false), .powerStatus,
+            .accessToken, .selectedFile, .launch(_, _, _, true, _), .automationTarget(_, false), .powerStatus,
             .batteryStatus, .reminderLists, .reminders:
             nil
+        }
+    }
+
+    private func pasteFile(
+        for command: ExtensionCommandID, action: UUID, permissions: [ExtensionPermission],
+        byteCount: Int? = nil, source: @escaping @MainActor () async throws -> URL?
+    ) -> Outcome {
+        guard permissions.contains(.paste) else {
+            return failure("Declare paste in the extension manifest to paste a file.")
+        }
+        guard isAccessibilityTrusted() else { return .reply(.failure(.permissionOff)) }
+        guard let clipboard, let target = filePasteTarget(command, action), !target.isTerminated else {
+            return .reply(.failure(.applicationUnavailable))
+        }
+        let pid = target.processIdentifier
+        func validateDestination() throws {
+            try Task.checkCancellation()
+            guard isAccessibilityTrusted() else { throw ExtensionWire.HostCallError.permissionOff }
+            guard !target.isTerminated, filePasteTarget(command, action) == target,
+                NSRunningApplication(processIdentifier: pid) == target
+            else { throw ExtensionWire.HostCallError.applicationUnavailable }
+        }
+        return fileReply(cancellation: .failure(.foregroundRequired)) {
+            try Task.checkCancellation()
+            guard let url = try await source() else { throw ExtensionWire.HostCallError.fileUnavailable }
+            let paste = ExtensionClipboard.Paste(
+                byteCount: byteCount,
+                validate: {
+                    guard try await source() == url else { throw ExtensionWire.HostCallError.fileUnavailable }
+                    try validateDestination()
+                },
+                post: {
+                    try validateDestination()
+                    guard postPaste(pid) else { throw ExtensionWire.HostCallError.applicationUnavailable }
+                })
+            try await clipboard.copyFile(
+                url.lastPathComponent, from: url.deletingLastPathComponent(), paste: paste)
+            return nil
         }
     }
 
@@ -433,6 +496,10 @@ struct ExtensionHostCallRunner {
 
     private var fileDisclosureFailure: Outcome {
         failure("Declare file-access in the extension manifest to use files outside its data folder.")
+    }
+
+    private var applicationDisclosureFailure: Outcome {
+        failure("Declare open-applications in the extension manifest to open another app.")
     }
 
     private func fileReply(

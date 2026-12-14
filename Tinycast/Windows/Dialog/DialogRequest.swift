@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 
 /// One button; role decides its colour, severity living separately in `DialogTone`.
 struct DialogAction {
@@ -37,13 +38,16 @@ struct DialogRequest {
 /// A dialog carries at most one control, so the cases are exclusive by construction.
 enum DialogAccessory {
     case volume(VolumeState)
+    case applications(ApplicationChoice)
     case snippetArguments(SnippetArgumentsState)
     case clipboardText(ClipboardEditState)
 
     /// Whether ←/→/↑/↓ belong to the control rather than to whatever has focus inside it.
     var claimsArrowKeys: Bool {
-        if case .volume = self { return true }
-        return false
+        switch self {
+        case .volume, .applications: true
+        case .snippetArguments, .clipboardText: false
+        }
     }
 
     /// Whether ⇥ walks the accessory's own fields rather than AppKit's key-view loop.
@@ -56,5 +60,23 @@ enum DialogAccessory {
     var acceptsLineBreaks: Bool {
         if case .clipboardText = self { return true }
         return false
+    }
+}
+
+@MainActor
+@Observable
+final class ApplicationChoice {
+    let names: [String]
+    let defaultIndex: Int?
+    var selection: Int
+
+    init(names: [String], defaultIndex: Int?) {
+        self.names = names
+        self.defaultIndex = defaultIndex
+        selection = defaultIndex ?? 0
+    }
+
+    func move(by delta: Int) {
+        selection = min(max(selection + delta, 0), names.count - 1)
     }
 }

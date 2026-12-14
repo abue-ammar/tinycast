@@ -178,6 +178,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         core.roomCoordinator.paletteDidHide()
         quickLook.close()
         core.palette.noteVisible(false)
+        core.extensionCoordinator.shown?.screen.paletteDidHide()
         core.clipboardStore.setTextSearchActive(false)
         // Drop the anchor, so the next summon re-resolves for the screen in use then.
         anchor = nil

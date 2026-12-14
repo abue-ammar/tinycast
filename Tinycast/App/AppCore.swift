@@ -296,9 +296,15 @@ final class AppCore {
                 title: String(localized: "Move “\(url.lastPathComponent)” to Trash?"), message: url.path,
                 symbol: "trash", tone: .danger, confirmTitle: String(localized: "Move to Trash"),
                 confirmRole: .destructive)
+        },
+        chooseApplication: { [unowned self] file, names, defaultIndex in
+            await dialogs.chooseApplication(for: file, names: names, defaultIndex: defaultIndex)
         })
     @ObservationIgnored private(set) lazy var extensionAuthorization = ExtensionAuthorizationManager(
-        installed: installedExtensions
+        installed: installedExtensions,
+        presentDeviceCode: { [unowned self] code, url, onCancel in
+            dialogs.presentDeviceCode(code, at: url, onCancel: onCancel)
+        }
     ) { [weak self] id in
         self?.extensionCoordinator.clearMenuBarSnapshots(for: id)
     }
@@ -315,7 +321,9 @@ final class AppCore {
                 settingsCoordinator.showSettings(tab: .permissions)
             },
             openSettings: { [unowned self] in openExtensionSettings($0) },
-            launch: { [unowned self] in extensionCoordinator.launch($0, context: $1, inBackground: $2) },
+            launch: { [unowned self] in
+                extensionCoordinator.launch($0, arguments: $1, context: $2, inBackground: $3)
+            },
             setSubtitle: { [unowned self] in extensionCoordinator.setSubtitle($1, for: $0) },
             invalidateMenuBar: { [unowned self] in extensionCoordinator.invalidateMenuBarSnapshot($0) },
             showMessage: { [unowned self] in showMessage($0) },
@@ -335,6 +343,7 @@ final class AppCore {
             paste: { [unowned self] in extensionCoordinator.paste($0) },
             selectedText: { [unowned self] in extensionCoordinator.selectedText },
             clipboard: extensionClipboard,
+            filePasteTarget: { [unowned self] in extensionCoordinator.filePasteTarget(for: $0, action: $1) },
             processes: ExtensionProcessController(
                 protectedProcessIDs: { [weak self] in self?.extensions.workerProcessIdentifiers ?? [] },
                 confirm: { [unowned self] title, targets, action in

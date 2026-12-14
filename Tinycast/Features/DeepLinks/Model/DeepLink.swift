@@ -24,6 +24,9 @@ enum DeepLink: Equatable, Sendable {
                 host: url.host(percentEncoded: false)?.lowercased() ?? "",
                 path: String(url.path(percentEncoded: false).dropFirst()), input: input)
         else { return nil }
+        if case .entry(.extensionCommand, _) = link, !items.isEmpty {
+            guard items.count == 1, !input.isEmpty, input.context == nil else { return nil }
+        }
         self = link
     }
 
@@ -51,7 +54,12 @@ enum DeepLink: Equatable, Sendable {
         components.host = host
         components.path = "/" + path
         let items = input.percentEncodedQueryItems
-        if !items.isEmpty { components.percentEncodedQueryItems = items }
+        if !items.isEmpty {
+            components.percentEncodedQueryItems = items
+            guard let decoded = components.queryItems,
+                decoded.allSatisfy({ ($0.value?.utf8.count ?? 0) <= DeepLinkInput.maximumParameterBytes })
+            else { return nil }
+        }
         return components.url
     }
 

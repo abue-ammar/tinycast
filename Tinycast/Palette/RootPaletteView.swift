@@ -814,7 +814,6 @@ struct RootPaletteView: View {
                     action: toggleDictionaryScope)
             }
             if !isCollapsed, vm.mode == .extensionCommand {
-                ExtensionHeaderProgress(isLoading: vm.isVisible && extensionScreen.isLoading)
                 extensionFilterButton
             }
             if !isCollapsed, vm.mode == .ai {

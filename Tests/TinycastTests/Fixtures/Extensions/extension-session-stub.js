@@ -62,6 +62,8 @@ const confirmation = {
 let mode;
 let revision = 1;
 let latePage;
+let pendingAction;
+let childToken;
 let lateReset;
 let retried = false;
 let requestID = 20;
@@ -103,6 +105,7 @@ const renderCollection = (screenToken) =>
         ui: {
             ...collection(), usesPagination: true,
             layout: mode.endsWith("grid") ? { aspectRatio: 1.5, contentMode: "fill", inset: 6 } : undefined,
+            controls: mode === "filtered-saved-paged-grid" ? { initialFilterID: "work" } : undefined,
             filter: isFiltered() ? (mode.endsWith("grid") ? groupedFilter : filter) : undefined
         }
     });
@@ -259,6 +262,15 @@ function renderControlled(items, controls) {
     send({ type: "render", revision, ui: { ...collection(items), handlesSearch: true, controls } });
 }
 
+function renderSavedFilter(options) {
+    send({
+        type: "render", revision, ui: {
+            ...collection(), handlesSearch: true, filter: { ...filter, groups: [{ options }] },
+            controls: { initialFilterID: "work" }
+        }
+    });
+}
+
 function handleFiltered(event) {
     const { type, action, query, filterID, cursor } = event.input;
     if (action === "retry") {
@@ -273,7 +285,10 @@ function handleFiltered(event) {
     }
     if (type !== "load-page") return;
 
-    if (filterID === "personal" && cursor) {
+    if (query === "endless") {
+        const index = Number(cursor ?? 0);
+        page(event, [String(index)], String(index + 1));
+    } else if (filterID === "personal" && cursor) {
         latePage = event;
     } else if (filterID === "personal") {
         page(event, ["personal"], "tail");
@@ -307,15 +322,21 @@ for (let message = receive(); message; message = receive()) {
             request(1, { type: "read-clipboard" });
         } else if (mode === "finish") {
             send({ type: "finish", hud: "Finished" });
+        } else if (mode === "background-return") {
+            request(1, { type: "return-to-launcher", action: crypto.randomUUID(), clearQuery: true });
+        } else if (mode.startsWith("replacement-paged-")) {
+            render(1, "detail");
         } else if (isPreview()) {
             renderPreviewList();
         } else if (mode === "plain-list") {
             send({ type: "render", revision, ui: collection(previewItems) });
         } else if (mode === "controlled-list") {
             renderControlled(["a", "b"], { searchText: "seed", selectedItemID: "b" });
+        } else if (mode === "saved-filter" || mode === "missing-filter") {
+            renderSavedFilter(mode === "saved-filter" ? filterOptions : filterOptions.slice(0, 1));
         } else if (mode === "layout-switch") {
             renderLayout(false);
-        } else if (mode === "recoverable-form") {
+        } else if (mode === "recoverable-form" || mode === "return-form") {
             renderForm();
         } else if (mode === "toast") {
             render(1, "one");
@@ -341,15 +362,31 @@ for (let message = receive(); message; message = receive()) {
             request(1, { type: "copy", text: JSON.stringify({ revision, input }) });
         }
         if (mode === "confirm" && message.input.action === "exit") process.exit(0);
-        if (mode === "navigation") {
+        if (mode === "navigation" || mode === "return-form") {
             if (message.input.action === "exit") process.exit(1);
+            if (message.input.action === "return" || message.input.action === "save") {
+                request(requestID++, {
+                    type: "return-to-launcher", action: message.actionToken, clearQuery: message.input.type === "submit"
+                });
+            }
             if (message.input.action === "push") {
                 request(revision, {
                     type: "navigate", screen: String(revision), replacing: false, origin: message.screenToken
                 });
             }
         }
-        if (isPreview()) {
+        if (mode.startsWith("replacement-paged-")) {
+            if (message.input.type === "action") {
+                pendingAction = message.actionToken;
+                ++revision;
+                renderCollection();
+            } else if (message.input.type === "load-page") {
+                page(message, ["replacement"]);
+                request(requestID++, { type: "return-to-launcher", action: pendingAction, clearQuery: false });
+            }
+        } else if (mode === "menu-open-with") {
+            request(1, { type: "file-operation", operation: "open-with", file: { selection: "input" } });
+        } else if (isPreview()) {
             handlePreview(message);
         } else if (mode === "recoverable-form") {
             handleForm(message);
@@ -369,6 +406,14 @@ for (let message = receive(); message; message = receive()) {
                 ++revision;
                 renderControlled(["c", "d"], { searchText: "preset", selectedItemID: "c" });
             }
+        } else if (mode === "saved-filter" || mode === "missing-filter") {
+            const { type, filterID, action } = message.input;
+            if (type === "search") report(filterID);
+            if (action === "remove" || action === "restore") {
+                ++revision;
+                renderSavedFilter(action === "remove" ? filterOptions.slice(0, 2) : filterOptions);
+            }
+            if (action === "barrier") report(action);
         } else if (mode === "layout-switch") {
             const { action } = message.input;
             if (action === "list" || action === "grid") {
@@ -417,23 +462,43 @@ for (let message = receive(); message; message = receive()) {
         }
         break;
     case "screen":
+        if (mode === "screen-launch") {
+            if (message.id) childToken = message.token;
+            else {
+                const launch = { type: "launch", command: "search", background: false };
+                request(1, { ...launch, origin: childToken });
+                request(2, { ...launch, origin: message.token });
+            }
+            render(++revision, message.id ?? "root", message.token);
+        }
         if (mode === "action-failure") {
             send({ type: "action-failure" });
             send({ type: "action-failure", screenToken: message.token });
             render(++revision, message.id, message.token);
         }
         if (mode === "navigation") {
-            render(++revision, message.id, message.token);
+            render(++revision, message.id ?? "root", message.token);
             render(revision + 1, "stale screen");
         }
         if (isPaged()) {
             ++revision;
             if (message.id) render(revision, message.id, message.token);
-            else renderCollection(message.token);
+            else {
+                if (mode === "filtered-saved-paged-grid") {
+                    const ui = { ...collection(), isLoading: true };
+                    send({ type: "render", revision, screenToken: message.token, ui });
+                    ++revision;
+                }
+                renderCollection(message.token);
+            }
         }
         break;
     case "stop":
-        if (mode === "menu-toast") break;
+        if (mode === "menu-toast" || mode === "menu-open-with") break;
+        if (mode === "late-launch") {
+            request(7, { type: "launch", command: "search", arguments: { query: "late" }, background: false });
+            break;
+        }
         if (isPaged() && latePage) page(latePage, ["stopped"]);
         if (mode === "farewell") render(2, "after stop");
         if (mode === "invalidated") {
@@ -454,7 +519,12 @@ for (let message = receive(); message; message = receive()) {
         else if (mode !== "stubborn") process.exit(0);
         break;
     case "reply":
-        if (mode === "menu-toast" && message.id === 1) {
+        if (mode === "background-return") render(1, message.error?.type ?? "accepted");
+        if (mode === "late-launch" && message.id === 7) {
+            render(2, message.error?.type ?? "accepted");
+            process.exit(0);
+        }
+        if ((mode === "menu-toast" || mode === "menu-open-with") && message.id === 1) {
             render(++revision, String(message.confirmed));
             process.exit(0);
         }

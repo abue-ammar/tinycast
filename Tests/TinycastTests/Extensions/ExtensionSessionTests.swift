@@ -488,7 +488,7 @@ struct ExtensionSessionTests {
         #expect(await reported.next() == .copy(text: "load:closing:first"))
         #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2", "new-3"])
         screen.close()
-        run.onPage = { _ in Issue.record("A stopping session received a page") }
+        run.onPage = { _, _ in Issue.record("A stopping session received a page") }
         await ends(run)
     }
 
@@ -502,6 +502,84 @@ struct ExtensionSessionTests {
         await ends(session)
         #expect(session.state == .gone)
         #expect(calls == [.copy(text: "closed")])
+    }
+
+    @Test(arguments: [true, false])
+    func onlyAFinishingMenuActionCanLaunchAfterStop(_ finishingMenuAction: Bool) async throws {
+        var calls: [ExtensionWire.HostCall] = []
+        let run = try await stub("late-launch") { calls.append($0) }
+        try run.launch()
+        await renders(1, in: run)
+        run.stop(.closed, finishingMenuAction: finishingMenuAction)
+        await ends(run)
+        let launch = ExtensionWire.HostCall.launch(
+            command: "search", arguments: ["query": "late"], context: nil, inBackground: false)
+        #expect(calls == (finishingMenuAction ? [launch] : []))
+        #expect(run.ui == .detail(.init(markdown: finishingMenuAction ? "accepted" : "failure")))
+    }
+
+    @Test func backRejectsTheChildsLaunchAndAcceptsTheRestoredScreensLaunch() async throws {
+        var calls: [ExtensionWire.HostCall] = []
+        let run = try await stub("screen-launch") { calls.append($0) }
+        try run.launch()
+        await renders(1, in: run)
+        run.present("child")
+        await renders(2, in: run)
+        run.present(nil)
+        await renders(3, in: run)
+        let root = try #require(run.screen)
+        #expect(calls == [.launch(command: "search", context: nil, inBackground: false, origin: root.token)])
+        run.stop(.closed)
+        await ends(run)
+    }
+
+    @Test(arguments: ["filtered-paged-list", "filtered-paged-grid"])
+    func aBoundedSearchRestoresSelectionAndNewSearchesCanPage(_ command: String) async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub(command) { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        palette.query = "endless"
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: "load:personal:endless:first"))
+        for index in 1..<32 {
+            screen.loadNextPage(try #require(screen.nextPage))
+            #expect(await reported.next() == .copy(text: "load:personal:endless:\(index)"))
+        }
+        #expect(screen.reachedPageLimit)
+        #expect(screen.nextPage == nil)
+        #expect(screen.failedPage == nil)
+        #expect(!screen.isLoading)
+        palette.selection = 31
+        screen.select("31")
+        screen.perform("push")
+        await renders(2, in: run)
+        try #require(screen.pop())
+        #expect(await reported.next() == .copy(text: "load:personal:endless:first"))
+        for index in 1..<32 {
+            #expect(await reported.next() == .copy(text: "load:personal:endless:\(index)"))
+        }
+        #expect(screen.reachedPageLimit)
+        #expect(screen.actions(at: palette.selection).rowID == "31")
+
+        screen.selectFilter("work")
+        #expect(await reported.next() == .copy(text: "load:work:endless:first"))
+        #expect(!screen.reachedPageLimit)
+        let tail = try #require(screen.nextPage)
+        palette.query = "other"
+        screen.queryChanged(to: palette.query)
+        #expect(await reported.next() == .copy(text: "load:work:other:first"))
+        #expect(!screen.reachedPageLimit)
+        #expect(screen.selectionGeneration != tail.generation)
+        screen.close()
+        screen.close()
+        await ends(run)
+        report.finish()
+        #expect(await reported.next() == nil)
     }
 
     @Test(arguments: ["filtered-paged-list", "filtered-paged-grid"])
@@ -627,6 +705,60 @@ struct ExtensionSessionTests {
         #expect(palette.selection == 0)
         #expect(screen.failedPage == nil)
 
+        screen.close()
+        await ends(run)
+    }
+
+    @Test(arguments: [("saved-filter", "work"), ("missing-filter", "personal")])
+    func theInitialFilterAppliesOnlyToTheFirstSearch(_ command: String, _ initial: String) async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub(command) { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: initial))
+        #expect(screen.filterID == initial)
+        screen.perform("restore")
+        await renders(2, in: run)
+        #expect(screen.filterID == initial)
+        #expect(screen.filter?.choices.prefix(2).map(\.id) == ["personal", "work"])
+
+        screen.selectFilter("empty")
+        #expect(await reported.next() == .copy(text: "empty"))
+        screen.perform("remove")
+        #expect(await reported.next() == .copy(text: "personal"))
+        screen.perform("restore")
+        await renders(4, in: run)
+        #expect(screen.filterID == "personal")
+        screen.perform("barrier")
+        #expect(await reported.next() == .copy(text: "barrier"))
+        screen.close()
+        await ends(run)
+    }
+
+    @Test func theFirstPageUsesTheSavedFilterAndBackKeepsTheUsersChoice() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub("filtered-saved-paged-grid") { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        try #require(await reported.next() == .copy(text: "load:work::first"))
+        #expect(screen.filterID == "work")
+        screen.selectFilter("personal")
+        #expect(await reported.next() == .copy(text: "load:personal::first"))
+        screen.perform("push")
+        await renders(2, in: run)
+        try #require(screen.pop())
+        #expect(await reported.next() == .copy(text: "load:personal::first"))
+        #expect(screen.filterID == "personal")
         screen.close()
         await ends(run)
     }
@@ -781,6 +913,38 @@ struct ExtensionSessionTests {
         #expect(pill.dismissals == 0)
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func aClosingMenuActionCanFinishItsPickerUnlessSuperseded(
+        closesBeforeRequest: Bool, superseded: Bool
+    ) async throws {
+        let (requests, started) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let (choices, choose) = AsyncStream.makeStream(of: Bool.self)
+        let run = session(
+            running: try await stubExecutable(), command: "menu-open-with",
+            perform: { call in
+                .asyncReply(keepsVisible: true, cancellation: .success(.bool(false))) {
+                    started.yield(call)
+                    for await choice in choices { return .success(.bool(choice)) }
+                    return .success(.bool(false))
+                }
+            })
+        run.onGone = { started.finish() }
+        try run.launch()
+        await renders(1, in: run)
+        run.send(.action("choose"))
+        if closesBeforeRequest { run.stop(.closed, finishingMenuAction: true) }
+        var iterator = requests.makeAsyncIterator()
+        let call = try #require(await iterator.next())
+        #expect(call == .fileOperation(.openWith, target: .init(selection: "input")))
+        if !closesBeforeRequest { run.stop(.closed, finishingMenuAction: true) }
+        #expect(run.hasForegroundReply)
+        if superseded { run.stop(.anotherCommand) }
+        choose.yield(true)
+        await ends(run)
+        #expect(!run.hasForegroundReply)
+        #expect(run.ui == .detail(.init(markdown: String(!superseded))))
+    }
+
     @Test func aToastWaitEndsOnAPressAChangedActionOrAStop() async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let pill = ToastPill()
@@ -813,6 +977,131 @@ struct ExtensionSessionTests {
         #expect(pill.dismissals == 1)
         await ends(run)
         #expect(pill.messages == ["Importing…", "Importing 50%…", "Import failed", "Retrying…", "Retrying…"])
+    }
+
+    @Test(arguments: ["replacement-paged-list", "replacement-paged-grid"])
+    func aPagedReplacementRetiresTheDetailActionButARefreshKeepsItsOwn(_ command: String) async throws {
+        let run = try await stub(command)
+        let palette = PaletteState()
+        palette.noteVisible(true)
+        palette.push(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        let (requests, report) = AsyncStream.makeStream(of: UUID.self)
+        run.returnToLauncher = { action, _ in
+            report.yield(action)
+            return false
+        }
+        try run.launch()
+        await renders(1, in: run)
+        var iterator = requests.makeAsyncIterator()
+        screen.perform("replace")
+        let old = try #require(await iterator.next())
+        #expect(screen.ui?.rows.map(\.id) == ["replacement"])
+        #expect(!screen.ownsAction(old))
+        screen.perform("refresh")
+        let current = try #require(await iterator.next())
+        #expect(screen.ownsAction(current))
+        screen.close()
+        await ends(run)
+    }
+
+    @Test func onlyTheLatestVisibleActionCanReturnToTheLauncher() async throws {
+        let run = try await stub("navigation")
+        let palette = PaletteState()
+        palette.noteVisible(true)
+        palette.push(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        let (requests, report) = AsyncStream.makeStream(of: UUID.self)
+        run.returnToLauncher = { action, clearQuery in
+            #expect(!clearQuery)
+            report.yield(action)
+            return false
+        }
+        try run.launch()
+        await renders(1, in: run)
+        var iterator = requests.makeAsyncIterator()
+        screen.perform("return")
+        let first = try #require(await iterator.next())
+        #expect(screen.ownsAction(first))
+        screen.perform("return")
+        let second = try #require(await iterator.next())
+        #expect(!screen.ownsAction(first))
+        #expect(screen.ownsAction(second))
+        palette.noteVisible(false)
+        #expect(!screen.ownsAction(second))
+        screen.paletteDidHide()
+        palette.noteVisible(true)
+        #expect(!screen.ownsAction(second))
+
+        screen.perform("push")
+        await renders(2, in: run)
+        screen.perform("return")
+        let pushed = try #require(await iterator.next())
+        #expect(screen.ownsAction(pushed))
+        try #require(run.navigate?("replacement", true) == true)
+        await renders(3, in: run)
+        #expect(!screen.ownsAction(pushed))
+        screen.perform("return")
+        let replacement = try #require(await iterator.next())
+        #expect(screen.ownsAction(replacement))
+        try #require(screen.pop())
+        await renders(4, in: run)
+        #expect(!screen.ownsAction(replacement))
+        screen.perform("return")
+        let last = try #require(await iterator.next())
+        #expect(screen.ownsAction(last))
+        palette.query = "new search"
+        #expect(!screen.ownsAction(last))
+        palette.query = ""
+        #expect(!screen.ownsAction(last))
+        screen.close()
+        #expect(run.returnToLauncher == nil)
+        await ends(run)
+    }
+
+    @Test func aBackgroundWorkerCannotReturnEvenWithAShownSurface() async throws {
+        let run = session(
+            running: try await stubExecutable(), command: "background-return", reason: .command)
+        run.isShown = true
+        run.returnToLauncher = { _, _ in
+            Issue.record("A background worker reached the palette.")
+            return true
+        }
+        try run.launch()
+        await renders(1, in: run)
+        #expect(run.ui == .detail(.init(markdown: "foreground-required")))
+        run.stop(.closed)
+        await ends(run)
+    }
+
+    @Test func returningFromAFormCannotDiscardANewerDraft() async throws {
+        let run = try await stub("return-form")
+        let palette = PaletteState()
+        palette.noteVisible(true)
+        palette.push(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        let (requests, report) = AsyncStream.makeStream(of: UUID.self)
+        run.returnToLauncher = { action, clearQuery in
+            #expect(clearQuery)
+            report.yield(action)
+            return false
+        }
+        try run.launch()
+        await renders(1, in: run)
+        let form = try #require(screen.form)
+        form.set(.text("first"), for: "title")
+        screen.submitForm()
+        var iterator = requests.makeAsyncIterator()
+        let submission = try #require(await iterator.next())
+        #expect(screen.ownsAction(submission))
+        #expect(!screen.ownsAction(UUID()))
+        form.set(.text("second"), for: "title")
+        #expect(!screen.ownsAction(submission))
+        screen.close()
+        await ends(run)
     }
 
     @Test func aWorkerExitReleasesItsStackAndAnOldScreenCannotRender() async throws {

@@ -25,6 +25,13 @@ struct ExtensionPageFooter: View {
                 .frame(maxWidth: .infinity)
                 .frame(height: metrics.size.barButtonHeight)
                 .accessibilityLabel("Loading…")
+        } else if session.reachedPageLimit {
+            Text("Narrow your search to see more results.")
+                .font(metrics.typography.rowTrailing)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, metrics.spacing.sm)
         } else if let request = session.nextPage {
             Color.clear
                 .frame(height: 1)

@@ -255,14 +255,14 @@ If a change touches anything in the right column, the suite on the left is manda
 | `DictationInferenceTests`   | Dictation byte BPE, Fourier/mel features and non-overlapping audio chunks; no downloaded models                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `DictationWorkerTests`      | Dictation's framed channel, worker reuse/switching, removal, cancellation and broken pipes against a Node stub worker; downloads through a URLProtocol fixture, with `lockf` as the competing process                                                                                                                                                                                                                                                                                                                                                                                        |
 | `PipeFramingTests`          | `Platform/PipeFraming.swift`, `ProcessLink.swift`, `LaunchedExecutable.swift`: a frame round-trips, both size bounds hold, a clean end of stream reads nil, a link to a Node peer (`Fixtures/Platform/process-link-peer.js`) delivers large frames in order and closes once, an oversized message to a stalled peer closes it, a second child inherits no pipe of the first, a child's stderr reaches the pipe it was given, a link's own frame maximum holds, `terminate` ends a stopped child, and an executable rewritten or swapped is replaced                                                                                                                                                                                                            |
-| `ExtensionModelTests`       | `Extensions/Model/`: the Store index decisions (install, update, pinned, needs a newer Tinycast, revoked) and their precedence, Update All's set, an unreadable index entry dropped and read as needing a newer Tinycast, `ExtensionAPIVersion.canRun` and numeric version order, command entry IDs, the screen's rows for each tree, and search: which List and Grid items match, best match first, empty sections dropped, a blank query and a tree that handles search left alone; and which render is another screen and where the highlight lands |
+| `ExtensionModelTests`       | `Extensions/Model/` and `Extensions/UI/ExtensionCollectionSession.swift` cover Store index decisions and precedence, Update All, unreadable entries and indices, API and numeric version checks, command entry IDs, screen rows, List and Grid search and ranking, empty sections, blank and extension-managed queries, screen changes and highlight restoration. Paging checks cover cumulative bytes, duplicate IDs, repeated cursors and stale retries. |
 | `ExtensionFormSessionTests` | `Extensions/UI/ExtensionFormSession.swift`: start values, what a render keeps and replaces, a reset, added and dropped fields, a dropdown's lost choice, focus order |
 | `MarkdownInlineTests`       | `Extensions/UI/MarkdownInline.swift`: inline math shows its source |
 | `ExtensionRecordTests`      | `Extensions/Model/ExtensionRecord.swift`: the values a run is sent, the ones that no longer fit their preference left out, a secret never read from the record, which required preferences are missing, the menu bar and background defaults, which commands show in the menu bar and which refresh in the background, a hidden menu bar command never refreshing; and which permissions need Accessibility |
 | `InstalledExtensionStoreTests` | `Extensions/Service/InstalledExtensionStore.swift` on a scratch file and Keychain scope: a record read back by the next store, a secret in the Keychain and never in the file, a cleared secret's item removed, a record saved alone keeping the secret, a removed extension leaving nothing, a failed write keeping nothing |
-| `ExtensionAuthorizationTests` and `MCPOAuthTests.CallbackListener` | Account-scoped credentials, one rotation for concurrent callers, expired authorization codes, revoked refresh, account switching, sign-out during refresh, uninstall, and callbacks arriving after cancellation |
-| `ExtensionFileAccessTests` | Exact picker choice, same-name replacement, local bookmark storage, folder boundaries, cancellation, staged export collisions, targeted file and bookmark opens, and ordering the capture handoff |
-| `ExtensionHostCallTests`    | `Extensions/Service/ExtensionManager.swift` and `ExtensionHostCallRunner.swift`: both disable switches reject late calls and drop queued runs. Clipboard text, paste and selected text require their declared access, paste and selected text require Accessibility, and only a foreground run can paste, Permissions settings opening without it, the caller's own settings page, a launch of the caller's extension's command and only in the background from a run the user didn't start, a launch that can't run failing, a subtitle set for the caller, menu invalidation scoped to the caller's extension, declared Automation targets, consent and cancellation, and power assertion disclosure and foreground checks |
+| `ExtensionAuthorizationTests` and `MCPOAuthTests.CallbackListener` | Account-scoped credentials, one rotation for concurrent callers, expired authorization codes, revoked refresh, account switching, sign-out during refresh, uninstall, and callbacks arriving after cancellation. Device sign-in covers the poll interval, backoff, approval, refusal, expiry and cancellation during a pending grant. |
+| `ExtensionFileAccessTests` | Exact picker choice, same-name replacement, local bookmark storage, folder boundaries, cancellation, staged export collisions, targeted file and bookmark opens, and ordering the capture handoff. Multiple selections cover source order, partial failures, temporary targets and overflow. Open With covers the default handler, a different selection, cancellation, missing or removed apps, replaced files and lost read access. |
+| `ExtensionHostCallTests`    | Both disable switches in `ExtensionManager` reject late calls and drop queued runs. `ExtensionHostCallRunner` checks clipboard and selection disclosures, Accessibility and foreground paste. File paste covers scoped selections, staged file sizes, snapshot lifetime, failed writes, lost destinations and permission changes. The suite also covers opening Permissions and extension settings, sibling launches and failures, subtitle and menu invalidation scope, Automation targets and consent, cancellation and power assertion grants. |
 | `ExtensionSnapshotStoreTests` | `Extensions/Service/ExtensionSnapshotStore.swift` on a scratch file: public snapshot and last-success restoration, private snapshots staying in memory, old unclassified snapshots purged, a loading refresh keeping the previous result, policy changes and account invalidation clearing snapshots, and subtitle and scheduler timestamp persistence |
 | `ExtensionUIAppKitTests`    | `Extensions/UI/ExtensionUI+AppKit.swift`: a shortcut key's menu key equivalent and modifier mask, one a menu can't show, named and hex colours, one Tinycast can't read |
 | `ExtensionActionShortcutTests` | `Extensions/UI/ExtensionActionShortcut.swift`: the palette's navigation, app and text-editing chords left to it, one normalized chord for matching and its label, shifted characters from a key and from a native key event, the base chord before its shifted glyph, and the first enabled action past disabled rows and submenus, keeping its preview origin |
@@ -573,11 +573,32 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 
 ### Launcher and icons
 
+- Start device sign-in from a packed extension with a test issuer. Verify the code stays visible
+  when you open the verification page. Cancel with Escape and check that polling stops. Approve
+  a fresh request, close the command and let a background worker refresh without a prompt.
+  Sign out and check that reopening the command requires a new sign-in.
+- Open a packed extension with a slow first load. Check that only the centered puzzle piece
+  and **Loading…** appear. Reopen with cached rows and verify they stay visible during refresh.
+  The header should show no spinner in either case.
+- Open a packed List with a saved filter other than the first option. Check the first search
+  or page request and the filter value. Change the choice, open a detail and go Back. Reopen
+  the command with that choice removed and check for one request using the first option.
+- Select a valid image and a corrupt image in Finder. Run a packed extension that converts
+  each selected file, then repeat with the file picker. Check that one succeeds, the other
+  reports a failure and both originals are unchanged. Cancel a new selection and verify the
+  previous targets still work. Select 65 items and check that the command explains the limit.
+- Run Open With on a temporary file from a filtered extension list. Check that the default app
+  is marked. Press Escape and verify the query and row stay selected. Press Return again, use
+  the arrows to choose another app and press Return. Verify the file opens there and the default
+  stays unchanged.
 - Every installed app appears; Settings panes appear under System Settings; running apps show the dot
 - Icons render with no placeholder flash on reopen, and Settings ▸ Applications scrolls without hitching,
   even with the scrollbar thumb dragged from end to end in under a second
 - An app removed since the last open drops out after a reopen
 - Learned ranking still surfaces your habitual result for a short query
+- Return from a packed extension row and a nested Form. Try keeping and clearing the launcher
+  query, then type without clicking. Verify the command stops and its visit saves no search term.
+  A delayed return after Back or reopening the palette must leave the active screen alone.
 - An application row drags onto the Dock and into a Finder window as a copy, never a move, and a
   landed drop hides the palette; a click still launches; no other kind of row drags
 - With two copies of one app indexed (same bundle ID, different folders), ↵ on each opens that
@@ -970,6 +991,11 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
   `tinycast-dev://`
 - Type into a quicklink's and a custom command's argument fields, then ⇧⌘C: the link carries the
   values, and opening it fills the same fields
+- Copy an extension command link with text, a choice and a secure field filled. Open it in a
+  fresh Dev process. Only text and choice travel in the URL, and the launcher asks for the secure
+  field again. Try an invalid choice and check that no consent dialog appears.
+- Remove a developer link while the consent dialog is open. Always Allow must leave the worker
+  stopped and the allowance list unchanged.
 - Right-click a shortcut field in Settings (a command, a quicklink): Copy
   Deeplink copies its link. The onboarding shortcut keys and General's App Launcher field offer no menu
 - The note switcher's link button, and Copy Deeplink in the AI Chat sidebar and window menu, copy a

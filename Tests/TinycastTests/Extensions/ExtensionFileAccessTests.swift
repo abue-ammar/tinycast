@@ -19,14 +19,14 @@ struct ExtensionFileAccessTests {
         let name = "Café work.txt"
         let first = try makeFile("first/\(name)", contents: "first")
         let second = try makeFile("second/\(name)", contents: "second")
-        var choice: URL? = second
+        var choices = [[second], []]
         let files = ExtensionFileAccess(
-            installed: installed, pick: { _, _ in choice }, confirmTrash: { _ in false })
+            installed: installed, pick: { _, _, _ in choices.removeFirst() },
+            confirmTrash: { _ in false })
         let target = ExtensionWire.FileTarget(selection: "input")
         let chosen = try #require(try await files.choose(.file, named: target.selection, for: extensionID))
         #expect(chosen.path == second.resolvingSymlinksInPath().path)
         #expect(chosen.path != first.resolvingSymlinksInPath().path)
-        choice = nil
         #expect(try await files.choose(.file, named: target.selection, for: extensionID) == nil)
         #expect(try await files.selected(target, for: "another-extension") == nil)
         #expect(try await !files.perform(.trash, on: target, for: extensionID))
@@ -85,7 +85,7 @@ struct ExtensionFileAccessTests {
         let original = try makeFile("initial.txt")
         let moved = scratch.url.appending(path: "moved.txt")
         let files = ExtensionFileAccess(
-            installed: installed, pick: { _, _ in original }, confirmTrash: { _ in false })
+            installed: installed, pick: { _, _, _ in [original] }, confirmTrash: { _ in false })
         let target = ExtensionWire.FileTarget(selection: "input")
         _ = try await files.choose(.file, named: target.selection, for: extensionID)
         try FileManager.default.moveItem(at: original, to: moved)
@@ -110,7 +110,7 @@ struct ExtensionFileAccessTests {
         try FileManager.default.createSymbolicLink(
             at: root.appending(path: "outside-link"), withDestinationURL: outside)
         let files = ExtensionFileAccess(
-            installed: installed, pick: { _, _ in root }, confirmTrash: { _ in false })
+            installed: installed, pick: { _, _, _ in [root] }, confirmTrash: { _ in false })
         _ = try await files.choose(.folder, named: "workspace", for: extensionID)
         #expect(
             try await files.selected(
@@ -130,21 +130,126 @@ struct ExtensionFileAccessTests {
         }
     }
 
-    @Test func anEmptyFinderSelectionAndCancelledPickerLeaveNoGrant() async throws {
+    @Test(arguments: [false, true])
+    func anEmptyFinderSelectionAndCancelledPickerLeaveNoGrant(_ multiple: Bool) async throws {
         let file = try makeFile("input.txt")
-        let waiting = AsyncStream<CheckedContinuation<URL?, Never>>.makeStream()
+        let waiting = AsyncStream<CheckedContinuation<[URL], Never>>.makeStream()
         let files = ExtensionFileAccess(
             installed: installed,
-            pick: { _, _ in await withCheckedContinuation { waiting.continuation.yield($0) } },
-            readFinder: { nil }, confirmTrash: { _ in false })
+            pick: { _, _, _ in await withCheckedContinuation { waiting.continuation.yield($0) } },
+            readFinder: { _ in [] }, confirmTrash: { _ in false })
         #expect(try await files.finderSelection(named: "finder", for: extensionID) == nil)
-        let choice = Task { try await files.choose(.file, named: "input", for: extensionID) }
+        let choice = Task {
+            if multiple {
+                _ = try await files.selectFiles(from: .filePicker, for: extensionID)
+            } else {
+                _ = try await files.choose(.file, named: "input", for: extensionID)
+            }
+        }
         var waits = waiting.stream.makeAsyncIterator()
         let complete = try #require(await waits.next())
         choice.cancel()
-        complete.resume(returning: file)
+        complete.resume(returning: [file])
         await #expect(throws: CancellationError.self) { try await choice.value }
         #expect(try await files.selected(.init(selection: "input"), for: extensionID) == nil)
+        let selections = scratch.url.appending(path: "extension-file-selections.json")
+        #expect(!FileManager.default.fileExists(atPath: selections.path))
+    }
+
+    @Test func finderKeepsOrderAndIndependentTargetsWhenSomeItemsAreUnavailable() async throws {
+        let first = try makeFile("Z/Café 海.png")
+        let second = try makeFile("A/Café 海.png")
+        let denied = try makeFile("private.png")
+        let missing = try makeFile("gone.png")
+        let link = scratch.url.appending(path: "alias.png")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: second)
+        try FileManager.default.removeItem(at: missing)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: denied.path)
+        let choices: [URL?] = [first, missing, nil, denied, link]
+        let files = ExtensionFileAccess(
+            installed: installed, readFinder: { Array(choices.prefix($0)) }, confirmTrash: { _ in false })
+        let results = try await files.selectFiles(from: .finder, for: extensionID)
+        try #require(results.count == choices.count)
+        guard case .selected(let original, let firstTarget) = results[0],
+            case .selected(let resolved, let secondTarget) = results[4]
+        else { Issue.record("Expected two usable files"); return }
+        #expect(original.path == first.resolvingSymlinksInPath().path)
+        #expect(resolved.path == second.resolvingSymlinksInPath().path)
+        #expect(firstTarget != secondTarget)
+        #expect(results[1] == .failed(name: "gone.png", error: .fileUnavailable))
+        #expect(results[2] == .failed(name: nil, error: .fileUnavailable))
+        #expect(results[3] == .failed(name: "private.png", error: .fileAccessDenied))
+        #expect(try await files.selected(secondTarget, for: "another-extension") == nil)
+        try FileManager.default.removeItem(at: first)
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.selected(firstTarget, for: extensionID)
+        }
+        #expect(try await files.selected(secondTarget, for: extensionID) == resolved)
+        #expect(!FileManager.default.fileExists(atPath: scratch.url.appending(path: "installed.json").path))
+        #expect(
+            !FileManager.default.fileExists(
+                atPath: scratch.url.appending(path: "extension-file-selections.json").path))
+    }
+
+    @Test func pickingAgainExpiresOnlyThePreviousTemporaryTargets() async throws {
+        let file = try makeFile("Folder/file.txt")
+        let folder = file.deletingLastPathComponent()
+        let files = ExtensionFileAccess(
+            installed: installed,
+            pick: { kind, _, multiple in
+                #expect(multiple)
+                return [kind == .folder ? folder : file]
+            },
+            readFinder: { limit in
+                #expect(limit == 1)
+                return [file, folder]
+            }, confirmTrash: { _ in false })
+        let single = try await files.finderSelection(named: "first", for: extensionID)
+        #expect(single?.path == file.resolvingSymlinksInPath().path)
+        let first = try await files.selectFiles(from: .filePicker, for: extensionID)
+        let next = try await files.selectFiles(from: .folderPicker, for: extensionID)
+        guard case .selected(_, let old) = first.first, case .selected(_, let current) = next.first else {
+            Issue.record("Expected file and folder targets")
+            return
+        }
+        await #expect(throws: ExtensionWire.HostCallError.self) {
+            try await files.finderSelection(named: old.selection, for: extensionID)
+        }
+        #expect(try await files.selected(old, for: extensionID) == nil)
+        let child = ExtensionWire.FileTarget(selection: current.selection, relativePath: "file.txt")
+        #expect(try await files.selected(child, for: extensionID)?.path == single?.path)
+        let escape = ExtensionWire.FileTarget(selection: current.selection, relativePath: "../file.txt")
+        await #expect(throws: ExtensionWire.HostCallError.self) {
+            try await files.selected(escape, for: extensionID)
+        }
+        #expect(try await files.selected(.init(selection: "first"), for: extensionID) == single)
+    }
+
+    @Test(arguments: [ExtensionWire.FileSelectionSource.finder, .filePicker])
+    func emptyAndOversizedSelectionsPreserveTheLastAcceptedGroup(
+        _ source: ExtensionWire.FileSelectionSource
+    ) async throws {
+        let file = try makeFile("input")
+        let limit = ExtensionWire.maximumSelectedFiles
+        let batch = Array(repeating: file, count: limit)
+        var choices = [batch, batch + [file], []]
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _, _ in choices.removeFirst() },
+            readFinder: { limit in Array(choices.removeFirst().prefix(limit)) },
+            confirmTrash: { _ in false })
+        let accepted = try await files.selectFiles(from: source, for: extensionID)
+        try #require(accepted.count == limit)
+        guard case .selected(let url, let target) = accepted.last else {
+            Issue.record("Expected the final file at the limit")
+            return
+        }
+        await #expect(
+            throws: ExtensionWire.HostCallError.failure(message: "Select at most \(limit) items at a time.")
+        ) {
+            try await files.selectFiles(from: source, for: extensionID)
+        }
+        #expect(try await files.selectFiles(from: source, for: extensionID).isEmpty)
+        #expect(try await files.selected(target, for: extensionID) == url)
     }
 
     @Test func quickLookUsesOnlyPreviewableFilesInsideTheExtensionsSelection() async throws {
@@ -154,7 +259,7 @@ struct ExtensionFileAccessTests {
         try FileManager.default.createSymbolicLink(
             at: folder.appending(path: "Shortcut.txt"), withDestinationURL: outside)
         let files = ExtensionFileAccess(
-            installed: installed, pick: { _, _ in folder }, confirmTrash: { _ in false })
+            installed: installed, pick: { _, _, _ in [folder] }, confirmTrash: { _ in false })
         _ = try await files.choose(.folder, named: "reports", for: extensionID)
 
         let target = ExtensionWire.FileTarget(selection: "reports", relativePath: "Report.txt")
@@ -183,7 +288,7 @@ struct ExtensionFileAccessTests {
         let output = existing.deletingLastPathComponent()
         let staging = source.deletingLastPathComponent()
         let files = ExtensionFileAccess(
-            installed: installed, pick: { _, _ in output }, confirmTrash: { _ in false })
+            installed: installed, pick: { _, _, _ in [output] }, confirmTrash: { _ in false })
         let saved = try #require(try await files.export("staged.txt", as: "Rêport 2.txt", from: staging))
         #expect(try Data(contentsOf: saved) == Data("new report".utf8))
         await #expect(throws: ExtensionWire.HostCallError.destinationExists) {
@@ -201,6 +306,127 @@ struct ExtensionFileAccessTests {
             ])
     }
 
+    @Test(arguments: [true, false])
+    func openWithMarksTheDefaultAndOnlyOpensTheChosenHandler(_ cancel: Bool) async throws {
+        let file = try makeFile("Report.md")
+        let editor = try makeCompanion(bundleID: "example.editor", name: "Editor")
+        let viewer = try makeCompanion(bundleID: "example.viewer", name: "Viewer")
+        var opened: [URL] = []
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _, _ in [file] }, confirmTrash: { _ in false },
+            handlers: { _ in ([editor, viewer, editor], viewer) },
+            chooseApplication: { url, names, preferred in
+                #expect(url == file.resolvingSymlinksInPath())
+                #expect(names == ["Viewer", "Editor"])
+                #expect(preferred == 0)
+                return cancel ? nil : 1
+            },
+            application: { _ in
+                Issue.record("A bundle lookup could substitute a different copy"); return nil
+            },
+            openInApplication: { url, application in
+                #expect(url == file.resolvingSymlinksInPath())
+                opened.append(application)
+            })
+        _ = try await files.choose(.file, named: "input", for: extensionID)
+        let completed = try await files.perform(.openWith, on: .init(selection: "input"), for: extensionID)
+        #expect(completed == !cancel)
+        #expect(opened == (cancel ? [] : [editor]))
+    }
+
+    @Test func openWithRejectsFoldersAndMissingHandlersBeforePrompting() async throws {
+        let file = try makeFile("Folder/Report.txt")
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _, _ in [file.deletingLastPathComponent()] },
+            confirmTrash: { _ in false }, handlers: { _ in ([], nil) },
+            chooseApplication: { _, _, _ in
+                Issue.record("No valid choices"); return nil
+            })
+        _ = try await files.choose(.folder, named: "folder", for: extensionID)
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.perform(.openWith, on: .init(selection: "folder"), for: extensionID)
+        }
+        let target = ExtensionWire.FileTarget(selection: "folder", relativePath: "Report.txt")
+        await #expect(throws: ExtensionWire.HostCallError.applicationUnavailable) {
+            try await files.perform(.openWith, on: target, for: extensionID)
+        }
+    }
+
+    @Test func openWithRejectsAReplacedChildOfTheSameSelectedFolder() async throws {
+        let file = try makeFile("Folder/Report.txt")
+        let app = try makeCompanion(bundleID: "example.editor")
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _, _ in [file.deletingLastPathComponent()] },
+            confirmTrash: { _ in false }, handlers: { _ in ([app], nil) },
+            chooseApplication: { _, _, preferred in
+                #expect(preferred == nil)
+                #expect(throws: Never.self) { try Data("replacement".utf8).write(to: file, options: .atomic) }
+                return 0
+            },
+            openInApplication: { _, _ in Issue.record("The file changed during the choice") })
+        _ = try await files.choose(.folder, named: "folder", for: extensionID)
+        let target = ExtensionWire.FileTarget(selection: "folder", relativePath: "Report.txt")
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.perform(.openWith, on: target, for: extensionID)
+        }
+    }
+
+    @Test func openWithResolvesTheSelectionAgainEvenIfTheOriginalFileStillExists() async throws {
+        let file = try makeFile("Report.md")
+        let replacement = try await ExtensionFileBookmark.create(for: makeFile("Other.md"), kind: .file)
+        let app = try makeCompanion(bundleID: "example.editor")
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _, _ in [file] }, confirmTrash: { _ in false },
+            handlers: { _ in ([app], app) },
+            chooseApplication: { _, _, _ in
+                #expect(throws: Never.self) {
+                    try installed.saveSelectedFile(replacement, named: "input", for: extensionID)
+                }
+                return 0
+            },
+            openInApplication: { _, _ in Issue.record("The selection changed during the choice") })
+        _ = try await files.choose(.file, named: "input", for: extensionID)
+        await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+            try await files.perform(.openWith, on: .init(selection: "input"), for: extensionID)
+        }
+    }
+
+    @Test func openWithRejectsAnAppRemovedWhileTheChooserIsOpen() async throws {
+        let file = try makeFile("Report.md")
+        let app = try makeCompanion(bundleID: "example.editor")
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _, _ in [file] }, confirmTrash: { _ in false },
+            handlers: { _ in ([app], app) },
+            chooseApplication: { _, _, _ in
+                #expect(throws: Never.self) { try FileManager.default.removeItem(at: app) }
+                return 0
+            },
+            openInApplication: { _, _ in Issue.record("No fallback after the chosen app disappears") })
+        _ = try await files.choose(.file, named: "input", for: extensionID)
+        await #expect(throws: ExtensionWire.HostCallError.applicationUnavailable) {
+            try await files.perform(.openWith, on: .init(selection: "input"), for: extensionID)
+        }
+    }
+
+    @Test func openWithRechecksAccessAfterTheChoice() async throws {
+        let file = try makeFile("Private.txt")
+        let app = try makeCompanion(bundleID: "example.editor")
+        let files = ExtensionFileAccess(
+            installed: installed, pick: { _, _, _ in [file] }, confirmTrash: { _ in false },
+            handlers: { _ in ([app], app) },
+            chooseApplication: { _, _, _ in
+                #expect(throws: Never.self) {
+                    try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
+                }
+                return 0
+            },
+            openInApplication: { _, _ in Issue.record("The file is no longer readable") })
+        _ = try await files.choose(.file, named: "input", for: extensionID)
+        await #expect(throws: ExtensionWire.HostCallError.fileAccessDenied) {
+            try await files.perform(.openWith, on: .init(selection: "input"), for: extensionID)
+        }
+    }
+
     @Test func targetedOpenPassesTheExactURLToTheChosenAppAndHidesBeforeDeepLink() async throws {
         let item = try makeFile("Café work.code-workspace")
         let editor = URL(filePath: "/test/Editor.app")
@@ -211,7 +437,7 @@ struct ExtensionFileAccessTests {
         var applications: [URL] = []
         var events: [String] = []
         let files = ExtensionFileAccess(
-            installed: installed, pick: { _, _ in item }, confirmTrash: { _ in false },
+            installed: installed, pick: { _, _, _ in [item] }, confirmTrash: { _ in false },
             application: {
                 [
                     "com.example.editor": editor, "com.example.browser": browser,
@@ -229,9 +455,14 @@ struct ExtensionFileAccessTests {
         ) {}
         let bookmark = try #require(URL(string: "https://example.com/bookmark"))
         try await files.open(.website(bookmark), in: "com.example.browser", for: extensionID) {}
-        try await files.open(.deepLink(link), in: "com.example.companion", for: extensionID) {
-            events.append("hide")
+        let handoff = Task {
+            try await files.open(.deepLink(link), in: "com.example.companion", for: extensionID) {
+                events.append("hide")
+                // Closing the screen cancels the worker's pending replies.
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
         }
+        try await handoff.value
         #expect(
             opens.map(\.absoluteString) == [
                 item.resolvingSymlinksInPath().absoluteString, bookmark.absoluteString,
@@ -263,7 +494,7 @@ struct ExtensionFileAccessTests {
         let companion = try makeCompanion(bundleID: identifier)
         let link = try #require(URL(string: "fixture://sample"))
         let files = ExtensionFileAccess(
-            installed: installed, pick: { _, _ in nil }, confirmTrash: { _ in false },
+            installed: installed, pick: { _, _, _ in [] }, confirmTrash: { _ in false },
             application: { _ in companion },
             openInApplication: { _, _ in Issue.record("The deep link should be rejected before opening") })
         await #expect(throws: ExtensionWire.HostCallError.self) {
@@ -273,8 +504,8 @@ struct ExtensionFileAccessTests {
         }
     }
 
-    private func makeCompanion(bundleID: String) throws -> URL {
-        let companion = scratch.url.appending(path: "Companion.app", directoryHint: .isDirectory)
+    private func makeCompanion(bundleID: String, name: String = "Companion") throws -> URL {
+        let companion = scratch.url.appending(path: "\(name).app", directoryHint: .isDirectory)
         let contents = companion.appending(path: "Contents", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
         let info: [String: Any] = [

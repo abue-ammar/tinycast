@@ -52,10 +52,11 @@ nonisolated extension ExtensionWire {
         public let authorizationEndpoint: URL
         public let tokenEndpoint: URL
         public let scope: String?
+        public let usesDeviceCode: Bool?
 
         public init(
             provider: String, account: String, clientID: String, authorizationEndpoint: URL,
-            tokenEndpoint: URL, scope: String? = nil
+            tokenEndpoint: URL, scope: String? = nil, usesDeviceCode: Bool? = nil
         ) {
             self.provider = provider
             self.account = account
@@ -63,6 +64,7 @@ nonisolated extension ExtensionWire {
             self.authorizationEndpoint = authorizationEndpoint
             self.tokenEndpoint = tokenEndpoint
             self.scope = scope
+            self.usesDeviceCode = usesDeviceCode
         }
     }
 
@@ -98,6 +100,8 @@ nonisolated extension ExtensionWire {
         case setAudioOutput(uid: String)
         case batteryStatus
         case paste(text: String)
+        case pasteFile(stagedName: String, byteCount: Int, action: UUID)
+        case pasteSelectedFile(FileTarget, action: UUID)
         case showHUD(String)
         case showToast(id: UUID, content: Toast, origin: UUID?)
         case updateToast(id: UUID, content: Toast)
@@ -110,6 +114,7 @@ nonisolated extension ExtensionWire {
         case open(URL)
         case chooseFile(kind: FileKind, selection: String)
         case finderSelection(selection: String)
+        case selectFiles(FileSelectionSource)
         case selectedFile(FileTarget)
         case fileOperation(FileOperation, target: FileTarget)
         case exportFile(stagedName: String, name: String)
@@ -119,13 +124,16 @@ nonisolated extension ExtensionWire {
         case navigate(screen: String, replacing: Bool, origin: UUID?)
         case popScreen(origin: UUID?)
         case clearQuery(action: UUID)
+        case returnToLauncher(action: UUID, clearQuery: Bool)
         case selectedText
         /// Opens Tinycast's Permissions settings, which `open` cannot reach: it takes https only.
         case openPermissionSettings
         /// Opens the extension's own page in Tinycast's settings.
         case openSettings
         /// Runs another command of the extension, passing `context` along as JSON.
-        case launch(command: String, context: String?, inBackground: Bool)
+        case launch(
+            command: String, arguments: [String: String] = [:], context: String?, inBackground: Bool,
+            origin: UUID? = nil)
         /// Shown under the calling command's name in the launcher; nil restores the default.
         case setSubtitle(String?)
         case invalidateMenuBar(command: String?)
@@ -139,10 +147,11 @@ nonisolated extension ExtensionWire {
         case releasePowerAssertion(id: UUID, generation: UUID)
 
         private enum CodingKeys: String, CodingKey {
-            case type, text, title, message, destructiveLabel, url, command, context, background
-            case id, generation, screen, replacing, origin, action, authorization
+            case type, text, title, message, destructiveLabel, url, command, arguments, context, background
+            case id, generation, screen, replacing, origin, action, clearQuery, authorization
+            case source
             case kind, selection, file, operation, stagedName, name, bundleID, target, requestPermission
-            case assertion, targets, uid, list, due, format, toast
+            case assertion, targets, uid, list, due, format, toast, byteCount
         }
 
         private enum Tag: String, Codable {
@@ -165,6 +174,8 @@ nonisolated extension ExtensionWire {
             case batteryStatus = "battery-status"
             case readClipboard = "read-clipboard"
             case paste
+            case pasteFile = "paste-file"
+            case pasteSelectedFile = "paste-selected-file"
             case hud
             case showToast = "show-toast"
             case updateToast = "update-toast"
@@ -177,6 +188,7 @@ nonisolated extension ExtensionWire {
             case open
             case chooseFile = "choose-file"
             case finderSelection = "finder-selection"
+            case selectFiles = "select-files"
             case selectedFile = "selected-file"
             case fileOperation = "file-operation"
             case exportFile = "export-file"
@@ -186,6 +198,7 @@ nonisolated extension ExtensionWire {
             case navigate
             case popScreen = "pop-screen"
             case clearQuery = "clear-query"
+            case returnToLauncher = "return-to-launcher"
             case selectedText = "selected-text"
             case openPermissionSettings = "open-permission-settings"
             case openSettings = "open-settings"
@@ -236,6 +249,15 @@ nonisolated extension ExtensionWire {
             case .batteryStatus: self = .batteryStatus
             case .readClipboard: self = .readClipboard
             case .paste: self = .paste(text: try container.decode(String.self, forKey: .text))
+            case .pasteFile:
+                self = .pasteFile(
+                    stagedName: try container.decode(String.self, forKey: .stagedName),
+                    byteCount: try container.decode(Int.self, forKey: .byteCount),
+                    action: try container.decode(UUID.self, forKey: .action))
+            case .pasteSelectedFile:
+                self = .pasteSelectedFile(
+                    try container.decode(FileTarget.self, forKey: .file),
+                    action: try container.decode(UUID.self, forKey: .action))
             case .hud: self = .showHUD(try container.decode(String.self, forKey: .text))
             case .showToast:
                 self = .showToast(
@@ -268,6 +290,8 @@ nonisolated extension ExtensionWire {
                     selection: try container.decode(String.self, forKey: .selection))
             case .finderSelection:
                 self = .finderSelection(selection: try container.decode(String.self, forKey: .selection))
+            case .selectFiles:
+                self = .selectFiles(try container.decode(FileSelectionSource.self, forKey: .source))
             case .selectedFile:
                 self = .selectedFile(try container.decode(FileTarget.self, forKey: .file))
             case .fileOperation:
@@ -296,14 +320,21 @@ nonisolated extension ExtensionWire {
                 self = .popScreen(origin: try container.decodeIfPresent(UUID.self, forKey: .origin))
             case .clearQuery:
                 self = .clearQuery(action: try container.decode(UUID.self, forKey: .action))
+            case .returnToLauncher:
+                self = .returnToLauncher(
+                    action: try container.decode(UUID.self, forKey: .action),
+                    clearQuery: try container.decode(Bool.self, forKey: .clearQuery))
             case .selectedText: self = .selectedText
             case .openPermissionSettings: self = .openPermissionSettings
             case .openSettings: self = .openSettings
             case .launch:
                 self = .launch(
                     command: try container.decode(String.self, forKey: .command),
+                    arguments: try container.decodeIfPresent([String: String].self, forKey: .arguments)
+                        ?? [:],
                     context: try container.decodeIfPresent(String.self, forKey: .context),
-                    inBackground: try container.decode(Bool.self, forKey: .background))
+                    inBackground: try container.decode(Bool.self, forKey: .background),
+                    origin: try container.decodeIfPresent(UUID.self, forKey: .origin))
             case .setSubtitle: self = .setSubtitle(try container.decodeIfPresent(String.self, forKey: .text))
             case .invalidateMenuBar:
                 self = .invalidateMenuBar(
@@ -389,6 +420,15 @@ nonisolated extension ExtensionWire {
             case .paste(let text):
                 try container.encode(Tag.paste, forKey: .type)
                 try container.encode(text, forKey: .text)
+            case .pasteFile(let name, let byteCount, let action):
+                try container.encode(Tag.pasteFile, forKey: .type)
+                try container.encode(name, forKey: .stagedName)
+                try container.encode(byteCount, forKey: .byteCount)
+                try container.encode(action, forKey: .action)
+            case .pasteSelectedFile(let file, let action):
+                try container.encode(Tag.pasteSelectedFile, forKey: .type)
+                try container.encode(file, forKey: .file)
+                try container.encode(action, forKey: .action)
             case .showHUD(let text):
                 try container.encode(Tag.hud, forKey: .type)
                 try container.encode(text, forKey: .text)
@@ -431,6 +471,9 @@ nonisolated extension ExtensionWire {
             case .finderSelection(let selection):
                 try container.encode(Tag.finderSelection, forKey: .type)
                 try container.encode(selection, forKey: .selection)
+            case .selectFiles(let source):
+                try container.encode(Tag.selectFiles, forKey: .type)
+                try container.encode(source, forKey: .source)
             case .selectedFile(let file):
                 try container.encode(Tag.selectedFile, forKey: .type)
                 try container.encode(file, forKey: .file)
@@ -463,17 +506,23 @@ nonisolated extension ExtensionWire {
             case .clearQuery(let action):
                 try container.encode(Tag.clearQuery, forKey: .type)
                 try container.encode(action, forKey: .action)
+            case .returnToLauncher(let action, let clearQuery):
+                try container.encode(Tag.returnToLauncher, forKey: .type)
+                try container.encode(action, forKey: .action)
+                try container.encode(clearQuery, forKey: .clearQuery)
             case .selectedText:
                 try container.encode(Tag.selectedText, forKey: .type)
             case .openPermissionSettings:
                 try container.encode(Tag.openPermissionSettings, forKey: .type)
             case .openSettings:
                 try container.encode(Tag.openSettings, forKey: .type)
-            case .launch(let command, let context, let inBackground):
+            case .launch(let command, let arguments, let context, let inBackground, let origin):
                 try container.encode(Tag.launch, forKey: .type)
                 try container.encode(command, forKey: .command)
+                if !arguments.isEmpty { try container.encode(arguments, forKey: .arguments) }
                 try container.encodeIfPresent(context, forKey: .context)
                 try container.encode(inBackground, forKey: .background)
+                try container.encodeIfPresent(origin, forKey: .origin)
             case .setSubtitle(let subtitle):
                 try container.encode(Tag.setSubtitle, forKey: .type)
                 try container.encodeIfPresent(subtitle, forKey: .text)

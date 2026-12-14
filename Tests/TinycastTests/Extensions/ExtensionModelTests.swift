@@ -270,7 +270,7 @@ struct ExtensionModelTests {
             template: Self.list(), previous: nil, query: "rain", filterID: nil, queryGeneration: 1)
         let request = previous.firstRequest
         let received = previous.receive(
-            .init(request: request, screenToken: nil, page: .init(Self.list("a", "b"))))
+            .init(request: request, screenToken: nil, page: .init(Self.list("a", "b"))), payloadBytes: 256)
         #expect(received)
 
         let replacement = ExtensionCollectionSession(
@@ -291,7 +291,8 @@ struct ExtensionModelTests {
         let rain = ExtensionUI.Grid.Item(id: "rain", image: .symbol("cloud.rain"))
         let batch = ExtensionUI.Grid(sections: [.init(subtitle: "Today", items: [rain, rain])], columns: 2)
         let received = collection.receive(
-            .init(request: collection.firstRequest, screenToken: nil, page: .init(.grid(batch))))
+            .init(request: collection.firstRequest, screenToken: nil, page: .init(.grid(batch))),
+            payloadBytes: 256)
         #expect(received)
         guard case .grid(let joined) = collection.ui else {
             Issue.record("Expected the joined Grid")
@@ -341,6 +342,69 @@ struct ExtensionModelTests {
         #expect(joined == expected)
     }
 
+    @Test(arguments: [list(), grid()])
+    func aSearchKeepsOnlyWholePagesWithinOneFrameOfPayload(_ template: ExtensionUI) throws {
+        var collection = ExtensionCollectionSession(
+            template: template, previous: nil, query: "", filterID: nil, queryGeneration: 1)
+        let first = Self.page([(nil, nil, ["first"])], like: template)
+        let last = Self.page([(nil, nil, ["last"])], like: template)
+        let limit = ExtensionWire.maximumFrameBytes
+        let initial = ExtensionWire.PageReply(
+            request: collection.firstRequest, page: .init(first, nextCursor: "next"))
+        let accepted = collection.receive(initial, payloadBytes: limit - 512)
+        try #require(accepted)
+        let next = try #require(collection.nextPage)
+        let began = collection.begin(next)
+        try #require(began)
+        let failed = collection.receive(.init(request: next, page: nil), payloadBytes: 256)
+        #expect(!failed)
+        let retryRequest = collection.retry(next)
+        let retry = try #require(retryRequest)
+        let stale = collection.receive(.init(request: next, page: .init(last)), payloadBytes: limit)
+        #expect(!stale)
+        #expect(collection.pending == retry)
+        #expect(!collection.reachedLimit)
+
+        let reply = ExtensionWire.PageReply(request: retry, page: .init(last, nextCursor: "more"))
+        var exact = collection
+        _ = exact.receive(reply, payloadBytes: 512)
+        #expect(exact.ui.rows.map(\.id) == ["first", "last"])
+        #expect(exact.reachedLimit)
+        #expect(exact.nextPage == nil)
+
+        _ = collection.receive(reply, payloadBytes: 513)
+        #expect(collection.ui == first)
+        #expect(collection.pageCount == 1)
+        #expect(collection.reachedLimit)
+        #expect(collection.pending == nil)
+        #expect(collection.nextPage == nil)
+        #expect(collection.failedRequest == nil)
+        let restarted = collection.begin(next)
+        #expect(!restarted)
+    }
+
+    @Test(arguments: [list(), grid()])
+    func pagingNeedsBothNewRowsAndANewCursor(_ template: ExtensionUI) throws {
+        let first = Self.page([(nil, nil, ["first"])], like: template)
+        for (ids, cursor) in [(["first"], "fresh"), ([], "fresh"), (["last"], "tail")] {
+            var collection = ExtensionCollectionSession(
+                template: template, previous: nil, query: "", filterID: nil, queryGeneration: 1)
+            _ = collection.receive(
+                .init(request: collection.firstRequest, page: .init(first, nextCursor: "tail")),
+                payloadBytes: 256)
+            let next = try #require(collection.nextPage)
+            let began = collection.begin(next)
+            try #require(began)
+            let tail = Self.page([(nil, nil, ids)], like: template)
+            _ = collection.receive(
+                .init(request: next, page: .init(tail, nextCursor: cursor)), payloadBytes: 256)
+            #expect(collection.nextPage == nil)
+            #expect(collection.failedRequest == nil)
+            #expect(!collection.reachedLimit)
+            #expect(collection.ui.rows.map(\.id) == (ids == ["last"] ? ["first", "last"] : ["first"]))
+        }
+    }
+
     private static func page(
         _ sections: [(title: String?, subtitle: String?, ids: [String])], like template: ExtensionUI
     ) -> ExtensionUI {
@@ -368,12 +432,13 @@ struct ExtensionModelTests {
         var collection = ExtensionCollectionSession(
             template: template, previous: nil, query: "", filterID: nil, queryGeneration: 1)
         let receivedFirst = collection.receive(
-            .init(request: collection.firstRequest, page: .init(first, nextCursor: "next")))
+            .init(request: collection.firstRequest, page: .init(first, nextCursor: "next")),
+            payloadBytes: 256)
         try #require(receivedFirst, sourceLocation: sourceLocation)
         let request = try #require(collection.nextPage, sourceLocation: sourceLocation)
         let beganNext = collection.begin(request)
         try #require(beganNext, sourceLocation: sourceLocation)
-        let receivedNext = collection.receive(.init(request: request, page: .init(next)))
+        let receivedNext = collection.receive(.init(request: request, page: .init(next)), payloadBytes: 256)
         try #require(receivedNext, sourceLocation: sourceLocation)
         return collection.ui
     }

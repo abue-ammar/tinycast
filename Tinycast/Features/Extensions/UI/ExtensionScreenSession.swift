@@ -57,9 +57,10 @@ final class ExtensionScreenSession {
         let pageCount: Int
     }
 
-    private struct QueryReset {
-        let action: UUID
-        let generation: UInt64
+    private struct ScreenAction {
+        let id = UUID()
+        let queryGeneration: UInt64
+        var awaitsRender = true
     }
 
     private struct PreviewLoad {
@@ -84,8 +85,7 @@ final class ExtensionScreenSession {
     @ObservationIgnored private var requestedPageSelection: (id: String, generation: UInt64)?
     @ObservationIgnored private var narrowed: (query: String, ui: ExtensionUI)?
     @ObservationIgnored private var sentSearch: (text: String, filterID: String?)? = ("", nil)
-    @ObservationIgnored private var actionQueryGeneration: UInt64?
-    @ObservationIgnored private var queryReset: QueryReset?
+    @ObservationIgnored private var currentAction: ScreenAction?
     @ObservationIgnored private var returning: Frame?
     @ObservationIgnored private var scrollAnchor: ScrollAnchor?
     @ObservationIgnored private var restoredScroll: (anchor: ScrollAnchor, followToken: UUID)?
@@ -106,7 +106,7 @@ final class ExtensionScreenSession {
         self.quickLook = quickLook
         run.isShown = true
         run.onUIChange = { [weak self] in self?.uiChanged(from: $0) }
-        run.onPage = { [weak self] in self?.receivePage($0) }
+        run.onPage = { [weak self] in self?.receivePage($0, payloadBytes: $1) }
         run.onPreview = { [weak self] in self?.receivePreview($0) }
         run.onFormSubmission = { [weak self] in self?.form?.completeSubmission($0) }
         run.navigate = { [weak self] in self?.navigate(to: $0, replacing: $1) ?? false }
@@ -141,6 +141,14 @@ final class ExtensionScreenSession {
     var nextPage: ExtensionWire.PageRequest? {
         guard collection?.queryGeneration == palette.queryGeneration else { return nil }
         return collection?.nextPage
+    }
+
+    var reachedPageLimit: Bool {
+        collection?.queryGeneration == palette.queryGeneration && collection?.reachedLimit == true
+    }
+
+    var selectionGeneration: UUID? {
+        collection?.displayedGeneration ?? collection?.failedRequest?.generation
     }
 
     var failedPage: ExtensionWire.PageRequest? {
@@ -219,14 +227,25 @@ final class ExtensionScreenSession {
         run.navigate = nil
         run.popScreen = nil
         run.clearQuery = nil
+        run.returnToLauncher = nil
         run.stop(.closed)
         run.isShown = false
+    }
+
+    func paletteDidHide() {
+        currentAction = nil
+    }
+
+    func ownsAction(_ action: UUID) -> Bool {
+        guard palette.isVisible, palette.mode == .extensionCommand else { return false }
+        if let form { return form.isCurrentSubmission(action) }
+        return isCurrentAction(action)
     }
 
     func queryChanged(to text: String) {
         guard palette.mode == .extensionCommand else { return }
         if let returning, returning.query != text { self.returning = nil }
-        actionQueryGeneration = nil
+        currentAction?.awaitsRender = false
         sendSearch(text)
         updatePreview()
     }
@@ -238,8 +257,7 @@ final class ExtensionScreenSession {
         filterID = id
         returning = nil
         requestedPageSelection = nil
-        queryReset = nil
-        actionQueryGeneration = nil
+        currentAction = nil
         scrollAnchor = nil
         restoredScroll = nil
         palette.selection = 0
@@ -271,7 +289,7 @@ final class ExtensionScreenSession {
 
     func select(_ row: String?) {
         guard run.ui != nil else { return }
-        run.send(.select(item: row))
+        run.send(.select(item: row), retainedPageGeneration: selectionGeneration)
         updatePreview()
         if let row, let nextPage, collection?.isInLastRow(row) == true {
             loadNextPage(nextPage)
@@ -319,15 +337,10 @@ final class ExtensionScreenSession {
         } else {
             input = .action(action)
         }
-        actionQueryGeneration = palette.queryGeneration
-        if ui.isCollection {
-            sendSearch(palette.query)
-            let token = UUID()
-            queryReset = QueryReset(action: token, generation: palette.queryGeneration)
-            run.send(input, actionToken: token)
-        } else {
-            run.send(input)
-        }
+        if ui.isCollection { sendSearch(palette.query) }
+        let source = ScreenAction(queryGeneration: palette.queryGeneration)
+        currentAction = source
+        run.send(input, actionToken: source.id)
     }
 
     func submitForm() {
@@ -407,8 +420,7 @@ final class ExtensionScreenSession {
         requestedPageSelection = nil
         form = nil
         narrowed = nil
-        actionQueryGeneration = nil
-        queryReset = nil
+        currentAction = nil
         sentSearch = nil
         returning = frame
         filterID = frame?.filterID
@@ -431,8 +443,7 @@ final class ExtensionScreenSession {
         filterID = nil
         form = nil
         narrowed = nil
-        actionQueryGeneration = nil
-        queryReset = nil
+        currentAction = nil
         scrollAnchor = nil
         restoredScroll = nil
     }
@@ -444,13 +455,14 @@ final class ExtensionScreenSession {
             return
         }
         narrowed = nil
-        let options = filter?.choices ?? []
-        if !options.contains(where: { $0.id == filterID }), filterID != options.first?.id {
-            filterID = options.first?.id
-            queryReset = nil
-            actionQueryGeneration = nil
-        }
         let controls = run.ui?.collectionControls
+        let options = filter?.choices ?? []
+        let preferredID = filterID ?? returning?.filterID ?? controls?.initialFilterID
+        let resolvedID = options.first { $0.id == preferredID }?.id ?? options.first?.id
+        if filterID != resolvedID {
+            filterID = resolvedID
+            currentAction = nil
+        }
         let priorControls = previous?.collectionControls
         let selectedID =
             returning == nil && controls?.selectedItemID != priorControls?.selectedItemID
@@ -461,9 +473,15 @@ final class ExtensionScreenSession {
             let query = text.split(whereSeparator: \.isNewline).joined(separator: " ")
             if query != palette.query { palette.rewriteQuery(query) }
         }
-        let followsAction = actionQueryGeneration == palette.queryGeneration
-        actionQueryGeneration = nil
+        let followsAction =
+            currentAction?.awaitsRender == true
+            && currentAction?.queryGeneration == palette.queryGeneration
+        currentAction?.awaitsRender = false
         if palette.mode == .extensionCommand, let template = run.ui, template.usesPagination {
+            if let previous = collection?.ui ?? previous, template.renderChange(from: previous) == .newScreen
+            {
+                currentAction = nil
+            }
             cancelFormPicker()
             form = nil
             if let selectedID {
@@ -540,8 +558,8 @@ final class ExtensionScreenSession {
     private func moveHighlight(from previous: ExtensionUI, afterAction: Bool) {
         guard let ui, let rows = self.ui(matching: palette.query)?.rows else { return }
         let change = ui.renderChange(from: previous)
+        if change == .newScreen { currentAction = nil }
         if !usesNavigation, change == .newScreen {
-            queryReset = nil
             if afterAction { palette.query = "" }
             palette.selection = 0
             palette.preserveSelection()
@@ -595,12 +613,12 @@ final class ExtensionScreenSession {
         run.send(.loadPage(collection.firstRequest), retainedPageGeneration: collection.displayedGeneration)
     }
 
-    private func receivePage(_ reply: ExtensionWire.PageReply) {
+    private func receivePage(_ reply: ExtensionWire.PageReply, payloadBytes: Int) {
         guard palette.mode == .extensionCommand, collection?.queryGeneration == palette.queryGeneration else {
             return
         }
         let previous = collection?.keepsSelection == true ? collection?.ui : nil
-        guard collection?.receive(reply) == true else { return }
+        guard collection?.receive(reply, payloadBytes: payloadBytes) == true else { return }
         if let returning {
             if let nextPage, (collection?.pageCount ?? 0) < returning.pageCount {
                 loadNextPage(nextPage)
@@ -679,13 +697,15 @@ final class ExtensionScreenSession {
         self.previewLoad?.reply = reply
     }
 
+    private func isCurrentAction(_ id: UUID) -> Bool {
+        currentAction?.id == id && currentAction?.queryGeneration == palette.queryGeneration
+    }
+
     private func clearQuery(for action: UUID) -> Bool {
         guard palette.mode == .extensionCommand, run.ui?.isCollection == true,
-            let queryReset, queryReset.action == action, queryReset.generation == palette.queryGeneration,
-            !palette.query.isEmpty
+            isCurrentAction(action), !palette.query.isEmpty
         else { return false }
-        self.queryReset = nil
-        actionQueryGeneration = nil
+        currentAction = nil
         palette.query = ""
         sendSearch("")
         updatePreview()

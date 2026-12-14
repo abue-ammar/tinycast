@@ -55,10 +55,14 @@ nonisolated extension ExtensionUI {
     public struct CollectionControls: Codable, Sendable, Equatable {
         public let searchText: String?
         public let selectedItemID: String?
+        public let initialFilterID: String?
 
-        public init(searchText: String? = nil, selectedItemID: String? = nil) {
+        public init(
+            searchText: String? = nil, selectedItemID: String? = nil, initialFilterID: String? = nil
+        ) {
             self.searchText = searchText
             self.selectedItemID = selectedItemID
+            self.initialFilterID = initialFilterID
         }
     }
 

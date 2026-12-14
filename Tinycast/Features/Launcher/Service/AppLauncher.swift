@@ -39,12 +39,22 @@ enum AppLauncher {
         bringFileViewerForwardIfRefused()
     }
 
-    @concurrent static func finderSelection() async throws -> URL? {
+    @concurrent static func finderSelection(limit: Int) async throws -> [URL?] {
+        try Task.checkCancellation()
         let source = """
             tell application id "com.apple.finder"
                 set selectedItems to selection
-                if (count of selectedItems) is 0 then return ""
-                return POSIX path of (item 1 of selectedItems as alias)
+                set paths to {}
+                repeat with selectedItem in selectedItems
+                    if (count of paths) >= \(limit) then exit repeat
+                    try
+                        set end of paths to POSIX path of (selectedItem as alias)
+                    on error number code
+                        if code is not -43 and code is not -1728 then error number code
+                        set end of paths to ""
+                    end try
+                end repeat
+                return paths
             end tell
             """
         guard let script = NSAppleScript(source: source) else { throw CocoaError(.featureUnsupported) }
@@ -53,8 +63,11 @@ enum AppLauncher {
         if let error {
             throw NSError(domain: NSOSStatusErrorDomain, code: error[NSAppleScript.errorNumber] as? Int ?? -1)
         }
-        guard let path = result.stringValue, !path.isEmpty else { return nil }
-        return URL(filePath: path)
+        try Task.checkCancellation()
+        return (0..<result.numberOfItems).map { index in
+            guard let path = result.atIndex(index + 1)?.stringValue, !path.isEmpty else { return nil }
+            return URL(filePath: path)
+        }
     }
 
     /// While `.regular` and inactive, cooperative activation refuses the viewer's own activation.

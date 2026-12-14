@@ -62,10 +62,17 @@ final class LauncherCoordinator {
     func launch(
         _ app: AppEntry, searchQuery: String? = nil, arguments: [String: String] = [:]
     ) {
+        let extensionCommand = app.kind == .extensionCommand ? ExtensionCommandID(entryID: app.id) : nil
         // A category word is no search for the row: learning it would rank the row under "s".
         if !CommandCatalog.isQueryDriven(app) {
-            let term = searchQuery.flatMap {
-                AppEntry.Kind.matching(by: LauncherOrder.CategoryQuery($0)).contains(app.kind) ? nil : $0
+            let term = searchQuery.flatMap { query -> String? in
+                if let extensionCommand,
+                    core.extensionCoordinator.command(for: extensionCommand)?.mode == .view
+                {
+                    return nil
+                }
+                return AppEntry.Kind.matching(by: LauncherOrder.CategoryQuery(query)).contains(app.kind)
+                    ? nil : query
             }
             ranking.visit(itemKey: app.preferenceKey, query: term)
         }
@@ -139,7 +146,7 @@ final class LauncherCoordinator {
         }
         // Before the palette hides: a view command opens its screen over this one.
         if app.kind == .extensionCommand {
-            guard let id = ExtensionCommandID(entryID: app.id) else { return }
+            guard let id = extensionCommand else { return }
             let draft = core.palette.extensionDraft(for: app.id)
             core.extensionCoordinator.run(
                 id, arguments: draft?.values ?? [:], launchContext: draft?.launchContext)
@@ -311,7 +318,14 @@ final class LauncherCoordinator {
     }
 
     func deepLink(for app: AppEntry) -> URL? {
-        core.deepLinkCoordinator.url(forEntryID: app.id, values: argumentValues(for: app))
+        if app.kind == .extensionCommand, let draft = core.palette.extensionDraft(for: app.id) {
+            guard let id = ExtensionCommandID(entryID: app.id),
+                let command = core.extensionCoordinator.command(for: id)
+            else { return nil }
+            return core.deepLinkCoordinator.url(
+                forEntryID: app.id, values: command.linkArguments(in: draft.values))
+        }
+        return core.deepLinkCoordinator.url(forEntryID: app.id, values: argumentValues(for: app))
     }
 
     func deepLink(for action: HotKeyAction) -> URL? {

@@ -129,6 +129,12 @@ final class PaletteState {
         replace(mode: mode)
     }
 
+    func returnToLauncher(clearQuery: Bool) {
+        let original = clearQuery ? nil : backStack.last(where: { $0.mode == .launcher })?.query
+        prepare(mode: .launcher)
+        if let original, !original.isEmpty { rewriteQuery(original) }
+    }
+
     /// Swap the screen in place, leaving whatever it was opened over still behind it.
     func replace(mode: PaletteMode) {
         openScreen(mode)

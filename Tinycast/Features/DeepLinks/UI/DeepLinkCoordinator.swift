@@ -143,6 +143,11 @@ final class DeepLinkCoordinator {
                 String(localized: "A quicklink can’t open another quicklink"), tone: .danger)
             return
         }
+        if case .extensionCommand(let id) = action {
+            return core.extensionCoordinator.whenCommandsReady { [weak self] in
+                self?.runExtensionCommand(id, input: input, source: source)
+            }
+        }
         // Every parsed link names a row; one that didn't would run unasked, so it never runs.
         guard let entryID = action.entryID else { return }
         // Before any question: asking about a row that isn't there only teaches a page what is.
@@ -156,6 +161,31 @@ final class DeepLinkCoordinator {
             // The question was a wait, and a feature switched off meanwhile must still win.
             guard let self, core.allowsHotKeyAction(action) else { return }
             dispatch(action, input: input)
+        }
+    }
+
+    private func runExtensionCommand(_ id: ExtensionCommandID, input: DeepLinkInput, source: DeepLinkSource) {
+        let action = HotKeyAction.extensionCommand(id)
+        guard isAllowed(action) else { return }
+        let extensions = core.extensionCoordinator
+        guard let target = extensions.launchTarget(for: id),
+            let arguments = input.arguments(for: target.command)
+        else { return reportUnknownLink() }
+        runAfterConsent(
+            name: target.command.title, input: input,
+            key: DeepLinkConsentPolicy.key(entryID: id.entryID, input: input),
+            asks: DeepLinkConsentPolicy.requiresConsent(action, input: input), source: source,
+            stillAvailable: { [weak self] in
+                guard await target.bundle.isCurrent() else { return false }
+                return self?.core.allowsHotKeyAction(action) == true
+                    && extensions.launchTarget(for: id)?.bundle == target.bundle
+            }
+        ) { [weak self] in
+            if input.isEmpty {
+                self?.hotKeys.perform(action)
+            } else {
+                extensions.run(id, arguments: arguments)
+            }
         }
     }
 
@@ -202,23 +232,18 @@ final class DeepLinkCoordinator {
         }
     }
 
-    /// One question at a time; a link arriving meanwhile is dropped, since nobody saw it.
     private func runAfterConsent(
         name: String, input: DeepLinkInput, key: String, asks: Bool, source: DeepLinkSource,
+        stillAvailable: (@MainActor () async -> Bool)? = nil,
         _ body: @escaping @MainActor () -> Void
     ) {
-        guard asks, source == .outside, !settings.allowedDeepLinks.contains(key) else {
-            return body()
-        }
-        guard !isAskingConsent else {
-            Self.logger.notice("Dropped a link that arrived while another awaited consent")
-            return
-        }
-        isAskingConsent = true
+        guard asks, source == .outside else { return body() }
+        let allowed = settings.allowedDeepLinks.contains(key)
+        if allowed, stillAvailable == nil { return body() }
         Task {
-            let choice = await askConsent(name: name, input: input)
-            isAskingConsent = false
-            guard choice != .cancel else { return }
+            let choice = allowed ? .runOnce : await askConsent(name: name, input: input)
+            guard choice != .cancel, await stillAvailable?() != false, !Task.isCancelled else { return }
+            if allowed, !settings.allowedDeepLinks.contains(key) { return }
             if choice == .alwaysAllow, !settings.allowedDeepLinks.contains(key) {
                 settings.allowedDeepLinks.append(key)
             }
@@ -228,6 +253,12 @@ final class DeepLinkCoordinator {
 
     /// Cancel is the default: the panel takes key, and a stray Return must not run anything.
     private func askConsent(name: String, input: DeepLinkInput) async -> ConsentChoice {
+        guard !isAskingConsent else {
+            Self.logger.notice("Dropped a link that arrived while another awaited consent")
+            return .cancel
+        }
+        isAskingConsent = true
+        defer { isAskingConsent = false }
         let message =
             input.isEmpty
             ? String(localized: "An app or web page asked Tinycast to run this. Allow only links you trust.")

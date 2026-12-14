@@ -65,6 +65,29 @@ struct ExtensionUninstallTests {
         #expect(FileManager.default.fileExists(atPath: build.path))
     }
 
+    @Test func pendingLaunchRequiresTheSameBundleAtItsOriginalLink() async throws {
+        let build = try pack(in: "build")
+        let link = scratch.url.appending(path: "weather.tcext")
+        let files = FileManager.default
+        try files.createSymbolicLink(at: link, withDestinationURL: build)
+        let bundle = try ExtensionBundle.load(at: link, origin: .store)
+        #expect(await bundle.isCurrent() == false)
+        try files.createDirectory(
+            at: bundle.executableURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try #require(
+            files.createFile(
+                atPath: bundle.executableURL.path, contents: Data(), attributes: [.posixPermissions: 0o700]))
+        #expect(await bundle.isCurrent())
+        try runner.remove(bundle, dataFolder: dataFolder)
+        #expect(await bundle.isCurrent() == false)
+        let replacement = scratch.url.appending(path: "other/weather.tcext")
+        try files.createDirectory(
+            at: replacement.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try files.copyItem(at: build, to: replacement)
+        try files.createSymbolicLink(at: link, withDestinationURL: replacement)
+        #expect(await bundle.isCurrent() == false)
+    }
+
     @Test func bundleRemovalIsReportedEvenWhenTrashingDataFails() throws {
         let bundle = try ExtensionBundle.load(at: pack(in: "Extensions"), origin: .store)
         try FileManager.default.createDirectory(at: dataFolder, withIntermediateDirectories: true)

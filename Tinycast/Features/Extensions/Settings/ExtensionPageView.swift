@@ -313,7 +313,8 @@ private struct ExtensionPreferencePicker: View {
                 record[text: key] = app.value
             } else {
                 let kind: ExtensionWire.FileKind = preference.kind == .folder ? .folder : .file
-                guard let url = try await ExtensionFileAccess.presentPicker(kind, preference.title) else {
+                guard let url = try await ExtensionFileAccess.presentPicker(kind, preference.title).first
+                else {
                     return
                 }
                 let bookmark = try await ExtensionFileBookmark.create(for: url, kind: kind)

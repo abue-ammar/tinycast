@@ -147,8 +147,8 @@ enum Paster {
         return true
     }
 
-    @MainActor
-    static func postCommandV(toPid pid: pid_t? = nil) {
+    @MainActor @discardableResult
+    static func postCommandV(toPid pid: pid_t? = nil) -> Bool {
         postCommand(key: CGKeyCode(kVK_ANSI_V), toPid: pid)
     }
 
@@ -158,14 +158,14 @@ enum Paster {
         postCommand(key: CGKeyCode(kVK_ANSI_C), toPid: pid)
     }
 
-    @MainActor
-    private static func postCommand(key: CGKeyCode, toPid pid: pid_t?) {
-        guard Permissions.ensureAccessibility() else { return }
+    @MainActor @discardableResult
+    private static func postCommand(key: CGKeyCode, toPid pid: pid_t?) -> Bool {
+        guard Permissions.ensureAccessibility() else { return false }
         let source = CGEventSource(stateID: .combinedSessionState)
 
         guard let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
             let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
-        else { return }
+        else { return false }
 
         down.flags = .maskCommand
         up.flags = .maskCommand
@@ -179,5 +179,6 @@ enum Paster {
             down.post(tap: .cghidEventTap)
             up.post(tap: .cghidEventTap)
         }
+        return true
     }
 }

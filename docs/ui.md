@@ -594,6 +594,8 @@ alike.
   `Tooltip` tile holding one outlined `KeyCapChip` per key the panel actually handles (`↵`, `esc`,
   or `⌘` `↵`). Only those keys are ever advertised, so a shown cap cannot drift from dialog behavior.
   **↵ runs the default action and Escape cancels.** Extension confirmations default to Cancel.
+  In Open With, ↑/↓ select a compatible app for the file. The default app remains marked as
+  the selection moves. Escape keeps the extension's query and selected row.
   Arrow keys walk the volume slider along the same 5% grid the volume commands use (`DialogPanel`
   reports `.increment` / `.decrement` and `DialogController` applies `VolumeLevel.stepped`, so the
   panel never learns what a volume step is); click-away resolves as a dismissal. A snippet's
@@ -603,6 +605,9 @@ alike.
   default button advertises that instead.
 - **Presentation.** One dialog can be open at a time. Built-in callers await their choice. Extension
   confirmations report a typed failure if the presenter is busy and dismiss when their session stops.
+  During device sign-in, Return opens the verification page. The movable dialog keeps the user
+  code visible while the browser has focus. Escape cancels polling. The dialog closes when sign-in
+  ends or the worker exits.
 - **Entrance and exit.** `DialogPanel` is an `AnimatedPanel` on `.documentWindow`, so a dialog opens
   and closes with the same native bounce as Settings and the launcher. AppKit scales the whole window,
   shadow included; a SwiftUI scale of the content inside the full-size shadow produced a transient rim.

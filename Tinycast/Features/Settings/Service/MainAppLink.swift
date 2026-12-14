@@ -34,7 +34,7 @@ final class MainAppLink {
     }
 
     func start() {
-        link.onReceive = { [weak self] in self?.receive($0) }
+        link.onReceive = { [weak self] message, _ in self?.receive(message) }
         // The main app quit, relaunched or crashed; without it, Settings edits nothing live.
         link.onClose = { [weak self] _ in self?.didClose() }
         link.start()

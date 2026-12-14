@@ -19,9 +19,15 @@ struct ExtensionScreenView: View {
     let onActionsChange: () -> Void
     let scrollToFollow: () -> Void
 
-    private var selectedRow: String? {
+    private struct Selection: Equatable {
+        let id: String?
+        let generation: UUID?
+    }
+
+    private var selectedRow: Selection {
         let rows = ui?.rows ?? []
-        return rows.indices.contains(selection) ? rows[selection].id : nil
+        let id = rows.indices.contains(selection) ? rows[selection].id : nil
+        return Selection(id: id, generation: session?.selectionGeneration)
     }
 
     var body: some View {
@@ -29,7 +35,7 @@ struct ExtensionScreenView: View {
             .id(session?.run.screen?.token)
             .environment(\.extensionMediaVisible, vm.isVisible)
             .onChange(of: vm.queryGeneration, initial: true) { session?.queryChanged(to: vm.query) }
-            .onChange(of: selectedRow) { session?.select(selectedRow) }
+            .onChange(of: selectedRow) { _, row in session?.select(row.id) }
             .onChange(of: actions) { onActionsChange() }
             .onChange(of: session?.failedPage) { onActionsChange() }
             .onChange(of: session?.failedPreview) { onActionsChange() }
@@ -183,33 +189,5 @@ struct ExtensionScreenView: View {
     private var restoredOffset: CGFloat? {
         if case .offset(let offset)? = session?.scrollToRestore { return offset }
         return nil
-    }
-}
-
-struct ExtensionHeaderProgress: View {
-    let isLoading: Bool
-    @Environment(\.metrics) private var metrics
-    @State private var isVisible = false
-
-    var body: some View {
-        Color.clear
-            .frame(width: metrics.size.headerIconSlot, height: metrics.size.headerIconSlot)
-            .overlay {
-                if isLoading, isVisible {
-                    ProgressView()
-                        .controlSize(.small)
-                        .accessibilityLabel("Loading…")
-                }
-            }
-            .allowsHitTesting(false)
-            .task(id: isLoading) {
-                guard isLoading else {
-                    isVisible = false
-                    return
-                }
-                try? await Task.sleep(for: .seconds(Theme.Duration.extensionProgressDelay))
-                guard !Task.isCancelled else { return }
-                isVisible = true
-            }
     }
 }
