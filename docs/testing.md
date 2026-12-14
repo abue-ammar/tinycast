@@ -573,6 +573,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 
 ### Launcher and icons
 
+- Open a packed List with a saved filter other than the first option. Check the first search
+  or page request and the filter value. Change the choice, open a detail and go Back. Reopen
+  the command with that choice removed and check for one request using the first option.
 - Select a valid image and a corrupt image in Finder. Run a packed extension that converts
   each selected file, then repeat with the file picker. Check that one succeeds, the other
   reports a failure and both originals are unchanged. Cancel a new selection and verify the

@@ -455,12 +455,14 @@ final class ExtensionScreenSession {
             return
         }
         narrowed = nil
+        let controls = run.ui?.collectionControls
         let options = filter?.choices ?? []
-        if !options.contains(where: { $0.id == filterID }), filterID != options.first?.id {
-            filterID = options.first?.id
+        let preferredID = filterID ?? returning?.filterID ?? controls?.initialFilterID
+        let resolvedID = options.first { $0.id == preferredID }?.id ?? options.first?.id
+        if filterID != resolvedID {
+            filterID = resolvedID
             currentAction = nil
         }
-        let controls = run.ui?.collectionControls
         let priorControls = previous?.collectionControls
         let selectedID =
             returning == nil && controls?.selectedItemID != priorControls?.selectedItemID

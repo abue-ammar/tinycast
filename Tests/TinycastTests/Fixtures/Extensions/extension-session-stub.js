@@ -103,6 +103,7 @@ const renderCollection = (screenToken) =>
         ui: {
             ...collection(), usesPagination: true,
             layout: mode.endsWith("grid") ? { aspectRatio: 1.5, contentMode: "fill", inset: 6 } : undefined,
+            controls: mode === "filtered-saved-paged-grid" ? { initialFilterID: "work" } : undefined,
             filter: isFiltered() ? (mode.endsWith("grid") ? groupedFilter : filter) : undefined
         }
     });
@@ -259,6 +260,15 @@ function renderControlled(items, controls) {
     send({ type: "render", revision, ui: { ...collection(items), handlesSearch: true, controls } });
 }
 
+function renderSavedFilter(options) {
+    send({
+        type: "render", revision, ui: {
+            ...collection(), handlesSearch: true, filter: { ...filter, groups: [{ options }] },
+            controls: { initialFilterID: "work" }
+        }
+    });
+}
+
 function handleFiltered(event) {
     const { type, action, query, filterID, cursor } = event.input;
     if (action === "retry") {
@@ -318,6 +328,8 @@ for (let message = receive(); message; message = receive()) {
             send({ type: "render", revision, ui: collection(previewItems) });
         } else if (mode === "controlled-list") {
             renderControlled(["a", "b"], { searchText: "seed", selectedItemID: "b" });
+        } else if (mode === "saved-filter" || mode === "missing-filter") {
+            renderSavedFilter(mode === "saved-filter" ? filterOptions : filterOptions.slice(0, 1));
         } else if (mode === "layout-switch") {
             renderLayout(false);
         } else if (mode === "recoverable-form" || mode === "return-form") {
@@ -379,6 +391,14 @@ for (let message = receive(); message; message = receive()) {
                 ++revision;
                 renderControlled(["c", "d"], { searchText: "preset", selectedItemID: "c" });
             }
+        } else if (mode === "saved-filter" || mode === "missing-filter") {
+            const { type, filterID, action } = message.input;
+            if (type === "search") report(filterID);
+            if (action === "remove" || action === "restore") {
+                ++revision;
+                renderSavedFilter(action === "remove" ? filterOptions.slice(0, 2) : filterOptions);
+            }
+            if (action === "barrier") report(action);
         } else if (mode === "layout-switch") {
             const { action } = message.input;
             if (action === "list" || action === "grid") {
@@ -439,7 +459,14 @@ for (let message = receive(); message; message = receive()) {
         if (isPaged()) {
             ++revision;
             if (message.id) render(revision, message.id, message.token);
-            else renderCollection(message.token);
+            else {
+                if (mode === "filtered-saved-paged-grid") {
+                    const ui = { ...collection(), isLoading: true };
+                    send({ type: "render", revision, screenToken: message.token, ui });
+                    ++revision;
+                }
+                renderCollection(message.token);
+            }
         }
         break;
     case "stop":

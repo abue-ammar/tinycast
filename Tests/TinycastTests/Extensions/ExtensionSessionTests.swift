@@ -694,6 +694,60 @@ struct ExtensionSessionTests {
         await ends(run)
     }
 
+    @Test(arguments: [("saved-filter", "work"), ("missing-filter", "personal")])
+    func theInitialFilterAppliesOnlyToTheFirstSearch(_ command: String, _ initial: String) async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub(command) { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        #expect(await reported.next() == .copy(text: initial))
+        #expect(screen.filterID == initial)
+        screen.perform("restore")
+        await renders(2, in: run)
+        #expect(screen.filterID == initial)
+        #expect(screen.filter?.choices.prefix(2).map(\.id) == ["personal", "work"])
+
+        screen.selectFilter("empty")
+        #expect(await reported.next() == .copy(text: "empty"))
+        screen.perform("remove")
+        #expect(await reported.next() == .copy(text: "personal"))
+        screen.perform("restore")
+        await renders(4, in: run)
+        #expect(screen.filterID == "personal")
+        screen.perform("barrier")
+        #expect(await reported.next() == .copy(text: "barrier"))
+        screen.close()
+        await ends(run)
+    }
+
+    @Test func theFirstPageUsesTheSavedFilterAndBackKeepsTheUsersChoice() async throws {
+        let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let run = try await stub("filtered-saved-paged-grid") { report.yield($0) }
+        let palette = PaletteState()
+        palette.prepare(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        try run.launch()
+
+        var reported = reports.makeAsyncIterator()
+        try #require(await reported.next() == .copy(text: "load:work::first"))
+        #expect(screen.filterID == "work")
+        screen.selectFilter("personal")
+        #expect(await reported.next() == .copy(text: "load:personal::first"))
+        screen.perform("push")
+        await renders(2, in: run)
+        try #require(screen.pop())
+        #expect(await reported.next() == .copy(text: "load:personal::first"))
+        #expect(screen.filterID == "personal")
+        screen.close()
+        await ends(run)
+    }
+
     @Test func collectionControlsLandOnceAndAReplacementKeepsTheUsersQuery() async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let run = try await stub("controlled-list") { report.yield($0) }
