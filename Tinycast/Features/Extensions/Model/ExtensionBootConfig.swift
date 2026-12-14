@@ -2,7 +2,6 @@ import Foundation
 
 /// Machine facts the Node shims answer from without a host call. Sent once, when the engine boots.
 struct ExtensionBootConfig: Sendable {
-    var arch: String
     var release: String
     var hostname: String
     var username: String
@@ -20,10 +19,6 @@ struct ExtensionBootConfig: Sendable {
 
     static func current(supportDirectory: URL) -> ExtensionBootConfig {
         let info = ProcessInfo.processInfo
-        var arch = "arm64"
-        #if arch(x86_64)
-            arch = "x64"
-        #endif
         // A GUI app inherits a bare environment; extensions shelling out expect a login-ish PATH.
         var variables = info.environment
         variables["PATH"] =
@@ -36,7 +31,6 @@ struct ExtensionBootConfig: Sendable {
         groups = Array(groups.prefix(Int(max(groupCount, 0))))
 
         return ExtensionBootConfig(
-            arch: arch,
             release: info.operatingSystemVersionString,
             hostname: info.hostName,
             username: NSUserName(),
@@ -57,7 +51,7 @@ struct ExtensionBootConfig: Sendable {
         ExtensionRuntime.jsonString(
             from: [
                 "node": [
-                    "arch": arch,
+                    "arch": "arm64",
                     "release": release,
                     "hostname": hostname,
                     "username": username,

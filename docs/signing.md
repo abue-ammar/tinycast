@@ -149,8 +149,8 @@ hardened-runtime entitlement.
 
 `./Scripts/verify-signature.sh <path-to-.app>` asserts all of this: the runtime flag and a
 timestamped Developer ID signature on the app _and_ every helper, an intact nested seal, no
-`get-task-allow`, and an entitlement for every usage string `Info.plist` declares. Both release jobs
-run it before submitting: a nested binary missing the runtime flag is the most common notarization
+`get-task-allow`, and an entitlement for every usage string `Info.plist` declares. The release job
+runs it before submission. A nested binary missing the runtime flag is the most common notarization
 rejection, and a usage string missing its entitlement ships a permission that can never be granted.
 
 ## Update trust

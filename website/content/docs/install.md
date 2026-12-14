@@ -3,7 +3,9 @@ title: Install
 description: Homebrew, release channels, direct downloads, and updates.
 ---
 
-Tinycast needs an Apple silicon Mac with **macOS 26 or later**.
+The instructions below are for Apple silicon Macs running **macOS 26 or later**.
+On an **Intel Mac** running macOS 26, install Tinycast from
+[our Homebrew tap](https://github.com/abue-ammar/homebrew-tinycast).
 
 ## Homebrew
 

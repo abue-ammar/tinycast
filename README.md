@@ -45,8 +45,11 @@ brew install --cask tinycast
 brew install --cask tinycast@beta
 ```
 
-- **DMG:** notarized, download from [Releases](https://github.com/abue-ammar/tinycast/releases). Drag `Tinycast.app` to `/Applications`.
-- **Intel Mac:** install from [Homebrew tap](https://github.com/abue-ammar/homebrew-tinycast).
+Or download the notarized DMG from [Releases](https://github.com/abue-ammar/tinycast/releases)
+and drag `Tinycast.app` to `/Applications`.
+
+On an **Intel Mac** running macOS 26, install Tinycast from
+[our Homebrew tap](https://github.com/abue-ammar/homebrew-tinycast).
 
 ## Support
 
