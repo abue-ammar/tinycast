@@ -9,7 +9,7 @@ final class DialogController: NSObject, NSWindowDelegate {
     private let orderPanel: (DialogPanel) -> Void
     private var panel: DialogPanel?
     private var accessory: DialogAccessory?
-    private var presentation: (id: UUID, onChoose: (Int) -> Void)?
+    private var presentation: (id: UUID, onChoose: (Int) -> Void, openPage: (() -> Void)?)?
 
     init(
         settings: AppSettings, onPresentationChanged: @escaping (Bool) -> Void,
@@ -50,6 +50,23 @@ final class DialogController: NSObject, NSWindowDelegate {
             defaultIndex: 1, cancelIndex: 1)
         guard let id = present(request, onChoose: { onChoice($0 == 0) }) else { return nil }
         return { [weak self, cancelIndex = request.cancelIndex] in self?.finish(cancelIndex, for: id) }
+    }
+
+    func presentDeviceCode(
+        _ code: String, at url: URL, open: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) },
+        onCancel: @escaping @MainActor () -> Void
+    ) -> (@MainActor () -> Void)? {
+        let request = DialogRequest(
+            title: code, message: String(localized: "Enter this code at \(url.absoluteString) to sign in."),
+            symbol: nil,
+            actions: [
+                DialogAction(title: String(localized: "Open in Browser")),
+                DialogAction(title: String(localized: "Cancel"), role: .cancel)
+            ], defaultIndex: 0, cancelIndex: 1)
+        guard let id = present(request, openPage: { open(url) }, onChoose: { _ in onCancel() }) else {
+            return nil
+        }
+        return { [weak self] in self?.finish(nil, for: id) }
     }
 
     /// More than two ways forward; `options` is in dispatch order and the last one is the cancel.
@@ -159,10 +176,11 @@ final class DialogController: NSObject, NSWindowDelegate {
     }
 
     private func present(
-        _ request: DialogRequest, id: UUID = UUID(), onChoose: @escaping (Int) -> Void
+        _ request: DialogRequest, id: UUID = UUID(), openPage: (() -> Void)? = nil,
+        onChoose: @escaping (Int) -> Void
     ) -> UUID? {
         guard presentation == nil else { return nil }
-        presentation = (id, onChoose)
+        presentation = (id, onChoose, openPage)
         onPresentationChanged(true)
         let width =
             switch request.accessory {
@@ -179,6 +197,10 @@ final class DialogController: NSObject, NSWindowDelegate {
                 }),
             width: width, minHeight: 0)
         let panel = DialogPanel(content: content, cornerRadius: metrics.radius.panel)
+        if openPage != nil {
+            panel.isMovableByWindowBackground = true
+            panel.hidesOnDeactivate = false
+        }
         panel.handlesArrowKeys = request.accessory?.claimsArrowKeys ?? false
         panel.acceptsLineBreaks = request.accessory?.acceptsLineBreaks ?? false
         panel.handlesTabKey = request.accessory?.claimsTabKey ?? false
@@ -210,8 +232,12 @@ final class DialogController: NSObject, NSWindowDelegate {
         return id
     }
 
-    private func finish(_ index: Int, for id: UUID) {
+    private func finish(_ index: Int?, for id: UUID) {
         guard let presentation, presentation.id == id else { return }
+        if index == 0, let openPage = presentation.openPage {
+            openPage()
+            return
+        }
         self.presentation = nil
         let closing = panel
         panel = nil
@@ -220,7 +246,7 @@ final class DialogController: NSObject, NSWindowDelegate {
         closing?.onKey = nil
         onPresentationChanged(false)
         closing?.orderOut(nil)
-        presentation.onChoose(index)
+        if let index { presentation.onChoose(index) }
     }
 
     private var metrics: InterfaceMetrics { settings.interfaceSize.metrics }
@@ -261,9 +287,11 @@ final class DialogController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// Click-away resolves as a dismissal rather than leaving an orphaned dialog behind.
+    /// The code must stay visible while the user enters it in the browser.
     func windowDidResignKey(_ notification: Notification) {
-        guard let panel, notification.object as? NSWindow === panel else { return }
+        guard let panel, notification.object as? NSWindow === panel, presentation?.openPage == nil else {
+            return
+        }
         panel.onKey?(.cancel)
     }
 }

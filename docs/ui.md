@@ -605,6 +605,9 @@ alike.
   default button advertises that instead.
 - **Presentation.** One dialog can be open at a time. Built-in callers await their choice. Extension
   confirmations report a typed failure if the presenter is busy and dismiss when their session stops.
+  During device sign-in, Return opens the verification page. The movable dialog keeps the user
+  code visible while the browser has focus. Escape cancels polling. The dialog closes when sign-in
+  ends or the worker exits.
 - **Entrance and exit.** `DialogPanel` is an `AnimatedPanel` on `.documentWindow`, so a dialog opens
   and closes with the same native bounce as Settings and the launcher. AppKit scales the whole window,
   shadow included; a SwiftUI scale of the content inside the full-size shadow produced a transient rim.

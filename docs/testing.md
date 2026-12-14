@@ -260,7 +260,7 @@ If a change touches anything in the right column, the suite on the left is manda
 | `MarkdownInlineTests`       | `Extensions/UI/MarkdownInline.swift`: inline math shows its source |
 | `ExtensionRecordTests`      | `Extensions/Model/ExtensionRecord.swift`: the values a run is sent, the ones that no longer fit their preference left out, a secret never read from the record, which required preferences are missing, the menu bar and background defaults, which commands show in the menu bar and which refresh in the background, a hidden menu bar command never refreshing; and which permissions need Accessibility |
 | `InstalledExtensionStoreTests` | `Extensions/Service/InstalledExtensionStore.swift` on a scratch file and Keychain scope: a record read back by the next store, a secret in the Keychain and never in the file, a cleared secret's item removed, a record saved alone keeping the secret, a removed extension leaving nothing, a failed write keeping nothing |
-| `ExtensionAuthorizationTests` and `MCPOAuthTests.CallbackListener` | Account-scoped credentials, one rotation for concurrent callers, expired authorization codes, revoked refresh, account switching, sign-out during refresh, uninstall, and callbacks arriving after cancellation |
+| `ExtensionAuthorizationTests` and `MCPOAuthTests.CallbackListener` | Account-scoped credentials, one rotation for concurrent callers, expired authorization codes, revoked refresh, account switching, sign-out during refresh, uninstall, and callbacks arriving after cancellation. Device sign-in covers the poll interval, backoff, approval, refusal, expiry and cancellation during a pending grant. |
 | `ExtensionFileAccessTests` | Exact picker choice, same-name replacement, local bookmark storage, folder boundaries, cancellation, staged export collisions, targeted file and bookmark opens, and ordering the capture handoff. Multiple selections cover source order, partial failures, temporary targets and overflow. Open With covers the default handler, a different selection, cancellation, missing or removed apps, replaced files and lost read access. |
 | `ExtensionHostCallTests`    | Both disable switches in `ExtensionManager` reject late calls and drop queued runs. `ExtensionHostCallRunner` checks clipboard and selection disclosures, Accessibility and foreground paste. File paste covers scoped selections, staged file sizes, snapshot lifetime, failed writes, lost destinations and permission changes. The suite also covers opening Permissions and extension settings, sibling launches and failures, subtitle and menu invalidation scope, Automation targets and consent, cancellation and power assertion grants. |
 | `ExtensionSnapshotStoreTests` | `Extensions/Service/ExtensionSnapshotStore.swift` on a scratch file: public snapshot and last-success restoration, private snapshots staying in memory, old unclassified snapshots purged, a loading refresh keeping the previous result, policy changes and account invalidation clearing snapshots, and subtitle and scheduler timestamp persistence |
@@ -573,6 +573,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 
 ### Launcher and icons
 
+- Start device sign-in from a packed extension with a test issuer. Verify the code stays visible
+  when you open the verification page. Cancel with Escape and check that polling stops. Approve
+  a fresh request, close the command and let a background worker refresh without a prompt.
+  Sign out and check that reopening the command requires a new sign-in.
 - Open a packed extension with a slow first load. Check that only the centered puzzle piece
   and **Loading…** appear. Reopen with cached rows and verify they stay visible during refresh.
   The header should show no spinner in either case.

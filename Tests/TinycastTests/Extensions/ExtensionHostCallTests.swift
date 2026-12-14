@@ -51,6 +51,10 @@ struct ExtensionHostCallTests {
             openBrowser: { _ in
                 Issue.record("Unexpected authorization browser")
                 return false
+            },
+            presentDeviceCode: { _, _, _ in
+                Issue.record("Unexpected device authorization")
+                return nil
             }, onAccountChanged: { _ in })
         files = ExtensionFileAccess(
             installed: installed,
@@ -472,11 +476,45 @@ struct ExtensionHostCallTests {
             deadlines.date(for: .init(id: deadline.id, generation: 1), of: Self.caller.extensionID) == nil)
     }
 
-    @Test func accountAuthorizationChecksForegroundAndNetworkDisclosure() async {
+    @Test func deviceCodeStaysVisibleForTheBrowserAndOnlyEscapeCancels() throws {
+        let preferences = try ScratchDefaults("device-code")
+        var panel: DialogPanel?
+        var visibility: [Bool] = []
+        let dialogs = DialogController(
+            settings: AppSettings(defaults: preferences.defaults, domain: preferences.name),
+            onPresentationChanged: { visibility.append($0) },
+            orderPanel: { panel = $0 })
+        let url = try #require(URL(string: "https://oauth.example/verify"))
+        var opened: [URL] = []
+        var cancellations = 0
+        func show() throws -> @MainActor () -> Void {
+            let dismiss = dialogs.presentDeviceCode(
+                "TEST-ONLY", at: url, open: { opened.append($0) }, onCancel: { cancellations += 1 })
+            return try #require(dismiss)
+        }
+        let dismiss = try show()
+        let first = try #require(panel)
+        #expect(opened.isEmpty)
+        first.onKey?(.confirm)
+        dialogs.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: first))
+        #expect(opened == [url])
+        #expect(visibility == [true])
+        first.onKey?(.cancel)
+        #expect(cancellations == 1)
+        let second = try show()
+        dismiss()
+        #expect(visibility == [true, false, true])
+        second()
+        #expect(cancellations == 1)
+        #expect(visibility == [true, false, true, false])
+    }
+
+    @Test(arguments: [false, true])
+    func accountAuthorizationChecksForegroundAndNetworkDisclosure(_ device: Bool) async {
         let account = ExtensionWire.Authorization(
             provider: "fixture", account: "primary", clientID: "desktop-client",
             authorizationEndpoint: URL(string: "https://oauth.example/authorize")!,
-            tokenEndpoint: URL(string: "https://oauth.example/token")!)
+            tokenEndpoint: URL(string: "https://oauth.example/token")!, usesDeviceCode: device ? true : nil)
         let runner = runner(trusted: false)
         for call in [ExtensionWire.HostCall.authorize(account), .signOut(account)] {
             let result = runner.perform(call, from: Self.caller, showsUI: false, permissions: [.network])

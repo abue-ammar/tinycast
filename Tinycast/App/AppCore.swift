@@ -301,7 +301,10 @@ final class AppCore {
             await dialogs.chooseApplication(for: file, names: names, defaultIndex: defaultIndex)
         })
     @ObservationIgnored private(set) lazy var extensionAuthorization = ExtensionAuthorizationManager(
-        installed: installedExtensions
+        installed: installedExtensions,
+        presentDeviceCode: { [unowned self] code, url, onCancel in
+            dialogs.presentDeviceCode(code, at: url, onCancel: onCancel)
+        }
     ) { [weak self] id in
         self?.extensionCoordinator.clearMenuBarSnapshots(for: id)
     }

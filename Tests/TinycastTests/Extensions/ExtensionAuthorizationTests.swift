@@ -7,10 +7,140 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct ExtensionAuthorizationTests {
-    @Test func expiredConcurrentRequestsShareARotation() async throws {
+    @Test func deviceSignInPollsAtTheRequestedRateAndSharesOnlyTheApprovedGrant() async throws {
         let fixture = try AuthorizationFixture()
         defer { fixture.cleanUp() }
-        let configured = fixture.configuration()
+        let configured = fixture.configuration(device: true)
+        let prompt = DevicePrompt()
+        let approved = fixture.token(expiresAt: .distantFuture)
+        var changes: [String] = []
+        let manager = fixture.manager(prompt: prompt, onChange: { changes.append($0) }) { request in
+            #expect(request.httpMethod == "POST")
+            #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
+            let fields = AuthorizationFixture.fields(in: request)
+            if request.url == configured.authorizationEndpoint {
+                #expect(fields == ["client_id": configured.clientID, "scope": "read"])
+                return try prompt.challenge()
+            }
+            #expect(request.url == configured.tokenEndpoint)
+            let matches =
+                fields == [
+                    "client_id": configured.clientID, "device_code": prompt.deviceCode,
+                    "grant_type": "urn:ietf:params:oauth:grant-type:device_code"
+                ]
+            #expect(matches)
+            #expect(prompt.cancel != nil)
+            switch prompt.waits.count {
+            case 1: return (Data(#"{"error":"authorization_pending"}"#.utf8), 400)
+            case 2: return (Data(#"{"error":"slow_down"}"#.utf8), 200)
+            case 3: return (Data(#"{"error":"slow_down","interval":17}"#.utf8), 400)
+            case 4: throw MCPOAuth.Failure.timedOut
+            case 5: return (Data(#"{"error":"authorization_pending"}"#.utf8), 200)
+            default: return try fixture.response(approved)
+            }
+        }
+
+        #expect(try await manager.authorize(configured, for: fixture.id))
+        #expect(prompt.waits == [5, 5, 10, 17, 34, 34])
+        #expect(prompt.dismissals == 1)
+        #expect(changes == [fixture.id])
+        let next = fixture.manager { _ in
+            Issue.record("Reading an approved grant should not contact the issuer")
+            return (Data(), 500)
+        }
+        let matches = try await next.accessToken(for: configured, of: fixture.id) == approved.accessToken
+        #expect(matches)
+        let otherGrant = try await next.accessToken(for: fixture.configuration(), of: fixture.id) == nil
+        let otherAccount =
+            try await next.accessToken(
+                for: fixture.configuration(account: "second", device: true), of: fixture.id) == nil
+        #expect(otherGrant && otherAccount)
+        try next.signOut(of: configured, for: fixture.id)
+        let removed = try await next.accessToken(for: configured, of: fixture.id) == nil
+        #expect(removed)
+    }
+
+    @Test(arguments: ["access_denied", "expired_token", "authorization_pending", "late", "unknown"])
+    func aDeviceGrantStopsOnRefusalExpiryOrUnexpectedErrors(_ outcome: String) async throws {
+        let fixture = try AuthorizationFixture()
+        defer { fixture.cleanUp() }
+        let configured = fixture.configuration(device: true)
+        let prompt = DevicePrompt()
+        let manager = fixture.manager(prompt: prompt) { request in
+            if request.url == configured.authorizationEndpoint {
+                return try prompt.challenge(interval: 2, lifetime: 3)
+            }
+            if outcome == "late" {
+                prompt.elapsed += 2
+                return try fixture.response(fixture.token(expiresAt: .distantFuture))
+            }
+            return (try JSONEncoder().encode(["error": outcome]), 400)
+        }
+        if outcome == "access_denied" {
+            #expect(try await !manager.authorize(configured, for: fixture.id))
+        } else {
+            let failure: MCPOAuth.Failure = outcome == "unknown" ? .network : .timedOut
+            await #expect(throws: failure) { try await manager.authorize(configured, for: fixture.id) }
+        }
+        #expect(prompt.waits == (outcome == "authorization_pending" ? [2, 1] : [2]))
+        #expect(prompt.dismissals == 1)
+        let missing = try fixture.installed.authorization(for: fixture.account(configured)) == nil
+        #expect(missing)
+    }
+
+    @Test(arguments: ["dialog", "worker", "sign-out", "uninstall"])
+    func cancellationDiscardsEvenALateDeviceApproval(_ reason: String) async throws {
+        let fixture = try AuthorizationFixture()
+        defer { fixture.cleanUp() }
+        let configured = fixture.configuration(device: true)
+        let prompt = DevicePrompt()
+        let waiting = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
+        let manager = fixture.manager(prompt: prompt) { request in
+            if request.url == configured.authorizationEndpoint { return try prompt.challenge() }
+            await withCheckedContinuation { waiting.continuation.yield($0) }
+            return try fixture.response(fixture.token(expiresAt: .distantFuture))
+        }
+        let signIn = Task { try await manager.authorize(configured, for: fixture.id) }
+        var waits = waiting.stream.makeAsyncIterator()
+        let finish = try #require(await waits.next())
+        do {
+            defer { finish.resume() }
+            switch reason {
+            case "dialog":
+                let cancel = try #require(prompt.cancel)
+                cancel()
+            case "worker": signIn.cancel()
+            case "sign-out": try manager.signOut(of: configured, for: fixture.id)
+            default:
+                manager.cancel(for: fixture.id)
+                try fixture.installed.remove(fixture.id)
+            }
+        }
+        #expect(try await !signIn.value)
+        #expect(prompt.dismissals == 1)
+        let missing = try fixture.installed.authorization(for: fixture.account(configured)) == nil
+        #expect(missing)
+    }
+
+    @Test func invalidDeviceChallengesNeverReachTheUser() throws {
+        let prompt = DevicePrompt()
+        for challenge in try [
+            prompt.challenge(interval: 0), prompt.challenge(lifetime: -1),
+            prompt.challenge(url: "http://localhost/verify"),
+            prompt.challenge(url: "https://name@oauth.example/verify"),
+            prompt.challenge(code: prompt.deviceCode), prompt.challenge(code: "one\ntwo")
+        ] {
+            #expect(throws: MCPOAuth.Failure.invalidMetadata) {
+                try ExtensionDeviceAuthorization(challenge.0)
+            }
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func expiredConcurrentRequestsShareARotation(_ device: Bool) async throws {
+        let fixture = try AuthorizationFixture()
+        defer { fixture.cleanUp() }
+        let configured = fixture.configuration(device: device)
         let original = try fixture.seed(configured)
         let renewed = fixture.token(expiresAt: .distantFuture)
         var requests = 0
@@ -35,10 +165,11 @@ struct ExtensionAuthorizationTests {
         #expect(rotated)
     }
 
-    @Test func revokedRefreshClearsTheGrant() async throws {
+    @Test(arguments: [false, true])
+    func revokedRefreshClearsTheGrant(_ device: Bool) async throws {
         let fixture = try AuthorizationFixture()
         defer { fixture.cleanUp() }
-        let configured = fixture.configuration()
+        let configured = fixture.configuration(device: device)
         _ = try fixture.seed(configured)
         var invalidated: [String] = []
         let manager = fixture.manager(onChange: { invalidated.append($0) }) { _ in
@@ -52,10 +183,11 @@ struct ExtensionAuthorizationTests {
         #expect(invalidated == [fixture.id])
     }
 
-    @Test func signOutDuringRefreshCannotRecreateTheGrant() async throws {
+    @Test(arguments: [false, true])
+    func signOutDuringRefreshCannotRecreateTheGrant(_ device: Bool) async throws {
         let fixture = try AuthorizationFixture()
         defer { fixture.cleanUp() }
-        let configured = fixture.configuration()
+        let configured = fixture.configuration(device: device)
         _ = try fixture.seed(configured)
         let waiting = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
         let manager = fixture.manager { _ in
@@ -106,6 +238,26 @@ struct ExtensionAuthorizationTests {
 }
 
 @MainActor
+private final class DevicePrompt {
+    let deviceCode = UUID().uuidString
+    var elapsed: TimeInterval = 0
+    var waits: [TimeInterval] = []
+    var dismissals = 0
+    var cancel: (@MainActor () -> Void)?
+
+    func challenge(
+        interval: Int? = nil, lifetime: Int = 180, url: String = "https://oauth.example/verify",
+        code: String = "TEST-ONLY"
+    ) throws -> (Data, Int) {
+        var fields: [String: Any] = [
+            "device_code": deviceCode, "user_code": code, "verification_uri": url, "expires_in": lifetime
+        ]
+        fields["interval"] = interval
+        return (try JSONSerialization.data(withJSONObject: fields), 200)
+    }
+}
+
+@MainActor
 private struct AuthorizationFixture {
     let id = "authorization-probe"
     let scratch: ScratchDirectory
@@ -120,12 +272,13 @@ private struct AuthorizationFixture {
     }
 
     func configuration(
-        account: String = "primary", clientID: String = "desktop-client"
+        account: String = "primary", clientID: String = "desktop-client", device: Bool = false
     ) -> ExtensionWire.Authorization {
         .init(
             provider: "fixture", account: account, clientID: clientID,
             authorizationEndpoint: URL(string: "https://oauth.example/authorize")!,
-            tokenEndpoint: URL(string: "https://oauth.example/token")!, scope: "read")
+            tokenEndpoint: URL(string: "https://oauth.example/token")!, scope: "read",
+            usesDeviceCode: device ? true : nil)
     }
 
     func account(
@@ -162,11 +315,31 @@ private struct AuthorizationFixture {
 
     func manager(
         openBrowser: @escaping (URL) -> Bool = { _ in false },
+        prompt: DevicePrompt? = nil,
         onChange: @escaping (String) -> Void = { _ in },
         transport: @escaping ExtensionAuthorizationManager.Transport
     ) -> ExtensionAuthorizationManager {
         .init(
-            installed: installed, openBrowser: openBrowser, transport: transport, now: { now },
+            installed: installed, openBrowser: openBrowser, transport: transport,
+            presentDeviceCode: { code, url, cancel in
+                guard let prompt else {
+                    Issue.record("Unexpected device prompt")
+                    return nil
+                }
+                #expect(code == "TEST-ONLY")
+                #expect(url.absoluteString == "https://oauth.example/verify")
+                #expect(prompt.cancel == nil)
+                prompt.cancel = cancel
+                return {
+                    prompt.cancel = nil
+                    prompt.dismissals += 1
+                }
+            },
+            sleep: { interval in
+                guard let prompt else { throw CancellationError() }
+                prompt.waits.append(interval)
+                prompt.elapsed += interval
+            }, now: { now.addingTimeInterval(prompt?.elapsed ?? 0) },
             onAccountChanged: onChange)
     }
 
@@ -203,18 +376,22 @@ extension MCPOAuthTests.CallbackListener {
         #expect(!stored)
     }
 
-    @Test func switchingAccountsSupersedesAnEarlierRefresh() async throws {
+    @Test(arguments: [false, true])
+    func switchingAccountsSupersedesAnEarlierRefresh(_ device: Bool) async throws {
         let fixture = try AuthorizationFixture()
         defer { fixture.cleanUp() }
         let browser = AuthorizationBrowser()
-        let previous = fixture.configuration()
-        let selected = fixture.configuration(account: "second")
+        let prompt = device ? DevicePrompt() : nil
+        let previous = fixture.configuration(device: device)
+        let selected = fixture.configuration(account: "second", device: device)
         let original = try fixture.seed(previous)
         let replacement = fixture.token(expiresAt: .distantFuture)
         let waiting = AsyncStream<CheckedContinuation<Void, Never>>.makeStream()
-        let manager = fixture.manager(openBrowser: browser.open) { request in
+        let manager = fixture.manager(openBrowser: browser.open, prompt: prompt) { request in
             if AuthorizationFixture.fields(in: request)["grant_type"] == "refresh_token" {
                 await withCheckedContinuation { waiting.continuation.yield($0) }
+            } else if let prompt {
+                if request.url == selected.authorizationEndpoint { return try prompt.challenge() }
             } else {
                 #expect(browser.matches(request))
             }

@@ -49,6 +49,9 @@ final class MCPOAuthHTTP: NSObject, URLSessionTaskDelegate, Sendable {
             return (data, response)
         } catch is CancellationError {
             throw CancellationError()
+        } catch URLError.timedOut {
+            try Task.checkCancellation()
+            throw MCPOAuth.Failure.timedOut
         } catch {
             try Task.checkCancellation()
             throw MCPOAuth.Failure.network

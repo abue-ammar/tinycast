@@ -52,10 +52,11 @@ nonisolated extension ExtensionWire {
         public let authorizationEndpoint: URL
         public let tokenEndpoint: URL
         public let scope: String?
+        public let usesDeviceCode: Bool?
 
         public init(
             provider: String, account: String, clientID: String, authorizationEndpoint: URL,
-            tokenEndpoint: URL, scope: String? = nil
+            tokenEndpoint: URL, scope: String? = nil, usesDeviceCode: Bool? = nil
         ) {
             self.provider = provider
             self.account = account
@@ -63,6 +64,7 @@ nonisolated extension ExtensionWire {
             self.authorizationEndpoint = authorizationEndpoint
             self.tokenEndpoint = tokenEndpoint
             self.scope = scope
+            self.usesDeviceCode = usesDeviceCode
         }
     }
 

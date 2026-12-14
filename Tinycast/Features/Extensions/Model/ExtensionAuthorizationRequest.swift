@@ -64,18 +64,62 @@ struct ExtensionAuthorizationRequest: Sendable {
         ])
     }
 
+    func startDeviceAuthorization() -> URLRequest {
+        var fields: [String: String] = [:]
+        fields["scope"] = configuration.scope
+        return post(fields, to: authorizationEndpoint)
+    }
+
+    func poll(deviceCode: String) -> URLRequest {
+        post(["grant_type": "urn:ietf:params:oauth:grant-type:device_code", "device_code": deviceCode])
+    }
+
     func refresh(_ token: String) -> URLRequest {
         post(["grant_type": "refresh_token", "refresh_token": token])
     }
 
-    private func post(_ fields: [String: String]) -> URLRequest {
+    private func post(_ fields: [String: String], to endpoint: URL? = nil) -> URLRequest {
         var fields = fields
         fields["client_id"] = configuration.clientID
-        var request = URLRequest(url: tokenEndpoint, timeoutInterval: 30)
+        var request = URLRequest(url: endpoint ?? tokenEndpoint, timeoutInterval: 30)
         request.httpMethod = "POST"
         request.httpBody = MCPOAuth.form(fields)
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         return request
+    }
+}
+
+struct ExtensionDeviceAuthorization {
+    private static let maximumLifetime: TimeInterval = 3600
+
+    let deviceCode: String
+    let userCode: String
+    let verificationURL: URL
+    let lifetime: TimeInterval
+    let interval: TimeInterval
+
+    init(_ data: Data) throws {
+        struct Response: Decodable {
+            let device_code: String
+            let user_code: String
+            let verification_uri: String
+            let expires_in: Int
+            let interval: Int?
+        }
+        guard let response = try? JSONDecoder().decode(Response.self, from: data),
+            !response.device_code.isEmpty, response.device_code != response.user_code,
+            response.device_code.utf8.allSatisfy({ $0 > 32 && $0 < 127 }),
+            (1...64).contains(response.user_code.utf8.count),
+            response.user_code.utf8.allSatisfy({ $0 > 32 && $0 < 127 }),
+            response.verification_uri.utf8.count <= 256,
+            let url = try? MCPOAuth.endpoint(response.verification_uri), url.scheme == "https",
+            response.expires_in > 0, (response.interval ?? 5) > 0
+        else { throw MCPOAuth.Failure.invalidMetadata }
+        deviceCode = response.device_code
+        userCode = response.user_code
+        verificationURL = url
+        lifetime = min(TimeInterval(response.expires_in), Self.maximumLifetime)
+        interval = TimeInterval(response.interval ?? 5)
     }
 }
