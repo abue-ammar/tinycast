@@ -261,6 +261,21 @@ struct DeepLinkTests {
         #expect(DeepLinkInput.none.arguments(for: Self.search) == [:])
     }
 
+    @Test func copiedExtensionArgumentsRespectTheSizeOfTheSerializedParameter() throws {
+        let id = ExtensionCommandID(extensionID: "example", command: "search")
+        let overhead = #"{"query":""}"#.utf8.count
+        let text = String(repeating: "a", count: DeepLinkInput.maximumParameterBytes - overhead)
+        let full = DeepLinkInput(arguments: .named(["query": text]))
+        let url = try #require(DeepLink.url(forEntryID: id.entryID, scheme: Self.scheme, input: full))
+        #expect(DeepLink(url: url, scheme: Self.scheme) == .entry(.extensionCommand(id), full))
+
+        let fallback = try #require(
+            DeepLinkInput(queryItems: [.init(name: "fallbackText", value: text + "a")]))
+        let draft = try #require(fallback.arguments(for: Self.search))
+        let oversized = DeepLinkInput(arguments: .named(Self.search.linkArguments(in: draft)))
+        #expect(DeepLink.url(forEntryID: id.entryID, scheme: Self.scheme, input: oversized) == nil)
+    }
+
     @Test func fallbackTextFillsOnlyAnUnambiguousTextFieldAndKeepsChoiceDefaults() throws {
         let input = DeepLinkInput(fallbackText: "C++ & café")
         let values = try #require(input.arguments(for: Self.search))

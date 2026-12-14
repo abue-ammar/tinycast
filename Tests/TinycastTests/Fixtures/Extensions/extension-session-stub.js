@@ -62,6 +62,8 @@ const confirmation = {
 let mode;
 let revision = 1;
 let latePage;
+let pendingAction;
+let childToken;
 let lateReset;
 let retried = false;
 let requestID = 20;
@@ -322,6 +324,8 @@ for (let message = receive(); message; message = receive()) {
             send({ type: "finish", hud: "Finished" });
         } else if (mode === "background-return") {
             request(1, { type: "return-to-launcher", action: crypto.randomUUID(), clearQuery: true });
+        } else if (mode.startsWith("replacement-paged-")) {
+            render(1, "detail");
         } else if (isPreview()) {
             renderPreviewList();
         } else if (mode === "plain-list") {
@@ -371,7 +375,18 @@ for (let message = receive(); message; message = receive()) {
                 });
             }
         }
-        if (isPreview()) {
+        if (mode.startsWith("replacement-paged-")) {
+            if (message.input.type === "action") {
+                pendingAction = message.actionToken;
+                ++revision;
+                renderCollection();
+            } else if (message.input.type === "load-page") {
+                page(message, ["replacement"]);
+                request(requestID++, { type: "return-to-launcher", action: pendingAction, clearQuery: false });
+            }
+        } else if (mode === "menu-open-with") {
+            request(1, { type: "file-operation", operation: "open-with", file: { selection: "input" } });
+        } else if (isPreview()) {
             handlePreview(message);
         } else if (mode === "recoverable-form") {
             handleForm(message);
@@ -447,6 +462,15 @@ for (let message = receive(); message; message = receive()) {
         }
         break;
     case "screen":
+        if (mode === "screen-launch") {
+            if (message.id) childToken = message.token;
+            else {
+                const launch = { type: "launch", command: "search", background: false };
+                request(1, { ...launch, origin: childToken });
+                request(2, { ...launch, origin: message.token });
+            }
+            render(++revision, message.id ?? "root", message.token);
+        }
         if (mode === "action-failure") {
             send({ type: "action-failure" });
             send({ type: "action-failure", screenToken: message.token });
@@ -470,7 +494,7 @@ for (let message = receive(); message; message = receive()) {
         }
         break;
     case "stop":
-        if (mode === "menu-toast") break;
+        if (mode === "menu-toast" || mode === "menu-open-with") break;
         if (mode === "late-launch") {
             request(7, { type: "launch", command: "search", arguments: { query: "late" }, background: false });
             break;
@@ -500,7 +524,7 @@ for (let message = receive(); message; message = receive()) {
             render(2, message.error?.type ?? "accepted");
             process.exit(0);
         }
-        if (mode === "menu-toast" && message.id === 1) {
+        if ((mode === "menu-toast" || mode === "menu-open-with") && message.id === 1) {
             render(++revision, String(message.confirmed));
             process.exit(0);
         }

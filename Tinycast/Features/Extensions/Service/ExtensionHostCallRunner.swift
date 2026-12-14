@@ -320,7 +320,7 @@ struct ExtensionHostCallRunner {
         case .openSettings:
             openSettings(command.extensionID)
             return .reply(.success(nil))
-        case .launch(let name, let arguments, let context, let inBackground):
+        case .launch(let name, let arguments, let context, let inBackground, _):
             let target = ExtensionCommandID(extensionID: command.extensionID, command: name)
             guard launch(target, arguments, context, inBackground) else {
                 return failure("\(name) didn't start.")
@@ -376,10 +376,10 @@ struct ExtensionHostCallRunner {
             .recognizeImage, .showToast, .updateToast, .waitForToastAction, .dismissToast:
             .foregroundRequired
         case .paste, .showHUD, .open, .closePalette, .openPermissionSettings, .openSettings,
-            .launch(_, _, _, false):
+            .launch(_, _, _, false, _):
             .failure(message: "A run the user didn't start shows no UI.")
         case .copy, .readClipboard, .selectedText, .setSubtitle, .invalidateMenuBar,
-            .accessToken, .selectedFile, .launch(_, _, _, true), .automationTarget(_, false), .powerStatus,
+            .accessToken, .selectedFile, .launch(_, _, _, true, _), .automationTarget(_, false), .powerStatus,
             .batteryStatus, .reminderLists, .reminders:
             nil
         }

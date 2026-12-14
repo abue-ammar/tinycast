@@ -131,7 +131,9 @@ nonisolated extension ExtensionWire {
         /// Opens the extension's own page in Tinycast's settings.
         case openSettings
         /// Runs another command of the extension, passing `context` along as JSON.
-        case launch(command: String, arguments: [String: String] = [:], context: String?, inBackground: Bool)
+        case launch(
+            command: String, arguments: [String: String] = [:], context: String?, inBackground: Bool,
+            origin: UUID? = nil)
         /// Shown under the calling command's name in the launcher; nil restores the default.
         case setSubtitle(String?)
         case invalidateMenuBar(command: String?)
@@ -331,7 +333,8 @@ nonisolated extension ExtensionWire {
                     arguments: try container.decodeIfPresent([String: String].self, forKey: .arguments)
                         ?? [:],
                     context: try container.decodeIfPresent(String.self, forKey: .context),
-                    inBackground: try container.decode(Bool.self, forKey: .background))
+                    inBackground: try container.decode(Bool.self, forKey: .background),
+                    origin: try container.decodeIfPresent(UUID.self, forKey: .origin))
             case .setSubtitle: self = .setSubtitle(try container.decodeIfPresent(String.self, forKey: .text))
             case .invalidateMenuBar:
                 self = .invalidateMenuBar(
@@ -513,12 +516,13 @@ nonisolated extension ExtensionWire {
                 try container.encode(Tag.openPermissionSettings, forKey: .type)
             case .openSettings:
                 try container.encode(Tag.openSettings, forKey: .type)
-            case .launch(let command, let arguments, let context, let inBackground):
+            case .launch(let command, let arguments, let context, let inBackground, let origin):
                 try container.encode(Tag.launch, forKey: .type)
                 try container.encode(command, forKey: .command)
                 if !arguments.isEmpty { try container.encode(arguments, forKey: .arguments) }
                 try container.encodeIfPresent(context, forKey: .context)
                 try container.encode(inBackground, forKey: .background)
+                try container.encodeIfPresent(origin, forKey: .origin)
             case .setSubtitle(let subtitle):
                 try container.encode(Tag.setSubtitle, forKey: .type)
                 try container.encodeIfPresent(subtitle, forKey: .text)

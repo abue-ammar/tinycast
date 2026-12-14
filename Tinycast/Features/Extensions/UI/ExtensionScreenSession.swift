@@ -478,6 +478,10 @@ final class ExtensionScreenSession {
             && currentAction?.queryGeneration == palette.queryGeneration
         currentAction?.awaitsRender = false
         if palette.mode == .extensionCommand, let template = run.ui, template.usesPagination {
+            if let previous = collection?.ui ?? previous, template.renderChange(from: previous) == .newScreen
+            {
+                currentAction = nil
+            }
             cancelFormPicker()
             form = nil
             if let selectedID {

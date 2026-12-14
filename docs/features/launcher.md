@@ -644,14 +644,16 @@ prompting, and replies `permissionOff` while it is off.
 `ExtensionCoordinator.run` is the one funnel for a row, a shortcut and a link. A view command opens the
 `.extensionCommand` palette screen; a second press of its shortcut closes it. A no-view command closes
 the palette first, and its HUD shows only because the user started it. It opens the screen only to
-say that a permission is off. A status item draws its latest snapshot and stops its worker after
-the menu closes. Leaving the extension screen sends `stop(closed)`. Hiding the palette closes a
+say that a permission is off. A status item draws its latest snapshot. When the menu closes,
+the worker finishes the selected action, including any open picker or sign-in dialog, then exits.
+Leaving the extension screen sends `stop(closed)`. Hiding the palette closes a
 Form or a command that has navigated immediately. Other screens follow Pop to Root Search.
 
 [Extension links](deeplinks.md#input) and commands from the same extension can supply named
 text and choice values. A foreground launch prompts for missing required values. A sibling
 command can also pass private context, which stays in the draft until the user submits or
-dismisses it. A background launch cannot prompt or open a view.
+dismisses it. Tinycast rejects a sibling launch from a screen the user has left.
+A background launch cannot prompt or open a view.
 
 The main app owns power assertions declared by an installed extension. It releases them on expiry,
 when the watched app's last instance quits, when Extensions is turned off, or on uninstall. Closing
@@ -673,8 +675,8 @@ retired on disable. Recurring schedules are evaluated again when Extensions is e
   filters regular collections locally and passes custom searches to the extension. A command can
   request a new query or highlight a loaded row by ID.
 - **⌘P opens a collection's filter.** Options may have groups, subtitles and icons. Changing the
-  selected option keeps the query. Back restores the option by ID. Slow loads show progress beside
-  the search field, with the filter anchored at the trailing edge.
+  selected option keeps the query. Back restores the option by ID. An empty screen shows
+  **Loading…** in the center during its first load. Cached rows stay visible during a refresh.
 - **Paged Lists and Grids load their first page on entry and when the search or filter changes.**
   Reaching the end requests the next cursor once. Tinycast appends rows by stable ID and discards
   pages from older searches or screens. Rows that stay visible during a refresh keep their actions

@@ -518,6 +518,21 @@ struct ExtensionSessionTests {
         #expect(run.ui == .detail(.init(markdown: finishingMenuAction ? "accepted" : "failure")))
     }
 
+    @Test func backRejectsTheChildsLaunchAndAcceptsTheRestoredScreensLaunch() async throws {
+        var calls: [ExtensionWire.HostCall] = []
+        let run = try await stub("screen-launch") { calls.append($0) }
+        try run.launch()
+        await renders(1, in: run)
+        run.present("child")
+        await renders(2, in: run)
+        run.present(nil)
+        await renders(3, in: run)
+        let root = try #require(run.screen)
+        #expect(calls == [.launch(command: "search", context: nil, inBackground: false, origin: root.token)])
+        run.stop(.closed)
+        await ends(run)
+    }
+
     @Test(arguments: ["filtered-paged-list", "filtered-paged-grid"])
     func aBoundedSearchRestoresSelectionAndNewSearchesCanPage(_ command: String) async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
@@ -898,6 +913,38 @@ struct ExtensionSessionTests {
         #expect(pill.dismissals == 0)
     }
 
+    @Test(arguments: [false, true], [false, true])
+    func aClosingMenuActionCanFinishItsPickerUnlessSuperseded(
+        closesBeforeRequest: Bool, superseded: Bool
+    ) async throws {
+        let (requests, started) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+        let (choices, choose) = AsyncStream.makeStream(of: Bool.self)
+        let run = session(
+            running: try await stubExecutable(), command: "menu-open-with",
+            perform: { call in
+                .asyncReply(keepsVisible: true, cancellation: .success(.bool(false))) {
+                    started.yield(call)
+                    for await choice in choices { return .success(.bool(choice)) }
+                    return .success(.bool(false))
+                }
+            })
+        run.onGone = { started.finish() }
+        try run.launch()
+        await renders(1, in: run)
+        run.send(.action("choose"))
+        if closesBeforeRequest { run.stop(.closed, finishingMenuAction: true) }
+        var iterator = requests.makeAsyncIterator()
+        let call = try #require(await iterator.next())
+        #expect(call == .fileOperation(.openWith, target: .init(selection: "input")))
+        if !closesBeforeRequest { run.stop(.closed, finishingMenuAction: true) }
+        #expect(run.hasForegroundReply)
+        if superseded { run.stop(.anotherCommand) }
+        choose.yield(true)
+        await ends(run)
+        #expect(!run.hasForegroundReply)
+        #expect(run.ui == .detail(.init(markdown: String(!superseded))))
+    }
+
     @Test func aToastWaitEndsOnAPressAChangedActionOrAStop() async throws {
         let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
         let pill = ToastPill()
@@ -930,6 +977,33 @@ struct ExtensionSessionTests {
         #expect(pill.dismissals == 1)
         await ends(run)
         #expect(pill.messages == ["Importing…", "Importing 50%…", "Import failed", "Retrying…", "Retrying…"])
+    }
+
+    @Test(arguments: ["replacement-paged-list", "replacement-paged-grid"])
+    func aPagedReplacementRetiresTheDetailActionButARefreshKeepsItsOwn(_ command: String) async throws {
+        let run = try await stub(command)
+        let palette = PaletteState()
+        palette.noteVisible(true)
+        palette.push(mode: .extensionCommand)
+        let screen = ExtensionScreenSession(run: run, palette: palette)
+        defer { screen.close() }
+        let (requests, report) = AsyncStream.makeStream(of: UUID.self)
+        run.returnToLauncher = { action, _ in
+            report.yield(action)
+            return false
+        }
+        try run.launch()
+        await renders(1, in: run)
+        var iterator = requests.makeAsyncIterator()
+        screen.perform("replace")
+        let old = try #require(await iterator.next())
+        #expect(screen.ui?.rows.map(\.id) == ["replacement"])
+        #expect(!screen.ownsAction(old))
+        screen.perform("refresh")
+        let current = try #require(await iterator.next())
+        #expect(screen.ownsAction(current))
+        screen.close()
+        await ends(run)
     }
 
     @Test func onlyTheLatestVisibleActionCanReturnToTheLauncher() async throws {

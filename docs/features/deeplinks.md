@@ -166,9 +166,10 @@ exact input, the row's ID percent-encoded so a `?` in a snippet path cannot fake
 never covers different input, so a Karabiner key with fixed text asks once and an attacker's text
 still asks. A search link's row is `search`. A size spelled out in a link is one target,
 `window-size`, whatever the size.
-Destructive system actions still ask their own question after it. One question shows at a time: a
-link that arrives meanwhile is logged and dropped. The gate is checked again after the answer, so a
-feature turned off during the question still wins.
+Destructive system actions still ask their own question after it. Tinycast shows one consent
+question at a time and drops a second link that needs a question while the first is open.
+Previously approved links can each verify their target without reserving the dialog.
+The gate is checked again after the answer, so a feature turned off during the question still wins.
 
 A link Tinycast opens itself (a quicklink whose link is the channel's own scheme) runs in-process
 with `source: .tinycast`. It never asks, because the reader chose it in Tinycast. It never goes
@@ -178,7 +179,8 @@ through LaunchServices either.
 
 - **Launcher rows** support ⇧⌘C or ⌘K on the row. Values travel by name for quicklinks and
   extension commands and in order for custom commands. Empty fields, secure fields and private
-  launch context stay out of the link.
+  launch context stay out of the link. Copy Deeplink is unavailable when a serialized parameter
+  exceeds the 64 KiB input limit.
 - **Settings**: right-click any shortcut field. The link is the row's, with no fields typed.
 - **Notes**: the link button on a note switcher row.
 - **AI Chat**: the sidebar's menu on a saved chat, and the window's menu.

@@ -232,7 +232,6 @@ final class DeepLinkCoordinator {
         }
     }
 
-    /// One question at a time; a link arriving meanwhile is dropped, since nobody saw it.
     private func runAfterConsent(
         name: String, input: DeepLinkInput, key: String, asks: Bool, source: DeepLinkSource,
         stillAvailable: (@MainActor () async -> Bool)? = nil,
@@ -241,13 +240,7 @@ final class DeepLinkCoordinator {
         guard asks, source == .outside else { return body() }
         let allowed = settings.allowedDeepLinks.contains(key)
         if allowed, stillAvailable == nil { return body() }
-        guard !isAskingConsent else {
-            Self.logger.notice("Dropped a link that arrived while another awaited consent")
-            return
-        }
-        isAskingConsent = true
         Task {
-            defer { isAskingConsent = false }
             let choice = allowed ? .runOnce : await askConsent(name: name, input: input)
             guard choice != .cancel, await stillAvailable?() != false, !Task.isCancelled else { return }
             if allowed, !settings.allowedDeepLinks.contains(key) { return }
@@ -260,6 +253,12 @@ final class DeepLinkCoordinator {
 
     /// Cancel is the default: the panel takes key, and a stray Return must not run anything.
     private func askConsent(name: String, input: DeepLinkInput) async -> ConsentChoice {
+        guard !isAskingConsent else {
+            Self.logger.notice("Dropped a link that arrived while another awaited consent")
+            return .cancel
+        }
+        isAskingConsent = true
+        defer { isAskingConsent = false }
         let message =
             input.isEmpty
             ? String(localized: "An app or web page asked Tinycast to run this. Allow only links you trust.")

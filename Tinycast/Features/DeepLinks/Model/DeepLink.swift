@@ -54,7 +54,12 @@ enum DeepLink: Equatable, Sendable {
         components.host = host
         components.path = "/" + path
         let items = input.percentEncodedQueryItems
-        if !items.isEmpty { components.percentEncodedQueryItems = items }
+        if !items.isEmpty {
+            components.percentEncodedQueryItems = items
+            guard let decoded = components.queryItems,
+                decoded.allSatisfy({ ($0.value?.utf8.count ?? 0) <= DeepLinkInput.maximumParameterBytes })
+            else { return nil }
+        }
         return components.url
     }
 
