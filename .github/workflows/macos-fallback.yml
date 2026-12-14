@@ -3,7 +3,7 @@ name: macOS fallback
 on:
   workflow_run:
     workflows: [Release]
-    types: [requested, completed]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -15,18 +15,20 @@ on:
 permissions: {}
 
 jobs:
-  watch:
+  retry:
     if: >-
-      github.event_name == 'workflow_run' && vars.MACOS_FALLBACK == 'groundbox-macos' &&
+      github.event_name == 'workflow_run' && github.run_attempt == '1' &&
+      vars.MACOS_FALLBACK == 'groundbox-macos' &&
       github.event.workflow_run.path == '.github/workflows/release.yml' &&
       github.event.workflow_run.event == 'workflow_dispatch' &&
       github.event.workflow_run.run_attempt == 1 &&
-      (github.event.action == 'requested' || github.event.workflow_run.conclusion == 'failure')
+      github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     permissions:
       actions: write
+      checks: read
     concurrency: macos-fallback-${{ github.event.workflow_run.id }}
-    timeout-minutes: 11
+    timeout-minutes: 2
     steps:
       - name: Retry only if GitHub never assigned a Mac
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -35,67 +37,21 @@ jobs:
             const run = context.payload.workflow_run
             const params = { ...context.repo, run_id: run.id }
             const actions = github.rest.actions
-            const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
-            const queueLimit = 3 * 60 * 1000
 
-            async function unassignedJob() {
-              const { data } = await actions.listJobsForWorkflowRunAttempt({ ...params, attempt_number: 1 })
-              if (data.total_count === 0) return null
-              const [job] = data.jobs
-              if (data.total_count !== 1 || job?.name !== 'build' || job.labels?.join() !== 'xcode-27') return
-              // GitHub can populate started_at even when no runner ever picked up the job.
-              if (![0, null].includes(job.runner_id) || !['', null].includes(job.runner_name)) return
-              if (job.steps?.length !== 0) return
-              return job
-            }
+            const { data } = await actions.listJobsForWorkflowRunAttempt({ ...params, attempt_number: 1 })
+            const [job] = data.jobs
+            if (data.total_count !== 1 || job?.name !== 'build' || job.labels?.join() !== 'xcode-27') return
+            if (job.head_sha !== run.head_sha || job.status !== 'completed' || job.conclusion !== 'cancelled') return
+            if (![0, null].includes(job.runner_id) || !['', null].includes(job.runner_name) || job.steps?.length !== 0) return
 
-            async function currentRun() {
-              const { data } = await actions.getWorkflowRun(params)
-              if (data.run_attempt === 1 && data.head_sha === run.head_sha) return data
-            }
+            // GitHub marks the job cancelled even though the workflow failed to acquire a runner.
+            const { data: annotations } = await github.rest.checks.listAnnotations({ ...context.repo, check_run_id: job.id })
+            const noRunner = 'The job was not acquired by Runner of type hosted even after multiple attempts'
+            if (!annotations.some(a => a.annotation_level === 'failure' && a.message === noRunner)) return
 
-            const expired = context.payload.action === 'completed'
-            if (!expired) {
-              // The requested webhook can arrive before GitHub creates the job.
-              let job = await unassignedJob()
-              for (let i = 0; job === null && i < 12; i++) {
-                await sleep(5000)
-                job = await unassignedJob()
-              }
-              if (job?.status !== 'queued') return
-              const queuedAt = Date.parse(job.created_at)
-              const deadline = (Number.isFinite(queuedAt) ? queuedAt : Date.now()) + queueLimit
-              while (Date.now() < deadline) {
-                await sleep(Math.min(15000, deadline - Date.now()))
-                if ((await unassignedJob())?.status !== 'queued') return
-              }
-              const active = await currentRun()
-              if (!['queued', 'in_progress'].includes(active?.status)) return
-              if ((await unassignedJob())?.status !== 'queued') return
-              core.info(`No runner after three minutes. Cancelling attempt 1 of run ${run.id}.`)
-              await actions.cancelWorkflowRun(params)
-            }
-
-            // GitHub allows up to five minutes for cancellation.
-            let state = await currentRun()
-            const cancelDeadline = Date.now() + 310000
-            while (state && state.status !== 'completed' && Date.now() < cancelDeadline) {
-              await sleep(5000)
-              state = await currentRun()
-            }
-            if (!state) return
-            if (state.status !== 'completed') return core.setFailed('Cancellation was not confirmed.')
-            if (state.conclusion !== (expired ? 'failure' : 'cancelled')) return
-            // A runner may have picked up the job between the last poll and cancellation.
-            const finalJob = await unassignedJob()
-            if (finalJob?.status !== 'completed' || finalJob.conclusion !== 'cancelled') {
-              if (!expired) core.warning('The job picked up a runner during cancellation. Inspect it before retrying.')
-              return
-            }
-            if (expired) {
-              const elapsed = Date.parse(finalJob.completed_at) - Date.parse(finalJob.created_at)
-              if (!Number.isFinite(elapsed) || elapsed < queueLimit) return
-            }
+            const { data: latest } = await actions.getWorkflowRun(params)
+            if (latest.run_attempt !== 1 || latest.head_sha !== run.head_sha) return
+            if (latest.status !== 'completed' || latest.conclusion !== 'failure') return
             await actions.reRunWorkflow(params)
             core.info(`Requested Groundbox for attempt 2 of ${run.html_url}.`)
 
