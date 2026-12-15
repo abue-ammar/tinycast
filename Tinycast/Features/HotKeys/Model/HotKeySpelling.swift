@@ -38,6 +38,10 @@ struct HotKeySpelling: Sendable {
     /// Nil for anything the recorder would refuse, so the file can't bind what the app can't.
     func binding(from text: String) -> HotKeyBinding? {
         let spelled = text.trimmingCharacters(in: .whitespaces).lowercased()
+        return Self.modifierBinding(from: spelled) ?? shortcut(from: spelled).map(HotKeyBinding.combo)
+    }
+
+    static func modifierBinding(from spelled: String) -> HotKeyBinding? {
         if spelled == "globe" { return .globe }
         if let key = Self.modifierKey(named: spelled) { return key.singleBinding }
         if spelled.hasPrefix(Self.doubleTapPrefix) {
@@ -46,7 +50,7 @@ struct HotKeySpelling: Sendable {
             if let key = Self.modifierKey(named: modifier) { return key.doubleBinding }
             return Self.doubleTapModifier(named: modifier).map(HotKeyBinding.doubleTap)
         }
-        return shortcut(from: spelled).map(HotKeyBinding.combo)
+        return nil
     }
 
     // MARK: - Combos

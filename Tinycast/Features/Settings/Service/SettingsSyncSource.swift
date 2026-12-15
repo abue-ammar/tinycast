@@ -9,7 +9,7 @@ final class SettingsSyncSource: SyncSource {
     private let bindings: [String: SettingsFileBinding]
     private let commit: () -> [SettingsFileIssue]
     private let settings: AppSettings
-    private(set) var setup: [String: SetupFeature] = [:]
+    private(set) var setup: [String: [SetupFeature]] = [:]
 
     init(bindings: [SettingsFileBinding], commit: @escaping () -> [SettingsFileIssue], settings: AppSettings)
     {
@@ -27,11 +27,12 @@ final class SettingsSyncSource: SyncSource {
 
     func snapshot() async -> [String: String]? {
         var versions: [String: String] = [:]
-        var features: [String: SetupFeature] = [:]
+        var features: [String: [SetupFeature]] = [:]
         for (key, binding) in bindings {
             let value = binding.read()
             versions[key] = SyncVersion.of(SettingsFileFormat.render([binding.key: value]))
-            features[key] = Self.setupFeature(for: binding.key, value: value)
+            let candidates = Self.setupFeatures(for: binding.key, value: value)
+            if !candidates.isEmpty { features[key] = candidates }
         }
         let login = SyncSettingScope.launchAtLoginKey
         versions[login] = payload(login).map(SyncVersion.of)
@@ -67,26 +68,46 @@ final class SettingsSyncSource: SyncSource {
         return []
     }
 
-    static func setupFeature(for key: SettingsFileKey, value: SettingsFileJSON) -> SetupFeature? {
+    static func setupFeatures(for key: SettingsFileKey, value: SettingsFileJSON) -> [SetupFeature] {
+        func isModifier(_ shortcut: SettingsFileJSON?) -> Bool {
+            shortcut?.string.flatMap(HotKeySpelling.modifierBinding(from:)) != nil
+        }
+
+        let feature: SetupFeature
+        let usesModifier: Bool
         switch key {
         case .hyperKey:
             guard let raw = value.string, let key = HyperKeyPhysicalKey(rawValue: raw), key != .none
-            else { return nil }
-            return .hyperKey
+            else { return [] }
+            return [.hyperKey]
+        case .launcherShortcut:
+            return isModifier(value) ? [.modifierShortcuts] : []
         case .dictationShortcut:
-            return value.string == nil ? nil : .pane(.dictation)
+            guard value.string != nil else { return [] }
+            feature = .pane(.dictation)
+            usesModifier = isModifier(value)
         case .windowLayouts, .windowRooms, .customWindowSizes:
-            return value.items?.isEmpty == false ? .pane(.windowManagement) : nil
+            guard let items = value.items, !items.isEmpty else { return [] }
+            feature = .pane(.windowManagement)
+            usesModifier = items.contains { isModifier($0["shortcut"]) }
         case .windowShortcuts, .windowAliases:
-            let assigned = value.members?.contains { $0.value.string != nil } == true
-            return assigned ? .pane(.windowManagement) : nil
-        default: break
+            guard let members = value.members, members.contains(where: { $0.value.string != nil })
+            else { return [] }
+            feature = .pane(.windowManagement)
+            usesModifier = key == .windowShortcuts && members.contains { isModifier($0.value) }
+        default:
+            guard let owner = launcherFeature(for: key), let members = value.members,
+                members.contains(where: {
+                    $0.value["shortcut"]?.string != nil || $0.value["alias"]?.string != nil
+                })
+            else { return [] }
+            feature = owner
+            usesModifier = members.contains { isModifier($0.value["shortcut"]) }
         }
-        guard
-            value.members?.contains(where: {
-                $0.value["shortcut"]?.string != nil || $0.value["alias"]?.string != nil
-            }) == true
-        else { return nil }
+        return usesModifier ? [feature, .modifierShortcuts] : [feature]
+    }
+
+    private static func launcherFeature(for key: SettingsFileKey) -> SetupFeature? {
         switch key {
         case .applications: return .pane(.applications)
         case .systemActions: return .pane(.systemActions)

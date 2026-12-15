@@ -103,7 +103,8 @@ enum BackupActions {
             let needsSetup = report.setup.contains {
                 $0.needsReview(
                     settings: core.settings, visibility: core.visibility, hasAppControl: hasAppControl,
-                    fileIndex: core.fileIndexer.status, hyperKey: core.hyperKey.status)
+                    fileIndex: core.fileIndexer.status, hyperKey: core.hyperKey.status,
+                    modifierTapsNeedAccessibility: core.hotKeys.modifierTapMonitor.needsAccessibility)
             }
             if !needsSetup && report.skipped.isEmpty {
                 await present(

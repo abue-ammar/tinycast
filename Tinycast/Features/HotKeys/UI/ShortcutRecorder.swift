@@ -9,8 +9,6 @@ struct ShortcutRecorder: View {
 
     @Environment(HotKeyManager.self) private var hotKeys
     @Environment(\.shortcutDeepLink) private var deepLink
-    /// Observed so a modifier-only binding surfaces its warning when the grant changes.
-    private var modifierTapMonitor: ModifierTapMonitor { hotKeys.modifierTapMonitor }
     @State private var hovered = false
 
     private var isRecording: Bool { hotKeys.recordingAction == action }
@@ -70,7 +68,7 @@ struct ShortcutRecorder: View {
     private func boundLabel(_ binding: HotKeyBinding) -> some View {
         HStack(spacing: Theme.Spacing.xs) {
             // A modifier-only binding is dead without the grant, so say so where the binding is.
-            if binding.usesModifierTapMonitor, modifierTapMonitor.needsAccessibility {
+            if hotKeys.modifierTapMonitor.needsAccessibility(for: binding) {
                 Button {
                     Permissions.openAccessibilitySettings()
                 } label: {

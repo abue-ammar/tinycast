@@ -1109,6 +1109,9 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
   and expansion stays off. Accept the confirmation and check keyword expansion with access granted.
 - Restore a Notes-only archive from the launcher. Verify setup is offered if Notes is off and
   returning to Backup after visiting another pane retains the report until Done.
+- With shortcut monitoring unavailable, restore a double-Command launcher shortcut and a hidden
+  double-Shift Emoji shortcut. Check for one **Modifier-only shortcuts** access request. After
+  granting access, the request disappears and the Emoji row says the shortcut still works.
 
 ### iCloud Sync
 

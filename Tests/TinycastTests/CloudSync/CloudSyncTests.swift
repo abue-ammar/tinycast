@@ -214,17 +214,71 @@ struct CloudSyncTests {
         let hidden = LauncherFileFormat.json([("search-files", .init(showInLauncher: false))])
         let bound = LauncherFileFormat.json([("search-files", .init(shortcut: "cmd+f"))])
         let empty = WindowManagementFileFormat.json(commandShortcuts: [:])
-        #expect(SettingsSyncSource.setupFeature(for: .fileSearchCommands, value: hidden) == nil)
-        #expect(SettingsSyncSource.setupFeature(for: .fileSearchCommands, value: bound) == .pane(.fileSearch))
+        #expect(SettingsSyncSource.setupFeatures(for: .fileSearchCommands, value: hidden).isEmpty)
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .fileSearchCommands, value: bound) == [.pane(.fileSearch)])
         let emoji = LauncherFileFormat.json([("search-emoji", .init(shortcut: "cmd+e"))])
-        #expect(SettingsSyncSource.setupFeature(for: .emojiCommands, value: emoji) == .pane(.emoji))
-        #expect(SettingsSyncSource.setupFeature(for: .windowShortcuts, value: empty) == nil)
-        #expect(SettingsSyncSource.setupFeature(for: .windowLayouts, value: .array([])) == nil)
-        #expect(SettingsSyncSource.setupFeature(for: .hyperKey, value: .string("none")) == nil)
+        #expect(SettingsSyncSource.setupFeatures(for: .emojiCommands, value: emoji) == [.pane(.emoji)])
+        #expect(SettingsSyncSource.setupFeatures(for: .windowShortcuts, value: empty).isEmpty)
+        #expect(SettingsSyncSource.setupFeatures(for: .windowLayouts, value: .array([])).isEmpty)
+        #expect(SettingsSyncSource.setupFeatures(for: .hyperKey, value: .string("none")).isEmpty)
         let windows = WindowManagementFileFormat.json(commandShortcuts: [.leftHalf: "cmd+1"])
         #expect(
-            SettingsSyncSource.setupFeature(for: .windowShortcuts, value: windows) == .pane(.windowManagement)
+            SettingsSyncSource.setupFeatures(for: .windowShortcuts, value: windows) == [
+                .pane(.windowManagement)
+            ]
         )
+    }
+
+    @Test @MainActor func syncedModifierShortcutsKeepTheirFeatureAndSuggestAccess() {
+        let emoji = LauncherFileFormat.json([
+            ("search-emoji", .init(shortcut: "double-tap shift", showInLauncher: false))
+        ])
+        let alias = LauncherFileFormat.json([("search-emoji", .init(alias: "globe"))])
+        let windows = WindowManagementFileFormat.json(commandShortcuts: [.leftHalf: "right ctrl"])
+        #expect(SettingsSyncSource.setupFeatures(for: .launcherShortcut, value: "cmd+space").isEmpty)
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .launcherShortcut, value: "double-tap cmd") == [
+                .modifierShortcuts
+            ])
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .emojiCommands, value: emoji) == [
+                .pane(.emoji), .modifierShortcuts
+            ])
+        #expect(SettingsSyncSource.setupFeatures(for: .emojiCommands, value: alias) == [.pane(.emoji)])
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .windowShortcuts, value: windows) == [
+                .pane(.windowManagement), .modifierShortcuts
+            ])
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .windowAliases, value: windows) == [
+                .pane(.windowManagement)
+            ])
+    }
+
+    @Test @MainActor func syncedContentSuggestsAccessOnlyForSettledModifierShortcuts() async throws {
+        let scratch = try ScratchDefaults("synced-modifier-shortcuts")
+        let hotKeys = HotKeyManager(defaults: scratch.defaults, center: FakeHotKeyCenter())
+        let aliases = AliasStore(defaults: scratch.defaults)
+        let keys = entryKeys(home: "/Users/a", snippets: "/Users/a/Snippets")
+        let action = HotKeyAction.snippet(id: "/Users/a/Snippets/greeting.md")
+        let id = try #require(action.entryID)
+        let source = EntryShortcutSyncSource(
+            aliases: aliases, hotKeys: hotKeys, rows: { [id] }, entryKeys: { keys })
+        hotKeys.setBinding(.doubleGlobe, for: action)
+        let versions = await source.snapshot()
+        let key = keys.portable(id)
+        let name = source.id.recordName(for: key)
+        var ledger = SyncLedger()
+        _ = ledger.receive(
+            name, source: source.id, key: key, modifiedAt: start, changeTag: tag, systemFields: fields)
+        #expect(!source.hasSyncedModifierShortcut(in: ledger))
+        ledger.didApply(name, localVersion: versions?[key])
+        #expect(source.hasSyncedModifierShortcut(in: ledger))
+        hotKeys.setBinding(nil, for: action)
+        aliases.setAlias("globe", for: id)
+        _ = await source.snapshot()
+        #expect(!source.hasSyncedModifierShortcut(in: ledger))
     }
 
     @Test @MainActor func setupSurvivesRelaunchOnlyForSettledNonemptySettings() async throws {
@@ -246,7 +300,7 @@ struct CloudSyncTests {
         let restored = try JSONDecoder().decode(SyncLedger.self, from: stored)
         let received = restored.overview().syncedSettings
         #expect(received == [key.rawValue])
-        #expect(received.compactMap { source.setup[$0] } == [.pane(.notes)])
+        #expect(received.flatMap { source.setup[$0] ?? [] } == [.pane(.notes)])
         #expect(!settings.notesEnabled)
         ledger.forget(.hotkeysAndAliases)
         #expect(ledger.overview().syncedSettings.isEmpty)

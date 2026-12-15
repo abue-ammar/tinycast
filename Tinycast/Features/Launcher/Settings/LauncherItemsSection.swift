@@ -108,10 +108,13 @@ struct LauncherItemRow: View {
 
     private var shortcutStatus: String? {
         guard entry.kind == .command || entry.kind == .quickAction,
-            let action = entry.hotKeyAction, hotKeys.binding(for: action) != nil
+            let action = entry.hotKeyAction, let binding = hotKeys.binding(for: action)
         else { return nil }
         if !isEnabled { return String(localized: "Shortcut saved while this feature is off.") }
         guard !visibility.isItemVisible(entry) else { return nil }
+        if hotKeys.modifierTapMonitor.needsAccessibility(for: binding) {
+            return Permissions.appControlRequired
+        }
         return String(localized: "Hidden from search · Shortcut still works")
     }
 

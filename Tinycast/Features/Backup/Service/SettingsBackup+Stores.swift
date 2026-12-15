@@ -552,5 +552,6 @@ extension SettingsBackup.ApplySummary {
         manager.setBinding(binding, for: action)
         hotkeys += 1
         if let feature = SetupFeature.owner(of: action) { setup.insert(feature) }
+        if binding.usesModifierTapMonitor { setup.insert(.modifierShortcuts) }
     }
 }

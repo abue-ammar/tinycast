@@ -7,6 +7,7 @@ struct FeatureSetupReview: View {
     @Environment(SnippetCoordinator.self) private var snippets
     @Environment(AppSettings.self) private var settings
     @Environment(VisibilityStore.self) private var visibility
+    @Environment(HotKeyManager.self) private var hotKeys
     @Environment(MainAppLink.self) private var mainApp: MainAppLink?
     @Environment(\.controlActiveState) private var activeState
     @Environment(FileIndexer.self) private var fileIndexer: FileIndexer?
@@ -21,7 +22,8 @@ struct FeatureSetupReview: View {
         return features.filter { feature in
             feature.needsReview(
                 settings: settings, visibility: visibility, hasAppControl: hasAppControl,
-                fileIndex: fileStatus, hyperKey: hyperStatus)
+                fileIndex: fileStatus, hyperKey: hyperStatus,
+                modifierTapsNeedAccessibility: hotKeys.modifierTapMonitor.needsAccessibility)
         }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
     }
 

@@ -12,9 +12,10 @@ It opens on joining and can be collapsed or revisited without changing any prefe
 shortcut tables and visibility-only edits do not request setup. Enabling a feature here affects
 only this Mac. The same review appears after a backup or Raycast import.
 
-The settings source identifies relevant values as it takes a snapshot. Only settled settings in
-the sync ledger contribute to the review. A single pass over that ledger also counts items and
-identifies libraries in iCloud. A relaunch can rebuild the review without another download.
+The settings and launcher shortcut sources identify relevant values as they take snapshots.
+Only settled records contribute shortcut setup suggestions. Modifier-only shortcuts share one
+access request while the listener needs permission. A single pass over the ledger counts items
+and identifies libraries in iCloud. A relaunch can rebuild the review without another download.
 
 **Waiting on this Mac** means the session has deferred arrivals, including remote deletions.
 The category names come from that queue. A count mismatch alone cannot say why records differ.

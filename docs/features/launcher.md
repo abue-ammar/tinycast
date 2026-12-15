@@ -773,7 +773,8 @@ its `Row` case from the section build, so no row searches for its own position.
 **Hide from Search** in a result's ⌘K menu (⇧⌘H) clears the item's visibility checkbox in
 Settings. Both call `VisibilityStore.setItemVisible(false,…)` with the entry's `preferenceKey`.
 The title and icon stay legible. The alias field is disabled until the item returns to search.
-A hidden command with a shortcut explains that its shortcut still works. Favorites, aliases and
+A hidden command with a shortcut explains that its shortcut still works. If the modifier-key
+listener needs access, the row names the missing permission instead. Favorites, aliases and
 ranking survive the round trip.
 
 Turning off the whole feature pauses its shortcuts and preserves their bindings. `allowsHotKey`

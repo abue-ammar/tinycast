@@ -22,6 +22,7 @@ struct SyncLedger: Codable, Equatable, Sendable {
         var sentVersion: String?
 
         var category: SyncCategory? { source.category(of: key) }
+        var isSettled: Bool { systemFields != nil && version != nil && pending == nil }
     }
 
     enum Incoming: Equatable, Sendable {
@@ -192,9 +193,7 @@ struct SyncLedger: Codable, Equatable, Sendable {
 
     func overview() -> Overview {
         entries.values.reduce(into: Overview()) { result, entry in
-            if entry.source == .settings, entry.systemFields != nil, entry.version != nil,
-                entry.pending == nil
-            {
+            if entry.source == .settings, entry.isSettled {
                 result.syncedSettings.insert(entry.key)
                 return
             }

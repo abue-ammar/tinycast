@@ -23,6 +23,14 @@ final class CloudSyncCoordinator {
     @ObservationIgnored private lazy var settingsSource = SettingsSyncSource(
         bindings: core.settingsBindings.bindings, commit: core.settingsBindings.commit,
         settings: core.settings)
+    @ObservationIgnored private lazy var shortcutSource = EntryShortcutSyncSource(
+        aliases: core.aliases, hotKeys: core.hotKeys,
+        rows: { [unowned core] in
+            Set(core.appIndex.apps.map(\.id))
+                .union(core.quicklinks.quicklinks.map(\.entryID))
+                .union(core.snippetsStore.snippets.map(\.entryID))
+                .union(core.extensions.installed.flatMap(\.commandEntryIDs))
+        }, entryKeys: { [unowned self] in self.entryKeys })
     @ObservationIgnored private lazy var sources: [any SyncSource] = makeSources()
     @ObservationIgnored private var session: CloudSyncSession?
     @ObservationIgnored private var startTask: Task<Void, Never>?
@@ -219,7 +227,10 @@ final class CloudSyncCoordinator {
         let overview = store.state.ledger.overview()
         counts = overview.counts
         waiting = store.state.waitingCategories.filter(includes)
-        var features = Set(overview.syncedSettings.compactMap { settingsSource.setup[$0] })
+        var features = Set(overview.syncedSettings.flatMap { settingsSource.setup[$0] ?? [] })
+        if shortcutSource.hasSyncedModifierShortcut(in: store.state.ledger) {
+            features.insert(.modifierShortcuts)
+        }
         for source in overview.cloudSources {
             switch source {
             case .notes: features.insert(.pane(.notes))
@@ -340,28 +351,23 @@ final class CloudSyncCoordinator {
         accountObserver = NotificationToken(token, center: center)
     }
 
+    private var entryKeys: SyncEntryKey {
+        SyncEntryKey(
+            snippetFolder: core.snippetsStore.snippetsDirectory,
+            homeDirectory: FileManager.default.homeDirectoryForCurrentUser)
+    }
+
     private func makeSources() -> [any SyncSource] {
         let core = core
-        let entryKeys = {
-            SyncEntryKey(
-                snippetFolder: core.snippetsStore.snippetsDirectory,
-                homeDirectory: FileManager.default.homeDirectoryForCurrentUser)
-        }
         let defaultNotes = AppPaths.contentFolder(nil, named: "Notes")
         let aiIsOn = { core.settings.aiEnabled }
-        let rows = {
-            Set(core.appIndex.apps.map(\.id))
-                .union(core.quicklinks.quicklinks.map(\.entryID))
-                .union(core.snippetsStore.snippets.map(\.entryID))
-                .union(core.extensions.installed.flatMap(\.commandEntryIDs))
-        }
         return [
             devices,
             settingsSource,
-            EntryShortcutSyncSource(
-                aliases: core.aliases, hotKeys: core.hotKeys, rows: rows, entryKeys: entryKeys),
+            shortcutSource,
             LauncherListSyncSource(
-                favorites: core.favorites, fallbacks: core.fallbacks, entryKeys: entryKeys),
+                favorites: core.favorites, fallbacks: core.fallbacks,
+                entryKeys: { [unowned self] in self.entryKeys }),
             SnippetSyncSource(store: core.snippetsStore),
             NoteSyncSource(store: core.notesStore) { [unowned self, unowned core] in
                 // A missing folder we previously synced must never look like mass deletion.

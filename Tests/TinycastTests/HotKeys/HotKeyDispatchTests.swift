@@ -196,6 +196,30 @@ struct HotKeyDispatchTests {
         #expect(!visibility.isItemVisible(entry))
     }
 
+    @Test func importedModifierShortcutsShareOnePermissionRequest() throws {
+        let scratch = try ScratchDefaults("import-modifier-shortcuts")
+        let monitor = ModifierTapMonitor(
+            installer: .init(create: { _, _, _ in nil }, enable: { _, _ in }))
+        let manager = HotKeyManager(
+            defaults: scratch.defaults, center: FakeHotKeyCenter(), modifierTapMonitor: monitor)
+        manager.activate()
+        var summary = SettingsBackup.ApplySummary()
+        summary.apply(.doubleTap(.command), for: .togglePalette, using: manager)
+        #expect(monitor.needsAccessibility)
+        #expect(summary.setup == [.modifierShortcuts])
+        summary.apply(.doubleTap(.shift), for: .command(.searchEmoji), using: manager)
+        #expect(summary.setup == [.modifierShortcuts, .pane(.emoji)])
+        #expect(monitor.needsAccessibility(for: .doubleTap(.shift)))
+        #expect(!monitor.needsAccessibility(for: .combo(Self.combo)))
+
+        var skipped = SettingsBackup.ApplySummary()
+        skipped.apply(.doubleTap(.shift), for: .command(.showNotes), using: manager)
+        #expect(skipped.conflicts.count == 1)
+        #expect(skipped.setup.isEmpty)
+        monitor.adoptNeedsAccessibility(false)
+        #expect(!monitor.needsAccessibility(for: .doubleTap(.shift)))
+    }
+
     @Test func importReportsAConflictWithoutSuggestingSetupForTheSkippedCommand() throws {
         let scratch = try ScratchDefaults("import-collision")
         let (manager, _) = Self.manager(on: scratch.defaults)

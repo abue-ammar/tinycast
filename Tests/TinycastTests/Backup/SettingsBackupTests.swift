@@ -33,11 +33,13 @@ struct SettingsBackupTests {
         let visibility = VisibilityStore(defaults: preferences.defaults)
         func review(
             _ feature: SetupFeature, access: Bool = true,
-            index: FileIndexer.Status = .building(items: 1), hyper: HyperKeyManager.Status = .active
+            index: FileIndexer.Status = .building(items: 1), hyper: HyperKeyManager.Status = .active,
+            modifierTapsNeedAccessibility: Bool = false
         ) -> Bool {
             feature.needsReview(
                 settings: settings, visibility: visibility, hasAppControl: access,
-                fileIndex: index, hyperKey: hyper)
+                fileIndex: index, hyperKey: hyper,
+                modifierTapsNeedAccessibility: modifierTapsNeedAccessibility)
         }
         #expect(review(.pane(.snippets)))
         #expect(!settings.snippetsEnabled)
@@ -53,6 +55,8 @@ struct SettingsBackupTests {
         settings.hyperKey = .capsLock
         #expect(review(.hyperKey, hyper: .needsAccessibility))
         #expect(!review(.hyperKey))
+        #expect(review(.modifierShortcuts, modifierTapsNeedAccessibility: true))
+        #expect(!review(.modifierShortcuts, access: false))
     }
 
     @Test func everyPreferenceIsClassifiedExactlyOnce() {

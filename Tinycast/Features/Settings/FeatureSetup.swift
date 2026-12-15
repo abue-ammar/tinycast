@@ -5,6 +5,7 @@ enum SetupFeature: Hashable, Codable, Sendable {
     case pane(SettingsTab)
     case customCommands
     case hyperKey
+    case modifierShortcuts
 
     static func owner(of action: HotKeyAction) -> Self? {
         switch action {
@@ -32,6 +33,7 @@ enum SetupFeature: Hashable, Codable, Sendable {
         switch self {
         case .customCommands: !settings.customCommandsEnabled
         case .hyperKey: settings.hyperKey == .none
+        case .modifierShortcuts: false
         case .pane(.applications): !visibility.isKindEnabled(.application)
         case .pane(.systemSettings): !visibility.isKindEnabled(.systemSettings)
         case .pane(.systemActions): !visibility.isKindEnabled(.systemAction)
@@ -57,13 +59,14 @@ enum SetupFeature: Hashable, Codable, Sendable {
     @MainActor
     func needsReview(
         settings: AppSettings, visibility: VisibilityStore, hasAppControl: Bool,
-        fileIndex: FileIndexer.Status, hyperKey: HyperKeyManager.Status
+        fileIndex: FileIndexer.Status, hyperKey: HyperKeyManager.Status, modifierTapsNeedAccessibility: Bool
     ) -> Bool {
         if needsSetup(settings: settings, visibility: visibility) { return true }
         switch self {
         case .pane(.fileSearch): return fileIndex == .needsAccess || !settings.fileSearchShowInLauncher
         case .pane(.windowManagement), .pane(.snippets): return !hasAppControl
         case .hyperKey: return hyperKey != .active
+        case .modifierShortcuts: return modifierTapsNeedAccessibility
         default: return false
         }
     }
@@ -72,6 +75,7 @@ enum SetupFeature: Hashable, Codable, Sendable {
         switch self {
         case .pane(let tab): tab.title
         case .hyperKey: SettingsAnchor.generalHyperKey.title
+        case .modifierShortcuts: String(localized: "Modifier-only shortcuts")
         case .customCommands: SettingsAnchor.commandsCustomCommands.title
         }
     }
@@ -80,6 +84,7 @@ enum SetupFeature: Hashable, Codable, Sendable {
         switch self {
         case .pane(let tab): (tab, nil)
         case .hyperKey: (.general, .section(.generalHyperKey))
+        case .modifierShortcuts: (.permissions, .section(.permissionsAccessibility))
         case .customCommands: (.commands, .section(.commandsCustomCommands))
         }
     }

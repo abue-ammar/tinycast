@@ -150,7 +150,9 @@ finishes while another pane is open, the review waits in Backup without switchin
 
 The review checks the current feature switches and local access. Notes, Window Management and
 File Search can be turned on directly. File results in the launcher are a separate choice.
-Snippets uses its existing confirmation. Nothing in the report grants permission.
+Snippets uses its existing confirmation. Saved modifier-only shortcuts, including the launcher
+shortcut, share one **Grant Access** row while the shortcut listener needs permission. Nothing
+in the report grants permission.
 
 Per category:
 
