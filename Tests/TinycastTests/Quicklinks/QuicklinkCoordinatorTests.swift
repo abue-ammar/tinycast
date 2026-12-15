@@ -345,6 +345,39 @@ struct QuicklinkCoordinatorTests {
         #expect(scenario.interactions.messageTones == [writeSucceeds ? .success : .danger])
     }
 
+    @Test func replacingANamedArgumentKeepsTheCaretInsideTheQuotes() throws {
+        let scenario = try makeScenario()
+        scenario.coordinator.editQuicklink(nil)
+        let editor = try #require(scenario.coordinator.editor)
+        editor.link = "https://example.com/pages/?q="
+        let hosting = NSHostingView(
+            rootView: QuicklinkEditorView(editor: editor, openMenuCorner: nil, openInputMenu: { _, _, _ in })
+                .environment(scenario.coordinator)
+                .environment(scenario.appIndex)
+                .environment(scenario.palette)
+                .frame(width: Theme.Size.panelWidth, height: Theme.Size.panelHeight))
+        hosting.layoutSubtreeIfNeeded()
+        editor.insert(#"{argument name="Query"}"#)
+        hosting.layoutSubtreeIfNeeded()
+        let field = try #require(Self.linkField(in: hosting))
+        let query = try #require(field.string.range(of: "Query"))
+        let selection = NSRange(query, in: field.string)
+        field.setSelectedRange(selection)
+
+        field.enabledTextCheckingTypes &= NSTextCheckingResult.CheckingType.quote.rawValue
+        field.insertText("pag", replacementRange: field.selectedRange())
+        field.checkTextInDocument(nil)
+        #expect(field.selectedRange() == NSRange(location: selection.location + "pag".utf16.count, length: 0))
+        field.insertText("e name", replacementRange: field.selectedRange())
+
+        #expect(editor.link == #"https://example.com/pages/?q={argument name="page name"}"#)
+    }
+
+    private static func linkField(in view: NSView) -> FormTextArea.InputView? {
+        if let field = view as? FormTextArea.InputView { return field }
+        return view.subviews.lazy.compactMap { linkField(in: $0) }.first
+    }
+
     @Test(arguments: [false, true])
     func savingUsesTheCurrentEnabledStateAndReturnsToTheCallingSurface(_ fromPalette: Bool) throws {
         let scenario = try makeScenario()
@@ -581,6 +614,7 @@ struct QuicklinkCoordinatorTests {
         let store: QuicklinkStore
         let quicklink: Quicklink
         let coordinator: QuicklinkCoordinator
+        let appIndex: AppIndex
 
         var palette: PaletteState { interactions.palette }
 
@@ -596,8 +630,9 @@ struct QuicklinkCoordinatorTests {
 
             let ranking = LauncherRankingStore()
             let aliases = AliasStore(defaults: defaults.defaults)
+            appIndex = AppIndex(ranking: ranking, aliases: aliases)
             coordinator = QuicklinkCoordinator(
-                store: store, settings: settings, appIndex: AppIndex(ranking: ranking, aliases: aliases),
+                store: store, settings: settings, appIndex: appIndex,
                 hotKeys: HotKeyManager(defaults: defaults.defaults, center: FakeHotKeyCenter()),
                 favorites: FavoritesStore(defaults: defaults.defaults),
                 visibility: VisibilityStore(defaults: defaults.defaults), ranking: ranking,

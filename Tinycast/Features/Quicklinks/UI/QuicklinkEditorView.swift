@@ -78,7 +78,7 @@ struct QuicklinkEditorView: View {
                         - metrics.spacing.md * 2 - metrics.spacing.xs
                         - metrics.typography.textNSFont(.body).boundingRectForFont.height,
                     label: String(localized: "Quicklink link"), allowsLineBreaks: false,
-                    moveFocus: editor.advanceFocus
+                    allowsSmartQuotes: false, moveFocus: editor.advanceFocus
                 )
                 HStack {
                     Spacer()
