@@ -625,8 +625,6 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   all-app grant. Returning from System Settings updates the row without requesting access.
 - Check Full Disk Access in Permissions and File Search. On 27.3 and later both open Privacy &
   Security. Select Full Disk Access manually. Older systems open it directly.
-- Reselect the same scope after a failed scan. Confirm the helper retries it. Cancelling the
-  picker changes nothing. Change roots during a query and verify that old hits and Recent clear.
 - With Full Disk Access granted, protected leftovers become selectable; administrator-only items stay locked
 - Escaping mid-scan cancels promptly with no spinner left behind
 - Hiding and immediately restoring the screen never strands an in-flight file icon as a placeholder
@@ -689,6 +687,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   brings them back
 - A cleared scope list returns nothing and never hangs
 - A missing scope shows the warning triangle without failing the rest of the index
+- Reselect the same scope after a failed scan. Confirm the helper retries it. Cancelling the
+  picker changes nothing. Change roots during a query and verify that old hits and Recent clear.
+- Use two scratch folders. Block one and rebuild. Files from the readable folder still appear.
+  On a test account, revoke and restore Full Disk Access. The blocked files stay out of results.
 - The pattern field takes a click; **Add** and Return add `*.log`, which takes effect after the rebuild
 - **Add Folder…** adds a `~/…` pattern, and that folder's files leave the results after the rebuild
 - Built-in ignore rows carry no remove button; user rows do, and a duplicate or blank is refused

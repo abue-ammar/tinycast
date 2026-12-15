@@ -57,10 +57,11 @@ user selects Full Disk Access. Older systems open the pane directly. This check 
 individual folders Tinycast can read. Choosing an existing scope again retries the build. Returning
 to Settings refreshes the main app's access check. Neither action grants access from a saved path.
 
-The helper reports unavailable roots separately from successful empty scans. If no root resolves
-or a root fails to list, the app withdraws the previous snapshot and reports a failed build.
-A missing scope alongside a usable root stays marked as missing in Settings. The helper still
-skips inaccessible descendants of readable roots.
+The helper builds a fresh snapshot from the roots it can list, including empty folders. If no
+root can be listed, the app withdraws the previous snapshot and reports a failed build. A missing
+scope alongside a usable root stays marked as missing in Settings. The helper skips inaccessible
+descendants of readable roots. Losing Full Disk Access clears the live index and removes its cache.
+After a new grant, automatic refresh and manual retry both require a fresh scan.
 
 `FileIndexer` (main actor) owns the lifecycle. With the feature on and access granted it maps
 `FileIndex/index.bin` if its fingerprint matches the current `FileSearchPolicy`, and otherwise launches

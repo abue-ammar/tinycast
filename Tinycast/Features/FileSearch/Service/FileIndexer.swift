@@ -22,15 +22,24 @@ final class FileIndexer {
     @ObservationIgnored private var policy: FileSearchPolicy?
     @ObservationIgnored private var isEnabled = false
     @ObservationIgnored private var watcher: FileSystemWatcher?
-    @ObservationIgnored private var buildTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var buildTask: Task<Void, Never>?
     @ObservationIgnored private var liveRefresh: Task<Void, Never>?
     @ObservationIgnored private var isRecentStale = false
-    @ObservationIgnored private let directory = AppPaths.applicationSupport()
-        .appending(path: "FileIndex", directoryHint: .isDirectory)
+    private let directory: URL
+    private let hasFullDiskAccess: () -> Bool
     @ObservationIgnored private let events = DispatchQueue(
         label: "com.tinycast.file-index.events", qos: .utility)
 
     private var indexURL: URL { directory.appending(path: FileIndexSnapshot.fileName) }
+
+    init(
+        directory: URL = AppPaths.applicationSupport().appending(
+            path: "FileIndex", directoryHint: .isDirectory),
+        hasFullDiskAccess: @escaping () -> Bool = Permissions.hasFullDiskAccess
+    ) {
+        self.directory = directory
+        self.hasFullDiskAccess = hasFullDiskAccess
+    }
 
     func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
@@ -52,7 +61,7 @@ final class FileIndexer {
         guard isEnabled else { return }
         guard let previous, status != .needsAccess, !policy.roots.isEmpty else { return activate() }
         if previous.roots != policy.roots {
-            guard Permissions.hasFullDiskAccess() else { return loseAccess() }
+            guard hasFullDiskAccess() else { return loseAccess() }
             resetIndex(policy: policy)
         }
         build(after: .seconds(1))
@@ -61,7 +70,7 @@ final class FileIndexer {
     /// Full Disk Access can be granted or revoked at any time, and nothing announces it.
     func refreshAccess() {
         guard isEnabled else { return }
-        let granted = Permissions.hasFullDiskAccess()
+        let granted = hasFullDiskAccess()
         if granted, status == .needsAccess {
             activate()
         } else if !granted, status != .needsAccess {
@@ -77,7 +86,7 @@ final class FileIndexer {
 
     private func activate() {
         guard isEnabled, let policy else { return }
-        guard Permissions.hasFullDiskAccess() else {
+        guard hasFullDiskAccess() else {
             loseAccess()
             return
         }
@@ -88,7 +97,7 @@ final class FileIndexer {
         }
         let current = index.snapshot
         if current?.fingerprint == policy.fingerprint { return }
-        if let snapshot = FileIndexSnapshot(contentsOf: indexURL),
+        if status != .needsAccess, let snapshot = FileIndexSnapshot(contentsOf: indexURL),
             snapshot.fingerprint == policy.fingerprint
         {
             load(snapshot)
@@ -103,6 +112,7 @@ final class FileIndexer {
 
     private func loseAccess() {
         resetIndex()
+        try? FileManager.default.removeItem(at: indexURL)
         status = .needsAccess
     }
 
@@ -208,11 +218,11 @@ final class FileIndexer {
         let request = policy.request
         let fingerprint = policy.fingerprint
         let output = indexURL
-        buildTask = Task { [weak self] in
+        buildTask = Task { [weak self, hasFullDiskAccess] in
             if delay > .zero { try? await Task.sleep(for: delay) }
             // A reset before this ran has already set the status.
             guard !Task.isCancelled else { return }
-            guard Permissions.hasFullDiskAccess() else {
+            guard hasFullDiskAccess() else {
                 self?.loseAccess()
                 return
             }
@@ -224,7 +234,7 @@ final class FileIndexer {
                 request: request, output: output, progress: report)
             guard let self, !Task.isCancelled else { return }
             buildTask = nil
-            guard Permissions.hasFullDiskAccess() else { return loseAccess() }
+            guard hasFullDiskAccess() else { return loseAccess() }
             if result == .unavailable {
                 resetIndex(policy: policy)
                 try? FileManager.default.removeItem(at: output)

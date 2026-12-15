@@ -41,8 +41,10 @@ nonisolated enum FileIndexCrawler {
 
     private static let bufferSize = 256 * 1024
 
+    typealias Root = (path: String, prior: Int8)
+
     /// Real paths, since that is how FSEvents reports them.
-    static func roots(of policy: FileSearchPolicy) -> [(path: String, prior: Int8)] {
+    private static func roots(of policy: FileSearchPolicy) -> [Root] {
         policy.roots.compactMap { root in
             guard let resolved = realpath(root, nil) else { return nil }
             defer { free(resolved) }
@@ -229,32 +231,41 @@ nonisolated enum FileIndexCrawler {
         private var pending: [(id: UInt32, path: String, prior: Int8)]
         private var finished: [(id: UInt32, listing: Listing)] = []
         private var busy = 0
-        private let rootCount: UInt32
-        private var rootFailed = false
+        private let roots: [Root]
+        private var unavailableRoots = IndexSet()
         private var nextID: UInt32
         private var listedCount = 0
 
         /// Listing `i` for `i < roots.count` is root `i`.
-        init(roots: [(path: String, prior: Int8)], policy: FileSearchPolicy) {
+        init(policy: FileSearchPolicy) {
             self.policy = policy
+            roots = FileIndexCrawler.roots(of: policy)
             pending = roots.enumerated().reversed().map { index, root in
                 (UInt32(index), root.path, root.prior)
             }
-            rootCount = UInt32(roots.count)
-            nextID = rootCount
+            nextID = UInt32(roots.count)
         }
 
         var listed: Int { condition.withLock { listedCount } }
 
-        func run(workers: Int) -> [Listing]? {
+        func run(workers: Int) -> (roots: [Root], listings: [Listing])? {
+            guard !roots.isEmpty else { return nil }
             DispatchQueue.concurrentPerform(iterations: max(1, workers)) { _ in
                 FileIndexCrawler.withBuffer { work($0) }
             }
-            guard !rootFailed else { return nil }
+            guard unavailableRoots.count < roots.count else { return nil }
             var listings = [Listing](repeating: Listing(), count: Int(nextID))
             for (id, listing) in finished { listings[Int(id)] = listing }
             finished = []
-            return listings
+            guard !unavailableRoots.isEmpty else { return (roots, listings) }
+
+            // Move only root listings. Child IDs still point to their original slots.
+            var readable: [Root] = []
+            for index in roots.indices where !unavailableRoots.contains(index) {
+                listings.swapAt(readable.count, index)
+                readable.append(roots[index])
+            }
+            return (readable, listings)
         }
 
         private func work(_ buffer: UnsafeMutableRawBufferPointer) {
@@ -279,7 +290,7 @@ nonisolated enum FileIndexCrawler {
                 }
 
                 condition.lock()
-                if !listed, folder.id < rootCount { rootFailed = true }
+                if !listed, folder.id < roots.count { unavailableRoots.insert(Int(folder.id)) }
                 for (index, path) in folders {
                     listing.entries[index].child = nextID
                     pending.append((nextID, path, listing.entries[index].prior))
