@@ -117,8 +117,13 @@ final class HyperKeyManager: HealthCheckable {
         guard tap.install() else { return retryLater(.needsAccessibility) }
         if key == .capsLock, remapper.mapping == nil { tap.unlatchCapsLock() }
         // A modifier needs no remap, so cleanup still pending on some keyboard cannot block it.
-        guard remapper.apply(route.remap) || route.remap == nil else { return retryLater(.remapUnavailable) }
-        healthTicker?.unsubscribe(self)
+        let update = remapper.apply(route.remap)
+        guard update != .failed || route.remap == nil else { return retryLater(.remapUnavailable) }
+        if update == .unconfirmed {
+            healthTicker?.subscribe(self)
+        } else {
+            healthTicker?.unsubscribe(self)
+        }
         status = .active
         updateForwarding()
         syncSecureInputHotKeys()
@@ -161,17 +166,19 @@ final class HyperKeyManager: HealthCheckable {
     private func repairRemap() {
         guard status == .active else { return }
         let result = remapper.repair()
-        guard result.succeeded else { return retryLater(.remapUnavailable) }
-        if result.changed, settings.hyperKey == .capsLock { tap.unlatchCapsLock() }
+        guard result != .failed else { return retryLater(.remapUnavailable) }
+        if result == .changed, settings.hyperKey == .capsLock { tap.unlatchCapsLock() }
     }
 
     private var isSecureInputCompatible: Bool {
         settings.hyperKey.supportsSecureInputCompatibility && settings.hyperKeySecureInputCompatibility
     }
 
-    /// One-second retry while waiting, never while active. See docs/features/hotkeys.md#lifecycle.
+    /// A delayed write gets one recheck with the tap and recovery journal still in place.
     func healthCheck() {
-        apply()
+        guard status == .active else { return apply() }
+        healthTicker?.unsubscribe(self)
+        remapper.retryUnconfirmed()
     }
 
     /// macOS drops a tap whose grant is revoked, so rebuilding also re-checks the grant.

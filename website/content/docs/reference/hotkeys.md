@@ -131,10 +131,14 @@ starts working as soon as access is granted.
 
 ### Status and diagnostics
 
-The **Status** row under the key shows a dot: green while the Hyper key works. Click **Diagnostics…**
+The **Status** dot turns green when Tinycast is listening for the Hyper key. Click **Diagnostics…**
 to see what's running, which keyboards are remapped, and anything that conflicts. **Restart Hyper
 Key** sets everything up again. If another app takes over a Caps Lock remapping, Status shows
 **Taken Over** and identifies the affected keyboards. Tinycast leaves that app's mapping in place.
+
+If **Remapped Keyboards** says **Unavailable**, Tinycast couldn't confirm the Caps Lock mapping
+on any connected keyboard. Some keyboards take a moment to apply it. Click **Refresh** to check again.
+Other modifier keys need no remapping.
 
 ### Conflicts
 

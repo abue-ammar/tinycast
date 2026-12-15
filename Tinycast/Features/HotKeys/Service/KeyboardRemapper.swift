@@ -39,8 +39,8 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
         }
     }
 
-    private enum Update {
-        case unchanged, changed, failed
+    enum Update {
+        case unchanged, changed, unconfirmed, failed
     }
 
     private(set) var mapping: HIDKeyMapping?
@@ -76,22 +76,26 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
 
     var keyboards: [System.Keyboard] { system?.keyboards ?? [] }
 
-    var remappedKeyboardNames: [String] {
-        guard let mapping, let system else { return [] }
-        return system.keyboards.filter { system.keyMappings(of: $0).contains(mapping) }.map(\.name)
+    var remappedKeyboardNames: [String]? {
+        guard let mapping, let system else { return nil }
+        let keyboards = system.keyboards
+        guard !keyboards.isEmpty else { return nil }
+        return keyboards.filter { system.keyMappings(of: $0).contains(mapping) }.map(\.name)
     }
 
     var overriddenKeyboardNames: [String] {
         guard let mapping, let system else { return [] }
         return system.keyboards.filter { keyboard in
-            system.keyMappings(of: keyboard).contains { $0.source == mapping.source && $0 != mapping }
+            let existing = system.keyMappings(of: keyboard)
+            guard mapping.conflicts(with: existing) else { return false }
+            return savedMappings[String(keyboard.registryID)]?.ownedMapping(in: existing) == nil
         }.map(\.name)
     }
 
     @discardableResult
-    func apply(_ mapping: HIDKeyMapping?) -> Bool {
+    func apply(_ mapping: HIDKeyMapping?) -> Update {
         self.mapping = mapping
-        return reconcileAll().succeeded
+        return reconcileAll()
     }
 
     func clearLeftovers() {
@@ -99,9 +103,14 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
         reconcileAll()
     }
 
-    func repair() -> (succeeded: Bool, changed: Bool) {
-        guard mapping != nil else { return (true, false) }
+    func repair() -> Update {
+        guard mapping != nil else { return .unchanged }
         return reconcileAll()
+    }
+
+    func retryUnconfirmed() {
+        guard mapping != nil else { return }
+        reconcileAll(retryingUnconfirmed: true)
     }
 
     private func makeSystem() -> System? {
@@ -121,26 +130,29 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
     }
 
     @discardableResult
-    private func reconcileAll() -> (succeeded: Bool, changed: Bool) {
-        guard mapping != nil || defaults.object(forKey: Self.recoveryKey) != nil else { return (true, false) }
-        return withOwnership(unavailable: (false, false)) {
-            guard mapping != nil || !savedMappings.isEmpty else { return (true, false) }
-            guard bootSessionID != nil, let system else { return (false, false) }
+    private func reconcileAll(retryingUnconfirmed: Bool = false) -> Update {
+        guard mapping != nil || defaults.object(forKey: Self.recoveryKey) != nil else { return .unchanged }
+        return withOwnership(unavailable: .failed) {
+            guard mapping != nil || !savedMappings.isEmpty else { return .unchanged }
+            guard bootSessionID != nil, let system else { return .failed }
             let keyboards = system.keyboards
             sawKarabinerConflict = false
-            var failed = 0
+            var unchanged = false
+            var unconfirmed = false
             var changed = false
             for keyboard in keyboards {
-                switch update(keyboard, in: system) {
-                case .unchanged: break
+                switch update(keyboard, in: system, retryingUnconfirmed: retryingUnconfirmed) {
+                case .unchanged: unchanged = true
                 case .changed: changed = true
-                case .failed: failed += 1
+                case .unconfirmed: unconfirmed = true
+                case .failed: break
                 }
             }
-            // A keyboard that refuses is skipped, and one connected later is placed by hot plug.
-            let succeeded =
-                mapping == nil ? savedMappings.isEmpty : keyboards.isEmpty || failed < keyboards.count
-            return (succeeded, changed)
+            // A single accepted write keeps setup live. Cleanup must cover every owned mapping.
+            if mapping == nil, !savedMappings.isEmpty { return .failed }
+            if changed { return .changed }
+            if unchanged || keyboards.isEmpty { return .unchanged }
+            return unconfirmed ? .unconfirmed : .failed
         }
     }
 
@@ -155,7 +167,9 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
     }
 
     @discardableResult
-    private func update(_ keyboard: System.Keyboard, in system: System) -> Update {
+    private func update(
+        _ keyboard: System.Keyboard, in system: System, retryingUnconfirmed: Bool = false
+    ) -> Update {
         let id = String(keyboard.registryID)
         let existing = system.keyMappings(of: keyboard)
         let saved = savedMappings[id]
@@ -167,18 +181,27 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
                 return .unchanged
             }
             let restored = owned.restoring(saved.original, in: existing)
-            guard system.setKeyMappings(restored, on: keyboard) else { return .failed }
+            guard system.setKeyMappings(restored, on: keyboard),
+                system.keyMappings(of: keyboard).filter({ $0.source == owned.source }) == saved.original
+            else { return .failed }
             save(nil, for: id)
             return .changed
         }
 
+        let current = existing.filter { $0.source == mapping.source }
+        if retryingUnconfirmed {
+            // Another app may have taken over the key since the first write.
+            guard let saved, (saved.pending ?? saved.installed) == mapping,
+                owned != nil || current == saved.original
+            else { return .unchanged }
+        }
         if HyperKeyConflictPolicy.isKarabinerVirtualKeyboard(named: keyboard.name),
             mapping.conflicts(
                 with: owned.map { $0.restoring(saved?.original ?? [], in: existing) } ?? existing)
         {
             sawKarabinerConflict = true
         }
-        if existing.filter({ $0.source == mapping.source }) == [mapping] {
+        if current == [mapping] {
             if let saved {
                 if owned == nil {
                     save(nil, for: id)
@@ -189,7 +212,7 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
             return .unchanged
         }
         let wanted = mapping.replacingSource(in: existing)
-        let original = owned != nil ? saved?.original ?? [] : existing.filter { $0.source == mapping.source }
+        let original = owned != nil ? saved?.original ?? [] : current
         let pending = SavedMapping(
             original: original, installed: owned ?? mapping, pending: owned == nil ? nil : mapping)
         // Journal both sides of a route change before the HID write can outlive this process.
@@ -198,6 +221,9 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
             save(saved, for: id)
             return .failed
         }
+        // An acknowledged write may still leave the old route installed. Keep both recoverable.
+        guard system.keyMappings(of: keyboard).filter({ $0.source == mapping.source }) == [mapping]
+        else { return .unconfirmed }
         save(SavedMapping(original: original, installed: mapping), for: id)
         return .changed
     }
