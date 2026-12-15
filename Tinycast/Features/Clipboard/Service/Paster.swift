@@ -5,8 +5,14 @@ enum Paster {
     /// Stamped on Tinycast's own synthetic keystrokes so the snippet keyword tap can skip them.
     static let tinycastEventTag: Int64 = 0x54494E59
 
+    /// Covers the gap between `activate()` returning and the target app accepting a keystroke.
+    private static let activationDelay: TimeInterval = 0.08
+
+    /// Shorter: no activation to wait on, only the pasteboard write reaching the target's process.
+    private static let directPostDelay: TimeInterval = 0.05
+
     enum Delivery {
-        case activate(delay: TimeInterval = 0.08)
+        case activate(delay: TimeInterval = activationDelay)
         case inPlace
     }
 
@@ -76,7 +82,7 @@ enum Paster {
     static func pasteContents(
         into target: InjectionTarget?, delivery: Delivery = .activate(),
         on board: NSPasteboard = .general,
-        post: @escaping @MainActor (pid_t) -> Bool = postDirectPaste,
+        post: @escaping @MainActor (pid_t) -> Bool = postCommandV,
         completion: (@MainActor (Bool, Int) -> Void)? = nil
     ) {
         let count = board.changeCount
@@ -99,11 +105,11 @@ enum Paster {
             app.activate()
             delay = interval
         case .inPlace:
-            delay = 0.05
+            delay = directPostDelay
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-            guard board.changeCount == count, pid > 0, !app.isTerminated,
-                app.processIdentifier == pid, NSRunningApplication(processIdentifier: pid) == app
+            guard board.changeCount == count, !app.isTerminated,
+                NSRunningApplication(processIdentifier: pid) == app
             else {
                 completion?(false, count)
                 return
@@ -115,12 +121,6 @@ enum Paster {
             let posted = post(pid)
             completion?(posted, count)
         }
-    }
-
-    @MainActor
-    private static func postDirectPaste(to pid: pid_t) -> Bool {
-        guard !IsSecureEventInputEnabled() else { return false }
-        return postCommandV(toPid: pid)
     }
 
     /// Whether anything was written; a vanished item leaves the pasteboard untouched.

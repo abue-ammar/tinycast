@@ -435,8 +435,8 @@ window. The app behind a floating note never receives that paste.
 For an external app, Return activates the recorded app and posts ⌘V only if it has focus.
 Clipboard items, plain text, emoji and files use the same 80 ms delay. Extension files keep their
 350 ms delay. With no valid target the item stays on the clipboard for manual paste. A newer copy
-or Secure Input cancels a pending post. The in-place shortcut keeps the palette open and skips
-activation and the foreground check.
+cancels a pending post. The in-place shortcut keeps the palette open and skips activation and the
+foreground check.
 
 The ten palette slots shared with launcher favorites address this visible Pinned block too. A slot
 uses the current query and type filter, so its first entry is the first visible pin; a missing slot is
