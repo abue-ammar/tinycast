@@ -54,6 +54,16 @@ final class RoomSession {
         }
     }
 
+    /// An unreadable app can stand for several saved windows until explicitly removed.
+    func keepsUnavailableMember(of room: Room) -> Bool {
+        guard let snapshot, !snapshot.unavailableApps.isEmpty else { return false }
+        return picked.contains { pick in
+            guard case .app(let app) = pick, snapshot.unavailableApps[app.bundleID] != nil
+            else { return false }
+            return room.windows.contains { $0.bundleID == app.bundleID }
+        }
+    }
+
     func reset() {
         snapshot = nil
         pickable = []

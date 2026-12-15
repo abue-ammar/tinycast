@@ -27,8 +27,8 @@ final class RoomCoordinator {
     @ObservationIgnored private var holdsPreview = false
     /// The room whose windows the picker starts with, held until the desk has been read.
     @ObservationIgnored private var pendingPreselection: Room?
-    /// Apps rooms hid since the feature was last switched off; a ⌘H of the user's is never here.
-    @ObservationIgnored private var hiddenByRooms = Set<pid_t>()
+    /// A process ID can be reused while an app is waiting for permission to return.
+    @ObservationIgnored private var hiddenByRooms = Set<NSRunningApplication>()
     /// The desk read in flight, so two openings in one turn sweep once.
     @ObservationIgnored private var loading: Task<Void, Never>?
 
@@ -80,9 +80,7 @@ final class RoomCoordinator {
         currentRoomID = nil
         inTurn { [weak self] in
             guard let self else { return }
-            let hidden = hiddenByRooms
-            hiddenByRooms = []
-            await RoomRunner.restoreEverything(hiddenApps: hidden, ledger: ledger)
+            hiddenByRooms = await RoomRunner.restoreEverything(hiddenApps: hiddenByRooms, ledger: ledger)
         }
     }
 
@@ -243,6 +241,7 @@ final class RoomCoordinator {
             preview.hide(settling: true)
         }
         if !isScreenOpen { session.reset() }
+        hiddenByRooms = hiddenByRooms.filter { !$0.isTerminated && $0.isHidden }
         hiddenByRooms.formUnion(outcome.hiddenApps)
         guard !Task.isCancelled, settings.windowManagementEnabled, store.room(id: room.id) != nil
         else { return }
@@ -438,6 +437,10 @@ final class RoomCoordinator {
         }
         let name = session.roomName
         let base = session.editingID.flatMap(store.room(id:)) ?? Room(name: name)
+        guard !session.keepsUnavailableMember(of: base) else {
+            core.showMessage(String(localized: "Couldn't save the room"), tone: .danger)
+            return
+        }
         let windows = picks.compactMap { pick -> RoomLiveWindow? in
             guard case .window(let handle) = pick else { return nil }
             return snapshot.window(handle)

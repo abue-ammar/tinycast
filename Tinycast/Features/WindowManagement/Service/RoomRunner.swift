@@ -37,11 +37,11 @@ enum RoomRunner {
         var placed = 0
         var parked = 0
         /// The apps this pass hid, so only they come back later, never one hidden by hand.
-        var hiddenApps = Set<pid_t>()
+        var hiddenApps = Set<NSRunningApplication>()
         var missing: [String] = []
         var isBlockedOnPermission = false
 
-        var isClean: Bool { placed > 0 && missing.isEmpty }
+        var isClean: Bool { placed > 0 && missing.isEmpty && !isBlockedOnPermission }
     }
 
     // MARK: - Entering
@@ -60,45 +60,60 @@ enum RoomRunner {
             await wait(for: launched.isEmpty ? unhideDeadline : launchDeadline, every: launchPoll) {
                 guard plan.missing.contains(where: { late.contains(room.windows[$0].bundleID) })
                 else { return true }
-                snapshot = RoomWindowSweep.snapshot()
-                plan = makePlan(room, in: snapshot, context: context) ?? plan
+                let current = RoomWindowSweep.snapshot()
+                guard let next = makePlan(room, in: current, context: context) else { return false }
+                snapshot = current
+                plan = next
                 return false
             }
         }
-        let missing = plan.missing.map { room.windows[$0].appName }
-        // With nothing to show, stepping everything back would leave an empty desk.
-        guard !Task.isCancelled, !plan.placements.isEmpty else { return Outcome(missing: missing) }
+        guard !Task.isCancelled else { return Outcome() }
+        if plan.placements.isEmpty {
+            return Outcome(
+                missing: plan.missing.map { room.windows[$0].appName },
+                isBlockedOnPermission: denied(apps, in: snapshot))
+        }
 
         place(plan.placements, in: snapshot)
         for _ in 0..<relayoutPasses {
             try? await Task.sleep(for: settleDelay)
-            guard await learnMinimums(from: plan, in: snapshot, into: context.minimums) else { break }
-            snapshot = RoomWindowSweep.snapshot()
-            guard let replanned = makePlan(room, in: snapshot, context: context) else { break }
+            guard !Task.isCancelled,
+                await learnMinimums(from: plan, in: snapshot, into: context.minimums)
+            else { break }
+            let current = RoomWindowSweep.snapshot()
+            guard let replanned = makePlan(room, in: current, context: context) else { return Outcome() }
+            snapshot = current
             plan = replanned
             place(plan.placements, in: snapshot)
         }
 
-        var outcome = Outcome(placed: plan.placements.count, missing: missing)
+        var outcome = Outcome(
+            placed: plan.placements.count, missing: plan.missing.map { room.windows[$0].appName },
+            isBlockedOnPermission: denied(apps, in: snapshot))
+        guard !Task.isCancelled, plan.canHideApps, !outcome.isBlockedOnPermission else { return outcome }
         outcome.parked = park(plan, in: snapshot, ledger: context.ledger)
         returnWindowsOfHiddenApps(plan, in: snapshot, ledger: context.ledger)
         await raise(plan, in: snapshot)
+        outcome.isBlockedOnPermission = denied(apps, in: snapshot)
+        guard !Task.isCancelled, !outcome.isBlockedOnPermission else { return outcome }
         outcome.hiddenApps = hideApps(keeping: plan.keeps)
 
         try? await Task.sleep(for: verifyDelay)
+        guard !Task.isCancelled else { return outcome }
         verify(plan, in: snapshot, minimums: context.minimums)
         forgetPlacedWindows(plan, in: snapshot, ledger: context.ledger)
         return outcome
     }
 
     /// The apps rooms hid, then every parked window: a just-unhidden app ignores moves until back.
-    static func restoreEverything(hiddenApps: Set<pid_t>, ledger: RoomParkingLedger) async {
-        let hidden = WindowInventory.candidates().filter {
-            $0.isHidden && hiddenApps.contains($0.processIdentifier)
-        }
+    static func restoreEverything(
+        hiddenApps: Set<NSRunningApplication>, ledger: RoomParkingLedger
+    ) async -> Set<NSRunningApplication> {
+        let hidden = hiddenApps.filter { !$0.isTerminated && $0.isHidden }
         hidden.forEach(show)
         await wait(for: unhideDeadline, every: unhidePoll) { hidden.allSatisfy { !$0.isHidden } }
         returnParkedWindows(ledger: ledger)
+        return hidden.filter { !$0.isTerminated && $0.isHidden }
     }
 
     /// Every parked window home, how many came back. Synchronous, so quitting runs it through.
@@ -126,7 +141,14 @@ enum RoomRunner {
         guard let screen = snapshot.screen(uuid: context.displayUUID) else { return nil }
         return RoomPlan.make(
             room, windows: snapshot.windows, on: screen, gap: context.gap,
-            minimums: context.minimums.sizes, claimed: context.claimed)
+            minimums: context.minimums.sizes, claimed: context.claimed,
+            unavailableApps: Set(snapshot.unavailableApps.keys))
+    }
+
+    private static func denied(_ apps: [String], in snapshot: RoomWindowSweep.Snapshot) -> Bool {
+        apps.contains {
+            snapshot.unavailableApps[$0] == .apiDisabled || !Permissions.canControl(bundleID: $0)
+        }
     }
 
     private static func appsInOrder(of room: Room) -> [String] {
@@ -138,7 +160,8 @@ enum RoomRunner {
         var launched = Set<String>()
         for bundleID in bundleIDs
         where NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty {
-            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+            guard Permissions.canControl(bundleID: bundleID),
+                let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
             else { continue }
             AppLauncher.launch(url)
             launched.insert(bundleID)
@@ -149,7 +172,7 @@ enum RoomRunner {
     private static func unhide(_ bundleIDs: [String]) -> [NSRunningApplication] {
         let wanted = Set(bundleIDs)
         let hidden = WindowInventory.candidates().filter {
-            $0.isHidden && wanted.contains($0.bundleIdentifier ?? "")
+            $0.isHidden && wanted.contains($0.bundleIdentifier ?? "") && Permissions.canControl($0)
         }
         hidden.forEach(show)
         return hidden
@@ -176,6 +199,7 @@ enum RoomRunner {
         }
         // One suppress and restore per application: the flag is application-scoped.
         for group in Dictionary(grouping: targets, by: { $0.element.app.processIdentifier }).values {
+            guard !Task.isCancelled, Permissions.canControl(group[0].element.app) else { continue }
             let restore = AXWindowAccess.suppressEnhancedUserInterface(on: group[0].element.application)
             defer { restore() }
             for target in group { write(target.frame, to: target.element.window) }
@@ -235,9 +259,11 @@ enum RoomRunner {
         let elements = plan.placements.compactMap { snapshot.elements[$0.handle] }
         guard let main = elements.first else { return }
         for element in elements.dropFirst().reversed() {
+            guard !Task.isCancelled, Permissions.canControl(element.app) else { return }
             AXWindowAccess.raise(element.window, in: element.application)
             try? await Task.sleep(for: raisePacing)
         }
+        guard !Task.isCancelled else { return }
         AXWindowAccess.focus(main.window, in: main.application, of: main.app)
     }
 
@@ -276,7 +302,7 @@ enum RoomRunner {
         var parked = 0
         for handle in plan.parks {
             guard let window = snapshot.window(handle), let element = snapshot.elements[handle],
-                let windowID = window.windowID,
+                Permissions.canControl(element.app), let windowID = window.windowID,
                 let host = WindowPlacementEngine.screen(containing: window.frame, in: screens)
                     ?? screens.first,
                 ledger.record(
@@ -312,7 +338,7 @@ enum RoomRunner {
         ledger: RoomParkingLedger
     ) -> UInt32? {
         guard let windowID = window.windowID, let entry = ledger.entry(for: windowID),
-            entry.bundleID == window.bundleID
+            entry.bundleID == window.bundleID, Permissions.canControl(element.app)
         else { return nil }
         let home = RoomParking.returnFrame(for: entry.frame, screens: screens)
         let restore = AXWindowAccess.suppressEnhancedUserInterface(on: element.application)
@@ -325,15 +351,15 @@ enum RoomRunner {
     }
 
     /// The active app cannot hide, which is why the room's main window is focused first.
-    private static func hideApps(keeping keeps: Set<String>) -> Set<pid_t> {
-        var hidden = Set<pid_t>()
+    private static func hideApps(keeping keeps: Set<String>) -> Set<NSRunningApplication> {
+        var hidden = Set<NSRunningApplication>()
         for app in WindowInventory.candidates()
-        where !app.isHidden && !keeps.contains(app.bundleIdentifier ?? "") {
+        where !app.isHidden && !keeps.contains(app.bundleIdentifier ?? "") && Permissions.canControl(app) {
             if !app.hide() {
                 AXWindowAccess.setHidden(
                     true, application: AXWindowAccess.application(for: app.processIdentifier))
             }
-            hidden.insert(app.processIdentifier)
+            hidden.insert(app)
         }
         return hidden
     }
@@ -356,7 +382,7 @@ enum RoomRunner {
     }
 
     private static func show(_ app: NSRunningApplication) {
-        guard !app.unhide() else { return }
+        guard Permissions.canControl(app), !app.unhide() else { return }
         AXWindowAccess.setHidden(
             false, application: AXWindowAccess.application(for: app.processIdentifier))
     }

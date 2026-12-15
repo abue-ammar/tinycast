@@ -31,6 +31,7 @@ struct RoomPlan: Equatable, Sendable {
     /// Other windows of the room's apps: they park, since hiding them would hide the room too.
     var parks: [Int]
     var keeps: Set<String>
+    var canHideApps: Bool
 
     /// The desktop's own app comes back whenever another hides, so its windows park instead.
     static let parksInsteadOfHiding: Set<String> = ["com.apple.finder"]
@@ -38,7 +39,7 @@ struct RoomPlan: Equatable, Sendable {
     /// Deliberately blind to the feature switch: that guard lives in the coordinator.
     static func make(
         _ room: Room, windows: [RoomLiveWindow], on screen: WindowLayoutScreen, gap: CGFloat,
-        minimums: [String: CGSize], claimed: Set<UInt32> = []
+        minimums: [String: CGSize], claimed: Set<UInt32> = [], unavailableApps: Set<String> = []
     ) -> RoomPlan {
         let assignment = RoomWindowMatcher.assign(room.windows, to: windows, claimed: claimed)
         let found = room.windows.indices.filter { assignment[$0] != nil }
@@ -49,6 +50,8 @@ struct RoomPlan: Equatable, Sendable {
         let placements = zip(found, frames).compactMap { index, frame -> Placement? in
             assignment[index].map { Placement(index: index, handle: windows[$0].handle, frame: frame) }
         }
+        let members = Set(room.windows.map(\.bundleID))
+        let canHideApps = !placements.isEmpty && members.isDisjoint(with: unavailableApps)
         let placed = Set(placements.map(\.handle))
         let roomApps = Set(placements.map { room.windows[$0.index].bundleID })
         let parks = windows.filter {
@@ -57,8 +60,9 @@ struct RoomPlan: Equatable, Sendable {
         }.map(\.handle)
         return RoomPlan(
             placements: placements, missing: room.windows.indices.filter { assignment[$0] == nil },
-            parks: parks,
-            keeps: Set(room.windows.map(\.bundleID)).union(parksInsteadOfHiding))
+            parks: canHideApps ? parks : [],
+            keeps: members.union(parksInsteadOfHiding).union(unavailableApps),
+            canHideApps: canHideApps)
     }
 
     /// Where the windows at `indices` go; a layout that no longer fits falls back to Auto.

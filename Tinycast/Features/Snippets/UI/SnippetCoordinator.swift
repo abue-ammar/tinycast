@@ -316,7 +316,8 @@ final class SnippetCoordinator {
         guard let record = records.first(where: { $0.id == id }) else { return }
         let context = injector.captureExpansionContext(
             target: target,
-            clipboardHistory: clipboardHistoryForExpansion())
+            clipboardHistory: clipboardHistoryForExpansion()
+        ).context
         let result = SnippetTemplateEngine.expand(record, snippets: records, context: context)
         guard result.missingArguments.isEmpty else {
             promptSnippetArguments(
@@ -375,16 +376,17 @@ final class SnippetCoordinator {
         if automaticGeneration == nil {
             guard injector.prepareInteractiveExpansion(target: target) else { return }
         }
-        let context = injector.captureExpansionContext(
+        let captured = injector.captureExpansionContext(
             target: target,
             clipboardHistory: clipboardHistoryForExpansion())
+        let context = captured.context
         let result = SnippetTemplateEngine.expand(
             record,
             snippets: records,
             context: context)
         // A typed keyword leaves nothing selected, so only an insertion asked for borrows a ⌘C.
         guard automaticGeneration == nil, result.readsSelection, context.selection.isEmpty,
-            let app = target?.externalApp
+            let app = captured.copySource
         else {
             finishExpansion(
                 record,

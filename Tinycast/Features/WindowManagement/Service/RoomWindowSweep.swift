@@ -16,6 +16,7 @@ enum RoomWindowSweep {
         var screens: [WindowLayoutScreen]
         /// `handle` is the index into this array, and the key into `elements`.
         var windows: [RoomLiveWindow]
+        var unavailableApps: [String: AXError] = [:]
         var elements: [Int: WindowInventory.Element]
 
         func window(_ handle: Int) -> RoomLiveWindow? {
@@ -34,11 +35,23 @@ enum RoomWindowSweep {
         let ranks = frontRanks()
         var windows: [RoomLiveWindow] = []
         var elements: [Int: WindowInventory.Element] = [:]
+        var unavailableApps: [String: AXError] = [:]
         for app in WindowInventory.candidates() {
             guard let bundleID = app.bundleIdentifier else { continue }
             let application = AXWindowAccess.application(
                 for: app.processIdentifier, timeout: sweepTimeout)
-            for window in reportedWindows(of: application, app: app) {
+            guard Permissions.canControl(app) else {
+                unavailableApps[bundleID] = .apiDisabled
+                continue
+            }
+            let reported: [AXUIElement]
+            do {
+                reported = try reportedWindows(of: application, app: app)
+            } catch {
+                unavailableApps[bundleID] = error.status
+                continue
+            }
+            for window in reported {
                 AXUIElementSetMessagingTimeout(window, sweepTimeout)
                 let minimized = AXWindowAccess.bool(window, kAXMinimizedAttribute) == true
                 guard isRoomWindow(window, of: app, minimized: minimized),
@@ -60,18 +73,18 @@ enum RoomWindowSweep {
         }
         return Snapshot(
             screens: AXScreens.layoutScreens(geometry: geometry), windows: windows,
-            elements: elements)
+            unavailableApps: unavailableApps, elements: elements)
     }
 
     /// A web-based app can list no windows until asked through accessibility; ask, then stop.
     private static func reportedWindows(
         of application: AXUIElement, app: NSRunningApplication
-    ) -> [AXUIElement] {
-        let windows = AXWindowAccess.windows(in: application)
+    ) throws(AXWindowAccess.WindowListFailure) -> [AXUIElement] {
+        let windows = try AXWindowAccess.windows(in: application)
         guard windows.isEmpty, !app.isHidden else { return windows }
         AXWindowAccess.setManualAccessibility(true, application: application)
         defer { AXWindowAccess.setManualAccessibility(false, application: application) }
-        return AXWindowAccess.windows(in: application)
+        return try AXWindowAccess.windows(in: application)
     }
 
     /// A hidden or minimized app's windows read as dialogs for a while; a real one can minimize.

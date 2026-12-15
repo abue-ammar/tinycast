@@ -274,11 +274,47 @@ extension SnippetsTests {
                 #expect(item.setString("the selection", forType: .string))
                 #expect(board.writeObjects([item]))
             }
+            return true
         }
 
         #expect(selection == (copyLands ? "the selection" : nil))
         #expect(board.text == original)
-        #expect(history.baselines == [board.changeCount])
+        #expect(history.baselines == (copyLands ? [board.changeCount] : []))
+        #expect(history.pauses == 0)
+    }
+
+    @Test func onlyARefusalStopsTheAccessibilityFallback() throws {
+        #expect(try AccessibilityText.succeeded(.success))
+        #expect(try !AccessibilityText.succeeded(.attributeUnsupported))
+        #expect(throws: AccessibilityText.Refusal.denied) {
+            try AccessibilityText.succeeded(.apiDisabled)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func aNewerCopySurvivesASelectionRead(_ cancel: Bool) async throws {
+        let board = ClipboardFixture()
+        let preferences = try ScratchDefaults("snippet-copy-cancel")
+        let history = CaptureLog()
+        let injector = TextInjector(
+            clipboardManager: history,
+            settings: AppSettings(defaults: preferences.defaults, domain: preferences.name))
+        try board.seedText("Original")
+        let reading = Task.immediate {
+            await injector.borrowSelection(on: board) { true }
+        }
+        #expect(history.pauses == 1)
+        if cancel {
+            reading.cancel()
+        } else {
+            try board.seedText("the selection")
+        }
+        try board.seedText("New user copy")
+        let count = board.changeCount
+        #expect(await reading.value == nil)
+        #expect(board.text == "New user copy")
+        #expect(board.changeCount == count)
+        #expect(history.baselines.isEmpty)
         #expect(history.pauses == 0)
     }
 
@@ -293,10 +329,16 @@ extension SnippetsTests {
 
         await confirmation(expectedCount: 1) { copyRequested in
             let first = Task.immediate {
-                await injector.borrowSelection(on: board) { copyRequested() }
+                await injector.borrowSelection(on: board) {
+                    copyRequested()
+                    return true
+                }
             }
             #expect(history.pauses == 1)
-            let second = await injector.borrowSelection(on: board) { copyRequested() }
+            let second = await injector.borrowSelection(on: board) {
+                copyRequested()
+                return true
+            }
             #expect(await first.value == nil)
             #expect(second == nil)
         }

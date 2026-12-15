@@ -163,7 +163,8 @@ options list's choice, ↵ expands and Esc cancels; double-clicking an option pi
 Inserted clipboard, selection, and argument values are literal: token-shaped text inside a value is
 not expanded again.
 
-`{selection}` is read through Accessibility. When that reads nothing, a snippet you insert yourself
+`{selection}` is read through Accessibility. Only an allowed, nonsecure target can use a second attempt.
+When that reads nothing, a snippet you insert yourself
 (from the launcher, Search Snippets or its shortcut) falls back to a ⌘C, as described in
 [quick-actions.md](quick-actions.md#reading-the-selection). Keyword expansion never sends one: a typed
 keyword leaves nothing selected.
@@ -337,6 +338,9 @@ keyword has landed after a single 5 ms pass.
 
 `InjectionTarget.external` is another application, and it takes the contract below, in this order,
 where every clause is a rule in it.
+
+An AX refusal at any step stops delivery, including the fallback that deletes the typed keyword.
+The listener never prompts for control of a target.
 
 1. The focused element exposes `AXSelectedTextMarkerRange` → a renderer surface. Skip Accessibility.
 2. The keyword is not at the caret yet → wait, up to 40 ms. Never arrives → events. Wrong → refuse.

@@ -82,6 +82,7 @@ enum Paster {
     static func pasteContents(
         into target: InjectionTarget?, delivery: Delivery = .activate(),
         on board: NSPasteboard = .general,
+        canPost: @escaping @MainActor (NSRunningApplication, Bool) -> Bool = canSendCommand,
         post: @escaping @MainActor (pid_t) -> Bool = postCommandV,
         completion: (@MainActor (Bool, Int) -> Void)? = nil
     ) {
@@ -94,7 +95,7 @@ enum Paster {
             completion?(ready, count)
             return
         }
-        guard let app = target?.externalApp, !app.isTerminated else {
+        guard let app = target?.externalApp, canPost(app, true) else {
             completion?(false, count)
             return
         }
@@ -109,7 +110,7 @@ enum Paster {
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             guard board.changeCount == count, !app.isTerminated,
-                NSRunningApplication(processIdentifier: pid) == app
+                NSRunningApplication(processIdentifier: pid) == app, canPost(app, false)
             else {
                 completion?(false, count)
                 return
@@ -159,20 +160,24 @@ enum Paster {
         return true
     }
 
-    @MainActor @discardableResult
-    static func postCommandV(toPid pid: pid_t?) -> Bool {
+    private static func canSendCommand(to app: NSRunningApplication, prompt: Bool) -> Bool {
+        !IsSecureEventInputEnabled() && Permissions.canControl(app, prompt: prompt)
+    }
+
+    @MainActor
+    static func postCommandV(toPid pid: pid_t) -> Bool {
         postCommand(key: CGKeyCode(kVK_ANSI_V), toPid: pid)
     }
 
     /// Synthesize ⌘C, for reading a selection an app will not surface over Accessibility.
     @MainActor
-    static func postCommandC(toPid pid: pid_t? = nil) {
-        _ = postCommand(key: CGKeyCode(kVK_ANSI_C), toPid: pid)
+    static func postCommandC(toPid pid: pid_t) -> Bool {
+        postCommand(key: CGKeyCode(kVK_ANSI_C), toPid: pid)
     }
 
     @MainActor
-    private static func postCommand(key: CGKeyCode, toPid pid: pid_t?) -> Bool {
-        guard Permissions.ensureAccessibility() else { return false }
+    private static func postCommand(key: CGKeyCode, toPid pid: pid_t) -> Bool {
+        guard !IsSecureEventInputEnabled() else { return false }
         let source = CGEventSource(stateID: .combinedSessionState)
 
         guard let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
@@ -184,13 +189,8 @@ enum Paster {
         down.setIntegerValueField(.eventSourceUserData, value: tinycastEventTag)
         up.setIntegerValueField(.eventSourceUserData, value: tinycastEventTag)
 
-        if let pid {
-            down.postToPid(pid)
-            up.postToPid(pid)
-        } else {
-            down.post(tap: .cghidEventTap)
-            up.post(tap: .cghidEventTap)
-        }
+        down.postToPid(pid)
+        up.postToPid(pid)
         return true
     }
 }

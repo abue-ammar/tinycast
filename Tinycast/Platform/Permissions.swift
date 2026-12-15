@@ -72,13 +72,32 @@ enum Permissions {
             guard #available(macOS 27.3, *) else { return true }
             // The 27.2 SDK on release runners predates the target options.
             #if compiler(>=6.4.4)
-                let key = kAXTrustedCheckOptionTargetBundleIdentifier as String
-                let allApps = kAXTrustedCheckTargetAllApplications as String
-                return AXIsProcessTrustedWithOptions([key: allApps] as CFDictionary)
+                return canControl(bundleID: kAXTrustedCheckTargetAllApplications as String)
             #else
                 return nil
             #endif
         }
+    }
+
+    static func canControl(_ app: NSRunningApplication, prompt: Bool = false) -> Bool {
+        guard !app.isTerminated else { return false }
+        return canControl(bundleID: app.bundleIdentifier, prompt: prompt)
+    }
+
+    static func canControl(bundleID: String?, prompt: Bool = false) -> Bool {
+        #if compiler(>=6.4.4)
+            if #available(macOS 27.3, *) {
+                let key = kAXTrustedCheckOptionTargetBundleIdentifier as String
+                // A missing identifier cannot justify asking for control of every app.
+                let target = bundleID ?? (kAXTrustedCheckTargetAllApplications as String)
+                var options: [String: Any] = [key: target]
+                if prompt, bundleID != nil {
+                    options[kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String] = true
+                }
+                return AXIsProcessTrustedWithOptions(options as CFDictionary)
+            }
+        #endif
+        return prompt ? ensureAccessibility() : isAccessibilityTrusted()
     }
 
     static func isAccessibilityTrusted() -> Bool {
