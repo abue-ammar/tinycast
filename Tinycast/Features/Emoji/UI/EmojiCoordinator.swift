@@ -5,26 +5,22 @@ import AppKit
 final class EmojiCoordinator {
     private let frequentEmoji: FrequentEmojiStore
     private let settings: AppSettings
-    private let windowController: PaletteWindowController
     private let paletteCoordinator: PaletteCoordinator
 
     init(
         frequentEmoji: FrequentEmojiStore,
         settings: AppSettings,
-        windowController: PaletteWindowController,
         paletteCoordinator: PaletteCoordinator
     ) {
         self.frequentEmoji = frequentEmoji
         self.settings = settings
-        self.windowController = windowController
         self.paletteCoordinator = paletteCoordinator
     }
 
     func pasteEmoji(_ entry: EmojiEntry) {
         frequentEmoji.record(entry.glyph)
-        let previous = windowController.previousApp
-        paletteCoordinator.hidePalette(restoreFocus: false)
-        Paster.pasteString(entry.display(tone: settings.emojiSkinTone), previousApp: previous)
+        let target = paletteCoordinator.dismissForPaste()
+        Paster.pasteString(entry.display(tone: settings.emojiSkinTone), into: target)
     }
 
     func copyEmoji(_ entry: EmojiEntry) {
@@ -35,6 +31,8 @@ final class EmojiCoordinator {
 
     func pasteEmojiKeepingWindowOpen(_ entry: EmojiEntry) {
         frequentEmoji.record(entry.glyph)
-        windowController.pasteStringKeepingWindowOpen(entry.display(tone: settings.emojiSkinTone))
+        Paster.pasteString(
+            entry.display(tone: settings.emojiSkinTone), into: paletteCoordinator.pasteTarget,
+            delivery: .inPlace)
     }
 }

@@ -11,27 +11,27 @@ enum Paster {
     /// Shorter: no activation to wait on, only the pasteboard write reaching the target's process.
     private static let directPostDelay: TimeInterval = 0.05
 
-    /// Write the item and paste it into `previousApp`, activating it so ⌘V lands there.
+    enum Delivery {
+        case activate(delay: TimeInterval = activationDelay)
+        case inPlace
+    }
+
     @MainActor @discardableResult
     static func paste(
-        _ item: ClipboardItem, store: ClipboardStore, previousApp: NSRunningApplication?
+        _ item: ClipboardItem, store: ClipboardStore, into target: InjectionTarget?
     ) -> Bool {
-        guard write(item, store: store) else { return false }
-        store.promote(item)
-        previousApp?.activate()
-        DispatchQueue.main.asyncAfter(deadline: .now() + activationDelay) {
-            postCommandV()
-        }
+        guard copy(item, store: store) else { return false }
+        pasteContents(into: target)
         return true
     }
 
     /// Paste only the item's text, so a file arrives as its path and the receiver's style applies.
     @MainActor @discardableResult
     static func pastePlainText(
-        _ item: ClipboardItem, store: ClipboardStore, previousApp: NSRunningApplication?
+        _ item: ClipboardItem, store: ClipboardStore, into target: InjectionTarget?
     ) -> Bool {
         guard let text = item.plainText else { return false }
-        pasteString(text, previousApp: previousApp)
+        pasteString(text, into: target)
         store.promote(item)
         return true
     }
@@ -54,42 +54,22 @@ enum Paster {
         return pb.setString(text, forType: .string)
     }
 
-    /// String counterpart of `paste`, marker-stamped so the text doesn't re-enter history.
     @MainActor
-    static func pasteString(_ text: String, previousApp: NSRunningApplication?) {
-        writeString(text)
-        previousApp?.activate()
-        DispatchQueue.main.asyncAfter(deadline: .now() + activationDelay) {
-            postCommandV()
-        }
+    static func pasteString(
+        _ text: String, into target: InjectionTarget?, delivery: Delivery = .activate()
+    ) {
+        copyString(text)
+        pasteContents(into: target, delivery: delivery)
     }
 
     @MainActor
-    static func pasteFile(_ url: URL, previousApp: NSRunningApplication?) {
+    static func pasteFile(_ url: URL, into target: InjectionTarget?) {
         PasteboardFiles.write(url, to: .general)
-        previousApp?.activate()
-        DispatchQueue.main.asyncAfter(deadline: .now() + activationDelay) {
-            postCommandV()
-        }
+        pasteContents(into: target)
     }
 
     @MainActor
     static func copyString(_ text: String) {
-        writeString(text)
-    }
-
-    /// String counterpart of `pasteInPlace`; the palette stays frontmost.
-    @MainActor
-    static func pasteStringInPlace(_ text: String, into app: NSRunningApplication?) {
-        writeString(text)
-        guard let pid = app?.processIdentifier else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + directPostDelay) {
-            postCommandV(toPid: pid)
-        }
-    }
-
-    @MainActor
-    private static func writeString(_ text: String) {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.declareTypes([.string, ClipboardManager.internalType], owner: nil)
@@ -97,18 +77,50 @@ enum Paster {
         pb.setData(Data(), forType: ClipboardManager.internalType)
     }
 
-    /// Paste into `app` without activating or promoting, so the palette and its rows hold still.
-    @MainActor @discardableResult
-    static func pasteInPlace(
-        _ item: ClipboardItem, store: ClipboardStore, into app: NSRunningApplication?
-    ) -> Bool {
-        guard write(item, store: store) else { return false }
-        if let pid = app?.processIdentifier {
-            DispatchQueue.main.asyncAfter(deadline: .now() + directPostDelay) {
-                postCommandV(toPid: pid)
-            }
+    /// A nonactivating editor can own the caret while another app is frontmost.
+    @MainActor
+    static func pasteContents(
+        into target: InjectionTarget?, delivery: Delivery = .activate(),
+        on board: NSPasteboard = .general,
+        post: @escaping @MainActor (pid_t) -> Bool = postCommandV,
+        completion: (@MainActor (Bool, Int) -> Void)? = nil
+    ) {
+        let count = board.changeCount
+        if let editor = target?.ownEditor {
+            let ready =
+                editor.isEditable && editor.window?.isVisible == true
+                && editor.window?.firstResponder === editor
+            if ready { editor.paste(nil) }
+            completion?(ready, count)
+            return
         }
-        return true
+        guard let app = target?.externalApp, !app.isTerminated else {
+            completion?(false, count)
+            return
+        }
+        let pid = app.processIdentifier
+        let delay: TimeInterval
+        switch delivery {
+        case .activate(let interval):
+            app.activate()
+            delay = interval
+        case .inPlace:
+            delay = directPostDelay
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            guard board.changeCount == count, !app.isTerminated,
+                NSRunningApplication(processIdentifier: pid) == app
+            else {
+                completion?(false, count)
+                return
+            }
+            if case .activate = delivery, NSWorkspace.shared.frontmostApplication != app {
+                completion?(false, count)
+                return
+            }
+            let posted = post(pid)
+            completion?(posted, count)
+        }
     }
 
     /// Whether anything was written; a vanished item leaves the pasteboard untouched.
@@ -147,25 +159,25 @@ enum Paster {
         return true
     }
 
-    @MainActor
-    static func postCommandV(toPid pid: pid_t? = nil) {
+    @MainActor @discardableResult
+    static func postCommandV(toPid pid: pid_t?) -> Bool {
         postCommand(key: CGKeyCode(kVK_ANSI_V), toPid: pid)
     }
 
     /// Synthesize ⌘C, for reading a selection an app will not surface over Accessibility.
     @MainActor
     static func postCommandC(toPid pid: pid_t? = nil) {
-        postCommand(key: CGKeyCode(kVK_ANSI_C), toPid: pid)
+        _ = postCommand(key: CGKeyCode(kVK_ANSI_C), toPid: pid)
     }
 
     @MainActor
-    private static func postCommand(key: CGKeyCode, toPid pid: pid_t?) {
-        guard Permissions.ensureAccessibility() else { return }
+    private static func postCommand(key: CGKeyCode, toPid pid: pid_t?) -> Bool {
+        guard Permissions.ensureAccessibility() else { return false }
         let source = CGEventSource(stateID: .combinedSessionState)
 
         guard let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
             let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
-        else { return }
+        else { return false }
 
         down.flags = .maskCommand
         up.flags = .maskCommand
@@ -179,5 +191,6 @@ enum Paster {
             down.post(tap: .cghidEventTap)
             up.post(tap: .cghidEventTap)
         }
+        return true
     }
 }

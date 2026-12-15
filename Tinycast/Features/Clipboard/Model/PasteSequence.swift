@@ -43,4 +43,9 @@ struct PasteSequence: Sendable {
         self.changeCount = changeCount
         lastPaste = now
     }
+
+    mutating func retryLastPaste(changeCount: Int) {
+        guard self.changeCount == changeCount, nextIndex > 0 else { return }
+        nextIndex -= 1
+    }
 }

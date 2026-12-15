@@ -426,7 +426,17 @@ visible change.
 
 Paste and Keep Window Open (⌥↵) does not promote any entry. The rows hold still under the
 selection, so ↓ then ⌥↵ pastes a run of entries in order. `Paster.write` therefore only writes the
-pasteboard; `paste` and `copy` promote after it, and `pasteInPlace` does not.
+pasteboard. Regular paste, plain-text paste and copy promote the entry.
+
+When the palette covers a Tinycast editor, `Paster.pasteContents` calls that editor's native
+Paste action directly. The editor must still be editable and first responder in its visible
+window. The app behind a floating note never receives that paste.
+
+For an external app, Return activates the recorded app and posts ⌘V only if it has focus.
+Clipboard items, plain text, emoji and files use the same 80 ms delay. Extension files keep their
+350 ms delay. With no valid target the item stays on the clipboard for manual paste. A newer copy
+cancels a pending post. The in-place shortcut keeps the palette open and skips activation and the
+foreground check.
 
 The ten palette slots shared with launcher favorites address this visible Pinned block too. A slot
 uses the current query and type filter, so its first entry is the first visible pin; a missing slot is
@@ -543,9 +553,15 @@ session begins.
 ## Paste Sequentially
 
 A command, so it is bound in Settings ▸ Clipboard like any other. Each press pastes the next older
-entry (text, image or file) into `PaletteCoordinator.targetApp` through `Paster.pasteInPlace`:
-⌘V goes to that app's pid, and nothing is activated or promoted. An image or file gone from disk
-writes nothing, so the same press moves on to the next entry.
+entry (text, image or file) into `PaletteCoordinator.pasteTarget` without activating another
+app or promoting the entry. An image or file gone from disk writes nothing, so the same press
+moves on to the next entry. The walk records the write before delivery because a Tinycast
+editor can accept or reject the paste synchronously.
+
+Before sending ⌘V, Tinycast checks the pasteboard change count and the original running app.
+A newer copy cancels the pending post. If Tinycast cannot send the key pair, the staged entry
+remains available for manual paste and the next press retries that entry. The retry only applies
+to the matching pasteboard write. Posting both events cannot confirm that the app inserted the item.
 
 **A press drains the poller before it writes**, through `prepareForTinycastPasteboardMutation`. A
 copy made inside the 0.5s poll interval would otherwise be overwritten unrecorded, and the walk
@@ -558,6 +574,6 @@ same; either starts the walk over from the newest entry. Past the oldest entry a
 any other Tinycast paste.
 
 **A press within `PasteSequence.settleInterval` (0.25s) of the last paste is dropped, not queued.**
-`pasteInPlace` writes the pasteboard at once and posts ⌘V 50ms later, and the target reads the
-pasteboard only when it handles that ⌘V. A press inside that gap would swap the pasteboard first:
-one entry pasted twice, another skipped. A queue would replay a held shortcut as a burst.
+For an external app, Tinycast writes the pasteboard at once and posts ⌘V 50ms later. The app
+reads the pasteboard when it handles ⌘V. A second press inside that gap could paste one entry
+twice and skip another. A queue would replay a held shortcut as a burst.

@@ -894,8 +894,10 @@ final class ExtensionManager: ExtensionRuntimeDelegate, ExtensionHostContext {
     var activeLaunchType: ExtensionLaunchType {
         backgroundSessionID != nil ? .background : .userInitiated
     }
-    var pasteTarget: NSRunningApplication? { coordinator?.pasteTarget }
+    var targetApp: NSRunningApplication? { coordinator?.targetApp }
     var applicationURLs: [URL] { coordinator?.applicationURLs ?? [] }
+
+    func dismissForPaste() -> InjectionTarget? { coordinator?.dismissForPaste() }
 
     func closeMainWindow(clearRootSearch: Bool) {
         coordinator?.closeMainWindow()

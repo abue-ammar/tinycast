@@ -24,10 +24,11 @@ final class ExtensionMenuBarHost: ExtensionHostContext {
 
     var activeExtensionName: String? { owner.manifest.name }
     var activeLaunchType: ExtensionLaunchType { isInteractive ? .userInitiated : .background }
-    var pasteTarget: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
+    var targetApp: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
     var applicationURLs: [URL] { coordinator?.applicationURLs ?? [] }
 
     func enableInteraction() { isInteractive = true }
+    func dismissForPaste() -> InjectionTarget? { InjectionTarget.current() }
     func closeMainWindow(clearRootSearch: Bool) {}
     func reopenPalette() { coordinator?.reopenPalette(hasRunningCommand: false) }
     func popToRoot() {}

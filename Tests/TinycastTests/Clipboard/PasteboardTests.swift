@@ -15,6 +15,89 @@ struct PasteboardTests {
         scratch = try ScratchDirectory("pasteboard")
     }
 
+    @Test(arguments: [Paster.Delivery.activate(), .inPlace])
+    func anEditorBehindThePaletteReceivesPasteInsteadOfTheFrontmostApp(
+        _ delivery: Paster.Delivery
+    ) throws {
+        let board = boards.text("staged")
+        let window = PasteWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 120),
+            styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let editor = PasteEditor()
+        window.contentView = editor
+        try #require(window.makeFirstResponder(editor))
+        let target = InjectionTarget.behindPalette(ownWindow: window, app: .current)
+        var results: [Bool] = []
+        func paste() {
+            Paster.pasteContents(
+                into: target, delivery: delivery, on: board,
+                post: { _ in
+                    Issue.record("A paste for our editor must never reach another process")
+                    return false
+                },
+                completion: { delivered, count in
+                    #expect(count == board.changeCount)
+                    results.append(delivered)
+                })
+        }
+
+        paste()
+        #expect(editor.pastes == 1)
+        #expect(results == [true])
+
+        try #require(window.makeFirstResponder(nil))
+        paste()
+        #expect(editor.pastes == 1)
+        #expect(results == [true, false])
+    }
+
+    @Test(arguments: [true, false])
+    func aDirectPasteReportsWhetherItDispatchedTheKeystroke(_ permitted: Bool) async throws {
+        let board = boards.make()
+        try #require(Paster.copyPlainText("staged", to: board))
+        let count = board.changeCount
+        let target = NSRunningApplication.current
+        var attempts = 0
+        let result: (posted: Bool, count: Int) = await withCheckedContinuation { continuation in
+            Paster.pasteContents(
+                into: InjectionTarget.behindPalette(ownWindow: nil, app: target),
+                delivery: .inPlace, on: board,
+                post: { pid in
+                    #expect(pid == target.processIdentifier)
+                    attempts += 1
+                    return permitted
+                },
+                completion: { continuation.resume(returning: ($0, $1)) })
+        }
+        #expect(attempts == 1)
+        #expect(result.posted == permitted)
+        #expect(result.count == count)
+        #expect(board.string(forType: .string) == "staged")
+    }
+
+    @Test(arguments: [true, false])
+    func aDirectPasteNeedsBothTheOriginalCopyAndATarget(_ hasTarget: Bool) async throws {
+        let board = boards.make()
+        try #require(Paster.copyPlainText("staged", to: board))
+        let count = board.changeCount
+        let result: (posted: Bool, count: Int) = await withCheckedContinuation { continuation in
+            Paster.pasteContents(
+                into: hasTarget ? .external(.current) : nil, delivery: .inPlace, on: board,
+                post: { _ in
+                    Issue.record("A cancelled paste must never send a keystroke")
+                    return true
+                },
+                completion: { continuation.resume(returning: ($0, $1)) })
+            if hasTarget { Paster.copyPlainText("new copy", to: board) }
+        }
+        #expect(!result.posted)
+        #expect(result.count == count)
+        #expect((board.changeCount != count) == hasTarget)
+        #expect(board.string(forType: .string) == (hasTarget ? "new copy" : "staged"))
+    }
+
     // MARK: Reading files
 
     /// The reported bug: Finder puts the display name on `.string` beside `public.file-url`.
@@ -269,6 +352,16 @@ struct PasteboardTests {
     }
 
     // MARK: Fixtures
+
+    private final class PasteWindow: NSWindow {
+        override var isVisible: Bool { true }
+    }
+
+    private final class PasteEditor: NSTextView, InjectableTextView {
+        var pastes = 0
+
+        override func paste(_ sender: Any?) { pastes += 1 }
+    }
 
     nonisolated static let hundredURLs = (0..<100).map { URL(filePath: "/fixture/\($0).txt") }
 

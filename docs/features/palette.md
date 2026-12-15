@@ -20,8 +20,8 @@ The command palette is a borderless floating `NSPanel` hosting SwiftUI; see
 - **The search field is never mounted conditionally.** A screen that owns the keyboard itself hides it
   through `PaletteScreen.hidesSearchField` (opacity and hit testing, never an `if`), because
   flipping a branch around it tears its field editor down. The header is simply left empty.
-- **Focus restoration is load-bearing.** Paste targets the recorded `previousApp` and requires the
-  Accessibility permission (`Permissions.ensureAccessibility()`).
+- **Focus restoration is load-bearing.** Paste goes to the Tinycast editor that held the caret
+  or to the recorded external app. Only the external keystroke needs Accessibility permission.
 - **Input-source switching is a palette session.** The source active at summon time is captured before
   the panel becomes key, the configured source is applied through `PalettePanel.fieldEditorContext`, and
   the captured source is restored on hide and on termination, but only when the palette is still on the
@@ -36,7 +36,7 @@ The command palette is a borderless floating `NSPanel` hosting SwiftUI; see
                                           PaletteCoordinator.togglePalette()
                                                               ↓
                                           PaletteWindowController.show()
-                                            · records previousApp (the paste / focus target)
+                                            · records previousApp and previousOwnWindow
                                             · resolves PasteTarget once per summon
                                             · resolves the screen anchor once per summon
                                             · captures the input source to restore, once per summon
@@ -687,14 +687,11 @@ claims focus is private and several levels down; there is nothing to override on
 
 ## Focus restoration (load-bearing)
 
-`PaletteWindowController` records `previousApp` (the frontmost app) on show. Paste then targets that
-app:
-
-- `Paster.paste` activates it and posts a synthetic ⌘V via `CGEvent`.
-- `Paster.pasteInPlace` posts ⌘V straight to the app's PID _without_ activating it, so the palette can
-  stay open and frontmost (used by "paste keeping window open").
-
-Both require the Accessibility permission (`Permissions.ensureAccessibility()`).
+`PaletteWindowController` records the app, key window and `InjectionTarget` on summon.
+Mode switches preserve that target. `PaletteCoordinator.dismissForPaste()` takes it before
+hiding the palette releases the reference. An `InjectableTextView` receives Paste directly.
+For external apps, `Paster` uses Accessibility permission to send ⌘V to the original process.
+Regular paste activates that app and checks focus. Paste and Keep Window Open skips activation.
 
 Ordering the palette out makes AppKit pass key to the next of our panels that accepts it, and a
 non-activating panel holds the keyboard even while another app is active. So `hide` sets
@@ -702,7 +699,6 @@ non-activating panel holds the keyboard even while another app is active. So `hi
 over another app the keyboard returns to that app, and a paste or the next keystroke cannot land in an
 open note. Summoned from a note, the note takes key back, so a paste lands there.
 
-The same show also mirrors that app into `PaletteState.pasteTarget` (a `PasteTarget`: localized
-name + bundle path), so Clipboard and Emoji can name it: the footer pill reads "Paste to Notes" and
-the ⌘K paste rows carry the app's icon. Resolved once per summon, never per render, and deliberately
-not cleared by `prepare` (pop-to-root resets the screen, not the target).
+On each summon, `PaletteState.pasteTarget` holds the external app's localized name and bundle
+path for the footer and ⌘K menu. A local editor gets the generic Paste label. The target
+survives `prepare` when the palette returns to root.

@@ -9,11 +9,11 @@ protocol ExtensionHostContext: AnyObject {
     /// Background runs report no UI: toasts, HUDs and dialogs would fire on a timer.
     var activeLaunchType: ExtensionLaunchType { get }
     var storage: ExtensionStorage { get }
-    /// The app a paste would land in — the palette's recorded `previousApp`.
-    var pasteTarget: NSRunningApplication? { get }
+    var targetApp: NSRunningApplication? { get }
     /// Every app bundle `getApplications()` reports, from the user's own search scopes.
     var applicationURLs: [URL] { get }
 
+    func dismissForPaste() -> InjectionTarget?
     func closeMainWindow(clearRootSearch: Bool)
     /// Bring the palette back after a command hid it — what `raycast://` means to an extension.
     func reopenPalette()
@@ -218,16 +218,10 @@ final class ExtensionHostBridge: ExtensionHostAPI {
                 || options["transient"]?.boolValue == true
             // A file goes on the pasteboard as a file, so it pastes as the picture it is.
             if let path = content["file"]?.stringValue, !path.isEmpty {
-                let target = context?.pasteTarget
-                if method == "paste" { context?.closeMainWindow(clearRootSearch: false) }
+                let target = method == "paste" ? context?.dismissForPaste() : nil
                 writeFileToPasteboard(path, concealed: method == "copy" && concealed)
                 guard method == "paste" else { return nil }
-                target?.activate()
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(350))
-                    guard !Task.isCancelled else { return }
-                    Paster.postCommandV()
-                }
+                Paster.pasteContents(into: target, delivery: .activate(delay: 0.35))
                 return nil
             }
             guard let text = clipboardText(from: content) else { return nil }
@@ -239,9 +233,7 @@ final class ExtensionHostBridge: ExtensionHostAPI {
                     Paster.copyPlainText(text)
                 }
             } else {
-                let target = context?.pasteTarget
-                context?.closeMainWindow(clearRootSearch: false)
-                Paster.pasteString(text, previousApp: target)
+                Paster.pasteString(text, into: context?.dismissForPaste())
             }
             return nil
 
@@ -490,7 +482,7 @@ final class ExtensionHostBridge: ExtensionHostAPI {
             return describe(application: url)
 
         case "frontmostApplication":
-            guard let app = context?.pasteTarget ?? NSWorkspace.shared.frontmostApplication,
+            guard let app = context?.targetApp ?? NSWorkspace.shared.frontmostApplication,
                 let url = app.bundleURL
             else { throw ExtensionHostError.unsupported("getFrontmostApplication") }
             return describe(application: url)
@@ -594,7 +586,7 @@ final class ExtensionHostBridge: ExtensionHostAPI {
             throw ExtensionHostError.unsupported(
                 "getSelectedText without \(Permissions.appControlName) access")
         }
-        guard let target = context?.pasteTarget,
+        guard let target = context?.targetApp,
             target.processIdentifier != NSRunningApplication.current.processIdentifier
         else { throw ExtensionHostError.unsupported("getSelectedText (no target application)") }
 
