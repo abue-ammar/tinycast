@@ -629,8 +629,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   All three reach the same row. Its title matches System Settings on 26, 27.0–27.2 and 27.3+.
   Check long titles in compact onboarding. On 27.3, a selected-app grant must never show a green
   all-app grant. Returning from System Settings updates the row without requesting access.
-- Check Full Disk Access in Permissions and File Search. On 27.3 and later both open Privacy &
-  Security. Select Full Disk Access manually. Older systems open it directly.
+- Without Full Disk Access, check **Open Privacy Settings…** in Permissions and File Search.
+  On 27.3 and later, verify the directions are visible without hovering and both buttons open
+  Privacy & Security. Select Full Disk Access manually. Earlier systems open it directly.
 - With Full Disk Access granted, protected leftovers become selectable; administrator-only items stay locked
 - Escaping mid-scan cancels promptly with no spinner left behind
 - Hiding and immediately restoring the screen never strands an in-flight file icon as a placeholder

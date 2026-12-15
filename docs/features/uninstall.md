@@ -192,8 +192,9 @@ which is what makes it usable under the rule that this feature asks for no permi
 no per-user `TCC.db` at all, so a probe of that file alone reads every grant as "no access" and locks
 every gated row; keep the system path. It runs once per scan, not once per candidate, and can only
 under-report (a per-folder grant reads as "no access"), which just leaves a row locked. Settings ›
-Permissions shows the same status and opens the Full Disk Access pane in System Settings; File Search
-keeps its own access section. Granting access is optional for Uninstall and required for File Search.
+Permissions and File Search show the same status. On macOS 27.3 and later, their buttons open
+Privacy & Security, where you select Full Disk Access. Earlier systems open Full Disk Access
+directly. Granting access is optional for Uninstall and required for File Search.
 
 Symlinks are never followed: `lstat`, and no descent when sizing. A symlinked candidate is judged and
 trashed as the link.
