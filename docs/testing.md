@@ -6,17 +6,22 @@ UI tests.
 
 ## Definition of done
 
-The mechanical bar, in one place so it cannot drift. All four pass before a change is finished.
+Run the applicable checks locally on the final inputs. Fix any docs the change made inaccurate in
+the same commit. Choose manual checks from the sweep below based on the behavior you touched.
 
-| Check                                                               | Command                                                                            |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| The test suite                                                      | `xcodebuild test -scheme Tinycast …` (below)                                       |
-| Lint, `Model/` purity, settings search, translations and migrations | `./Scripts/lint.sh`                                                                |
-| A clean build                                                       | `xcodebuild … -configuration Debug CODE_SIGNING_ALLOWED=NO`, zero **new** warnings |
-| Docs still true                                                     | any doc your change made wrong, fixed in the same commit                           |
+| Change                                    | Local checks                                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
+| App, tests, resources or project settings | [Full suite](#the-test-suite) with **no new Debug warnings** and [lint](#lint)            |
+| Documentation or agent instructions only  | Check changed links, commands and `git diff --check`                                      |
+| Tooling only                              | Exercise the changed tool and its failure paths. Check the app too if its inputs changed. |
 
-There is no CI: every item is on you, run locally. Each is expanded below; the manual sweep at the
-end of this file is the fifth, judged by what you touched.
+For app work, use focused tests during iteration when they help. Run the full suite once when the
+edits settle. The test action builds the Debug app. Lint includes purity, test structure, settings
+search, translations and migrations.
+
+Reuse passing results across follow-ups, commits and PRs when the files and environment each check
+used are unchanged. Include uncommitted files, generated resources, fixtures, dependencies and build
+settings in that comparison. If unsure, rerun the affected check. Report what ran and what was reused.
 
 ## The test suite
 
@@ -24,14 +29,20 @@ The suites run with Apple's own command, on the `Tinycast` scheme, whose test ac
 `TinycastTests` target:
 
 ```sh
-# every suite
 xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" \
     -derivedDataPath build/DerivedData -quiet
-
-# one suite, or one test: append to the same command
-    -only-testing:TinycastTests/CalcTests
-    -only-testing:'TinycastTests/CalcTests/tooDeepAnExpressionHasNoResult()'
 ```
+
+For a focused run, append `-only-testing:TinycastTests/CalcTests` or
+`-only-testing:'TinycastTests/CalcTests/tooDeepAnExpressionHasNoResult()'`.
+
+After a successful focused `test` or `build-for-testing`, use the command above with
+`test-without-building` in place of `test` and omit `-only-testing`. This requires unchanged app and test
+inputs, scheme, destination, toolchain, flags and DerivedData. After any build input changes, use
+`test` so Xcode updates the products. A focused pass alone never covers the full suite.
+
+Run one heavy command at a time. Retry a failed test in isolation with `test-without-building` on
+the same products and report both outcomes.
 
 `-quiet` leaves the build's errors and each failed check with its values. Xcode's test navigator
 runs the same target, down to a single test (editor setup:
@@ -47,10 +58,10 @@ A source only a helper compiles, such as `ClipboardTextExtractor`, is listed by 
 A host launched for tests does not start the app: `TinycastLaunch` sees the test session and runs a
 bare `NSApplication`, so no hotkey, menu-bar item, monitor or preference load runs underneath a suite.
 
-Swift Testing runs tests in parallel, within a suite and across suites. That is safe because each test
-roots its scratch state somewhere of its own (see [Isolation](#isolation)). `.serialized` is for a suite
-whose tests share something none of them can own alone, such as the fixed callback port of `MCPOAuthTests`' listener tests, and
-carries a one-line comment naming it.
+The shared `Tinycast` scheme uses one test runner for `TinycastTests`. Keep each test's scratch
+state [isolated](#isolation) so tests can also run safely in parallel. Use `.serialized` only when
+tests in a suite share an exclusive resource, such as the fixed callback port in `MCPOAuthTests`.
+Add a one-line comment naming that resource.
 
 Suites test the **shipped sources**, never a copy. The pure layer's boundary is held by
 `./Scripts/lint.sh`, which fails when a `Model/` file imports AppKit, SwiftUI or Cocoa, and by the
@@ -333,12 +344,14 @@ when touching a pure file:
 
 ## Build and size checks
 
-A clean build is part of the bar; nothing builds the app for you, so this is on you.
+Keep `build/DerivedData` for the normal signed Debug build and tests. Use a separate DerivedData
+directory for experimental flags such as `-vfsoverlay`. Run a separate build only when checking
+a distinct configuration, such as unsigned Debug or Release for a size comparison.
 
 ```sh
 xcodegen generate                 # only after editing project.yml
 xcodebuild build -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
-  CODE_SIGNING_ALLOWED=NO
+  -derivedDataPath build/strings CODE_SIGNING_ALLOWED=NO
 xcodebuild build -project Tinycast.xcodeproj -scheme Tinycast -configuration Release \
   CODE_SIGNING_ALLOWED=NO
 find ~/Library/Developer/Xcode/DerivedData -name "Tinycast*.app" -maxdepth 6 -print -quit

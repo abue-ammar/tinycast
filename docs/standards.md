@@ -293,7 +293,5 @@ names, emoji keywords) reads macOS's own list through `SystemLanguages.preferred
 
 ## What is actually checked
 
-Everything above is guidance. The mechanical bar (the test suite, lint with its purity check, and a
-clean build) is one list, in [testing.md](testing.md#definition-of-done), so that it cannot drift by
-being written down twice. Anything not on it is a judgement call: make it, and say why in the PR if it
-is not obvious.
+The required checks live in [testing.md](testing.md#definition-of-done). Use your judgment for
+anything else and explain the decision in the PR if the reason is unclear.

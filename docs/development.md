@@ -33,7 +33,8 @@ open Tinycast.xcodeproj    # then ⌘R
 Or from the command line:
 
 ```sh
-xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug build
+xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
+    -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/DerivedData build
 ```
 
 `xcodebuild` uses whatever `xcode-select` points at; if that's the Command Line Tools rather than
@@ -142,14 +143,15 @@ missing plural form, a stale entry, or a translation whose format specifiers dif
 
 ## Localization
 
-```sh
-./Scripts/sync-strings.sh   # build, merge new UI strings into Localizable.xcstrings, then check it
-```
+After batching UI source text changes, run `./Scripts/sync-strings.sh` once. It shares the signed
+Debug build directory with tests. Without a signing identity, use `./Scripts/sync-strings.sh --unsigned`
+to build in `build/strings`.
 
-`xcodebuild` extracts strings but never writes them back to the catalog (only a build in Xcode's IDE
-does), so run this after changing UI text, then translate what it added (Xcode's catalog editor, or
-the JSON directly). A string whose source changed leaves its old entry stale; delete it. The rules for
-writing localizable code are in [standards.md](standards.md#localization).
+The script builds, merges extracted strings into the catalog and checks translations. If the check
+reports missing or stale entries, translate or remove them and run `./Scripts/lint.sh`. It checks
+the catalog without rebuilding. Run the [test suite](testing.md#the-test-suite) with `xcodebuild test`
+after catalog changes so the host picks up the updated resources.
+See [standards.md](standards.md#localization) for the localization rules.
 
 To see a language without changing the setting, launch the Debug build with
 `-AppleLanguages '(de)'`; add `-NSDoubleLocalizedStrings YES` to find labels that truncate.
