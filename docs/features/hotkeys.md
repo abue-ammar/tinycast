@@ -229,10 +229,9 @@ suppress it. The key must therefore stop being Caps Lock **at the source**: whil
 Hyper, `KeyboardRemapper` puts a `UserKeyMapping` entry remapping it to **F18** on every keyboard
 (see below). The tap then intercepts F18 in its place. The remap never survives a reboot.
 
-A Caps Lock that still arrives raw means some keyboard has lost the remap. The tap passes it through
-as Caps Lock and `HyperKeyManager` re-merges every keyboard; when one needed it, the latch that press
-set is undone. Nothing else changes the latch while the key is remapped, so a raw press with every
-keyboard already mapped leaves it alone.
+A raw Caps Lock can mean a keyboard lost the remap. The tap passes it through as Caps Lock and
+`HyperKeyManager` checks every keyboard. It undoes the latch that press set only when a keyboard
+confirms a repair. A raw press with every keyboard already mapped leaves the latch alone.
 
 Once remapped, Caps Lock arrives as **keyDown/keyUp** rather than `flagsChanged`. Both ends are
 converted into Left Command `flagsChanged` transitions, so everything downstream sees the Hyper chord
@@ -252,11 +251,16 @@ bound with `dlsym` in `Platform/HIDEventSystem.swift`, the only file that touche
 drops a symbol reports `.remapUnavailable` instead of crashing. Each keyboard's original Caps Lock
 mapping is preserved. A matching entry already placed by another tool is left unowned; Tinycast only
 restores an original while the keyboard still carries its own installed mapping. Entries for other
-keys and later replacements by other tools survive teardown. Tinycast skips a keyboard when a write
-fails or the requested mapping cannot be confirmed. If no connected keyboard accepts the mapping,
-setup reports `.remapUnavailable`. A modifier Hyper key needs no remap, so cleanup still pending on some keyboard
-never blocks it. With no keyboard connected, as after wake before a Bluetooth keyboard
-reconnects, the remap succeeds and hot plug places it.
+keys and later replacements by other tools survive teardown. If every connected keyboard refuses
+the write, setup reports `.remapUnavailable`. A modifier Hyper key needs no remap, so pending cleanup
+never blocks it. With no keyboard connected, as after wake before a Bluetooth keyboard reconnects,
+the remap succeeds and hot plug places it.
+
+macOS can accept a write before the keyboard shows the new mapping. An unconfirmed write keeps
+the tap, the instance lock and the recovery record in place. If at least one keyboard accepts
+the write but none confirms it during setup, the shared health ticker checks again once. Tinycast
+retries only if the original mapping or its own previous route is still there. A late mapping
+needs no second write, and a new mapping from another app is left alone.
 
 Diagnostics shows **Remapped Keyboards** only when a route needs a mapping and a keyboard is
 connected. If no keyboard currently has the requested mapping, it shows **Unavailable**. Refresh
@@ -424,17 +428,16 @@ it, so ✦Q can be neither recorded nor fired while it is on.
 ### Lifecycle
 
 The modifying tap needs the **Accessibility** grant. Choosing a key in Settings is the one place
-that prompts for it. Nothing polls while a key is live:
+that prompts for it. Once the key is working, Tinycast responds to system events.
 
-- the tap re-enables itself when the system disables it on timeout or user input;
-- the Darwin notification `com.apple.coregraphics.eventTapRemoved` rebuilds a tap macOS removed, which
-  also re-checks the grant;
-- `com.apple.tcc.access.changed` re-applies a second later, once tccd's change reads back;
+- The tap re-enables itself when the system disables it on timeout or user input.
+- On `com.apple.coregraphics.eventTapRemoved`, Tinycast rebuilds the tap and checks the grant again.
+- On `com.apple.tcc.access.changed`, Tinycast waits a second for the grant to update before retrying.
 - Secure Input arrives as notifications, and a lost remap shows itself as a raw Caps Lock.
 
-The one-second watchdog runs only while waiting (for a grant, a refused remap or a blocker) and
-retries `apply()`. The HID remap outlives the process, so `applicationWillTerminate` takes it off every
-keyboard before exiting.
+The one-second watchdog retries `apply()` while waiting for a grant, a refused remap or a blocker.
+An active key with an unconfirmed initial mapping gets a single follow-up check. The HID remap
+outlives the process, so `applicationWillTerminate` takes it off every keyboard before exiting.
 
 ## Recorder
 
