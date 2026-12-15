@@ -98,10 +98,13 @@ final class SnippetsStore {
     @discardableResult
     func importSnippets(_ imported: [Snippet]) async throws -> [StoredSnippet] {
         guard !imported.isEmpty else { return [] }
-        let created = try await performMutation { try $0.create(imported) }
-        guard isStarted else { return created }
-        let createdIDs = Set(created.map(\.id))
-        publishLocal(records: snippets.filter { !createdIDs.contains($0.id) } + created)
+        let destination = snippetsDirectory
+        let created = try await performMutation { try $0.importSnippets(imported) }
+        guard isStarted, destination == snippetsDirectory else { return created }
+        if !created.isEmpty {
+            let createdIDs = Set(created.map(\.id))
+            publishLocal(records: snippets.filter { !createdIDs.contains($0.id) } + created)
+        }
         scheduleReload(after: .zero)
         return created
     }

@@ -1,15 +1,33 @@
 # iCloud Sync
 
-Keeps settings and content the same on every Mac signed in to one iCloud account, through CloudKit's
-private database and `CKSyncEngine`. It is off by default and turned on in **Settings → iCloud
-Sync**. The feature lives in `Features/CloudSync/`, and each feature owns the source that reads and
-writes its own data.
+Tinycast syncs selected content, shortcuts and preferences through CloudKit's private database
+and `CKSyncEngine`. Feature switches and permissions stay on each Mac. Sync is off by default.
+Turn it on in **Settings → iCloud Sync**. Each feature owns the source that reads and writes
+its data. `Features/CloudSync/` owns the session.
+
+## Setup on a new Mac
+
+The iCloud pane offers **Finish setup on this Mac** for synced libraries, shortcuts and layouts.
+It opens on joining and can be collapsed or revisited without changing any preferences. Empty
+shortcut tables and visibility-only edits do not request setup. Enabling a feature here affects
+only this Mac. The same review appears after a backup or Raycast import.
+
+The settings and launcher shortcut sources identify relevant values as they take snapshots.
+Only settled records contribute shortcut setup suggestions. Modifier-only shortcuts share one
+access request while the listener needs permission. A single pass over the ledger counts items
+and identifies libraries in iCloud. A relaunch can rebuild the review without another download.
+
+**Waiting on this Mac** means the session has deferred arrivals, including remote deletions.
+The category names come from that queue. A count mismatch alone cannot say why records differ.
+Retry fetches changes and retries waiting sources. When Notes is enabled and the ledger has no
+locally held notes, the first snapshot may create the default folder. A missing custom folder
+or a missing folder with known local notes stays unavailable, so it cannot signal mass deletion.
 
 ## Invariants
 
 - **A Mac never uploads before its first full fetch.** Every category joins through a fetch from
   the start, and an item this Mac holds that it has never synced is merged rather than pushed:
-  - the server wins for settings, so a new Mac adopts the others' setup;
+  - the server wins for preferences that `SyncSettingScope` includes,
   - a note or snippet with the same file name but different content is renamed aside, so both
     survive;
   - a duplicate of an arriving item is removed ("Removing duplicates"); a duplicate MCP server

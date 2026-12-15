@@ -11,6 +11,7 @@ private struct TooltipModifier: ViewModifier {
     let alignment: HorizontalAlignment
     let edge: VerticalEdge
     var dismissOnPress = false
+    var inPanel = false
     @Environment(\.metrics) private var metrics
     @State private var hovered = false
     @State private var visible = false
@@ -34,30 +35,35 @@ private struct TooltipModifier: ViewModifier {
                 }, isEnabled: dismissOnPress
             )
             .overlay(alignment: Alignment(horizontal: alignment, vertical: side)) {
-                if let label, visible { tile(label) }
+                if let label, visible {
+                    tile(label).allowsHitTesting(false)
+                }
             }
     }
 
     private var side: VerticalAlignment { edge == .top ? .top : .bottom }
 
-    private func tile(_ label: TooltipLabel) -> some View {
+    @ViewBuilder private func tile(_ label: TooltipLabel) -> some View {
         let shape = RoundedRectangle(cornerRadius: metrics.radius.tooltip, style: .continuous)
-        return chip(label)
+        let bubble = chip(label)
             .padding(metrics.spacing.xs)
             .background {
                 shape.fill(Color(nsColor: .windowBackgroundColor))
                 shape.fill(Theme.Colors.controlSurface)
             }
-            .shadow(
-                color: Theme.Colors.tooltipShadow, radius: metrics.spacing.xs,
-                y: metrics.spacing.xxs
-            )
             .fixedSize()
-            // A zero-height frame on the control's edge, so a label of any height hangs off it.
-            .frame(height: 0, alignment: edge == .top ? .bottom : .top)
-            .offset(y: edge == .top ? -metrics.spacing.sm : metrics.spacing.sm)
-            .transition(.opacity)
-            .allowsHitTesting(false)
+        if inPanel {
+            TooltipAnchor(bubble: bubble.environment(\.metrics, metrics), gap: metrics.spacing.sm)
+        } else {
+            bubble
+                .shadow(
+                    color: Theme.Colors.tooltipShadow, radius: metrics.spacing.xs,
+                    y: metrics.spacing.xxs
+                )
+                .frame(height: 0, alignment: edge == .top ? .bottom : .top)
+                .offset(y: edge == .top ? -metrics.spacing.sm : metrics.spacing.sm)
+                .transition(.opacity)
+        }
     }
 
     @ViewBuilder private func chip(_ label: TooltipLabel) -> some View {
@@ -76,7 +82,86 @@ private struct TooltipModifier: ViewModifier {
     }
 }
 
+/// A child panel lets a centered tooltip extend past the edge of a row or its window.
+struct TooltipAnchor<Bubble: View>: NSViewRepresentable {
+    let bubble: Bubble
+    let gap: CGFloat
+
+    func makeNSView(context: Context) -> AnchorView {
+        AnchorView(bubble: bubble)
+    }
+
+    func updateNSView(_ view: AnchorView, context: Context) {
+        view.host.rootView = bubble
+        view.gap = gap
+        view.needsLayout = true
+    }
+
+    static func dismantleNSView(_ view: AnchorView, coordinator: ()) {
+        view.dismiss()
+    }
+
+    final class AnchorView: NSView {
+        let host: NSHostingView<Bubble>
+        var gap: CGFloat = 0
+        private let panel = NSPanel(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered, defer: true)
+
+        init(bubble: Bubble) {
+            host = NSHostingView(rootView: bubble)
+            super.init(frame: .zero)
+            host.sizingOptions = [.intrinsicContentSize]
+            panel.contentView = host
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.ignoresMouseEvents = true
+            panel.animationBehavior = .none
+            panel.hasShadow = true
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            dismiss()
+            needsLayout = true
+        }
+
+        override func layout() {
+            super.layout()
+            guard let window, !bounds.isEmpty else { return }
+            let control = window.convertToScreen(convert(bounds, to: nil))
+            let size = host.intrinsicContentSize
+            var x = control.midX - size.width / 2
+            if let screen = window.screen?.visibleFrame {
+                x = max(screen.minX, min(x, screen.maxX - size.width))
+            }
+            let origin = CGPoint(x: x, y: control.maxY + gap)
+            panel.setFrame(CGRect(origin: origin, size: size), display: false)
+            if panel.parent !== window {
+                window.addChildWindow(panel, ordered: .above)
+                if window.isVisible { panel.orderFront(nil) }
+            }
+        }
+
+        func dismiss() {
+            guard let parent = panel.parent else { return }
+            parent.removeChildWindow(panel)
+            panel.orderOut(nil)
+        }
+    }
+}
+
 extension View {
+    func floatingTooltip(_ text: String) -> some View {
+        modifier(
+            TooltipModifier(
+                label: .text(text), alignment: .center, edge: .top,
+                dismissOnPress: true, inPanel: true))
+    }
+
     /// Align it against a side edge, and hang it `.bottom` from a control at the window's top.
     func tooltip(
         _ text: String?, alignment: HorizontalAlignment = .center, edge: VerticalEdge = .top,

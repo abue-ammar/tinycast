@@ -141,8 +141,18 @@ setting rather than defaulting it into a backup.
 ## Importing
 
 Applying an import writes through `AppSettings` like any other change, so feature switches reproject into
-the launcher through the normal observation path. An import reports a summary of what it applied; it is
-not silent, because a settings file that quietly changes hotkeys is hostile.
+the launcher through the normal observation path. A `BackupReport` carries applied counts, skipped
+items and setup candidates across the Settings process boundary. Only shortcuts that were saved
+contribute a setup candidate. A conflict keeps the existing owner and names both actions. Settings
+keeps the latest review for this window until Done, so visiting a feature and going back works.
+The launcher opens the same review when setup is needed or items were skipped. When an import
+finishes while another pane is open, the review waits in Backup without switching panes.
+
+The review checks the current feature switches and local access. Notes, Window Management and
+File Search can be turned on directly. File results in the launcher are a separate choice.
+Snippets uses its existing confirmation. Saved modifier-only shortcuts, including the launcher
+shortcut, share one **Grant Access** row while the shortcut listener needs permission. Nothing
+in the report grants permission.
 
 Per category:
 
@@ -154,8 +164,9 @@ Per category:
   UI. A row is deduped on its text, or on the path its image takes; the blob keeps the name the bundle
   gave it, so importing one file twice lands on the same path and adds nothing. Only a file inside
   `imagesDir` is one retention can ever reclaim, which is why the blob moves there before the row lands.
-- **Snippets** merge through `importSnippets`, deduped on name and body so importing the same file
-  twice doesn't leave a second copy of everything. Importing snippets does not enable snippets.
+- **Snippets** merge by name, body and keyword. The repository reads disk under the batch write
+  lock, so duplicates within one batch and repeat imports are skipped even with Snippets off.
+  Importing snippets leaves the switch alone.
 - **Notes** land as new files through `NotesRepository.importNotes`, which suffixes a title that is
   already taken rather than overwriting it.
 - **Learning** replaces. Merging two Macs' frecency tables produces a table describing neither.

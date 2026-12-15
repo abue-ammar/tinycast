@@ -6,17 +6,22 @@ final class NoteSyncSource: SyncSource {
     let id = SyncSourceID.notes
     private let store: NotesStore
 
-    init(store: NotesStore) {
+    private let canCreateDefaultFolder: () -> Bool
+
+    init(store: NotesStore, canCreateDefaultFolder: @escaping () -> Bool = { false }) {
         self.store = store
+        self.canCreateDefaultFolder = canCreateDefaultFolder
     }
 
     func observe() {
+        _ = canCreateDefaultFolder()
         _ = store.summaries
         _ = store.notesDirectory
     }
 
     func snapshot() async -> [String: String]? {
-        guard let sources = await store.syncedSources() else { return nil }
+        guard let sources = await store.syncedSources(createIfMissing: canCreateDefaultFolder())
+        else { return nil }
         return Dictionary(
             uniqueKeysWithValues: sources.map { ($0.key.rawValue, SyncVersion.of(Data($0.value.utf8))) })
     }

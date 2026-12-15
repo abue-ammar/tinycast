@@ -210,6 +210,136 @@ struct CloudSyncTests {
         #expect(!ledger.isJoined(.notes, key: "x.md"))
     }
 
+    @Test @MainActor func setupIgnoresEmptySettingsAndHiddenOnlyCommands() {
+        let hidden = LauncherFileFormat.json([("search-files", .init(showInLauncher: false))])
+        let bound = LauncherFileFormat.json([("search-files", .init(shortcut: "cmd+f"))])
+        let empty = WindowManagementFileFormat.json(commandShortcuts: [:])
+        #expect(SettingsSyncSource.setupFeatures(for: .fileSearchCommands, value: hidden).isEmpty)
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .fileSearchCommands, value: bound) == [.pane(.fileSearch)])
+        let emoji = LauncherFileFormat.json([("search-emoji", .init(shortcut: "cmd+e"))])
+        #expect(SettingsSyncSource.setupFeatures(for: .emojiCommands, value: emoji) == [.pane(.emoji)])
+        #expect(SettingsSyncSource.setupFeatures(for: .windowShortcuts, value: empty).isEmpty)
+        #expect(SettingsSyncSource.setupFeatures(for: .windowLayouts, value: .array([])).isEmpty)
+        #expect(SettingsSyncSource.setupFeatures(for: .hyperKey, value: .string("none")).isEmpty)
+        let windows = WindowManagementFileFormat.json(commandShortcuts: [.leftHalf: "cmd+1"])
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .windowShortcuts, value: windows) == [
+                .pane(.windowManagement)
+            ]
+        )
+    }
+
+    @Test @MainActor func syncedModifierShortcutsKeepTheirFeatureAndSuggestAccess() {
+        let emoji = LauncherFileFormat.json([
+            ("search-emoji", .init(shortcut: "double-tap shift", showInLauncher: false))
+        ])
+        let alias = LauncherFileFormat.json([("search-emoji", .init(alias: "globe"))])
+        let windows = WindowManagementFileFormat.json(commandShortcuts: [.leftHalf: "right ctrl"])
+        #expect(SettingsSyncSource.setupFeatures(for: .launcherShortcut, value: "cmd+space").isEmpty)
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .launcherShortcut, value: "double-tap cmd") == [
+                .modifierShortcuts
+            ])
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .emojiCommands, value: emoji) == [
+                .pane(.emoji), .modifierShortcuts
+            ])
+        #expect(SettingsSyncSource.setupFeatures(for: .emojiCommands, value: alias) == [.pane(.emoji)])
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .windowShortcuts, value: windows) == [
+                .pane(.windowManagement), .modifierShortcuts
+            ])
+        #expect(
+            SettingsSyncSource.setupFeatures(for: .windowAliases, value: windows) == [
+                .pane(.windowManagement)
+            ])
+    }
+
+    @Test @MainActor func syncedContentSuggestsAccessOnlyForSettledModifierShortcuts() async throws {
+        let scratch = try ScratchDefaults("synced-modifier-shortcuts")
+        let hotKeys = HotKeyManager(defaults: scratch.defaults, center: FakeHotKeyCenter())
+        let aliases = AliasStore(defaults: scratch.defaults)
+        let keys = entryKeys(home: "/Users/a", snippets: "/Users/a/Snippets")
+        let action = HotKeyAction.snippet(id: "/Users/a/Snippets/greeting.md")
+        let id = try #require(action.entryID)
+        let source = EntryShortcutSyncSource(
+            aliases: aliases, hotKeys: hotKeys, rows: { [id] }, entryKeys: { keys })
+        hotKeys.setBinding(.doubleGlobe, for: action)
+        let versions = await source.snapshot()
+        let key = keys.portable(id)
+        let name = source.id.recordName(for: key)
+        var ledger = SyncLedger()
+        _ = ledger.receive(
+            name, source: source.id, key: key, modifiedAt: start, changeTag: tag, systemFields: fields)
+        #expect(!source.hasSyncedModifierShortcut(in: ledger))
+        ledger.didApply(name, localVersion: versions?[key])
+        #expect(source.hasSyncedModifierShortcut(in: ledger))
+        hotKeys.setBinding(nil, for: action)
+        aliases.setAlias("globe", for: id)
+        _ = await source.snapshot()
+        #expect(!source.hasSyncedModifierShortcut(in: ledger))
+    }
+
+    @Test @MainActor func setupSurvivesRelaunchOnlyForSettledNonemptySettings() async throws {
+        let preferences = try ScratchDefaults("setup-relaunch")
+        let settings = AppSettings(defaults: preferences.defaults, domain: preferences.name)
+        let key = SettingsFileKey.notesCommands
+        let name = SyncSourceID.settings.recordName(for: key.rawValue)
+        var ledger = SyncLedger()
+        _ = ledger.receive(
+            name, source: .settings, key: key.rawValue, modifiedAt: start, changeTag: tag,
+            systemFields: fields)
+        #expect(ledger.overview().syncedSettings.isEmpty)
+        let value = LauncherFileFormat.json([("show-notes", .init(shortcut: "cmd+n"))])
+        let binding = SettingsFileBinding(key, read: { value }, write: { _ in [] })
+        let source = SettingsSyncSource(bindings: [binding], commit: { [] }, settings: settings)
+        let versions = await source.snapshot()
+        ledger.didApply(name, localVersion: versions?[key.rawValue])
+        let stored = try JSONEncoder().encode(ledger)
+        let restored = try JSONDecoder().decode(SyncLedger.self, from: stored)
+        let received = restored.overview().syncedSettings
+        #expect(received == [key.rawValue])
+        #expect(received.flatMap { source.setup[$0] ?? [] } == [.pane(.notes)])
+        #expect(!settings.notesEnabled)
+        ledger.forget(.hotkeysAndAliases)
+        #expect(ledger.overview().syncedSettings.isEmpty)
+    }
+
+    @Test @MainActor func incomingNotesCanInitializeOnlyANewDefaultFolder() async throws {
+        let scratch = try ScratchDirectory("join-notes")
+        let directory = scratch.url.appending(path: "Notes")
+        let store = NotesStore(repository: NotesRepository(notesDirectory: directory))
+        var ledger = SyncLedger()
+        let record = SyncSourceID.notes.recordName(for: "Work.md")
+        _ = ledger.receive(
+            record, source: .notes, key: "Work.md", modifiedAt: start,
+            changeTag: tag, systemFields: fields)
+        let unavailable = NoteSyncSource(store: store)
+        #expect(await unavailable.snapshot() == nil)
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+        #expect(!ledger.hasLocalNotes)
+        let source = NoteSyncSource(store: store, canCreateDefaultFolder: { !ledger.hasLocalNotes })
+        #expect(await source.snapshot() == [:])
+        let changes = SyncChanges(upserts: ["Work.md": Data("Draft".utf8)])
+        #expect(await source.apply(changes).isEmpty)
+        let versions = await source.snapshot()
+        ledger.didApply(record, localVersion: versions?["Work.md"])
+        #expect(ledger.hasLocalNotes)
+        try FileManager.default.moveItem(at: directory, to: scratch.url.appending(path: "Away"))
+        #expect(await source.snapshot() == nil)
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+    }
+
+    @Test @MainActor func deferredChangesIdentifyWaitingCategoriesEvenWhenCountsMatch() {
+        var state = CloudSyncStateStore.State()
+        let name = SyncSourceID.notes.recordName(for: "Work.md")
+        state.deferred[name] = .init(key: "Work.md", isDeletion: true)
+        #expect(state.waitingCategories == [.notes])
+        state.deferred.removeAll()
+        #expect(state.waitingCategories.isEmpty)
+    }
+
     @Test func countsDistinguishLocalItemsFromUploadedItems() {
         var ledger = SyncLedger()
         let record = SyncSourceID.notes.recordName(for: "g.md")
@@ -217,7 +347,10 @@ struct CloudSyncTests {
             record, source: .notes, key: "g.md", modifiedAt: start, changeTag: tag, systemFields: fields)
         ledger.didApply(record, localVersion: "v1")
         _ = ledger.record(["g.md": "v1", "h.md": "v1"], of: .notes, now: start, includes: includesAll)
-        let (local, uploaded) = ledger.counts(of: .notes)
+        let overview = ledger.overview()
+        let local = overview.counts[.notes]?.local
+        let uploaded = overview.counts[.notes]?.cloud
+        #expect(overview.cloudSources.contains(.notes))
         #expect(local == 2)
         #expect(uploaded == 1)
     }

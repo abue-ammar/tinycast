@@ -52,6 +52,10 @@ final class ModifierTapMonitor: HealthCheckable {
     /// True while something is bound and the tap can't be created; the recorder surfaces it.
     private(set) var needsAccessibility = false
 
+    func needsAccessibility(for binding: HotKeyBinding) -> Bool {
+        binding.usesModifierTapMonitor && needsAccessibility
+    }
+
     /// Fired on the tap's final release, so the key is up by the time the action runs.
     @ObservationIgnored var onTrigger: ((HotKeyBinding) -> Void)?
     @ObservationIgnored var onHoldPressed: (() -> Void)?

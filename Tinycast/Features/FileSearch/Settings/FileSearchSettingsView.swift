@@ -6,6 +6,7 @@ struct FileSearchSettingsView: View {
 
     var body: some View {
         @Bindable var settings = settings
+        let results = SettingsRowTitle(.fileSearchFileSearch, "Include file results in the launcher")
         return Form {
             FeatureSwitchSection(
                 anchor: .fileSearchFileSearch,
@@ -13,6 +14,7 @@ struct FileSearchSettingsView: View {
                 enableSubtitle: "Indexes your disk for instant results. Needs Full Disk Access.",
                 isEnabled: $settings.fileSearchEnabled,
                 showsInLauncher: $settings.fileSearchShowInLauncher,
+                launcherTitle: results,
                 showsIcon: true,
                 showsHeader: false)
 

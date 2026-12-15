@@ -22,6 +22,7 @@ final class EntryShortcutSyncSource: SyncSource {
     /// Every row this Mac holds, listed in the launcher or not.
     private let rows: () -> Set<String>
     private let entryKeys: () -> SyncEntryKey
+    private var modifierShortcutRecords: Set<String> = []
 
     init(
         aliases: AliasStore, hotKeys: HotKeyManager, rows: @escaping () -> Set<String>,
@@ -42,11 +43,20 @@ final class EntryShortcutSyncSource: SyncSource {
     func snapshot() async -> [String: String]? {
         let entryKeys = entryKeys()
         var shortcuts: [String: Shortcut] = [:]
+        modifierShortcutRecords.removeAll(keepingCapacity: true)
         for entryID in localEntryIDs() {
             guard let shortcut = shortcut(for: entryID) else { continue }
-            shortcuts[entryKeys.portable(entryID)] = shortcut
+            let key = entryKeys.portable(entryID)
+            shortcuts[key] = shortcut
+            if shortcut.binding?.usesModifierTapMonitor == true {
+                modifierShortcutRecords.insert(id.recordName(for: key))
+            }
         }
         return SyncPayload.snapshot(shortcuts)
+    }
+
+    func hasSyncedModifierShortcut(in ledger: SyncLedger) -> Bool {
+        modifierShortcutRecords.contains { ledger.entry(named: $0)?.isSettled == true }
     }
 
     func payload(for key: String) async -> Data? {
@@ -104,7 +114,7 @@ final class EntryShortcutSyncSource: SyncSource {
         return shortcut == Shortcut() ? nil : shortcut
     }
 
-    private static func action(for entryID: String) -> HotKeyAction? {
+    static func action(for entryID: String) -> HotKeyAction? {
         entryID.hasPrefix(extensionPrefix)
             ? .extensionCommand(entryID: entryID) : HotKeyAction(entryID: entryID)
     }

@@ -35,7 +35,7 @@ enum SettingsWire {
         case extensions(ExtensionCallResult)
         case mcp(MCPServerStatus?)
         case backupPreview(BackupPreview)
-        case backupMessage(String)
+        case backupReport(BackupReport)
         case failure(String)
         case cancelled
     }

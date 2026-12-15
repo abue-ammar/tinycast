@@ -91,6 +91,15 @@ final class PaletteState {
         replace(mode: mode)
     }
 
+    /// A disabled screen can also be underneath a second command opened by shortcut.
+    func removeScreen(_ mode: PaletteMode) {
+        if self.mode == mode {
+            prepare(mode: .launcher)
+        } else {
+            backStack.removeAll { $0.mode == mode }
+        }
+    }
+
     /// Swap the screen in place, leaving whatever it was opened over still behind it.
     func replace(mode: PaletteMode) {
         openScreen(mode)

@@ -141,7 +141,7 @@ Only Fix Grammar applies unseen: it changes what was wrong, where a rewrite chan
 Summarize can never be told to replace text unseen; it answers a question _about_ the text, so
 replacing the text with the answer has to be a choice made in the panel. Every other default is a
 **Replace / Preview** popup in the pane, a popup rather than a second checkbox, because the trailing
-checkbox column means "show in the launcher" in every pane the app has. `QuickActionSettings` stores
+checkbox controls whether the action appears in launcher search. `QuickActionSettings` stores
 only what the reader actually changed, so a new action arrives with its own default rather than
 whatever a missing key would have meant.
 

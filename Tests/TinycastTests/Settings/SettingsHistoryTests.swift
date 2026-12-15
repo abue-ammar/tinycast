@@ -137,6 +137,20 @@ struct SettingsHistoryTests {
         #expect(tabs.count == SettingsTab.allCases.count)
     }
 
+    @Test func lateImportKeepsTheReviewWithoutTakingOverAnotherPane() {
+        let navigation = SettingsNavigationState(tab: .backup)
+        let report = BackupReport(message: "Imported", setup: [.pane(.notes)])
+        navigation.select(.notes)
+        navigation.finishedImport(report)
+        #expect(navigation.tab == .notes)
+        #expect(navigation.scrollRequest == nil)
+        navigation.goBack()
+        #expect(navigation.tab == .backup)
+        #expect(navigation.importReport == report)
+        navigation.finishedImport(report)
+        #expect(navigation.scrollRequest?.target == .section(.backupReport))
+    }
+
     @Test func theSearchCatalogCoversEveryPane() {
         #expect(Set(SettingsSearchCatalog.entries.map(\.tab)) == Set(SettingsTab.allCases))
     }
@@ -150,7 +164,7 @@ struct SettingsHistoryTests {
         ("hyper", SettingsTab.general), ("caps lock", .general), ("launch at login", .general),
         ("automatically check for updates", .general), ("popup", .general),
         ("paste history", .clipboard), ("window manage", .windowManagement),
-        ("skin tone", .emoji), ("mcp", .ai)
+        ("skin tone", .emoji), ("enable emoji search", .emoji), ("mcp", .ai)
     ])
     func knownSearchTermsFindTheirPaneFirst(_ query: String, _ tab: SettingsTab) throws {
         let first = try #require(SettingsSearchCatalog.results(for: query).first)

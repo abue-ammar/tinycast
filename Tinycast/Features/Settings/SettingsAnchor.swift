@@ -102,6 +102,7 @@ extension SettingsAnchor {
     static let clipboardDisabledApplications = Self(
         tab: .clipboard, title: "Excluded Applications")
 
+    static let emojiSearch = Self(tab: .emoji, title: "Emoji & Symbols")
     static let emojiCommands = Self(tab: .emoji, title: "Commands")
     static let emojiAppearance = Self(tab: .emoji, title: "Appearance")
 
@@ -133,6 +134,7 @@ extension SettingsAnchor {
     static let iCloudSyncNotSynced = Self(tab: .iCloudSync, title: "Not Synced")
     static let iCloudSyncMacs = Self(tab: .iCloudSync, title: "Macs")
     static let iCloudSyncData = Self(tab: .iCloudSync, title: "iCloud Data")
+    static let backupReport = Self(tab: .backup, title: "Import Summary")
     static let backupExport = Self(tab: .backup, title: "Export")
     static let backupNotIncluded = Self(tab: .backup, title: "Not Included")
     static let backupImport = Self(tab: .backup, title: "Import")

@@ -20,17 +20,17 @@ final class SettingsWindowController {
 
     /// A fresh window mounts on the request's tab; an open one navigates to it, recording history.
     func show(_ request: SettingsRequest) {
+        let isOpen = window.focus()
+        let current = isOpen ? navigation : nil
+        let navigation = current ?? SettingsNavigationState(tab: request.tab ?? .general)
         switch request.handoff {
+        case .backupReport(let report): navigation.importReport = report
         case .editWindowLayout(let edit): core.pendingWindowLayoutEdit = edit
         case .installFromStore(let install): core.pendingExtensionStoreInstall = install
         case nil: break
         }
-        if window.focus() {
-            if let tab = request.tab { navigation?.select(tab, revealing: request.target) }
-            return
-        }
-        let navigation = SettingsNavigationState(tab: request.tab ?? .general)
-        navigation.select(navigation.tab, revealing: request.target)
+        if let tab = request.tab { navigation.select(tab, revealing: request.target) }
+        guard !isOpen else { return }
         let editorPresenter = SettingsEditorPresenter(core: core, navigation: navigation)
         self.navigation = navigation
         self.editorPresenter = editorPresenter

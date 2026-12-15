@@ -14,6 +14,13 @@ final class CloudSyncStateStore {
         /// What this build syncs; a change re-fetches everything older builds skipped.
         var catalog: String?
         var deferred: [String: Deferred] = [:]
+
+        var waitingCategories: Set<SyncCategory> {
+            Set(
+                deferred.compactMap { name, item in
+                    SyncSourceID(recordName: name)?.category(of: item.key)
+                })
+        }
     }
 
     struct Deferred: Codable, Sendable {

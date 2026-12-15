@@ -8,19 +8,6 @@ extension UTType {
 
 @MainActor
 enum BackupActions {
-    struct RaycastOutcome {
-        var summary: SettingsBackup.ApplySummary
-        var clipboardImported: Int
-        var snippetsImported: Int
-        var snippetsNeedEnabling: Bool
-        /// Set when the snippet files couldn't be written; the rest of the import still applied.
-        var snippetsError: String?
-        var quicklinksImported: Int
-        /// Set when the library wouldn't open; the rest of the import still applied.
-        var quicklinksError: String?
-        var missingImages: Int
-    }
-
     // MARK: - Tinycast native (own file panels; dialogs come from `AppCore`)
 
     /// The shared save panel; an accessory app must activate first or it opens behind.
@@ -111,9 +98,22 @@ enum BackupActions {
             else { return }
             let summary = await BackupApplier.apply(
                 preview.manifest.categories, from: staging.bundle, to: core)
-            await present(
-                core: core, title: String(localized: "Backup Imported"),
-                message: summaryText(summary), symbol: importSymbol, tone: .success)
+            let report = report(summary)
+            let hasAppControl = Permissions.isAccessibilityTrusted()
+            let needsSetup = report.setup.contains {
+                $0.needsReview(
+                    settings: core.settings, visibility: core.visibility, hasAppControl: hasAppControl,
+                    fileIndex: core.fileIndexer.status, hyperKey: core.hyperKey.status,
+                    modifierTapsNeedAccessibility: core.hotKeys.modifierTapMonitor.needsAccessibility)
+            }
+            if !needsSetup && report.skipped.isEmpty {
+                await present(
+                    core: core, title: String(localized: "Backup Imported"),
+                    message: report.message, symbol: importSymbol, tone: .success)
+            } else {
+                core.settingsCoordinator.showSettings(
+                    tab: .backup, revealing: .section(.backupReport), handoff: .backupReport(report))
+            }
         } catch {
             await present(
                 core: core, title: String(localized: "Import Failed"),
@@ -125,54 +125,37 @@ enum BackupActions {
 
     static func importRaycast(
         core: AppCore, file: URL, passphrase: String, options: RaycastImportOptions = .all
-    ) async throws -> RaycastOutcome {
+    ) async throws -> BackupReport {
         // Off-main in an autoreleasepool, so the large JSON tree drains at once.
         let result = try await Task.detached(priority: .userInitiated) {
             try autoreleasepool {
                 try RaycastImportReader.read(file: file, passphrase: passphrase).selecting(options)
             }
         }.value
-        // Reported, not thrown: it must not abort the rest of what was asked for.
-        var snippetsImported = 0
-        var snippetsError: String?
-        if !result.snippets.isEmpty {
-            do {
-                // Start the store first, so imported snippets reach the launcher at once.
-                if core.settings.snippetsEnabled {
-                    await core.snippetsStore.start()
-                }
-                snippetsImported =
-                    try await core.snippetsStore.importSnippets(result.snippets).count
-            } catch {
-                snippetsError = error.localizedDescription
-            }
-        }
-        var quicklinksImported = 0
-        var quicklinksError: String?
+        var summary = BackupApplier.Summary()
+        summary.skippedShortcuts = result.skipped
+        summary.missingImages = result.missingImages
+        await BackupApplier.importSnippets(result.snippets, to: core, into: &summary)
+        var settings = SettingsBackup.ApplySummary()
         if !result.quicklinks.isEmpty {
             if core.quicklinks.isAvailable {
-                quicklinksImported =
-                    core.quicklinkCoordinator.addImportedQuicklinks(result.quicklinks).count
-                // Opening a link grants no permission class, so landing a library turns the switch on.
-                if quicklinksImported > 0 { core.settings.quicklinksEnabled = true }
-            } else {
-                quicklinksError = QuicklinkError.storageUnavailable.errorDescription
+                let links = core.quicklinkCoordinator.addImportedQuicklinks(result.quicklinks)
+                settings.quicklinks = links.added.count
+                summary.duplicateQuicklinks = links.skipped
+                if settings.quicklinks > 0 { core.settings.quicklinksEnabled = true }
+            }
+            if settings.quicklinks + summary.duplicateQuicklinks < result.quicklinks.count,
+                let problem = QuicklinkError.storageUnavailable.errorDescription
+            {
+                summary.problems.append(String(localized: "Couldn’t import quicklinks: \(problem)"))
             }
         }
-        var summary = SettingsBackup.ApplySummary()
-        result.backup.apply(to: core, into: &summary)
-        let imported =
-            result.clipboard.isEmpty
-            ? 0 : core.clipboardStore.importEntries(result.clipboard)
-        return RaycastOutcome(
-            summary: summary,
-            clipboardImported: imported,
-            snippetsImported: snippetsImported,
-            snippetsNeedEnabling: snippetsImported > 0 && !core.settings.snippetsEnabled,
-            snippetsError: snippetsError,
-            quicklinksImported: quicklinksImported,
-            quicklinksError: quicklinksError,
-            missingImages: result.missingImages)
+        result.backup.apply(to: core, into: &settings)
+        summary.settings = settings
+        if !result.clipboard.isEmpty {
+            summary.clipboard = core.clipboardStore.importEntries(result.clipboard)
+        }
+        return report(summary, raycast: true)
     }
 
     /// Every Raycast channel (stable, beta, alpha, internal) shares this bundle-id prefix.
@@ -207,7 +190,7 @@ enum BackupActions {
     // MARK: - Helpers
 
     /// One sentence per category that actually moved, so an import is never silent.
-    static func summaryText(_ summary: BackupApplier.Summary) -> String {
+    static func report(_ summary: BackupApplier.Summary, raycast: Bool = false) -> BackupReport {
         var parts: [String] = []
         if let settings = summary.settings, let applied = appliedText(settings) {
             parts.append(applied)
@@ -222,9 +205,63 @@ enum BackupActions {
         if !imported.isEmpty {
             parts.append(String(localized: "Imported \(imported.formatted(.list(type: .and)))."))
         }
-        if summary.snippetsNeedEnabling { parts.append(snippetsNeedEnablingText) }
-        parts.append(contentsOf: summary.problems)
-        return parts.isEmpty ? nothingImportedText : parts.joined(separator: " ")
+        if raycast && !parts.isEmpty {
+            parts.append(String(localized: "Quit and reopen Tinycast to finish."))
+        }
+
+        let settings = summary.settings ?? SettingsBackup.ApplySummary()
+        var setup = settings.setup
+        if summary.snippets + summary.duplicateSnippets > 0 { setup.insert(.pane(.snippets)) }
+        if summary.notes > 0 { setup.insert(.pane(.notes)) }
+        if summary.clipboard > 0 { setup.insert(.pane(.clipboard)) }
+        if settings.quicklinks + summary.duplicateQuicklinks > 0 { setup.insert(.pane(.quicklinks)) }
+        if settings.customCommands > 0 { setup.insert(.customCommands) }
+        if settings.windowLayouts + settings.windowRooms + settings.customWindowSizes > 0 {
+            setup.insert(.pane(.windowManagement))
+        }
+
+        var skipped = summary.problems.map { BackupReport.Skipped(reason: $0) }
+        let shortcuts = summary.skippedShortcuts
+        if shortcuts.unsupportedHyperKey {
+            setup.insert(.hyperKey)
+            skipped.append(
+                .init(
+                    reason: String(localized: "Choose a supported Hyper Key in General."),
+                    destination: .hyperKey))
+        }
+        if shortcuts.unsupportedWindows > 0 {
+            skipped.append(
+                .init(
+                    reason: String(localized: "Unsupported shortcuts: \(shortcuts.unsupportedWindows)"),
+                    destination: .pane(.windowManagement)))
+        }
+        if shortcuts.unsupported > 0 {
+            skipped.append(
+                .init(reason: String(localized: "Unsupported shortcuts: \(shortcuts.unsupported)")))
+        }
+        if shortcuts.unavailableApps > 0 {
+            skipped.append(
+                .init(
+                    reason: String(
+                        localized: "App shortcuts unavailable on this Mac: \(shortcuts.unavailableApps)")))
+        }
+        if settings.missingTargets > 0 {
+            skipped.append(
+                .init(
+                    reason: String(localized: "Shortcuts with missing targets: \(settings.missingTargets)")))
+        }
+        skipped.append(contentsOf: settings.conflicts)
+        let duplicates = summary.duplicateSnippets + summary.duplicateQuicklinks + shortcuts.duplicates
+        if duplicates > 0 { skipped.append(.init(reason: String(localized: "Duplicates: \(duplicates)"))) }
+        if summary.missingImages > 0 {
+            skipped.append(
+                .init(
+                    reason: String(localized: "\(summary.missingImages) images were unavailable and skipped.")
+                ))
+        }
+        return BackupReport(
+            message: parts.isEmpty ? nothingImportedText : parts.joined(separator: " "),
+            skipped: skipped, setup: setup)
     }
 
     static func exportText(_ result: BackupComposer.Result) -> String {
@@ -240,41 +277,6 @@ enum BackupActions {
     }
 
     static let nothingImportedText = String(localized: "Nothing to import from this file.")
-
-    /// No import may grant keystroke listening, so say the switch an imported keyword needs is off.
-    private static let snippetsNeedEnablingText =
-        String(localized: "Turn on Snippets in Settings to use their keywords.")
-
-    /// Not everything an import applies settles in the running app, so say to relaunch.
-    private static let restartAfterImportText = String(localized: "Quit and reopen Tinycast to finish.")
-
-    static func raycastText(_ outcome: RaycastOutcome) -> String {
-        var parts: [String] = []
-        if let applied = appliedText(outcome.summary) { parts.append(applied) }
-        if outcome.clipboardImported > 0 {
-            parts.append(String(localized: "Imported \(outcome.clipboardImported) clipboard entries."))
-        }
-        if outcome.snippetsImported > 0 {
-            parts.append(String(localized: "Imported \(outcome.snippetsImported) snippets."))
-        }
-        if outcome.snippetsNeedEnabling { parts.append(snippetsNeedEnablingText) }
-        if let snippetsError = outcome.snippetsError {
-            parts.append(String(localized: "Couldn’t import snippets: \(snippetsError)"))
-        }
-        if outcome.quicklinksImported > 0 {
-            parts.append(String(localized: "Imported \(outcome.quicklinksImported) quicklinks."))
-        }
-        if let quicklinksError = outcome.quicklinksError {
-            parts.append(String(localized: "Couldn’t import quicklinks: \(quicklinksError)"))
-        }
-        var message = parts.isEmpty ? nothingImportedText : parts.joined(separator: " ")
-        if outcome.missingImages > 0 {
-            message +=
-                " " + String(localized: "\(outcome.missingImages) images were unavailable and skipped.")
-        }
-        if !parts.isEmpty { message += " \(restartAfterImportText)" }
-        return message
-    }
 
     /// nil when no settings applied, so a caller can compose one combined sentence.
     static func appliedText(_ s: SettingsBackup.ApplySummary) -> String? {

@@ -30,7 +30,7 @@ struct CommandsSettingsView: View {
 
             Section {
                 ForEach(CommandCatalog.entries(ownedBy: .commands)) { entry in
-                    FeatureCommandRow(entry: entry)
+                    LauncherItemRow(entry: entry)
                 }
                 if store.commands.isEmpty {
                     Text("No custom commands yet.")
@@ -121,8 +121,9 @@ private struct CustomCommandSettingsRow: View {
 
             Toggle("", isOn: $isEnabled)
                 .labelsHidden()
-                .toggleStyle(.checkbox)
-                .help("Enabled")
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .help("Turning this off also disables its shortcut.")
                 .accessibilityLabel("Enable \(command.name)")
         }
     }

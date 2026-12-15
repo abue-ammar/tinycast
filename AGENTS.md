@@ -36,17 +36,17 @@ system-wide chord, and HIToolbox's TIS APIs remain the public input-source mecha
 
 ## Where things are
 
-| Folder                   | Holds                                                                                   |
-| ------------------------ | --------------------------------------------------------------------------------------- |
-| `Tinycast/App/`          | `@main`, the process roles, `AppDelegate`, `AppCore` (the composition root)             |
-| `Tinycast/DesignSystem/` | shared visual primitives; `Theme.swift` is the only design-token source                 |
-| `Tinycast/Platform/`     | system shims: `Permissions`, `AppPaths`, `Signposts`, `NotificationToken`, …            |
-| `Tinycast/Palette/`      | the palette shell: panel, window controller, `RootPaletteView`, `PaletteScreen`         |
-| `Tinycast/Windows/`      | the non-palette AppKit surfaces: `Dialog/`, `HUD/`, `About/`, `AppWindowController`     |
-| `Tinycast/Features/`     | one folder per feature; larger ones split `Model/` `Service/` `UI/` `Settings/`         |
-| `Tinycast/Migrations/`   | one-shot repairs of state an older release left behind, each deleted after one release  |
-| `Tests/TinycastTests/`   | the `TinycastTests` target: Swift Testing suites, one per file, mirroring `Tinycast/`   |
-| `Scripts/`               | every executable script: data generators, packaging, linting, editor setup              |
+| Folder                   | Holds                                                                                  |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| `Tinycast/App/`          | `@main`, the process roles, `AppDelegate`, `AppCore` (the composition root)            |
+| `Tinycast/DesignSystem/` | shared visual primitives; `Theme.swift` is the only design-token source                |
+| `Tinycast/Platform/`     | system shims: `Permissions`, `AppPaths`, `Signposts`, `NotificationToken`, …           |
+| `Tinycast/Palette/`      | the palette shell: panel, window controller, `RootPaletteView`, `PaletteScreen`        |
+| `Tinycast/Windows/`      | the non-palette AppKit surfaces: `Dialog/`, `HUD/`, `About/`, `AppWindowController`    |
+| `Tinycast/Features/`     | one folder per feature; larger ones split `Model/` `Service/` `UI/` `Settings/`        |
+| `Tinycast/Migrations/`   | one-shot repairs of state an older release left behind, each deleted after one release |
+| `Tests/TinycastTests/`   | the `TinycastTests` target: Swift Testing suites, one per file, mirroring `Tinycast/`  |
+| `Scripts/`               | every executable script: data generators, packaging, linting, editor setup             |
 
 | Read it before you                                         | Doc                                                          |
 | ---------------------------------------------------------- | ------------------------------------------------------------ |
@@ -125,8 +125,8 @@ feature's doc, under its own `## Invariants`.
 
 - **User-facing text is localized through `Localizable.xcstrings`**: SwiftUI literals as they are,
   `String(localized:)` wherever text travels as a `String`, one literal per sentence. Run
-  `./Scripts/sync-strings.sh` after changing any, and translate all eight languages in the same change.
-  See [standards.md](docs/standards.md#localization).
+  `./Scripts/sync-strings.sh` once after batching source text edits, then translate all eight languages.
+  Lint checks the finished catalog. See [development.md](docs/development.md#localization).
 - **Every symbol icon comes from the icon pack.** Settings tabs, system actions and built-in commands
   pair an SF Symbol with an `IconTint` in their catalog; a user-made item keeps its symbol and takes its
   feature tab's tint. All draw as `IconTile`. To add one, follow
@@ -156,9 +156,10 @@ feature's doc, under its own `## Invariants`.
 
 ## Before you finish
 
-Each item is explained in [testing.md](docs/testing.md#definition-of-done).
+Follow the [definition of done](docs/testing.md#definition-of-done) for the files you changed.
 
-- The suites pass: `xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/DerivedData -quiet`.
-- The Debug build compiles with **no new warnings**.
-- `./Scripts/lint.sh` is clean, which includes the `Model/` purity check and the test-shape check.
-- Any doc your change made wrong is fixed in the same commit.
+- For app and test changes, run the full suite and `./Scripts/lint.sh` once on the final inputs.
+  The test action builds Debug. Check its output for **no new warnings**.
+- Keep `build/DerivedData` for normal builds. Use `test-without-building` only with matching test
+  products. Reuse passing results when the inputs are unchanged.
+- Check documentation and tooling changes directly. Fix any docs made inaccurate in the same commit.

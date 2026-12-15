@@ -22,6 +22,7 @@ struct SyncLedger: Codable, Equatable, Sendable {
         var sentVersion: String?
 
         var category: SyncCategory? { source.category(of: key) }
+        var isSettled: Bool { systemFields != nil && version != nil && pending == nil }
     }
 
     enum Incoming: Equatable, Sendable {
@@ -178,11 +179,34 @@ struct SyncLedger: Codable, Equatable, Sendable {
         entries.compactMapValues(\.pending)
     }
 
-    func counts(of category: SyncCategory) -> (local: Int, cloud: Int) {
-        entries.values.reduce(into: (local: 0, cloud: 0)) { counts, entry in
-            guard entry.category == category else { return }
-            if entry.version != nil { counts.local += 1 }
-            if entry.systemFields != nil, entry.pending != .delete { counts.cloud += 1 }
+    struct Counts: Codable, Equatable, Sendable {
+        var local = 0
+        var cloud = 0
+    }
+
+    struct Overview {
+        var counts = Dictionary(
+            uniqueKeysWithValues: SyncCategory.allCases.filter(\.isCounted).map { ($0, Counts()) })
+        var cloudSources: Set<SyncSourceID> = []
+        var syncedSettings: Set<String> = []
+    }
+
+    func overview() -> Overview {
+        entries.values.reduce(into: Overview()) { result, entry in
+            if entry.source == .settings, entry.isSettled {
+                result.syncedSettings.insert(entry.key)
+                return
+            }
+            guard let category = entry.category, category.isCounted else { return }
+            if entry.version != nil { result.counts[category]?.local += 1 }
+            if entry.systemFields != nil, entry.pending != .delete {
+                result.counts[category]?.cloud += 1
+                result.cloudSources.insert(entry.source)
+            }
         }
+    }
+
+    var hasLocalNotes: Bool {
+        entries.values.contains { $0.source == .notes && $0.version != nil }
     }
 }

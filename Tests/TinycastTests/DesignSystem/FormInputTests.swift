@@ -6,6 +6,27 @@ import Testing
 
 @MainActor
 struct FormInputTests {
+    @Test func tooltipStaysCenteredAboveAClippedRowAndDetachesWithIt() throws {
+        let side: CGFloat = 16
+        let gap: CGFloat = 6
+        let row = TooltipAnchor(bubble: Text(verbatim: "Show in search").fixedSize(), gap: gap)
+            .frame(width: side, height: side)
+            .frame(width: 300, height: 44, alignment: .trailing)
+            .clipped()
+        let mounted = Mounted(row, height: 44)
+        let window = mounted.window
+        let panel = try #require(window.childWindows?.first)
+        let frame = window.convertFromScreen(panel.frame)
+        let bounds = mounted.hosting.bounds
+        #expect(!frame.isEmpty)
+        #expect(abs(frame.midX - (bounds.maxX - side / 2)) <= 0.5)
+        #expect(frame.minY == bounds.midY + side / 2 + gap)
+        #expect(frame.maxX > bounds.maxX)
+        #expect(panel.ignoresMouseEvents)
+        window.contentView = nil
+        #expect(panel.parent == nil)
+    }
+
     // MARK: Single-line input
 
     @Test func singleLineInputIsANativeField() throws {

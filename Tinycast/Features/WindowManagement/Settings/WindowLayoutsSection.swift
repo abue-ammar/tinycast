@@ -117,13 +117,7 @@ private struct WindowLayoutSettingsRow: View {
             .help("Delete")
             .accessibilityLabel("Delete \(layout.name)")
 
-            Toggle(
-                "", isOn: Binding(get: { isVisible }, set: { visibility.setItemVisible($0, for: entry) })
-            )
-            .labelsHidden()
-            .toggleStyle(.checkbox)
-            .launcherVisibilityHelp()
-            .accessibilityLabel("Show \(layout.name) in launcher")
+            LauncherVisibilityToggle(entry: entry)
         }
     }
 }

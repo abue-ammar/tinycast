@@ -90,8 +90,8 @@ final class MainAppLink {
         return preview
     }
 
-    func runBackup(_ call: BackupSettingsCall) async throws -> String {
-        guard case .backupMessage(let message) = try await request(.backup(call)) else {
+    func runBackup(_ call: BackupSettingsCall) async throws -> BackupReport {
+        guard case .backupReport(let message) = try await request(.backup(call)) else {
             throw CocoaError(.coderReadCorrupt)
         }
         return message

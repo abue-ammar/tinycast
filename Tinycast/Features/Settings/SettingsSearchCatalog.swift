@@ -383,6 +383,9 @@ enum SettingsSearchCatalog {
             .fileSearchFileSearch, "Enable File Search",
             keywords: ["index", "disk", "show in launcher", "root search"]),
         .init(
+            .fileSearchFileSearch, "Include file results in the launcher",
+            keywords: ["show", "search", "results", "launcher"]),
+        .init(
             group: .fileSearchFullDiskAccess, "Full Disk Access",
             keywords: ["permission"] + fullDiskAccessKeywords),
         .init(
@@ -559,6 +562,9 @@ enum SettingsSearchCatalog {
         .init(
             pane: .emoji,
             keywords: ["picker", "character", "unicode", "smiley"]),
+        .init(
+            .emojiSearch, "Enable Emoji Search",
+            keywords: ["disable", "turn off", "picker", "symbols"]),
         .init(
             group: .emojiCommands, "Emoji commands",
             keywords: ["shortcut", "hotkey", "launcher", "picker"]),

@@ -56,6 +56,7 @@ enum OnboardingSetupPages {
         let compact: Bool
         let contentHeight: CGFloat
         let scroll: ScrollViewProxy
+        let showSettings: (SettingsTab, SettingsTarget?) -> Void
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Namespace private var itemsAnchor
         @State private var showsItems = false
@@ -77,8 +78,10 @@ enum OnboardingSetupPages {
                     if model.isRaycastExport && !model.didImport { itemsDisclosure }
                 }
                 switch model.status {
-                case .success(let message):
-                    Label(message, systemImage: "checkmark.circle.fill").foregroundStyle(Theme.Colors.success)
+                case .success(let report):
+                    VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                        ImportReportView(report: report, showSettings: showSettings)
+                    }
                 case .failure(let message):
                     Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(
                         Theme.Colors.warning)
