@@ -3,6 +3,7 @@ import SwiftUI
 struct CloudSyncStatusLine: View {
     let status: CloudSyncStatus
     let stopReason: CloudSyncStopReason?
+    let waiting: Set<SyncCategory>
     let retry: () -> Void
 
     var body: some View {
@@ -20,6 +21,17 @@ struct CloudSyncStatusLine: View {
                 ProgressView().controlSize(.small)
                 Text(initial ? "Setting up iCloud Sync…" : "Syncing…")
                     .foregroundStyle(.secondary)
+            }
+        case .upToDate where !waiting.isEmpty:
+            let names = SyncCategory.allCases.filter(waiting.contains).map(\.title)
+            LabeledContent {
+                Button("Retry", action: retry)
+            } label: {
+                Label(
+                    "Waiting on this Mac: \(names.formatted(.list(type: .and)))",
+                    systemImage: "exclamationmark.icloud"
+                )
+                .foregroundStyle(.orange)
             }
         case .upToDate(let date):
             Label {

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct BackupSettingsView: View {
     @Environment(AppCore.self) private var core
+    @Environment(SettingsNavigationState.self) private var navigation
     @Environment(MainAppLink.self) private var mainApp
     private var runningApps: RunningAppsMonitor { core.runningApps }
     @State private var raycastFile: URL?
@@ -15,6 +16,7 @@ struct BackupSettingsView: View {
     @State private var importSelection: Set<BackupCategory> = []
     @State private var exporting = false
     @State private var importingBackup = false
+    @State private var exportStatus: Status?
     @State private var backupStatus: Status?
     @State private var backupFile: URL?
     @State private var preview: BackupPreview?
@@ -53,6 +55,16 @@ struct BackupSettingsView: View {
 
     var body: some View {
         Form {
+            if let report = navigation.importReport {
+                Section {
+                    ImportReportView(report: report) { tab, target in
+                        navigation.select(tab, revealing: target)
+                    }
+                    Button("Done") { navigation.importReport = nil }
+                } header: {
+                    SettingsSectionHeader(.backupReport)
+                }
+            }
             Section {
                 LabeledContent {
                     if exporting {
@@ -65,7 +77,7 @@ struct BackupSettingsView: View {
                     Text("The ticked items, as one .tinycast file.")
                 }
                 BackupCategorySelection(selection: $exportSelection)
-                if let backupStatus { statusRow(backupStatus) }
+                if let exportStatus { statusRow(exportStatus) }
             } header: {
                 SettingsSectionHeader(.backupExport)
             }
@@ -102,13 +114,14 @@ struct BackupSettingsView: View {
                         Text("Import")
                     }
                 }
+                if let backupStatus { statusRow(backupStatus) }
             } header: {
                 SettingsSectionHeader(.backupImport)
             }
 
             Section {
                 LabeledContent {
-                    Button("Choose…") { chooseRaycastFile() }
+                    Button("Choose…") { chooseRaycastFile() }.disabled(importing)
                 } label: {
                     SettingsRowTitle(.backupImportFromRaycast, "Raycast Export")
                     Text(raycastFileSubtitle)
@@ -223,16 +236,16 @@ struct BackupSettingsView: View {
             let destination = BackupActions.chooseSaveLocation(named: "Tinycast", type: .tinycastBackup)
         else { return }
         exporting = true
-        backupStatus = nil
+        exportStatus = nil
         let categories = exportSelection
         Task {
             defer { exporting = false }
             do {
-                let message = try await mainApp.runBackup(.export(destination, categories))
-                backupStatus = .success(message)
+                let report = try await mainApp.runBackup(.export(destination, categories))
+                exportStatus = .success(report.message)
             } catch is CancellationError {
             } catch {
-                backupStatus = .failure(error.localizedDescription)
+                exportStatus = .failure(error.localizedDescription)
             }
         }
     }
@@ -257,6 +270,7 @@ struct BackupSettingsView: View {
 
     private func runBackupImport() {
         guard let preview, !importingBackup, !importSelection.isEmpty else { return }
+        backupStatus = nil
         importingBackup = true
         let categories = importSelection
         Task {
@@ -272,8 +286,8 @@ struct BackupSettingsView: View {
                 else { return }
             }
             do {
-                let message = try await mainApp.runBackup(.apply(preview.id, categories))
-                backupStatus = .success(message)
+                let report = try await mainApp.runBackup(.apply(preview.id, categories))
+                navigation.finishedImport(report)
             } catch is CancellationError {
             } catch {
                 backupStatus = .failure(error.localizedDescription)
@@ -302,13 +316,40 @@ struct BackupSettingsView: View {
         Task {
             defer { importing = false }
             do {
-                let message = try await mainApp.runBackup(
+                let report = try await mainApp.runBackup(
                     .importRaycast(file, passphrase: passphrase, options: selection))
-                status = .success(message)
+                navigation.finishedImport(report)
                 passphrase = ""
             } catch is CancellationError {
             } catch {
                 status = .failure(error.localizedDescription)
+            }
+        }
+    }
+}
+
+struct ImportReportView: View {
+    let report: BackupReport
+    let showSettings: (SettingsTab, SettingsTarget?) -> Void
+
+    var body: some View {
+        Text(report.message).fixedSize(horizontal: false, vertical: true)
+        FeatureSetupReview(features: report.setup, showSettings: showSettings)
+        if !report.skipped.isEmpty {
+            Text("Skipped").font(.headline)
+            ForEach(report.skipped.enumerated(), id: \.offset) { _, item in
+                LabeledContent {
+                    if let feature = item.destination {
+                        Button(feature.title) {
+                            let (tab, target) = feature.destination
+                            showSettings(tab, target)
+                        }
+                        .buttonStyle(.link)
+                    }
+                } label: {
+                    Label(item.reason, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }

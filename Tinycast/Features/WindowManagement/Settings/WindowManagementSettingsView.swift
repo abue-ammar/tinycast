@@ -159,13 +159,7 @@ private struct WindowCommandSettingsRow: View {
 
             ShortcutRecorder(action: .windowCommand(id: command.id))
 
-            Toggle(
-                "", isOn: Binding(get: { isVisible }, set: { visibility.setItemVisible($0, for: entry) })
-            )
-            .labelsHidden()
-            .toggleStyle(.checkbox)
-            .launcherVisibilityHelp()
-            .accessibilityLabel("Show \(command.name) in launcher")
+            LauncherVisibilityToggle(entry: entry)
         }
     }
 }

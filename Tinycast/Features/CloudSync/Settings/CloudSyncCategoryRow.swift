@@ -3,9 +3,10 @@ import SwiftUI
 struct CloudSyncCategoryRow: View {
     let category: SyncCategory
     @Binding var isIncluded: Bool
-    let counts: CloudSyncCoordinator.Counts?
+    let counts: SyncLedger.Counts?
     /// Counts differ mid-sync as a matter of course; only a settled difference is worth a warning.
     let isSettled: Bool
+    let isWaiting: Bool
 
     var body: some View {
         LabeledContent {
@@ -14,11 +15,14 @@ struct CloudSyncCategoryRow: View {
                     Text("\(counts.local) on this Mac · \(counts.cloud) in iCloud")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    if isSettled, counts.local != counts.cloud {
+                    if isSettled, counts.local != counts.cloud, !isWaiting {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .foregroundStyle(.orange)
                             .help("Some items haven't synced yet.")
                     }
+                }
+                if isIncluded && isWaiting {
+                    Text("Waiting on this Mac").font(.caption).foregroundStyle(.orange)
                 }
                 if let detail = category.detail {
                     Image(systemName: "info.circle")

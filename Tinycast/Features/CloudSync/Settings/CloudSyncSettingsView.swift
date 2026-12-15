@@ -2,10 +2,12 @@ import SwiftUI
 
 struct CloudSyncSettingsView: View {
     @Environment(AppCore.self) private var core
+    @Environment(SettingsNavigationState.self) private var navigation
     @Environment(MainAppLink.self) private var mainApp
     /// The switch's requested position while its confirmation is up.
     @State private var requestedEnabled: Bool?
     @State private var confirmingDelete = false
+    @State private var reviewingSetup = false
 
     private var sync: CloudSyncCoordinator { core.cloudSyncCoordinator }
     /// The session runs in the main app; this process only keeps the switches.
@@ -22,15 +24,23 @@ struct CloudSyncSettingsView: View {
                     SettingsFeatureToggleLabel(
                         anchor: .iCloudSyncSwitch, title: "Sync with iCloud",
                         subtitle:
-                            "Keep settings and content the same on every Mac signed in to your iCloud account."
+                            "Sync content and shortcuts while choosing which features to enable on each Mac."
                     )
                 }
                 .disabled(cloud.status == .unavailable(.unsignedBuild))
                 CloudSyncStatusLine(
-                    status: cloud.status, stopReason: cloud.stopReason,
+                    status: cloud.status, stopReason: cloud.stopReason, waiting: cloud.waiting,
                     retry: { mainApp.send(.refreshICloudSync) })
             }
             .settingsAnchor(.iCloudSyncSwitch)
+
+            if sync.isEnabled, !cloud.setup.isEmpty {
+                Section {
+                    FeatureSetupReview(
+                        features: cloud.setup, expansion: $reviewingSetup,
+                        showSettings: { navigation.select($0, revealing: $1) })
+                }
+            }
 
             Section {
                 CloudSyncCategoryList(group: .content)
@@ -97,7 +107,10 @@ struct CloudSyncSettingsView: View {
             titleVisibility: .visible
         ) {
             if requestedEnabled == true {
-                Button("Turn On") { mainApp.send(.setICloudSyncEnabled(true)) }
+                Button("Turn On") {
+                    reviewingSetup = true
+                    mainApp.send(.setICloudSyncEnabled(true))
+                }
             } else {
                 Button("Turn Off", role: .destructive) { mainApp.send(.setICloudSyncEnabled(false)) }
             }
@@ -105,7 +118,7 @@ struct CloudSyncSettingsView: View {
         } message: {
             Text(
                 requestedEnabled == true
-                    ? "The checked items sync with every Mac signed in to this iCloud account."
+                    ? "Selected items will sync, but feature switches and permissions stay on each Mac."
                     : "This Mac stops syncing. Its data, and the copy in iCloud, stay as they are.")
         }
         .confirmationDialog("Delete iCloud data?", isPresented: $confirmingDelete, titleVisibility: .visible)

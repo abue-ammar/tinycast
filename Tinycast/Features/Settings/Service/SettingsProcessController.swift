@@ -350,17 +350,17 @@ final class SettingsProcessController {
             let summary = await Task {
                 await BackupApplier.apply(selected, from: stagedBackup.staging.bundle, to: core)
             }.value
-            return .backupMessage(BackupActions.summaryText(summary))
+            return .backupReport(BackupActions.report(summary))
         case .export(let destination, let categories):
             let result = try await BackupActions.exportBackup(
                 core: core, categories: categories, to: destination)
-            return .backupMessage(BackupActions.exportText(result))
+            return .backupReport(BackupReport(message: BackupActions.exportText(result)))
         case .importRaycast(let url, let passphrase, let options):
             let result = try await Task {
                 try await BackupActions.importRaycast(
                     core: core, file: url, passphrase: passphrase, options: options)
             }.value
-            return .backupMessage(BackupActions.raycastText(result))
+            return .backupReport(result)
         }
     }
 
@@ -417,6 +417,7 @@ final class SettingsProcessController {
             fileIndex: core.fileIndexer.status,
             cloudSync: MainAppStatus.CloudSync(
                 status: cloud.status, stopReason: cloud.stopReason, counts: cloud.counts,
+                waiting: cloud.waiting, setup: cloud.setup,
                 thisMac: cloud.devices.name, otherDevices: cloud.otherDevices),
             dictationModels: MainAppStatus.DictationModels(
                 installed: models.installedModels, downloading: models.downloading,

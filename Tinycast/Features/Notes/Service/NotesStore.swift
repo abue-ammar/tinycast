@@ -246,17 +246,17 @@ final class NotesStore {
 
     // MARK: - Sync
 
-    /// Every note's source by file name, as saved on disk; nil while the folder is missing.
-    func syncedSources() async -> [NoteID: String]? {
+    func syncedSources(createIfMissing: Bool = false) async -> [NoteID: String]? {
         let repository = repository
-        guard FileManager.default.fileExists(atPath: repository.notesDirectory.path) else { return nil }
         let result = await detached {
-            try repository.list().reduce(into: [NoteID: String]()) { sources, summary in
+            let notes = try repository.list(createIfMissing: createIfMissing)
+            return try notes.reduce(into: [NoteID: String]()) { sources, summary in
                 sources[summary.id] = try repository.load(summary.id).source
             }
         } recover: {
             repository.notesDirectory
         }
+        guard repository.notesDirectory == notesDirectory, !Task.isCancelled else { return nil }
         return try? result.get()
     }
 

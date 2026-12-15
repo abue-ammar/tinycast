@@ -153,6 +153,57 @@ struct HotKeyDispatchTests {
         .snippet(id: "sample"), .extensionCommand(entryID: "sample"), .dictation
     ]
 
+    @Test func hidingEmojiKeepsTheBindingAndFeatureSwitchesOnlyPauseDispatch() throws {
+        let scratch = try ScratchDefaults("shortcut-visibility")
+        let visibility = VisibilityStore(defaults: scratch.defaults)
+        let settings = AppSettings(defaults: scratch.defaults, domain: scratch.name)
+        let (manager, center) = Self.manager(on: scratch.defaults)
+        let emoji = HotKeyAction.command(.searchEmoji)
+        let files = HotKeyAction.command(.searchFiles)
+        settings.fileSearchEnabled = true
+        manager.allowsAction = { action in
+            visibility.allowsHotKey(action) && (action != files || settings.fileSearchEnabled)
+        }
+        manager.activate()
+        manager.setBinding(.combo(Self.hyper(kVK_ANSI_E, includesShift: false)), for: emoji)
+        manager.setBinding(.combo(Self.hyper(kVK_ANSI_F, includesShift: false)), for: files)
+        let entry = CommandCatalog.makeEntry(.searchEmoji)
+        visibility.setItemVisible(false, for: entry)
+        visibility.setKindEnabled(false, for: .command)
+        settings.fileSearchEnabled = false
+        manager.applyAllowance()
+        #expect(!visibility.isVisible(entry))
+        #expect(center.entries[emoji.defaultsKey] != nil)
+        #expect(center.entries[files.defaultsKey] == nil)
+        #expect(manager.binding(for: files) != nil)
+        #expect(SetupFeature.owner(of: emoji) == nil)
+        let feature = try #require(SetupFeature.owner(of: files))
+        #expect(feature.needsSetup(settings: settings, visibility: visibility))
+        settings.fileSearchEnabled = true
+        manager.applyAllowance()
+        #expect(!feature.needsSetup(settings: settings, visibility: visibility))
+        #expect(center.entries[files.defaultsKey] != nil)
+    }
+
+    @Test func importReportsAConflictWithoutSuggestingSetupForTheSkippedCommand() throws {
+        let scratch = try ScratchDefaults("import-collision")
+        let (manager, _) = Self.manager(on: scratch.defaults)
+        let binding = HotKeyBinding.combo(Self.hyper(kVK_ANSI_G, includesShift: true))
+        let existing = HotKeyAction.command(.searchEmoji)
+        manager.setBinding(binding, for: existing)
+        var result = SettingsBackup.ApplySummary()
+        result.apply(binding, for: .command(.showNotes), using: manager)
+        #expect(result.conflicts.count == 1)
+        #expect(result.hotkeys == 0)
+        #expect(result.setup.isEmpty)
+        #expect(manager.binding(for: existing) == binding)
+        result.apply(
+            .combo(Self.hyper(kVK_ANSI_J, includesShift: true)),
+            for: .windowCommand(id: .leftHalf), using: manager)
+        #expect(result.hotkeys == 1)
+        #expect(result.setup == [.pane(.windowManagement)])
+    }
+
     @Test func applyingAllowanceUnregistersRefusedActionsAndRestoresThemTogether() throws {
         let scratch = try ScratchDefaults("hotkey-allowance")
         let (manager, center) = Self.manager(on: scratch.defaults)

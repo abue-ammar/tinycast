@@ -2,8 +2,8 @@
 
 Search Files is a palette screen for opening any file or folder on the disk. It searches Tinycast's own
 filename index, built by crawling the search scopes and kept current from FSEvents. Spotlight is not
-involved. It is reached from the built-in Search Files launcher command, or its own global shortcut, after the
-feature is enabled in Settings; with **Show in launcher** on, root search lists the top hits too. The
+involved. Turn on File Search in Settings to use the Search Files command or its global shortcut.
+**Include file results in the launcher** adds the top hits to root search. The
 design follows [fsearch](https://github.com/noahdunnagan/fsearch).
 
 ## Invariants
@@ -33,9 +33,9 @@ design follows [fsearch](https://github.com/noahdunnagan/fsearch).
   so changing `FileSearchIgnoreList.defaults` reaches installs that already ran. Every row can be
   removed, and **Restore Defaults** clears both lists. Scopes are one stored list that `defaultScopes`
   only seeds.
-- **Indexed hits in the launcher are off by default.** With **Show in launcher** off, a keystroke
-  never reaches the index or observes the session. Explicit file favorites still answer by filename
-  from their saved paths, while disabling File Search hides them too.
+- **Indexed hits in the launcher are off by default.** When excluded, a keystroke never reaches
+  the index or observes the session. Explicit file favorites still answer by filename from saved
+  paths. Disabling File Search hides those too.
 - **A superseded query never publishes.** The session runs one search at a time, keeps only the newest
   pending request, and checks its revision before publishing.
 - **Share is the one system popover, and the palette stays up under it.** `AGENTS.md` keeps Tinycast's
@@ -331,8 +331,8 @@ delay old, since the reset clears its session.
 
 ## In the launcher
 
-**Show in launcher** (`fileSearchShowInLauncher`, under the feature switch) adds a **Files** section to
-root search, between the ranked results and the `Use "…" with` fallbacks, so ↵ on a typed app name never
+**Include file results in the launcher** (`fileSearchShowInLauncher`) adds a **Files** section
+between ranked results and the `Use "…" with` fallbacks, so ↵ on a typed app name never
 opens a file. It lists the top five hits (`FileSearchQuery.launcherLimit`) once the trimmed query has
 three characters (`launcherMinimumLength`), the threshold category search uses. Shorter queries
 cancel the search and release its rows, except a path with no words (`/`, `~`, `~/`), which lists only
@@ -349,7 +349,7 @@ nothing.
 A Files row is not an `AppEntry`: no `Kind`, ranking, alias or Hide from Search. Files and folders
 can be favorited through ⌘K or ⇧⌘F in either screen; their saved paths join the launcher’s Favorites
 section, share its reordering and ⌘-digit slots, and survive relaunch and settings backups. Explicit
-favorites remain searchable by filename at any query length with **Show in launcher** off. Matching
+favorites remain searchable by filename at any query length with indexed results off. Matching
 favorites lead indexed file hits in the Files section, with repeated paths removed and the same
 five-row cap. Disabling File Search hides file favorites without deleting them. It is
 `LauncherScreen.Row.file`, id-prefixed `file-` because an application's entry id is its bundle path. It
@@ -360,11 +360,15 @@ fitted cache, purged when the palette hides.
 
 ## Invocation
 
-Settings ▸ File Search owns the `fileSearchEnabled` switch, which is off when its preference is absent,
-the **Show in launcher** switch beneath it, along with the Full Disk Access status, the index status and **Rebuild Index**, the scope list
-with **Include hidden files** (`fileSearchIncludesHiddenFiles`), the ignore patterns and the Search Files
-command row. The lists are ordinary settings carried by Tinycast
-settings backups; importing them grants no permission.
+Settings ▸ File Search owns three independent choices.
+
+- **Enable File Search** (`fileSearchEnabled`) starts the feature and makes its shortcut available.
+- **Include file results in the launcher** controls indexed hits in root search.
+- **Show in search** on the Search Files row controls visibility of the command itself.
+
+The pane also shows Full Disk Access, index status, **Rebuild Index**, scopes, **Include hidden
+files** (`fileSearchIncludesHiddenFiles`) and ignore patterns. A backup can restore the lists.
+Full Disk Access requires approval on this Mac.
 
 `AppCore` observes the switch and asks `FileSearchCoordinator` to project `CommandID.searchFiles` into
 the launcher and to start or stop `FileIndexer`; a second observation hands it the new policy when either

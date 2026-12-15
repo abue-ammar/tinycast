@@ -91,7 +91,6 @@ struct SettingsRow<Icon: View, Trailing: View>: View {
     var subtitle: String?
     var subtitleLineLimit = 1
     var alignment: VerticalAlignment = .center
-    var labelOpacity = 1.0
     /// Set when a search result points at this row, so its title can carry the pulse.
     var anchor: SettingsAnchor?
     @ViewBuilder var icon: Icon
@@ -99,7 +98,7 @@ struct SettingsRow<Icon: View, Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: alignment, spacing: Theme.Spacing.lg) {
-            icon.opacity(labelOpacity)
+            icon
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Group {
                     if let anchor {
@@ -119,7 +118,6 @@ struct SettingsRow<Icon: View, Trailing: View>: View {
                         .help(subtitle)
                 }
             }
-            .opacity(labelOpacity)
             Spacer(minLength: Theme.Spacing.lg)
             trailing
         }
@@ -134,12 +132,12 @@ enum SettingsListMetrics {
 extension SettingsRow where Icon == EmptyView {
     init(
         title: String, subtitle: String? = nil, subtitleLineLimit: Int = 1,
-        alignment: VerticalAlignment = .center, labelOpacity: Double = 1,
+        alignment: VerticalAlignment = .center,
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.init(
             title: title, subtitle: subtitle, subtitleLineLimit: subtitleLineLimit,
-            alignment: alignment, labelOpacity: labelOpacity, icon: { EmptyView() },
+            alignment: alignment, icon: { EmptyView() },
             trailing: trailing)
     }
 
@@ -236,11 +234,6 @@ extension View {
     /// `controlsOnGlass: false` draws the glass behind, so a control keeps its accent colour.
     func settingsEditorPanelSurface(controlsOnGlass: Bool = true) -> some View {
         modifier(SettingsEditorPanelSurface(controlsOnGlass: controlsOnGlass))
-    }
-
-    /// The one place that says hiding a row from the launcher never unbinds its shortcut.
-    func launcherVisibilityHelp() -> some View {
-        help("Show in launcher. Its shortcut works either way.")
     }
 }
 
@@ -340,6 +333,7 @@ struct FeatureSwitchSection: View {
     var enableSubtitle: LocalizedStringResource?
     @Binding var isEnabled: Bool
     @Binding var showsInLauncher: Bool
+    var launcherTitle: SettingsRowTitle?
     var showsIcon = false
     var showsHeader = true
 
@@ -362,9 +356,10 @@ struct FeatureSwitchSection: View {
                     if let enableSubtitle { Text(enableSubtitle) }
                 }
             }
-            Toggle("Show in launcher", isOn: $showsInLauncher)
-                // The switch above stays live so the feature can always be turned back on.
-                .settingsEnabled(isEnabled)
+            Toggle(isOn: $showsInLauncher) {
+                if let launcherTitle { launcherTitle } else { Text("Show in launcher") }
+            }
+            .settingsEnabled(isEnabled)
         } header: {
             if showsHeader { SettingsSectionHeader(anchor) }
         }

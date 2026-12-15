@@ -210,6 +210,80 @@ struct CloudSyncTests {
         #expect(!ledger.isJoined(.notes, key: "x.md"))
     }
 
+    @Test @MainActor func setupIgnoresEmptySettingsAndHiddenOnlyCommands() {
+        let hidden = LauncherFileFormat.json([("search-files", .init(showInLauncher: false))])
+        let bound = LauncherFileFormat.json([("search-files", .init(shortcut: "cmd+f"))])
+        let empty = WindowManagementFileFormat.json(commandShortcuts: [:])
+        #expect(SettingsSyncSource.setupFeature(for: .fileSearchCommands, value: hidden) == nil)
+        #expect(SettingsSyncSource.setupFeature(for: .fileSearchCommands, value: bound) == .pane(.fileSearch))
+        #expect(SettingsSyncSource.setupFeature(for: .windowShortcuts, value: empty) == nil)
+        #expect(SettingsSyncSource.setupFeature(for: .windowLayouts, value: .array([])) == nil)
+        #expect(SettingsSyncSource.setupFeature(for: .hyperKey, value: .string("none")) == nil)
+        let windows = WindowManagementFileFormat.json(commandShortcuts: [.leftHalf: "cmd+1"])
+        #expect(
+            SettingsSyncSource.setupFeature(for: .windowShortcuts, value: windows) == .pane(.windowManagement)
+        )
+    }
+
+    @Test @MainActor func setupSurvivesRelaunchOnlyForSettledNonemptySettings() async throws {
+        let preferences = try ScratchDefaults("setup-relaunch")
+        let settings = AppSettings(defaults: preferences.defaults, domain: preferences.name)
+        let key = SettingsFileKey.notesCommands
+        let name = SyncSourceID.settings.recordName(for: key.rawValue)
+        var ledger = SyncLedger()
+        _ = ledger.receive(
+            name, source: .settings, key: key.rawValue, modifiedAt: start, changeTag: tag,
+            systemFields: fields)
+        #expect(ledger.overview().syncedSettings.isEmpty)
+        let value = LauncherFileFormat.json([("show-notes", .init(shortcut: "cmd+n"))])
+        let binding = SettingsFileBinding(key, read: { value }, write: { _ in [] })
+        let source = SettingsSyncSource(bindings: [binding], commit: { [] }, settings: settings)
+        let versions = await source.snapshot()
+        ledger.didApply(name, localVersion: versions?[key.rawValue])
+        let stored = try JSONEncoder().encode(ledger)
+        let restored = try JSONDecoder().decode(SyncLedger.self, from: stored)
+        let received = restored.overview().syncedSettings
+        #expect(received == [key.rawValue])
+        #expect(received.compactMap { source.setup[$0] } == [.pane(.notes)])
+        #expect(!settings.notesEnabled)
+        ledger.forget(.hotkeysAndAliases)
+        #expect(ledger.overview().syncedSettings.isEmpty)
+    }
+
+    @Test @MainActor func incomingNotesCanInitializeOnlyANewDefaultFolder() async throws {
+        let scratch = try ScratchDirectory("join-notes")
+        let directory = scratch.url.appending(path: "Notes")
+        let store = NotesStore(repository: NotesRepository(notesDirectory: directory))
+        var ledger = SyncLedger()
+        let record = SyncSourceID.notes.recordName(for: "Work.md")
+        _ = ledger.receive(
+            record, source: .notes, key: "Work.md", modifiedAt: start,
+            changeTag: tag, systemFields: fields)
+        let unavailable = NoteSyncSource(store: store)
+        #expect(await unavailable.snapshot() == nil)
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+        #expect(!ledger.hasLocalNotes)
+        let source = NoteSyncSource(store: store, canCreateDefaultFolder: { !ledger.hasLocalNotes })
+        #expect(await source.snapshot() == [:])
+        let changes = SyncChanges(upserts: ["Work.md": Data("Draft".utf8)])
+        #expect(await source.apply(changes).isEmpty)
+        let versions = await source.snapshot()
+        ledger.didApply(record, localVersion: versions?["Work.md"])
+        #expect(ledger.hasLocalNotes)
+        try FileManager.default.moveItem(at: directory, to: scratch.url.appending(path: "Away"))
+        #expect(await source.snapshot() == nil)
+        #expect(!FileManager.default.fileExists(atPath: directory.path))
+    }
+
+    @Test @MainActor func deferredChangesIdentifyWaitingCategoriesEvenWhenCountsMatch() {
+        var state = CloudSyncStateStore.State()
+        let name = SyncSourceID.notes.recordName(for: "Work.md")
+        state.deferred[name] = .init(key: "Work.md", isDeletion: true)
+        #expect(state.waitingCategories == [.notes])
+        state.deferred.removeAll()
+        #expect(state.waitingCategories.isEmpty)
+    }
+
     @Test func countsDistinguishLocalItemsFromUploadedItems() {
         var ledger = SyncLedger()
         let record = SyncSourceID.notes.recordName(for: "g.md")
@@ -217,7 +291,10 @@ struct CloudSyncTests {
             record, source: .notes, key: "g.md", modifiedAt: start, changeTag: tag, systemFields: fields)
         ledger.didApply(record, localVersion: "v1")
         _ = ledger.record(["g.md": "v1", "h.md": "v1"], of: .notes, now: start, includes: includesAll)
-        let (local, uploaded) = ledger.counts(of: .notes)
+        let overview = ledger.overview()
+        let local = overview.counts[.notes]?.local
+        let uploaded = overview.counts[.notes]?.cloud
+        #expect(overview.cloudSources.contains(.notes))
         #expect(local == 2)
         #expect(uploaded == 1)
     }

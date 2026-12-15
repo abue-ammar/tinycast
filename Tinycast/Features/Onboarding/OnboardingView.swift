@@ -5,6 +5,7 @@ struct OnboardingView: View {
 
     @Bindable var model: OnboardingModel
     let runImport: () -> Void
+    let showSettings: (SettingsTab, SettingsTarget?) -> Void
     let finish: () -> Void
     let setMarkAnchor: (NSView) -> Void
     @Environment(AppSettings.self) private var settings
@@ -77,7 +78,8 @@ struct OnboardingView: View {
             OnboardingSetupPages.Pasting(access: appControl, compact: compact)
         case .importData:
             OnboardingSetupPages.Import(
-                model: model, compact: compact, contentHeight: contentHeight, scroll: scroll)
+                model: model, compact: compact, contentHeight: contentHeight, scroll: scroll,
+                showSettings: showSettings)
         case .ready:
             OnboardingShortcutView(session: model.shortcut)
         }

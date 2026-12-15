@@ -704,8 +704,8 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Recording a shortcut opens the palette straight into File Search, hidden from the launcher or not
 - Search Files is absent from Settings ▸ Commands, and `Enable Commands` off leaves its shortcut live
 - Export, clear both lists and the shortcut, re-import: all three return, defaults undo not duplicated
-- **Show in launcher** off (the default): a typed filename lists no Files section
-- **Show in launcher** on: three or more characters list up to five files between Results and the
+- **Include file results in the launcher** off (the default): a typed filename lists no Files section
+- **Include file results in the launcher** on: three or more characters list up to five files between Results and the
   fallbacks; two do not. ↵ opens, ⌘↵ reveals, the copy, paste and ⌃X chords act
   on the row, and a row drags out as a copy
 - Choosing the Search Files fallback right after opens on the same results without a pause
@@ -926,7 +926,7 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   above Favorites and from the compact palette. The chords slide in from the trailing edge and
   vanish at once on release; ⌘, never shows them before Settings opens, even with ⌘ held past the delay.
 - Search for a saved filename, including a short query and accented text: the favorite appears once.
-  Turn Show in launcher off: saved files remain available; disable File Search: they disappear.
+  Turn off launcher file results and verify saved files remain available. Disable File Search and verify they disappear.
   Re-enable it: their order returns.
 - Export and import settings: the mixed order survives. Move or remove a saved file: opening reports
   the failure and Remove from Favorites still works.
@@ -1078,6 +1078,20 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
 - Export only Quicklinks: the file holds `quicklinks.json` with their shortcuts, and importing it
   restores both without touching settings; every Not Included row shows its reason on hover
 
+### Search visibility and import setup
+
+- Assign a shortcut to Search Emoji & Symbols. Uncheck Show in search and verify the command
+  leaves search, the shortcut stays editable and works, and the hidden state is explained.
+- Repeat with Search Files. Turn off File Search and verify the saved shortcut stops dispatching.
+  Turn it back on and verify that the shortcut returns with the original search visibility.
+- Disable a quicklink and a custom command with their switches. Verify both shortcuts stop.
+- Import a Raycast export in onboarding and in Backup. Check the summary, unsupported bindings,
+  the current owner of any conflicting shortcut, and the absence of unchecked categories.
+- Import the same snippets twice with Snippets off. Cancel Set Up and verify the files exist once
+  and expansion stays off. Accept the confirmation and check keyword expansion with access granted.
+- Restore a Notes-only archive from the launcher. Verify setup is offered if Notes is off and
+  returning to Backup after visiting another pane retains the report until Done.
+
 ### iCloud Sync
 
 Needs a Dev build signed with `Config/Local.xcconfig` ([signing.md](signing.md)). A second macOS user
@@ -1085,6 +1099,10 @@ signed in to the same Apple ID is a second Mac on one machine.
 
 - A self-signed contributor build shows "iCloud Sync needs a signed release build" and nothing crashes
 - Turning sync on asks first, then shows "Setting up…" and settles on "Up to date"; the counts match
+- Join with Snippets disabled and no Notes folder. Verify waiting categories appear and setup
+  is offered. Turn on Notes without opening its editor and verify notes arrive. Cancel Snippets
+  setup and verify the first Mac's switches stay unchanged. After accepting, check both counts.
+- Disconnect a previously synced notes folder and retry. Verify no remote note is deleted.
 - On the second Mac: notes, snippets, quicklinks, a hotkey, an alias, a favorite and an appearance
   change arrive; no note is rewritten or renamed when both Macs already held it
 - Edit the same note on both while offline: the later edit wins; an open note with unsaved typing

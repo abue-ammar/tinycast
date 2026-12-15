@@ -104,7 +104,7 @@ final class EntryShortcutSyncSource: SyncSource {
         return shortcut == Shortcut() ? nil : shortcut
     }
 
-    private static func action(for entryID: String) -> HotKeyAction? {
+    static func action(for entryID: String) -> HotKeyAction? {
         entryID.hasPrefix(extensionPrefix)
             ? .extensionCommand(entryID: entryID) : HotKeyAction(entryID: entryID)
     }

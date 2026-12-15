@@ -49,12 +49,13 @@ frontmatter keeps the same identity. Renaming a file outside Tinycast appears as
 record plus creation of a new one. Saving always updates the existing path; creating snippets with
 the same name uses distinct filename suffixes.
 
-The first load creates the folder and nothing else: a new channel starts with an empty library, and
-snippets only ever arrive from the editor or a Raycast import. Malformed Markdown is reported per file
-while valid files stay available.
+The first load creates an empty folder. Malformed Markdown is reported per file while valid
+files stay available. A batch import reads existing files and checks name, body and keyword
+under the same directory lock as the writes. This also covers a library whose store is stopped.
+The editor can still create separate snippets with identical content.
 
-The store runs only while the feature is enabled: launch starts it for an enabled feature, and a
-user who never enables snippets pays for no load, no directory watcher and no event tap.
+The live store runs only while the feature is enabled. Import can write the files with the
+feature off. Directory watchers and the keyword listener stay off until the user enables it.
 
 **Settings → Snippets** carries the feature switch and its launcher-visibility companion. The switch
 is the whole feature, keyword expansion included (there is no separate expansion toggle), so

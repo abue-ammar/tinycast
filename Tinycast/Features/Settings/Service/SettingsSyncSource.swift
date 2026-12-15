@@ -9,6 +9,7 @@ final class SettingsSyncSource: SyncSource {
     private let bindings: [String: SettingsFileBinding]
     private let commit: () -> [SettingsFileIssue]
     private let settings: AppSettings
+    private(set) var setup: [String: SetupFeature] = [:]
 
     init(bindings: [SettingsFileBinding], commit: @escaping () -> [SettingsFileIssue], settings: AppSettings)
     {
@@ -26,9 +27,15 @@ final class SettingsSyncSource: SyncSource {
 
     func snapshot() async -> [String: String]? {
         var versions: [String: String] = [:]
-        for key in bindings.keys + [SyncSettingScope.launchAtLoginKey] {
-            versions[key] = payload(key).map(SyncVersion.of)
+        var features: [String: SetupFeature] = [:]
+        for (key, binding) in bindings {
+            let value = binding.read()
+            versions[key] = SyncVersion.of(SettingsFileFormat.render([binding.key: value]))
+            features[key] = Self.setupFeature(for: binding.key, value: value)
         }
+        let login = SyncSettingScope.launchAtLoginKey
+        versions[login] = payload(login).map(SyncVersion.of)
+        setup = features
         return versions
     }
 
@@ -58,6 +65,45 @@ final class SettingsSyncSource: SyncSource {
             Self.logger.notice("Synced settings kept this Mac's value: \(summary, privacy: .public)")
         }
         return []
+    }
+
+    static func setupFeature(for key: SettingsFileKey, value: SettingsFileJSON) -> SetupFeature? {
+        switch key {
+        case .hyperKey:
+            guard let raw = value.string, let key = HyperKeyPhysicalKey(rawValue: raw), key != .none
+            else { return nil }
+            return .hyperKey
+        case .dictationShortcut:
+            return value.string == nil ? nil : .pane(.dictation)
+        case .windowLayouts, .windowRooms, .customWindowSizes:
+            return value.items?.isEmpty == false ? .pane(.windowManagement) : nil
+        case .windowShortcuts, .windowAliases:
+            let assigned = value.members?.contains { $0.value.string != nil } == true
+            return assigned ? .pane(.windowManagement) : nil
+        default: break
+        }
+        guard
+            value.members?.contains(where: {
+                $0.value["shortcut"]?.string != nil || $0.value["alias"]?.string != nil
+            }) == true
+        else { return nil }
+        switch key {
+        case .applications: return .pane(.applications)
+        case .systemActions: return .pane(.systemActions)
+        case .systemSettings: return .pane(.systemSettings)
+        case .builtInCommands: return .pane(.commands)
+        case .quicklinkCommands: return .pane(.quicklinks)
+        case .aiCommands: return .pane(.ai)
+        case .quickActionCommands: return .pane(.quickActions)
+        case .fileSearchCommands: return .pane(.fileSearch)
+        case .notesCommands: return .pane(.notes)
+        case .snippetsCommands: return .pane(.snippets)
+        case .navigationCommands: return .pane(.navigation)
+        case .windowManagementCommands: return .pane(.windowManagement)
+        case .clipboardCommands: return .pane(.clipboard)
+        case .calendarCommands: return .pane(.calendar)
+        default: return nil
+        }
     }
 
     private func payload(_ key: String) -> Data? {

@@ -35,7 +35,7 @@ bundle-scoped `UserDefaults`. Each command has a stable UUID. Its launcher entry
 `hotkey.customCommand.<uuid>` plus the `boundCustomCommandIDs` index.
 
 Editing preserves the UUID and therefore its alias, favorite, visibility, and hotkey references. The row's
-**Enabled** checkbox is the only writer of `isEnabled`, so the editor carries its current value through a
+**Enabled** switch is the only writer of `isEnabled`, so the editor carries its current value through a
 save rather than offering a second control for it. Deleting
 goes through `CustomCommandCoordinator`, which unregisters the hotkey and clears those references before removing the
 command. A native backup's Custom Commands category carries both commands and bindings; import warns

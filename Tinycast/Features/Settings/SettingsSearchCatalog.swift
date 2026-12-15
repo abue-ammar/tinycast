@@ -383,6 +383,9 @@ enum SettingsSearchCatalog {
             .fileSearchFileSearch, "Enable File Search",
             keywords: ["index", "disk", "show in launcher", "root search"]),
         .init(
+            .fileSearchFileSearch, "Include file results in the launcher",
+            keywords: ["show", "search", "results", "launcher"]),
+        .init(
             group: .fileSearchFullDiskAccess, "Full Disk Access",
             keywords: ["permission"] + fullDiskAccessKeywords),
         .init(

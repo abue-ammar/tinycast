@@ -10,19 +10,6 @@ struct HyperKeySettingsSection: View {
 
     private var hyperGlyphs: String { settings.hyperKeyIncludesShift ? "⌃⌥⇧⌘" : "⌃⌥⌘" }
 
-    /// Only a choice made here resets Quick Press: settings.json may set both keys at once.
-    private var hyperKeySelection: Binding<HyperKeyPhysicalKey> {
-        Binding(
-            get: { settings.hyperKey },
-            set: { key in
-                guard key != settings.hyperKey else { return }
-                settings.hyperKey = key
-                // A Quick Press choice is meaningless for a different key.
-                settings.hyperKeyQuickPress = .none
-                if key != .none { Permissions.ensureAccessibility() }
-            })
-    }
-
     private var hyperSubtitle: String {
         guard settings.hyperKey != .none else {
             return String(localized: "Use one key to hold \(hyperGlyphs) together.")
@@ -34,11 +21,7 @@ struct HyperKeySettingsSection: View {
     var body: some View {
         @Bindable var settings = settings
         Section {
-            Picker(selection: hyperKeySelection) {
-                ForEach(HyperKeyPhysicalKey.allCases) { key in
-                    Text(key.title).tag(key)
-                }
-            } label: {
+            HyperKeyPicker {
                 SettingsRowTitle(.generalHyperKey, "Hyper Key")
                 Text(hyperSubtitle)
             }
@@ -160,6 +143,34 @@ struct HyperKeySettingsSection: View {
                     String(localized: "Probably \(takeover.likelyApps.formatted(.list(type: .or)))."))
             }
             return sentences.joined(separator: " ")
+        }
+    }
+}
+
+struct HyperKeyPicker<Label: View>: View {
+    @ViewBuilder let label: Label
+    @Environment(AppSettings.self) private var settings
+
+    /// Only a choice made here resets Quick Press: settings.json may set both keys at once.
+    private var hyperKeySelection: Binding<HyperKeyPhysicalKey> {
+        Binding(
+            get: { settings.hyperKey },
+            set: { key in
+                guard key != settings.hyperKey else { return }
+                settings.hyperKey = key
+                // A Quick Press choice is meaningless for a different key.
+                settings.hyperKeyQuickPress = .none
+                if key != .none { Permissions.ensureAccessibility() }
+            })
+    }
+
+    var body: some View {
+        Picker(selection: hyperKeySelection) {
+            ForEach(HyperKeyPhysicalKey.allCases) { key in
+                Text(key.title).tag(key)
+            }
+        } label: {
+            label
         }
     }
 }

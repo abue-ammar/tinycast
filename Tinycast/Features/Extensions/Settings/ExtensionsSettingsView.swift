@@ -596,13 +596,7 @@ private struct CommandRows: View {
                     .settingsEnabled(settings.extensionsShowInLauncher && isVisible)
                 // Per command, not per extension: a shortcut has to land on one thing to run.
                 ShortcutRecorder(action: .extensionCommand(entryID: entry.id))
-                Toggle(
-                    "", isOn: Binding(get: { isVisible }, set: { visibility.setItemVisible($0, for: entry) })
-                )
-                .labelsHidden()
-                .toggleStyle(.checkbox)
-                .help("Show in launcher")
-                .accessibilityLabel("Show \(command.title) in launcher")
+                LauncherVisibilityToggle(entry: entry)
             }
         }
         if command.mode == .menuBar {
@@ -688,7 +682,7 @@ private struct ExtensionLauncherRow: View {
         let entries = installed.manifest.commands.map(installed.launcherEntry)
         let visibleCount = entries.count(where: visibility.isItemVisible)
         SettingsCardRow(
-            title: String(localized: "Show in launcher"),
+            title: String(localized: "Show in search"),
             detail: detail(visible: visibleCount, of: entries.count)
         ) {
             // A closure, not `set: setVisible`: an actor-isolated method as a setter crashes IRGen.

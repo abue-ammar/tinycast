@@ -137,6 +137,20 @@ struct SettingsHistoryTests {
         #expect(tabs.count == SettingsTab.allCases.count)
     }
 
+    @Test func lateImportKeepsTheReviewWithoutTakingOverAnotherPane() {
+        let navigation = SettingsNavigationState(tab: .backup)
+        let report = BackupReport(message: "Imported", setup: [.pane(.notes)])
+        navigation.select(.notes)
+        navigation.finishedImport(report)
+        #expect(navigation.tab == .notes)
+        #expect(navigation.scrollRequest == nil)
+        navigation.goBack()
+        #expect(navigation.tab == .backup)
+        #expect(navigation.importReport == report)
+        navigation.finishedImport(report)
+        #expect(navigation.scrollRequest?.target == .section(.backupReport))
+    }
+
     @Test func theSearchCatalogCoversEveryPane() {
         #expect(Set(SettingsSearchCatalog.entries.map(\.tab)) == Set(SettingsTab.allCases))
     }

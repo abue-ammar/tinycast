@@ -84,13 +84,7 @@ private struct RoomSettingsRow: View {
             .help("Delete")
             .accessibilityLabel("Delete \(room.name)")
 
-            Toggle(
-                "", isOn: Binding(get: { isVisible }, set: { visibility.setItemVisible($0, for: entry) })
-            )
-            .labelsHidden()
-            .toggleStyle(.checkbox)
-            .launcherVisibilityHelp()
-            .accessibilityLabel("Show \(room.name) in launcher")
+            LauncherVisibilityToggle(entry: entry)
         }
     }
 }

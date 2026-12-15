@@ -9,7 +9,7 @@ final class OnboardingModel {
     }
 
     enum ImportStatus {
-        case success(String)
+        case success(BackupReport)
         case failure(String)
     }
 
@@ -62,7 +62,7 @@ final class OnboardingModel {
             do {
                 let outcome = try await BackupActions.importRaycast(
                     core: core, file: file, passphrase: passphrase, options: selection)
-                status = .success(BackupActions.raycastText(outcome))
+                status = .success(outcome)
                 passphrase = ""
             } catch {
                 status = .failure(error.localizedDescription)
