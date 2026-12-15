@@ -15,8 +15,8 @@ design follows [fsearch](https://github.com/noahdunnagan/fsearch).
   another stays listed but folds into it at crawl time, and a cleared list indexes nothing. The default
   is home (`~`): the rest of the disk is the system's, and apps are the launcher's.
 - **A matching ignore pattern skips a folder and everything in it at crawl time.** Changing either list
-  rebuilds the index, debounced by a second; the old index serves until the new one maps. Clearing
-  every scope drops the index at once.
+  rebuilds the index after a one-second debounce. Changing the crawl roots withdraws old results,
+  including Recent, at once. Changes to ignore patterns can keep the index until the new one maps.
 - **Hidden files are indexed only with Include hidden files on, and it is off by default.** The crawl
   skips a name that starts with a dot in `FileIndexCrawler.append`, the one place a listing is made, so a
   rebuild, a live diff and the walk of a new folder always agree. Bundle contents are always indexed and
@@ -54,7 +54,14 @@ The current implementation checks `Permissions.hasFullDiskAccess()` before index
 open a protected file without prompting. If that check fails, the pane and the palette explain how
 to grant Full Disk Access. On macOS 27.3 and later the button opens Privacy & Security, where the
 user selects Full Disk Access. Older systems open the pane directly. This check cannot tell which
-individual folders Tinycast can read.
+individual folders Tinycast can read. Choosing an existing scope again retries the build. Returning
+to Settings refreshes the main app's access check. Neither action grants access from a saved path.
+
+The helper builds a fresh snapshot from the roots it can list, including empty folders. If no
+root can be listed, the app withdraws the previous snapshot and reports a failed build. A missing
+scope alongside a usable root stays marked as missing in Settings. The helper skips inaccessible
+descendants of readable roots. Losing Full Disk Access clears the live index and removes its cache.
+After a new grant, automatic refresh and manual retry both require a fresh scan.
 
 `FileIndexer` (main actor) owns the lifecycle. With the feature on and access granted it maps
 `FileIndex/index.bin` if its fingerprint matches the current `FileSearchPolicy`, and otherwise launches

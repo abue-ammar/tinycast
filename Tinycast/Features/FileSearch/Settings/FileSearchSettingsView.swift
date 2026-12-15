@@ -149,7 +149,9 @@ private struct FileSearchIndexSection: View {
 }
 
 private struct FileSearchScopesSection: View {
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppSettings.self) private var settings
+    @Environment(MainAppLink.self) private var mainApp
     /// Recomputed only on change: a `fileExists` per row is too much per body render.
     @State private var missing: Set<String> = []
 
@@ -197,6 +199,11 @@ private struct FileSearchScopesSection: View {
             .foregroundStyle(.secondary)
         }
         .onAppear(perform: refreshMissing)
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            refreshMissing()
+            mainApp.send(.refreshFileAccess)
+        }
         .onChange(of: settings.fileSearchScopes) { _, _ in refreshMissing() }
     }
 
@@ -218,8 +225,14 @@ private struct FileSearchScopesSection: View {
     private func addScopes() {
         guard let urls = chooseFolders(message: String(localized: "Choose folders to index and search."))
         else { return }
-        settings.fileSearchScopes = FileSearchScope.normalize(
+        let scopes = FileSearchScope.normalize(
             settings.fileSearchScopes + urls.map(\.path), homeDirectory: home)
+        if scopes == settings.fileSearchScopes {
+            refreshMissing()
+            mainApp.send(.rebuildFileIndex)
+        } else {
+            settings.fileSearchScopes = scopes
+        }
     }
 }
 

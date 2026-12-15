@@ -619,7 +619,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 
 - The launcher's Uninstall action opens the scan screen; the bundle is first, leftovers sorted by path
 - Rows appear with no loading copy at any point; folder sizes fill in behind them and totals climb
-- Locked rows cannot be checked; filtering by name works
+- Locked rows cannot be checked. Filtering by name still works.
+- Revoke Full Disk Access before confirmation and verify that
+  protected leftovers stay in place. Use disposable fixtures only.
 - Confirming moves items to the Trash and they are **recoverable from it**
 - A running app exits before any files move, including a menu-bar app or one launched during confirmation
 - An app that refuses to quit leaves every item in place after the grace period
@@ -691,6 +693,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   brings them back
 - A cleared scope list returns nothing and never hangs
 - A missing scope shows the warning triangle without failing the rest of the index
+- Reselect the same scope after a failed scan. Confirm the helper retries it. Cancelling the
+  picker changes nothing. Change roots during a query and verify that old hits and Recent clear.
+- Use two scratch folders. Block one and rebuild. Files from the readable folder still appear.
+  On a test account, revoke and restore Full Disk Access. The blocked files stay out of results.
 - The pattern field takes a click; **Add** and Return add `*.log`, which takes effect after the rebuild
 - **Add Folder…** adds a `~/…` pattern, and that folder's files leave the results after the rebuild
 - Built-in ignore rows carry no remove button; user rows do, and a duplicate or blank is refused

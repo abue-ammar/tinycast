@@ -25,7 +25,9 @@ final class FileSearchCoordinator {
         self.paletteCoordinator = paletteCoordinator
         self.windowController = windowController
         self.core = core
-        indexer.onIndexChanged = { [weak session] in session?.refresh() }
+        indexer.onIndexChanged = { [weak session, weak indexer] in
+            session?.refresh(clearResults: indexer?.hasIndex != true)
+        }
         indexer.onRecentChanged = { [weak session] in session?.refreshRecent() }
     }
 

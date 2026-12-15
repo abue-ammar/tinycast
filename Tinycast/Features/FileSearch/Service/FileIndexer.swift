@@ -22,15 +22,24 @@ final class FileIndexer {
     @ObservationIgnored private var policy: FileSearchPolicy?
     @ObservationIgnored private var isEnabled = false
     @ObservationIgnored private var watcher: FileSystemWatcher?
-    @ObservationIgnored private var buildTask: Task<Void, Never>?
+    @ObservationIgnored private(set) var buildTask: Task<Void, Never>?
     @ObservationIgnored private var liveRefresh: Task<Void, Never>?
     @ObservationIgnored private var isRecentStale = false
-    @ObservationIgnored private let directory = AppPaths.applicationSupport()
-        .appending(path: "FileIndex", directoryHint: .isDirectory)
+    private let directory: URL
+    private let hasFullDiskAccess: () -> Bool
     @ObservationIgnored private let events = DispatchQueue(
         label: "com.tinycast.file-index.events", qos: .utility)
 
     private var indexURL: URL { directory.appending(path: FileIndexSnapshot.fileName) }
+
+    init(
+        directory: URL = AppPaths.applicationSupport().appending(
+            path: "FileIndex", directoryHint: .isDirectory),
+        hasFullDiskAccess: @escaping () -> Bool = Permissions.hasFullDiskAccess
+    ) {
+        self.directory = directory
+        self.hasFullDiskAccess = hasFullDiskAccess
+    }
 
     func setEnabled(_ enabled: Bool) {
         guard enabled != isEnabled else { return }
@@ -47,35 +56,38 @@ final class FileIndexer {
 
     func apply(_ policy: FileSearchPolicy) {
         guard policy != self.policy else { return }
-        let isFirst = self.policy == nil
+        let previous = self.policy
         self.policy = policy
         guard isEnabled else { return }
-        // Editing a list fires once per change, so a burst of them builds once.
-        if isFirst || status == .needsAccess { activate() } else { build(after: .seconds(1)) }
+        guard let previous, status != .needsAccess, !policy.roots.isEmpty else { return activate() }
+        if previous.roots != policy.roots {
+            guard hasFullDiskAccess() else { return loseAccess() }
+            resetIndex(policy: policy)
+        }
+        build(after: .seconds(1))
     }
 
     /// Full Disk Access can be granted or revoked at any time, and nothing announces it.
     func refreshAccess() {
         guard isEnabled else { return }
-        let granted = Permissions.hasFullDiskAccess()
+        let granted = hasFullDiskAccess()
         if granted, status == .needsAccess {
             activate()
         } else if !granted, status != .needsAccess {
-            resetIndex()
-            status = .needsAccess
+            loseAccess()
         }
     }
 
     func rebuild() {
-        guard isEnabled, status != .needsAccess else { return }
+        guard isEnabled, let policy, !policy.roots.isEmpty else { return }
+        if status == .needsAccess { return activate() }
         build(after: .zero)
     }
 
     private func activate() {
         guard isEnabled, let policy else { return }
-        guard Permissions.hasFullDiskAccess() else {
-            resetIndex()
-            status = .needsAccess
+        guard hasFullDiskAccess() else {
+            loseAccess()
             return
         }
         guard !policy.roots.isEmpty else {
@@ -85,7 +97,7 @@ final class FileIndexer {
         }
         let current = index.snapshot
         if current?.fingerprint == policy.fingerprint { return }
-        if let snapshot = FileIndexSnapshot(contentsOf: indexURL),
+        if status != .needsAccess, let snapshot = FileIndexSnapshot(contentsOf: indexURL),
             snapshot.fingerprint == policy.fingerprint
         {
             load(snapshot)
@@ -96,6 +108,12 @@ final class FileIndexer {
             }
             build(after: .zero)
         }
+    }
+
+    private func loseAccess() {
+        resetIndex()
+        try? FileManager.default.removeItem(at: indexURL)
+        status = .needsAccess
     }
 
     private func resetIndex(policy: FileSearchPolicy? = nil) {
@@ -200,19 +218,30 @@ final class FileIndexer {
         let request = policy.request
         let fingerprint = policy.fingerprint
         let output = indexURL
-        buildTask = Task { [weak self] in
+        buildTask = Task { [weak self, hasFullDiskAccess] in
             if delay > .zero { try? await Task.sleep(for: delay) }
             // A reset before this ran has already set the status.
             guard !Task.isCancelled else { return }
+            guard hasFullDiskAccess() else {
+                self?.loseAccess()
+                return
+            }
             self?.status = .building(items: 0)
             let report: @Sendable (Int) -> Void = { [weak self] count in
                 Task { @MainActor in self?.progress(count) }
             }
-            let succeeded = await FileIndexBuild.run(
+            let result = await FileIndexBuild.run(
                 request: request, output: output, progress: report)
             guard let self, !Task.isCancelled else { return }
             buildTask = nil
-            guard succeeded, let snapshot = FileIndexSnapshot(contentsOf: output),
+            guard hasFullDiskAccess() else { return loseAccess() }
+            if result == .unavailable {
+                resetIndex(policy: policy)
+                try? FileManager.default.removeItem(at: output)
+                status = .failed
+                return
+            }
+            guard result == .built, let snapshot = FileIndexSnapshot(contentsOf: output),
                 snapshot.fingerprint == fingerprint
             else {
                 status = .failed
@@ -229,16 +258,20 @@ final class FileIndexer {
 }
 
 /// One `FileIndexHelper` run: its progress lines are read off a blocking queue, never the pool.
-private enum FileIndexBuild {
+enum FileIndexBuild {
+    enum Outcome: Sendable {
+        case built, unavailable, failed
+    }
+
     private static let queue = DispatchQueue(
         label: "com.tinycast.file-index.build", qos: .utility, attributes: .concurrent)
 
     static func run(
         request: FileSearchPolicy.Request, output: URL,
         progress: @escaping @Sendable (Int) -> Void
-    ) async -> Bool {
+    ) async -> Outcome {
         guard !Task.isCancelled, let payload = try? JSONEncoder().encode(request) else {
-            return false
+            return .failed
         }
         try? FileManager.default.createDirectory(
             at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -251,7 +284,7 @@ private enum FileIndexBuild {
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
         process.qualityOfService = .userInitiated
-        guard let exit = try? process.runObservingExit() else { return false }
+        guard let exit = try? process.runObservingExit() else { return .failed }
         // Cancellation can land between the check above and the launch, which nothing else catches.
         if Task.isCancelled { terminate(process) }
         return await withTaskCancellationHandler {
@@ -259,7 +292,11 @@ private enum FileIndexBuild {
                 queue.async {
                     readProgress(from: pipe.fileHandleForReading, into: progress)
                     exit.wait()
-                    continuation.resume(returning: process.terminationStatus == 0)
+                    switch process.terminationStatus {
+                    case 0: continuation.resume(returning: .built)
+                    case EX_NOINPUT: continuation.resume(returning: .unavailable)
+                    default: continuation.resume(returning: .failed)
+                    }
                 }
             }
         } onCancel: {

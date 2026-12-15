@@ -41,8 +41,10 @@ nonisolated enum FileIndexCrawler {
 
     private static let bufferSize = 256 * 1024
 
+    typealias Root = (path: String, prior: Int8)
+
     /// Real paths, since that is how FSEvents reports them.
-    static func roots(of policy: FileSearchPolicy) -> [(path: String, prior: Int8)] {
+    private static func roots(of policy: FileSearchPolicy) -> [Root] {
         policy.roots.compactMap { root in
             guard let resolved = realpath(root, nil) else { return nil }
             defer { free(resolved) }
@@ -163,6 +165,8 @@ nonisolated enum FileIndexCrawler {
         var request = request
         while true {
             let count = getattrlistbulk(descriptor, &request, buffer.baseAddress!, buffer.count, 0)
+            if count < 0, errno == EINTR { continue }
+            guard count >= 0 else { return false }
             guard count > 0 else { break }
             var record = UnsafeRawPointer(buffer.baseAddress!)
             for _ in 0..<count {
@@ -227,12 +231,15 @@ nonisolated enum FileIndexCrawler {
         private var pending: [(id: UInt32, path: String, prior: Int8)]
         private var finished: [(id: UInt32, listing: Listing)] = []
         private var busy = 0
+        private let roots: [Root]
+        private var unavailableRoots = IndexSet()
         private var nextID: UInt32
         private var listedCount = 0
 
         /// Listing `i` for `i < roots.count` is root `i`.
-        init(roots: [(path: String, prior: Int8)], policy: FileSearchPolicy) {
+        init(policy: FileSearchPolicy) {
             self.policy = policy
+            roots = FileIndexCrawler.roots(of: policy)
             pending = roots.enumerated().reversed().map { index, root in
                 (UInt32(index), root.path, root.prior)
             }
@@ -241,14 +248,24 @@ nonisolated enum FileIndexCrawler {
 
         var listed: Int { condition.withLock { listedCount } }
 
-        func run(workers: Int) -> [Listing] {
+        func run(workers: Int) -> (roots: [Root], listings: [Listing])? {
+            guard !roots.isEmpty else { return nil }
             DispatchQueue.concurrentPerform(iterations: max(1, workers)) { _ in
                 FileIndexCrawler.withBuffer { work($0) }
             }
+            guard unavailableRoots.count < roots.count else { return nil }
             var listings = [Listing](repeating: Listing(), count: Int(nextID))
             for (id, listing) in finished { listings[Int(id)] = listing }
             finished = []
-            return listings
+            guard !unavailableRoots.isEmpty else { return (roots, listings) }
+
+            // Move only root listings. Child IDs still point to their original slots.
+            var readable: [Root] = []
+            for index in roots.indices where !unavailableRoots.contains(index) {
+                listings.swapAt(readable.count, index)
+                readable.append(roots[index])
+            }
+            return (readable, listings)
         }
 
         private func work(_ buffer: UnsafeMutableRawBufferPointer) {
@@ -260,9 +277,10 @@ nonisolated enum FileIndexCrawler {
                 condition.unlock()
 
                 var listing = Listing()
-                _ = FileIndexCrawler.list(
+                let listed = FileIndexCrawler.list(
                     folder.path, prior: folder.prior, policy: policy, buffer: buffer,
                     into: &listing)
+                if !listed { listing = Listing() }
                 var folders: [(index: Int, path: String)] = []
                 for index in listing.entries.indices where listing.entries[index].isDirectory {
                     let path = FileIndexCrawler.path(
@@ -272,6 +290,7 @@ nonisolated enum FileIndexCrawler {
                 }
 
                 condition.lock()
+                if !listed, folder.id < roots.count { unavailableRoots.insert(Int(folder.id)) }
                 for (index, path) in folders {
                     listing.entries[index].child = nextID
                     pending.append((nextID, path, listing.entries[index].prior))

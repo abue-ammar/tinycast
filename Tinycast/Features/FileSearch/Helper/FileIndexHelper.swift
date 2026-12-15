@@ -11,17 +11,15 @@ nonisolated enum FileIndexHelper {
                 FileSearchPolicy.Request.self, from: Data(arguments[2].utf8))
         else { exit(2) }
         let policy = FileSearchPolicy(request)
-        let roots = FileIndexCrawler.roots(of: policy)
-        guard !roots.isEmpty else { exit(2) }
-
         let eventID = FSEventsGetCurrentEventId()
-        let crawl = FileIndexCrawler.Crawl(roots: roots, policy: policy)
+        let crawl = FileIndexCrawler.Crawl(policy: policy)
         let reporter = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
         reporter.schedule(deadline: .now(), repeating: .milliseconds(100))
         reporter.setEventHandler { @Sendable in report(crawl.listed) }
         reporter.resume()
-        let listings = crawl.run(workers: min(ProcessInfo.processInfo.activeProcessorCount, 8))
+        let result = crawl.run(workers: min(ProcessInfo.processInfo.activeProcessorCount, 8))
         reporter.cancel()
+        guard let (roots, listings) = result else { exit(EX_NOINPUT) }
 
         do {
             try FileIndexSnapshot.write(
