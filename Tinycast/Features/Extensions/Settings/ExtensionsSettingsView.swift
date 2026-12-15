@@ -682,7 +682,7 @@ private struct ExtensionLauncherRow: View {
         let entries = installed.manifest.commands.map(installed.launcherEntry)
         let visibleCount = entries.count(where: visibility.isItemVisible)
         SettingsCardRow(
-            title: String(localized: "Show in search"),
+            title: String(localized: "Show in launcher"),
             detail: detail(visible: visibleCount, of: entries.count)
         ) {
             // A closure, not `set: setVisible`: an actor-isolated method as a setter crashes IRGen.

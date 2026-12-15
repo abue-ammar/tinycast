@@ -116646,54 +116646,54 @@
         }
       }
     },
-    "Show %@ in search" : {
+    "Show %@ in launcher" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ in der Suche anzeigen"
+            "value" : "%@ im Launcher anzeigen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrar %@ en la búsqueda"
+            "value" : "Mostrar %@ en el lanzador"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Afficher %@ dans la recherche"
+            "value" : "Afficher %@ dans le lanceur"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ を検索結果に表示"
+            "value" : "ランチャーに%@を表示"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "검색에 %@ 표시"
+            "value" : "런처에 %@ 표시"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrar %@ na busca"
+            "value" : "Mostrar %@ no iniciador"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Показывать «%@» в поиске"
+            "value" : "Показывать «%@» в лаунчере"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在搜索中显示%@"
+            "value" : "在启动器中显示 %@"
           }
         }
       }
@@ -117630,58 +117630,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在主搜索中显示"
-          }
-        }
-      }
-    },
-    "Show in search" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "In Suche anzeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar en la búsqueda"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher dans la recherche"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検索結果に表示"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "검색에 표시"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar na busca"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Показывать в поиске"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在搜索中显示"
           }
         }
       }

@@ -1080,7 +1080,7 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
 
 ### Search visibility and import setup
 
-- Assign a shortcut to Search Emoji & Symbols. Uncheck Show in search and verify the command
+- Assign a shortcut to Search Emoji & Symbols. Clear its checkbox and verify the command
   leaves search, the shortcut stays editable and works, and the hidden state is explained.
 - Repeat with Search Files. Turn off File Search and verify the saved shortcut stops dispatching.
   Turn it back on and verify that the shortcut returns with the original search visibility.

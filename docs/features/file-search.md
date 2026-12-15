@@ -364,7 +364,7 @@ Settings ▸ File Search owns three independent choices.
 
 - **Enable File Search** (`fileSearchEnabled`) starts the feature and makes its shortcut available.
 - **Include file results in the launcher** controls indexed hits in root search.
-- **Show in search** on the Search Files row controls visibility of the command itself.
+- The checkbox beside Search Files controls visibility of the command itself.
 
 The pane also shows Full Disk Access, index status, **Rebuild Index**, scopes, **Include hidden
 files** (`fileSearchIncludesHiddenFiles`) and ignore patterns. A backup can restore the lists.

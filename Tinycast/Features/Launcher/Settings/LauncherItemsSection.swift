@@ -137,25 +137,14 @@ struct LauncherVisibilityToggle: View {
     @Environment(VisibilityStore.self) private var visibility
 
     var body: some View {
-        let visible = visibility.isItemVisible(entry)
         Toggle(
+            "Show \(entry.name) in launcher",
             isOn: Binding(
                 get: { visibility.isItemVisible(entry) },
                 set: { visibility.setItemVisible($0, for: entry) })
-        ) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Theme.Spacing.xs) {
-                    if !visible { Image(systemName: "eye.slash") }
-                    Text("Show in search")
-                }
-                .fixedSize()
-                Image(systemName: visible ? "eye" : "eye.slash")
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
+        )
+        .labelsHidden()
         .toggleStyle(.checkbox)
-        .accessibilityLabel("Show \(entry.name) in search")
         .help("Hiding this item from search keeps its shortcut active.")
     }
 }
