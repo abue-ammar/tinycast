@@ -252,16 +252,21 @@ bound with `dlsym` in `Platform/HIDEventSystem.swift`, the only file that touche
 drops a symbol reports `.remapUnavailable` instead of crashing. Each keyboard's original Caps Lock
 mapping is preserved. A matching entry already placed by another tool is left unowned; Tinycast only
 restores an original while the keyboard still carries its own installed mapping. Entries for other
-keys and later replacements by other tools survive teardown. A keyboard that rejects the write is
-skipped and stays plain Caps Lock; only every connected keyboard rejecting it reports
-`.remapUnavailable`. A modifier Hyper key needs no remap, so cleanup still pending on some keyboard
+keys and later replacements by other tools survive teardown. Tinycast skips a keyboard when a write
+fails or the requested mapping cannot be confirmed. If no connected keyboard accepts the mapping,
+setup reports `.remapUnavailable`. A modifier Hyper key needs no remap, so cleanup still pending on some keyboard
 never blocks it. With no keyboard connected, as after wake before a Bluetooth keyboard
 reconnects, the remap succeeds and hot plug places it.
 
+Diagnostics shows **Remapped Keyboards** only when a route needs a mapping and a keyboard is
+connected. If no keyboard currently has the requested mapping, it shows **Unavailable**. Refresh
+reads the current mappings without writing to the keyboard.
+
 Recovery records are saved before each write, keyed by the HID service's registry ID and the current
-boot session. A route change records both its old and new mappings until the write completes. A crash
-on either side of the write therefore restores the original, even with Hyper Key set to None on the
-next launch. Failed cleanup retains its record and is retried on relaunch or keyboard reconnection.
+boot session. After a write, the remapper reads back the entries for the affected key. A route
+change keeps both its old and new mappings in the journal until the keyboard confirms the new one.
+This preserves the original even when a write reports success but leaves the old mapping in place.
+Unconfirmed cleanup retains its record for the next launch or keyboard reconnection.
 Records from another boot are ignored because HID mappings do not survive a reboot. The client stays
 alive after first use so connected keyboards receive the remap or finish pending cleanup.
 

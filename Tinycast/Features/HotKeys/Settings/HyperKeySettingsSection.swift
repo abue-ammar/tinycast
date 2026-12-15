@@ -134,7 +134,8 @@ struct HyperKeySettingsSection: View {
             switch status {
             case .blocked(let appName):
                 return String(localized: "\(appName) runs its own Hyper Key. Quit it to use this one.")
-            case .remapUnavailable: return String(localized: "macOS refused to remap the keyboard.")
+            case .remapUnavailable:
+                return String(localized: "Tinycast couldn’t confirm the Caps Lock mapping.")
             case .paused:
                 return String(
                     localized: "The key works normally during sleep, screen lock or user switching.")

@@ -136,6 +136,9 @@ to see what's running, which keyboards are remapped, and anything that conflicts
 Key** sets everything up again. If another app takes over a Caps Lock remapping, Status shows
 **Taken Over** and identifies the affected keyboards. Tinycast leaves that app's mapping in place.
 
+If **Remapped Keyboards** says **Unavailable**, Tinycast couldn't confirm the Caps Lock mapping
+on any connected keyboard. Click **Refresh** to check again. Other modifier keys need no remapping.
+
 ### Conflicts
 
 - **Hyperkey** or **Superkey** running: they have their own Hyper key, so Tinycast's stays off and

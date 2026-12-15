@@ -76,9 +76,11 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
 
     var keyboards: [System.Keyboard] { system?.keyboards ?? [] }
 
-    var remappedKeyboardNames: [String] {
-        guard let mapping, let system else { return [] }
-        return system.keyboards.filter { system.keyMappings(of: $0).contains(mapping) }.map(\.name)
+    var remappedKeyboardNames: [String]? {
+        guard let mapping, let system else { return nil }
+        let keyboards = system.keyboards
+        guard !keyboards.isEmpty else { return nil }
+        return keyboards.filter { system.keyMappings(of: $0).contains(mapping) }.map(\.name)
     }
 
     var overriddenKeyboardNames: [String] {
@@ -167,7 +169,9 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
                 return .unchanged
             }
             let restored = owned.restoring(saved.original, in: existing)
-            guard system.setKeyMappings(restored, on: keyboard) else { return .failed }
+            guard system.setKeyMappings(restored, on: keyboard),
+                system.keyMappings(of: keyboard).filter({ $0.source == owned.source }) == saved.original
+            else { return .failed }
             save(nil, for: id)
             return .changed
         }
@@ -198,6 +202,9 @@ final class KeyboardRemapper<System: KeyboardMappingSystem> {
             save(saved, for: id)
             return .failed
         }
+        // An acknowledged write may still leave the old route installed. Keep both recoverable.
+        guard system.keyMappings(of: keyboard).filter({ $0.source == mapping.source }) == [mapping]
+        else { return .failed }
         save(SavedMapping(original: original, installed: mapping), for: id)
         return .changed
     }

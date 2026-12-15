@@ -91,6 +91,68 @@ extension HyperKeyTests {
         #expect(remapping.remapper.apply(Self.toF18))
     }
 
+    @Test func anAcknowledgedInstallMustReachTheKeyboard() throws {
+        let remapping = try Remapping()
+        remapping.hardware.mappings[1] = [Self.otherCapsLock]
+        remapping.hardware.ignored = [1]
+        #expect(!remapping.remapper.apply(Self.toF18))
+        #expect(remapping.remapper.remappedKeyboardNames == [])
+        #expect(remapping.hardware.mappings[1] == [Self.otherCapsLock])
+
+        remapping.hardware.ignored = []
+        #expect(remapping.remapper.apply(Self.toF18))
+        #expect(remapping.hardware.mappings[1] == [Self.toF18])
+        #expect(remapping.remapper.apply(nil))
+        #expect(remapping.hardware.mappings[1] == [Self.otherCapsLock])
+        #expect(remapping.journal == nil)
+    }
+
+    @Test(arguments: [toF18, toRightControl])
+    func anUnconfirmedRouteChangeCanRecoverEitherRoute(_ eventual: HIDKeyMapping) throws {
+        let remapping = try Remapping()
+        remapping.hardware.mappings[1] = [Self.otherCapsLock, Self.otherTool]
+        #expect(remapping.remapper.apply(Self.toF18))
+        remapping.hardware.ignored = [1]
+        #expect(!remapping.remapper.apply(Self.toRightControl))
+        #expect(remapping.hardware.mappings[1] == [Self.otherTool, Self.toF18])
+
+        remapping.hardware.ignored = []
+        remapping.hardware.mappings[1] = [Self.otherTool, eventual]
+        remapping.relaunch().clearLeftovers()
+        #expect(remapping.hardware.mappings[1] == [Self.otherTool, Self.otherCapsLock])
+        #expect(remapping.journal == nil)
+    }
+
+    @Test func anAcknowledgedCleanupThatDidNothingKeepsRecovery() throws {
+        let remapping = try Remapping()
+        remapping.hardware.mappings[1] = [Self.otherCapsLock]
+        #expect(remapping.remapper.apply(Self.toF18))
+        remapping.hardware.ignored = [1]
+        #expect(!remapping.remapper.apply(nil))
+        #expect(remapping.hardware.mappings[1] == [Self.toF18])
+        #expect(remapping.journal != nil)
+
+        remapping.hardware.ignored = []
+        remapping.relaunch().clearLeftovers()
+        #expect(remapping.hardware.mappings[1] == [Self.otherCapsLock])
+        #expect(remapping.journal == nil)
+    }
+
+    @Test func onlyAConnectedKeyboardNeedingARemapCanReportAMissingMapping() throws {
+        let remapping = try Remapping()
+        #expect(remapping.remapper.remappedKeyboardNames == nil)
+        remapping.hardware.devices = []
+        #expect(remapping.remapper.apply(Self.toF18))
+        #expect(remapping.remapper.remappedKeyboardNames == nil)
+
+        remapping.hardware.ignored = [2]
+        remapping.hardware.connect(2)
+        #expect(remapping.remapper.remappedKeyboardNames == [])
+        remapping.hardware.ignored = []
+        #expect(remapping.remapper.repair().changed)
+        #expect(remapping.remapper.remappedKeyboardNames == ["External"])
+    }
+
     @Test func aKeyboardThatRefusesIsSkippedAndPartialSuccessCleansUp() throws {
         let remapping = try Remapping()
         remapping.hardware.connect(2)
@@ -389,6 +451,7 @@ final class FakeKeyboardHardware {
     var devices = [Keyboard(registryID: 1, name: "Built-in")]
     var mappings: [UInt64: [HIDKeyMapping]] = [:]
     var rejected: Set<UInt64> = []
+    var ignored: Set<UInt64> = []
     var beforeWrite: (() -> Void)?
     private(set) var writeCount = 0
     private var watchers: [() -> Client?] = []
@@ -409,6 +472,7 @@ final class FakeKeyboardHardware {
         beforeWrite?()
         writeCount += 1
         guard !rejected.contains(keyboard.registryID) else { return false }
+        if ignored.contains(keyboard.registryID) { return true }
         self.mappings[keyboard.registryID] = mappings
         return true
     }
