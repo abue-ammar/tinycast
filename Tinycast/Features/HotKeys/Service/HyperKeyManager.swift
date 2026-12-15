@@ -31,6 +31,7 @@ final class HyperKeyManager: HealthCheckable {
     @ObservationIgnored private var darwinObservers: [DarwinNotificationToken] = []
     @ObservationIgnored private var runningAppsObservation: NSKeyValueObservation?
     @ObservationIgnored private var permissionRetry: Task<Void, Never>?
+    @ObservationIgnored private var isTerminating = false
     @ObservationIgnored private var pauseReasons: Set<PauseReason> = []
 
     private enum PauseReason {
@@ -60,6 +61,12 @@ final class HyperKeyManager: HealthCheckable {
 
     /// The HID remap outlives the process, so hand the key back before exiting.
     func prepareForTermination() {
+        isTerminating = true
+        permissionRetry?.cancel()
+        permissionRetry = nil
+        observers.removeAll()
+        darwinObservers.removeAll()
+        runningAppsObservation = nil
         stop(.off)
     }
 
@@ -105,6 +112,7 @@ final class HyperKeyManager: HealthCheckable {
 
     /// Idempotent: every input funnels here, and it converges on what the settings ask for.
     private func apply() {
+        guard !isTerminating else { return }
         let key = settings.hyperKey
         guard let route = key.route(secureInputCompatible: isSecureInputCompatible) else {
             return stop(.off)
@@ -190,6 +198,7 @@ final class HyperKeyManager: HealthCheckable {
 
     /// tccd announces a change before the new grant reads back, so the retry waits a beat.
     private func permissionsChanged() {
+        guard !isTerminating else { return }
         permissionRetry?.cancel()
         permissionRetry = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
@@ -235,7 +244,7 @@ final class HyperKeyManager: HealthCheckable {
             _ = settings.hyperKeyQuickPress
         } onChange: { [weak self] in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, !self.isTerminating else { return }
                 self.observeSettings()
                 self.apply()
             }

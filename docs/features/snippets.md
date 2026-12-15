@@ -211,7 +211,8 @@ duplicates resolve by file identity. Tinycast-tagged synthetic events are ignore
 
 A match is delivered on a later main-actor turn, never inside the tap callback, so the triggering
 keystroke reaches the target before the argument dialog can take focus. The target is still
-sampled with the keystroke. Further real input or `stop()` cancels a match that has not run yet.
+sampled with the keystroke. Further input, a tap interruption, loss of permission, Secure Input
+or `stop()` cancels a queued match. A new grant starts with the next keyword.
 
 Immediately before deleting a matched keyword and before inserting its expansion, automatic delivery
 re-checks consent, both permissions, Secure Event Input, the captured target, and cancellation

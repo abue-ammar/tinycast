@@ -172,6 +172,33 @@ extension SnippetsTests {
         #expect(fixture.tap.state == .active)
     }
 
+    @Test func onlyFreshKeywordsExpandAfterGrantAndRegrant() async throws {
+        let fixture = ListenerFixture(trusted: false)
+        fixture.loadKeyword()
+        var matches = 0
+        fixture.start { matches += 1 }
+        defer { fixture.listener.stop() }
+        fixture.type("#test")
+        fixture.trusted = true
+        fixture.listener.healthCheck()
+        fixture.type("#test")
+        await fixture.listener.matchTask?.value
+        #expect(matches == 1)
+
+        fixture.type("#test")
+        let pending = try #require(fixture.listener.matchTask)
+        fixture.trusted = false
+        fixture.listener.healthCheck()
+        fixture.trusted = true
+        fixture.listener.healthCheck()
+        await pending.value
+        #expect(matches == 1)
+
+        fixture.type("#test")
+        await fixture.listener.matchTask?.value
+        #expect(matches == 2)
+    }
+
     @Test func stopRemovesTheTapEvenImmediatelyAfterStart() {
         let fixture = ListenerFixture()
         fixture.start()

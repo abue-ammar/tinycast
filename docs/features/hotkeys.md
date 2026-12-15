@@ -193,9 +193,9 @@ details are load-bearing:
 - It is `.tailAppendEventTap`, unlike the two head-inserted taps, so it observes events **after**
   `HyperKeyTap`'s rewrite. A Hyper-remapped right-side modifier therefore arrives as the full ⌃⌥⇧⌘
   chord and correctly reads as "not a lone modifier"; the left-side twin still double-taps.
-- The monitor never prompts. Its one-second health check retries a missing tap and currently removes
-  an installed tap if the Accessibility trust check fails. The binding records either way. The
-  recorder's inline warning opens System Settings.
+- The monitor never prompts. Its one-second health check keeps a working listener even when app
+  control is unavailable. It resets interrupted presses, re-enables a disabled tap and retries a missing
+  or invalid one. The recorder's inline warning opens System Settings.
 
 ⇧ is bindable this way even though `KeyShortcut` rejects a bare ⇧ combo: a double-_tap_ is unambiguous
 where a bare ⇧ combo would shadow typing.
@@ -433,6 +433,7 @@ that prompts for it. Once the key is working, Tinycast responds to system events
 - The tap re-enables itself when the system disables it on timeout or user input.
 - On `com.apple.coregraphics.eventTapRemoved`, Tinycast rebuilds the tap and checks the grant again.
 - On `com.apple.tcc.access.changed`, Tinycast waits a second for the grant to update before retrying.
+  Quit cancels the retry and prevents queued callbacks from reapplying a keyboard mapping.
 - Secure Input arrives as notifications, and a lost remap shows itself as a raw Caps Lock.
 
 The one-second watchdog retries `apply()` while waiting for a grant, a refused remap or a blocker.

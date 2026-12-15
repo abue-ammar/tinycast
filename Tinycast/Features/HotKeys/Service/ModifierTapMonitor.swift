@@ -37,6 +37,7 @@ final class ModifierTapMonitor: HealthCheckable {
     struct Installer {
         let create: (CGEventMask, CGEventTapCallBack, UnsafeMutableRawPointer) -> CFMachPort?
         let enable: (CFMachPort, Bool) -> Void
+        var isEnabled: (CFMachPort) -> Bool = { CGEvent.tapIsEnabled(tap: $0) }
 
         static let session = Installer(
             create: { mask, callback, userInfo in
@@ -289,7 +290,6 @@ final class ModifierTapMonitor: HealthCheckable {
             let port = installer.create(
                 mask, modifierTapEventTapCallback, Unmanaged.passUnretained(self).toOpaque())
         else {
-            // Even a listen-only tap needs Accessibility; the health timer retries until granted.
             if !loggedTapFailure {
                 NSLog("Tinycast: Failed to create modifier event tap")
                 loggedTapFailure = true
@@ -312,11 +312,11 @@ final class ModifierTapMonitor: HealthCheckable {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
             self.runLoopSource = nil
         }
-        if let tapPort {
+        if let tapPort, CFMachPortIsValid(tapPort) {
             installer.enable(tapPort, false)
             CFMachPortInvalidate(tapPort)
-            self.tapPort = nil
         }
+        tapPort = nil
     }
 
     /// Called when the system disables the tap; any half-tracked press is stale by then.
@@ -328,14 +328,16 @@ final class ModifierTapMonitor: HealthCheckable {
     /// One-second watchdog while something is bound. See docs/features/hotkeys.md#lifecycle.
     func healthCheck() {
         guard !bound.isEmpty, sessionActive else { return }
-        if tapPort == nil {
-            installTapIfNeeded()
-        } else if !Permissions.isAccessibilityTrusted() {
+        guard let tapPort else { return installTapIfNeeded() }
+        guard CFMachPortIsValid(tapPort) else {
+            tearDownTap()
+            return installTapIfNeeded()
+        }
+        guard !installer.isEnabled(tapPort) else { return }
+        tapWasDisabled()
+        if !installer.isEnabled(tapPort) {
             tearDownTap()
             needsAccessibility = true
-        } else if let tapPort, !CGEvent.tapIsEnabled(tap: tapPort) {
-            resetDetectors()
-            installer.enable(tapPort, true)
         }
     }
 }
