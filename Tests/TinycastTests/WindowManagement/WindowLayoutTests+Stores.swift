@@ -145,9 +145,10 @@ extension WindowLayoutTests {
         let scratch = try ScratchDefaults("window-sizes")
         let writer = CustomWindowSizeStore(defaults: scratch.defaults)
         let reader = CustomWindowSizeStore(defaults: scratch.defaults)
-        try writer.add(Self.customSize())
+        let size = Self.customSize(width: .init(33.3333, .percent), height: .init(66.6667, .percent))
+        try writer.add(size)
         reader.reload()
-        #expect(reader.sizes == writer.sizes)
+        #expect(reader.sizes == [size])
     }
 
     @Test func anAddedCustomSizeIsTrimmedFoundAndReportedOnce() throws {

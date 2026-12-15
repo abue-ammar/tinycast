@@ -162,9 +162,10 @@ size suits every screen, so the size is the user's.
   re-anchored to the chosen position, and **Restore undoes it** like any command.
   `WindowActionMemory` records it with a `nil` command: it never cycles and is never a tile, so a
   following Next Display scales the window rather than re-deriving a tile.
-- **A unit switch in the editor converts** the number against the main display, so 50% becomes the
-  points it was on that screen. Stored values are whole numbers, clamped rather than rejected: a
-  bad import keeps the record.
+- **Percentages accept decimals** from 1% through 100%. With the gap set to zero, a width of
+  33.3333% lines up with the built-in Thirds on a landscape display. Points and offsets stay whole.
+- **A unit switch in the editor converts** against the main display. Converting points to a
+  percentage keeps up to four decimal places. Out-of-range dimensions clamp on import.
 
 A custom size shares the window commands' `AppEntry.Kind`, their launcher section and their
 `windowManagementShowInLauncher` switch, the way custom Quick Actions share the shipped four's:

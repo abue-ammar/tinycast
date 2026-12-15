@@ -318,6 +318,12 @@ struct DeepLinkTests {
         #expect(size.offset == .init(x: 10, y: -20))
     }
 
+    @Test func aWindowSizeLinkKeepsFractionalPercentages() throws {
+        let size = try #require(CustomWindowSize(linkFields: ["width": "33.3333%", "height": "66.6667%"]))
+        #expect(size.width == .init(33.3333, .percent))
+        #expect(size.height == .init(66.6667, .percent))
+    }
+
     @Test func anchorAndOffsetDefault() throws {
         let size = try #require(CustomWindowSize(linkFields: Self.sizeFields))
         #expect(size.anchor == .center)
@@ -325,7 +331,8 @@ struct DeepLinkTests {
     }
 
     @Test(arguments: [
-        ("width", "0"), ("width", "101%"), ("height", "big"), ("anchor", "middle"), ("x", "5000")
+        ("width", "0"), ("width", "101%"), ("width", "100.01%"), ("height", "0.99%"),
+        ("width", "800.5"), ("height", "big"), ("anchor", "middle"), ("x", "5000")
     ])
     func anOutOfRangeFieldIsRefusedNotClamped(_ field: String, _ value: String) {
         var fields = Self.sizeFields
