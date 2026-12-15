@@ -12,7 +12,7 @@ final class QuicklinkCoordinator {
         let previousTarget: @MainActor () -> InjectionTarget?
         let captureContext: @MainActor (InjectionTarget?, [String]) -> TextInjector.Expansion
         let copySelection: @MainActor (NSRunningApplication) async -> String?
-        var isAccessibilityTrusted: @MainActor () -> Bool = Permissions.isAccessibilityTrusted
+        var canControl: @MainActor (NSRunningApplication) -> Bool = { Permissions.canControl($0) }
         let handlesDeepLink: @MainActor (URL) -> Bool
         let openDeepLink: @MainActor (URL, DeepLinkSource) -> Void
         var launch: @MainActor (String, String?, Bool) async throws(QuicklinkLauncher.Failure) -> Void =
@@ -145,6 +145,7 @@ final class QuicklinkCoordinator {
         var context: SnippetTemplateEngine.ExpansionContext
         /// Where a ⌘C may still read the selection from; nil once one has been tried.
         var copySource: NSRunningApplication?
+        var selectionDenied: Bool
         var values: [String: String]
         var forcingDefaultApp: Bool
 
@@ -166,7 +167,8 @@ final class QuicklinkCoordinator {
         let captured = effects.captureContext(target, clipboardHistory())
         return OpenAttempt(
             quicklink: quicklink, context: captured.context,
-            copySource: captured.copySource, values: values, forcingDefaultApp: forcingDefaultApp)
+            copySource: captured.copySource, selectionDenied: captured.selectionDenied,
+            values: values, forcingDefaultApp: forcingDefaultApp)
     }
 
     private func selectedTextArgument(for quicklink: Quicklink) -> String? {
@@ -201,7 +203,11 @@ final class QuicklinkCoordinator {
         }
         // An empty `{selection}` fails rather than opening a search for nothing.
         guard let app = attempt.copySource else {
-            reportMissingSelection()
+            effects.showMessage(
+                attempt.selectionDenied
+                    ? Permissions.appControlInstructions
+                    : String(localized: "Couldn’t get the selected text"),
+                .danger)
             return nil
         }
         return Task {
@@ -222,16 +228,11 @@ final class QuicklinkCoordinator {
         guard !Task.isCancelled, let quicklink = openableQuicklink(id: attempt.quicklink.id) else {
             return nil
         }
+        if attempt.context.selection.isEmpty, !app.isTerminated {
+            attempt.selectionDenied = !effects.canControl(app)
+        }
         attempt.quicklink = quicklink
         return attempt
-    }
-
-    private func reportMissingSelection() {
-        effects.showMessage(
-            effects.isAccessibilityTrusted()
-                ? String(localized: "Couldn’t get the selected text")
-                : Permissions.appControlInstructions,
-            .danger)
     }
 
     /// Search Quicklinks is the one argument surface, so a shortcut missing values lands there.

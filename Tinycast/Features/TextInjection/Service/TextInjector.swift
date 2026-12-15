@@ -194,6 +194,7 @@ final class TextInjector {
     struct Expansion {
         let context: SnippetTemplateEngine.ExpansionContext
         let copySource: NSRunningApplication?
+        let selectionDenied: Bool
     }
 
     func captureExpansionContext(
@@ -213,7 +214,9 @@ final class TextInjector {
             calendar: Calendar.current,
             locale: Locale.current,
             timeZone: .current)
-        return Expansion(context: context, copySource: selection.allowsCopy ? target?.externalApp : nil)
+        return Expansion(
+            context: context, copySource: selection.allowsCopy ? target?.externalApp : nil,
+            selectionDenied: selection == .denied)
     }
 
     /// The caller must know there *is* a selection: a zero-length one inserts at the caret instead.
