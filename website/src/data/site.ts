@@ -18,7 +18,7 @@ export const ogImage = {
 export const site = {
   name: "Tinycast",
   repo: "https://github.com/abue-ammar/tinycast",
-  intelTap: "https://github.com/abue-ammar/homebrew-tinycast",
+  intelRelease: "https://github.com/abue-ammar/tinycast/releases/tag/v0.19.1",
   url: "https://tinycast.dev",
   // The R2 bucket behind cdn.tinycast.dev. Anything over Workers' 25 MiB
   // per-asset cap lives here instead of `public/` — see website/README.md.
