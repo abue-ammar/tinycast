@@ -257,28 +257,24 @@ final class TextInjector {
             isBorrowingCopy = false
         }
 
-        guard isValid(), requestCopy() else { return nil }
+        guard isValid(), pasteboard.changeCount == original.changeCount, requestCopy() else { return nil }
         for _ in 0..<Self.copyPollAttempts {
             guard await wait(for: Self.copyPollInterval) else { return nil }
-            guard pasteboard.changeCount != original.changeCount else { continue }
-            guard isValid(), let copied = PasteboardSnapshot(pasteboard: pasteboard),
-                !Task.isCancelled, isValid()
+            let count = pasteboard.changeCount
+            guard count != original.changeCount else { continue }
+            // Multiple owners since ⌘C make both the selection and the restore ambiguous.
+            guard count == original.changeCount &+ 1, isValid() else { return nil }
+            let text = pasteboard.pasteboardItems?.first?.string(forType: .string)
+            guard let items = original.pasteboardItems(), !Task.isCancelled, isValid(),
+                pasteboard.changeCount == count
             else { return nil }
-            restore(original, to: pasteboard, replacing: copied.changeCount)
-            guard let data = copied.firstStringData else { return nil }
-            return String(bytes: data, encoding: .utf8)
+            pasteboard.clearContents()
+            guard items.isEmpty || pasteboard.writeObjects(items) else { return nil }
+            clipboardManager.synchronizeAfterTinycastPasteboardMutation(
+                changeCount: pasteboard.changeCount)
+            return text
         }
         return nil
-    }
-
-    private func restore(
-        _ snapshot: PasteboardSnapshot, to pasteboard: any PasteboardAccess, replacing changeCount: Int
-    ) {
-        guard let items = snapshot.pasteboardItems(), pasteboard.changeCount == changeCount else { return }
-        pasteboard.clearContents()
-        guard items.isEmpty || pasteboard.writeObjects(items) else { return }
-        clipboardManager.synchronizeAfterTinycastPasteboardMutation(
-            changeCount: pasteboard.changeCount)
     }
 
     private var isBorrowingCopy = false
@@ -1098,10 +1094,6 @@ struct PasteboardSnapshot {
 
     let items: [Item]
     let changeCount: Int
-
-    var firstStringData: Data? {
-        items.first?.values.first { $0.type == .string }?.data
-    }
 
     init?(pasteboard: any PasteboardAccess) {
         let changeCount = pasteboard.changeCount

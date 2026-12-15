@@ -291,7 +291,8 @@ extension SnippetsTests {
         }
     }
 
-    @Test func cancellingASelectionReadPreservesANewerCopyAndResumesHistory() async throws {
+    @Test(arguments: [false, true])
+    func aNewerCopySurvivesASelectionRead(_ cancel: Bool) async throws {
         let board = ClipboardFixture()
         let preferences = try ScratchDefaults("snippet-copy-cancel")
         let history = CaptureLog()
@@ -303,7 +304,11 @@ extension SnippetsTests {
             await injector.borrowSelection(on: board) { true }
         }
         #expect(history.pauses == 1)
-        reading.cancel()
+        if cancel {
+            reading.cancel()
+        } else {
+            try board.seedText("the selection")
+        }
         try board.seedText("New user copy")
         let count = board.changeCount
         #expect(await reading.value == nil)

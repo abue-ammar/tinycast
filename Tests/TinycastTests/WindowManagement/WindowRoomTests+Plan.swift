@@ -61,6 +61,21 @@ extension WindowRoomTests {
         #expect(again.room.windows.count == 3)
     }
 
+    @MainActor @Test func anUnavailableMemberCanBeRemovedWithoutLosingOtherPicks() {
+        let session = RoomSession()
+        let app = RoomSession.Pick.app(.init(bundleID: "app.gone", name: "Closed", url: nil))
+        let other = RoomSession.Pick.window(handle: 0)
+        session.present(
+            .init(
+                screens: [], windows: Self.sideBySide,
+                unavailableApps: ["app.gone": .apiDisabled], elements: [:]), parked: [])
+        session.beginPicking(named: "Build", editing: Self.build.id, picked: [app, other])
+        #expect(session.keepsUnavailableMember(of: Self.build))
+        session.togglePick(app)
+        #expect(session.picked == [other])
+        #expect(!session.keepsUnavailableMember(of: Self.build))
+    }
+
     @Test func thePickersOrderWinsAndReplacesTheSet() {
         #expect(Self.learn(keepsOrder: true).room.windows.map(\.bundleID) == ["app.a", "app.b"])
     }

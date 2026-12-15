@@ -37,7 +37,7 @@ enum RoomRunner {
         var placed = 0
         var parked = 0
         /// The apps this pass hid, so only they come back later, never one hidden by hand.
-        var hiddenApps = Set<pid_t>()
+        var hiddenApps = Set<NSRunningApplication>()
         var missing: [String] = []
         var isBlockedOnPermission = false
 
@@ -106,13 +106,14 @@ enum RoomRunner {
     }
 
     /// The apps rooms hid, then every parked window: a just-unhidden app ignores moves until back.
-    static func restoreEverything(hiddenApps: Set<pid_t>, ledger: RoomParkingLedger) async {
-        let hidden = WindowInventory.candidates().filter {
-            $0.isHidden && hiddenApps.contains($0.processIdentifier)
-        }
+    static func restoreEverything(
+        hiddenApps: Set<NSRunningApplication>, ledger: RoomParkingLedger
+    ) async -> Set<NSRunningApplication> {
+        let hidden = hiddenApps.filter { !$0.isTerminated && $0.isHidden }
         hidden.forEach(show)
         await wait(for: unhideDeadline, every: unhidePoll) { hidden.allSatisfy { !$0.isHidden } }
         returnParkedWindows(ledger: ledger)
+        return hidden.filter { !$0.isTerminated && $0.isHidden }
     }
 
     /// Every parked window home, how many came back. Synchronous, so quitting runs it through.
@@ -350,15 +351,15 @@ enum RoomRunner {
     }
 
     /// The active app cannot hide, which is why the room's main window is focused first.
-    private static func hideApps(keeping keeps: Set<String>) -> Set<pid_t> {
-        var hidden = Set<pid_t>()
+    private static func hideApps(keeping keeps: Set<String>) -> Set<NSRunningApplication> {
+        var hidden = Set<NSRunningApplication>()
         for app in WindowInventory.candidates()
         where !app.isHidden && !keeps.contains(app.bundleIdentifier ?? "") && Permissions.canControl(app) {
             if !app.hide() {
                 AXWindowAccess.setHidden(
                     true, application: AXWindowAccess.application(for: app.processIdentifier))
             }
-            hidden.insert(app.processIdentifier)
+            hidden.insert(app)
         }
         return hidden
     }
