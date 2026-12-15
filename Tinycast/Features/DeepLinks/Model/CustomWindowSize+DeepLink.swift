@@ -27,7 +27,7 @@ extension CustomWindowSize.Dimension {
         let trimmed = linkValue.trimmingCharacters(in: .whitespaces)
         let unit: Unit = trimmed.hasSuffix("%") ? .percent : .points
         let digits = unit == .percent ? String(trimmed.dropLast()) : trimmed
-        guard let value = Int(digits), unit.range.contains(value) else { return nil }
+        guard let value = unit.inputValue(digits), unit.range.contains(value) else { return nil }
         self.init(value, unit)
     }
 }

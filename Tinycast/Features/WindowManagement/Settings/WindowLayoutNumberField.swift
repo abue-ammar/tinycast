@@ -2,29 +2,35 @@ import AppKit
 import SwiftUI
 
 /// A suffixed numeric field. Commits every valid keystroke, clamps on ↵ or focus loss.
-struct WindowLayoutNumberField: View {
+struct WindowLayoutNumberField<Value: Comparable & LosslessStringConvertible>: View {
     let label: String
     /// The accessibility label's subject, since "W" reads as a letter.
     let name: String
     let suffix: String
-    let range: ClosedRange<Int>
-    let value: Int
-    let onCommit: (Int) -> Void
+    let range: ClosedRange<Value>
+    let value: Value
+    let parse: (String) -> Value?
+    let format: (Value) -> String
+    let onCommit: (Value) -> Void
 
     @State private var text: String
     @FocusState private var isFocused: Bool
 
     init(
-        label: String, name: String, suffix: String, range: ClosedRange<Int>, value: Int,
-        onCommit: @escaping (Int) -> Void
+        label: String, name: String, suffix: String, range: ClosedRange<Value>, value: Value,
+        parse: @escaping (String) -> Value? = Value.init,
+        format: @escaping (Value) -> String = { String($0) },
+        onCommit: @escaping (Value) -> Void
     ) {
         self.label = label
         self.name = name
         self.suffix = suffix
         self.range = range
         self.value = value
+        self.parse = parse
+        self.format = format
         self.onCommit = onCommit
-        _text = State(initialValue: String(value))
+        _text = State(initialValue: format(value))
     }
 
     var body: some View {
@@ -41,7 +47,7 @@ struct WindowLayoutNumberField: View {
                 .onExitCommand(perform: revert)
                 .onChange(of: text) { _, typed in commitIfValid(typed) }
                 .onChange(of: isFocused) { _, focused in if !focused { commit() } }
-                .onChange(of: value) { _, new in if number(text) != new { text = String(new) } }
+                .onChange(of: value) { _, new in if number(text) != new { text = format(new) } }
             Divider()
                 .frame(height: Theme.Spacing.xl)
             Text(suffix)
@@ -51,7 +57,7 @@ struct WindowLayoutNumberField: View {
         }
         .layoutFieldChrome(isFocused: isFocused)
         .accessibilityLabel(name)
-        .accessibilityValue(Text(verbatim: "\(value) \(suffix)"))
+        .accessibilityValue(Text(verbatim: "\(format(value)) \(suffix)"))
     }
 
     /// Live, so the preview tracks typing and ⌘↵ cannot save behind a value still in the field.
@@ -64,16 +70,16 @@ struct WindowLayoutNumberField: View {
     private func commit() {
         guard let typed = number(text) else { return revert() }
         let clamped = min(max(typed, range.lowerBound), range.upperBound)
-        text = String(clamped)
+        text = format(clamped)
         onCommit(clamped)
     }
 
     private func revert() {
-        text = String(value)
+        text = format(value)
     }
 
-    private func number(_ text: String) -> Int? {
-        Int(text.trimmingCharacters(in: .whitespaces))
+    private func number(_ text: String) -> Value? {
+        parse(text.trimmingCharacters(in: .whitespaces))
     }
 }
 

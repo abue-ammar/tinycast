@@ -287,20 +287,19 @@ enum WindowManagementFileFormat {
     }
 
     private static func spelled(_ dimension: CustomWindowSize.Dimension) -> String {
-        "\(dimension.value)\(dimension.unit.suffix)"
+        CustomWindowSize.Dimension.numberText(dimension.value) + dimension.unit.suffix
     }
 
     /// `"60%"` or `"900pt"`; a bare number reads as points, the unit a person means by one.
     private static func dimension(_ json: SettingsFileJSON?) -> CustomWindowSize.Dimension? {
-        if let points = json?.number {
-            return Int(exactly: points.rounded()).map { .init($0, .points) }
-        }
+        if let points = json?.number { return .init(points, .points) }
         guard let spelled = json?.string?.trimmingCharacters(in: .whitespaces).lowercased() else {
             return nil
         }
         for unit in CustomWindowSize.Dimension.Unit.allCases where spelled.hasSuffix(unit.suffix) {
             let number = spelled.dropLast(unit.suffix.count).trimmingCharacters(in: .whitespaces)
-            return Double(number).flatMap { Int(exactly: $0.rounded()) }.map { .init($0, unit) }
+            guard let value = Double(number), value.isFinite else { return nil }
+            return .init(value, unit)
         }
         return nil
     }

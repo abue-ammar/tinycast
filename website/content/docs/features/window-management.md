@@ -78,8 +78,11 @@ area already excludes the menu bar, the Dock and the notch.
 
 When no built-in size suits your screen, make your own. In
 **Settings → Window Management → Custom Sizes**, click **New Custom Size** and give it a name, a
-width and a height. Each is in points or a percentage of the screen. Then choose a position on a
-3 × 3 grid, with an optional offset in points.
+width and a height. Each can be a whole number of points or a percentage. Then choose a position
+on a 3 × 3 grid, with an optional offset in points.
+
+Percentages can include decimals. To match a built-in third on a landscape display with the gap
+set to zero, choose **%** for the width and enter `33.3333`.
 
 A custom size works like a built-in command. It has its own launcher entry, shortcut, alias and
 checkbox, and it follows **Show in launcher**. It resizes the window you were last using, on the
