@@ -136,7 +136,15 @@ struct CustomCommandEditorView: View {
         "arrow.up.circle", "arrow.down.circle", "doc.text", "folder", "magnifyingglass",
         "ladybug", "chevron.left.forwardslash.chevron.right", "network", "lock", "key",
         "display", "speaker.wave.2", "moon", "sun.max", "power", "clock", "calendar",
-        "chart.bar", "flame"
+        "chart.bar", "flame",
+        "play.fill", "pause.fill", "stop.fill", "repeat", "timer", "bell.fill",
+        "checkmark.circle.fill", "xmark.octagon.fill",
+        "curlybraces", "arrow.branch", "arrow.merge", "testtube.2",
+        "cpu.fill", "memorychip.fill", "waveform.path.ecg", "cylinder.fill",
+        "doc.on.doc.fill", "clipboard.fill", "scissors", "pencil", "printer.fill",
+        "archivebox.fill", "arrow.2.circlepath", "arrow.uturn.left",
+        "wifi", "lock.shield.fill", "keyboard.fill", "mic.fill", "speaker.slash.fill",
+        "battery.100", "eject.fill", "slider.horizontal.3"
     ]
 
     private var iconMenu: some View {
