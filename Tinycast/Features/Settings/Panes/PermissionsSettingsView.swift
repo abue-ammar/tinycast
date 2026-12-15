@@ -60,7 +60,7 @@ struct PermissionsSettingsView: View {
                             Text(fullDiskAccessStatus.title)
                         }
                         .foregroundStyle(fullDiskAccessStatus.tint)
-                        Button(fullDiskAccess ? "Open…" : "Grant Access…") {
+                        Button(fullDiskAccess ? "Open…" : "Open Privacy Settings…") {
                             Permissions.openFullDiskAccessSettings()
                         }
                         .help("Open Privacy & Security and select Full Disk Access.")
@@ -77,6 +77,10 @@ struct PermissionsSettingsView: View {
                 }
             } header: {
                 SettingsSectionHeader(.permissionsFullDiskAccess)
+            } footer: {
+                if #available(macOS 27.3, *) {
+                    Text("Open Privacy & Security and select Full Disk Access.")
+                }
             }
 
             Section {
