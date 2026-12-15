@@ -18,10 +18,7 @@ enum Paster {
     ) -> Bool {
         guard write(item, store: store) else { return false }
         store.promote(item)
-        previousApp?.activate()
-        DispatchQueue.main.asyncAfter(deadline: .now() + activationDelay) {
-            postCommandV()
-        }
+        pasteAfterActivation(into: previousApp)
         return true
     }
 
@@ -58,19 +55,27 @@ enum Paster {
     @MainActor
     static func pasteString(_ text: String, previousApp: NSRunningApplication?) {
         writeString(text)
-        previousApp?.activate()
-        DispatchQueue.main.asyncAfter(deadline: .now() + activationDelay) {
-            postCommandV()
-        }
+        pasteAfterActivation(into: previousApp)
     }
 
     @MainActor
     static func pasteFile(_ url: URL, previousApp: NSRunningApplication?) {
         PasteboardFiles.write(url, to: .general)
-        previousApp?.activate()
-        DispatchQueue.main.asyncAfter(deadline: .now() + activationDelay) {
-            postCommandV()
-        }
+        pasteAfterActivation(into: previousApp)
+    }
+
+    @MainActor
+    static func pasteAfterActivation(
+        into app: NSRunningApplication?, delay: TimeInterval = activationDelay
+    ) {
+        guard let app, !app.isTerminated else { return }
+        app.activate()
+        scheduleDirectPaste(
+            into: app, after: delay,
+            post: { pid in
+                guard NSWorkspace.shared.frontmostApplication == app else { return false }
+                return postDirectPaste(to: pid)
+            })
     }
 
     @MainActor
@@ -82,10 +87,7 @@ enum Paster {
     @MainActor
     static func pasteStringInPlace(_ text: String, into app: NSRunningApplication?) {
         writeString(text)
-        guard let pid = app?.processIdentifier else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + directPostDelay) {
-            postCommandV(toPid: pid)
-        }
+        scheduleDirectPaste(into: app)
     }
 
     @MainActor
@@ -100,15 +102,44 @@ enum Paster {
     /// Paste into `app` without activating or promoting, so the palette and its rows hold still.
     @MainActor @discardableResult
     static func pasteInPlace(
-        _ item: ClipboardItem, store: ClipboardStore, into app: NSRunningApplication?
+        _ item: ClipboardItem, store: ClipboardStore, into app: NSRunningApplication?,
+        completion: (@MainActor (Bool, Int) -> Void)? = nil
     ) -> Bool {
         guard write(item, store: store) else { return false }
-        if let pid = app?.processIdentifier {
-            DispatchQueue.main.asyncAfter(deadline: .now() + directPostDelay) {
-                postCommandV(toPid: pid)
-            }
-        }
+        scheduleDirectPaste(into: app, completion: completion)
         return true
+    }
+
+    /// A pasteboard write can succeed even if we cannot send the keystroke a moment later.
+    @MainActor
+    static func scheduleDirectPaste(
+        into app: NSRunningApplication?, after delay: TimeInterval = directPostDelay,
+        on board: NSPasteboard = .general,
+        post: @escaping @MainActor (pid_t) -> Bool = postDirectPaste,
+        completion: (@MainActor (Bool, Int) -> Void)? = nil
+    ) {
+        let count = board.changeCount
+        guard let app else {
+            completion?(false, count)
+            return
+        }
+        let pid = app.processIdentifier
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+            guard board.changeCount == count, pid > 0, !app.isTerminated,
+                app.processIdentifier == pid, NSRunningApplication(processIdentifier: pid) == app
+            else {
+                completion?(false, count)
+                return
+            }
+            let posted = post(pid)
+            completion?(posted, count)
+        }
+    }
+
+    @MainActor
+    private static func postDirectPaste(to pid: pid_t) -> Bool {
+        guard !IsSecureEventInputEnabled() else { return false }
+        return postCommandV(toPid: pid)
     }
 
     /// Whether anything was written; a vanished item leaves the pasteboard untouched.
@@ -147,25 +178,25 @@ enum Paster {
         return true
     }
 
-    @MainActor
-    static func postCommandV(toPid pid: pid_t? = nil) {
+    @MainActor @discardableResult
+    static func postCommandV(toPid pid: pid_t?) -> Bool {
         postCommand(key: CGKeyCode(kVK_ANSI_V), toPid: pid)
     }
 
     /// Synthesize ⌘C, for reading a selection an app will not surface over Accessibility.
     @MainActor
     static func postCommandC(toPid pid: pid_t? = nil) {
-        postCommand(key: CGKeyCode(kVK_ANSI_C), toPid: pid)
+        _ = postCommand(key: CGKeyCode(kVK_ANSI_C), toPid: pid)
     }
 
     @MainActor
-    private static func postCommand(key: CGKeyCode, toPid pid: pid_t?) {
-        guard Permissions.ensureAccessibility() else { return }
+    private static func postCommand(key: CGKeyCode, toPid pid: pid_t?) -> Bool {
+        guard Permissions.ensureAccessibility() else { return false }
         let source = CGEventSource(stateID: .combinedSessionState)
 
         guard let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
             let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false)
-        else { return }
+        else { return false }
 
         down.flags = .maskCommand
         up.flags = .maskCommand
@@ -179,5 +210,6 @@ enum Paster {
             down.post(tap: .cghidEventTap)
             up.post(tap: .cghidEventTap)
         }
+        return true
     }
 }

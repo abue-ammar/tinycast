@@ -130,7 +130,15 @@ final class ClipboardCoordinator {
         while let item = sequence.next(in: clipboardStore.items) {
             if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
             // An image or file gone from disk writes nothing, so the press moves on to the next.
-            guard Paster.pasteInPlace(item, store: clipboardStore, into: target) else { continue }
+            let written = Paster.pasteInPlace(
+                item, store: clipboardStore, into: target
+            ) { [weak self] posted, count in
+                guard let self, !posted, NSPasteboard.general.changeCount == count else { return }
+                pasteSequence?.retryLastPaste(changeCount: count)
+                core.showMessage(
+                    String(localized: "Couldn’t paste. The item is on the clipboard."), tone: .danger)
+            }
+            guard written else { continue }
             sequence.recordPaste(changeCount: NSPasteboard.general.changeCount, at: now)
             pasteSequence = sequence
             return

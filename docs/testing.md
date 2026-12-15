@@ -540,6 +540,11 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   the field in front; a fourth says **Nothing left to paste**; a new copy or a minute's pause
   starts over from the newest; the history's order is unchanged afterwards; holding the shortcut
   or double-pressing it fast never pastes one entry twice
+- Block a sequential paste after staging its entry. The next press retries the same entry.
+  A copy made during the delay must survive and must never be pasted by the pending action.
+- Check Return and ⌥↵ in TextEdit, Chrome and a sandboxed app's Open or Save panel. Verify each
+  shortcut inserts once in the intended field. Check emoji, files and extension text and file
+  pastes. Change focus or quit the target during the delay. No other app should receive a paste.
 - A text, link, image and file row each drag into another app; a click still selects, a double
   click still pastes, and a right click still opens ⌘K
 

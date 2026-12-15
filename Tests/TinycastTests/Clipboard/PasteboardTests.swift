@@ -15,6 +15,50 @@ struct PasteboardTests {
         scratch = try ScratchDirectory("pasteboard")
     }
 
+    @Test(arguments: [true, false])
+    func aDirectPasteReportsWhetherItDispatchedTheKeystroke(_ permitted: Bool) async throws {
+        let board = boards.make()
+        try #require(Paster.copyPlainText("staged", to: board))
+        let count = board.changeCount
+        let target = NSRunningApplication.current
+        var attempts = 0
+        let result: (posted: Bool, count: Int) = await withCheckedContinuation { continuation in
+            Paster.scheduleDirectPaste(
+                into: target, on: board,
+                post: { pid in
+                    #expect(pid == target.processIdentifier)
+                    attempts += 1
+                    return permitted
+                },
+                completion: { continuation.resume(returning: ($0, $1)) })
+        }
+        #expect(attempts == 1)
+        #expect(result.posted == permitted)
+        #expect(result.count == count)
+        #expect(board.string(forType: .string) == "staged")
+    }
+
+    @Test(arguments: [true, false])
+    func aDirectPasteNeedsBothTheOriginalCopyAndATarget(_ hasTarget: Bool) async throws {
+        let board = boards.make()
+        try #require(Paster.copyPlainText("staged", to: board))
+        let count = board.changeCount
+        let result: (posted: Bool, count: Int) = await withCheckedContinuation { continuation in
+            Paster.scheduleDirectPaste(
+                into: hasTarget ? .current : nil, on: board,
+                post: { _ in
+                    Issue.record("A cancelled paste must never send a keystroke")
+                    return true
+                },
+                completion: { continuation.resume(returning: ($0, $1)) })
+            if hasTarget { Paster.copyPlainText("new copy", to: board) }
+        }
+        #expect(!result.posted)
+        #expect(result.count == count)
+        #expect((board.changeCount != count) == hasTarget)
+        #expect(board.string(forType: .string) == (hasTarget ? "new copy" : "staged"))
+    }
+
     // MARK: Reading files
 
     /// The reported bug: Finder puts the display name on `.string` beside `public.file-url`.

@@ -428,6 +428,12 @@ Paste and Keep Window Open (⌥↵) does not promote any entry. The rows hold st
 selection, so ↓ then ⌥↵ pastes a run of entries in order. `Paster.write` therefore only writes the
 pasteboard; `paste` and `copy` promote after it, and `pasteInPlace` does not.
 
+Return activates the recorded app, then posts ⌘V to that running instance only if it has focus.
+Clipboard items, plain text, emoji and files use the same 80 ms delay. Extension files keep their
+350 ms delay. With no valid target the item stays on the clipboard for manual paste. A newer copy
+or Secure Input cancels a pending post. The in-place shortcut keeps the palette open and skips
+activation and the foreground check.
+
 The ten palette slots shared with launcher favorites address this visible Pinned block too. A slot
 uses the current query and type filter, so its first entry is the first visible pin; a missing slot is
 a no-op. They are fixed to the physical number row, with ⌘1…⌘9 then ⌘0 as their labels.
@@ -546,6 +552,11 @@ A command, so it is bound in Settings ▸ Clipboard like any other. Each press p
 entry (text, image or file) into `PaletteCoordinator.targetApp` through `Paster.pasteInPlace`:
 ⌘V goes to that app's pid, and nothing is activated or promoted. An image or file gone from disk
 writes nothing, so the same press moves on to the next entry.
+
+Before sending ⌘V, Tinycast checks the pasteboard change count and the original running app.
+A newer copy cancels the pending post. If Tinycast cannot send the key pair, the staged entry
+remains available for manual paste and the next press retries that entry. The retry only applies
+to the matching pasteboard write. Posting both events cannot confirm that the app inserted the item.
 
 **A press drains the poller before it writes**, through `prepareForTinycastPasteboardMutation`. A
 copy made inside the 0.5s poll interval would otherwise be overwritten unrecorded, and the walk
