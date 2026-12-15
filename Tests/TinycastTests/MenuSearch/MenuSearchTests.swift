@@ -291,6 +291,17 @@ struct MenuSearchTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func losingAccessDuringAMenuWalkDropsTheSnapshot() async {
+        let walker = MenuWalk()
+        let session = MenuSearchSession(walkOperation: walker.walk)
+        session.startWalk(target: .searchable(name: "A"), pid: 1, showsAppleMenu: true) { false }
+        await ready(session)
+        #expect(await walker.calls == 1)
+        #expect(session.snapshot.isEmpty)
+        #expect(session.filtered.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func aNewTargetSupersedesTheWalkInProgress() async {
         let started = AsyncStream<Void>.makeStream()
         let release = AsyncStream<Void>.makeStream()

@@ -82,17 +82,13 @@ final class WindowSwitchCoordinator {
 
     /// Every open sweeps anew, a restore included: hiding dropped the last snapshot.
     func load() {
-        guard hasAccessibility() else { return }
+        guard Permissions.isAccessibilityTrusted() else { session.reset(); return }
         session.present(WindowSwitchSweep.snapshot(ranks: WindowZOrder.appRanks()))
     }
 
     func activate(_ entry: WindowSwitchEntry) {
-        guard hasAccessibility() else { return }
         // Resolved before the hide: hiding resets the session, which drops the element table.
-        guard let element = liveElement(for: entry) else {
-            Task { await self.reportGone(entry) }
-            return
-        }
+        guard let element = liveElement(for: entry) else { return }
         // Restoring focus reactivates the displaced app, which races the raise below.
         paletteCoordinator.hidePalette(restoreFocus: false)
         if entry.isMinimized { _ = AXWindowAccess.unminimize(element.window) }
@@ -101,14 +97,14 @@ final class WindowSwitchCoordinator {
 
     /// A full-screen window can't minimize, so its row must not join the minimized ones.
     func minimize(_ entry: WindowSwitchEntry) {
-        guard !entry.isMinimized, hasAccessibility(), let element = liveElement(for: entry),
+        guard !entry.isMinimized, let element = liveElement(for: entry),
             !AXWindowAccess.isFullScreen(element.window), AXWindowAccess.minimize(element.window)
         else { return }
         session.markMinimized(entry.handle)
     }
 
     func hideApplication(_ entry: WindowSwitchEntry) {
-        guard hasAccessibility(), let element = liveElement(for: entry) else { return }
+        guard let element = liveElement(for: entry) else { return }
         // Restoring focus would reactivate, and so unhide, an app hidden from in front.
         paletteCoordinator.hidePalette(restoreFocus: false)
         if !element.app.hide() {
@@ -122,8 +118,14 @@ final class WindowSwitchCoordinator {
     }
 
     private func liveElement(for entry: WindowSwitchEntry) -> WindowSwitchSweep.Element? {
-        guard let element = session.element(for: entry.handle), !element.app.isTerminated
-        else { return nil }
+        guard let element = session.element(for: entry.handle), !element.app.isTerminated else {
+            Task { await self.reportGone(entry) }
+            return nil
+        }
+        guard Permissions.canControl(element.app) else {
+            Task { await self.reportPermissionFailure() }
+            return nil
+        }
         return element
     }
 

@@ -545,6 +545,12 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   or double-pressing it fast never pastes one entry twice
 - Block a sequential paste after staging its entry. The next press retries the same entry.
   A copy made during the delay must survive and must never be pasted by the pending action.
+- On 27.3, allow one editor and exclude another. Check Quick Actions, Quicklinks and snippets
+  in both. A refused read or password field must never send ⌘C. Cancel a pending read and copy
+  something new. Confirm it survives and the next copy reaches history.
+- Revoke access while reading menus or viewing window rows. Check that old rows cannot activate
+  the app. Run a layout with both editors. The excluded one must never launch or gain focus.
+  Enter a Room with both and verify that other windows stay visible.
 - Check Return and ⌥↵ in TextEdit, Chrome and a sandboxed app's Open or Save panel. Verify each
   shortcut inserts once in the intended field. Check emoji, files and extension text and file
   pastes. Change focus or quit the target during the delay. No other app should receive a paste.
@@ -632,7 +638,7 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - A quicklink opens its destination; `{argument}` prompts in order and Backspace steps back
 - `{selection}` with nothing selected opens nothing and shows "Couldn’t get the selected text". With
   a required `{argument}` too, the argument is asked for first
-- In an app Accessibility can't read (a terminal, an Electron app), a `{selection}` quicklink still
+- In an allowed editor that omits AX selection, a `{selection}` quicklink still
   opens with the selected text, the clipboard holds what it held before, and Clipboard History gains
   no entry for the selection. Repeat it ten times to be sure
 - With **Pass selected text as argument** on, select text and press a quicklink's shortcut: its first

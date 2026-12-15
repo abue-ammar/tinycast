@@ -28,9 +28,11 @@ enum WindowSwitchSweep {
             guard let bundleID = app.bundleIdentifier else { continue }
             let pid = app.processIdentifier
             let application = AXWindowAccess.application(for: pid, timeout: sweepTimeout)
+            guard Permissions.canControl(app), let windows = try? AXWindowAccess.windows(in: application)
+            else { continue }
             let iconURL = app.bundleURL
             let iconStamp = iconURL.map(FileIconStamp.value(for:)) ?? 0
-            for window in AXWindowAccess.windows(in: application) {
+            for window in windows {
                 AXUIElementSetMessagingTimeout(window, sweepTimeout)
                 let minimized = AXWindowAccess.bool(window, kAXMinimizedAttribute) == true
                 guard isSwitchable(window, minimized: minimized) else { continue }

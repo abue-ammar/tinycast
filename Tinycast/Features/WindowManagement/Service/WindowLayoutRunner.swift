@@ -31,19 +31,21 @@ enum WindowLayoutRunner {
         }
 
         let snapshot = WindowInventory.snapshot()
+        let denied = Set(layout.entries.map(\.bundleID)).filter { !Permissions.canControl(bundleID: $0) }
+        let unavailable = snapshot.unavailableApps.union(denied)
         let plan = WindowLayoutPlan.make(
             layout: layout, screens: snapshot.screens, windows: snapshot.windows,
-            preferredGap: gap)
-        var outcome = Outcome(skipped: plan.skipped)
+            preferredGap: gap, unavailableApps: unavailable)
+        var outcome = Outcome(
+            skipped: plan.skipped, isBlockedOnPermission: plan.placements.isEmpty && !denied.isEmpty)
         guard !plan.placements.isEmpty else { return outcome }
 
         let startingApp = NSWorkspace.shared.frontmostApplication?.processIdentifier
         var bound: [UUID: WindowInventory.Element] = [:]
         placeExisting(plan, snapshot: snapshot, bound: &bound, outcome: &outcome)
 
-        let pending = plan.opens
+        let pending = await open(plan.opens, outcome: &outcome)
         if !pending.isEmpty {
-            await open(pending, outcome: &outcome)
             await placeOpened(pending, bound: &bound, outcome: &outcome)
         }
         // Last, so no app this run opened can activate over the one the layout names.
@@ -90,6 +92,7 @@ enum WindowLayoutRunner {
     /// Nil when Tinycast itself is frontmost, as it is when capturing from Settings.
     private static func focusedWindowHandle(in snapshot: WindowInventory.Snapshot) -> Int? {
         guard let app = NSWorkspace.shared.frontmostApplication,
+            snapshot.elements.values.contains(where: { $0.app == app }), Permissions.canControl(app),
             let focused = AXWindowAccess.element(
                 AXWindowAccess.application(for: app.processIdentifier),
                 kAXFocusedWindowAttribute)
@@ -110,13 +113,13 @@ enum WindowLayoutRunner {
         let existing = plan.placements.filter { $0.source != .launch }
         for (_, group) in Dictionary(grouping: existing, by: \.bundleID) {
             guard case .existing(let first) = group[0].source,
-                let application = snapshot.elements[first]?.application
+                let firstElement = snapshot.elements[first], Permissions.canControl(firstElement.app)
             else { continue }
-            let restore = AXWindowAccess.suppressEnhancedUserInterface(on: application)
+            let restore = AXWindowAccess.suppressEnhancedUserInterface(on: firstElement.application)
             defer { restore() }
             for placement in group {
                 guard case .existing(let handle) = placement.source,
-                    let element = snapshot.elements[handle]
+                    let element = snapshot.elements[handle], Permissions.canControl(element.app)
                 else { continue }
                 if place(placement, on: element.window) { outcome.placed += 1 }
                 bound[placement.entryID] = element
@@ -142,8 +145,14 @@ enum WindowLayoutRunner {
 
     private static func open(
         _ placements: [WindowLayoutPlan.Placement], outcome: inout Outcome
-    ) async {
+    ) async -> [WindowLayoutPlan.Placement] {
+        var opened: [WindowLayoutPlan.Placement] = []
         for placement in placements {
+            guard !Task.isCancelled else { break }
+            guard Permissions.canControl(bundleID: placement.bundleID) else {
+                outcome.skipped.append(.init(entryID: placement.entryID, reason: .unavailableApplication))
+                continue
+            }
             guard
                 let url = NSWorkspace.shared.urlForApplication(
                     withBundleIdentifier: placement.bundleID)
@@ -153,18 +162,20 @@ enum WindowLayoutRunner {
             }
             guard let argument = placement.argument else {
                 AppLauncher.launch(url)
-                outcome.opened += 1
+                opened.append(placement)
                 continue
             }
             do {
                 // The same open a quicklink makes, so a path, a host and a deeplink all behave.
                 try await QuicklinkLauncher.open(
                     argument, openWithBundleID: placement.bundleID, inNewWindow: false)
-                outcome.opened += 1
+                opened.append(placement)
             } catch {
                 outcome.openFailures.append(error.localizedDescription)
             }
         }
+        outcome.opened = opened.count
+        return opened
     }
 
     /// A bounded wait inside this gesture's own task: no timer, no observer, nothing left behind.
@@ -179,6 +190,10 @@ enum WindowLayoutRunner {
             try? await Task.sleep(for: pollInterval, tolerance: pollInterval)
             guard !Task.isCancelled else { break }
             pending = pending.filter { placement in
+                guard Permissions.canControl(bundleID: placement.bundleID) else {
+                    outcome.skipped.append(.init(entryID: placement.entryID, reason: .unavailableApplication))
+                    return false
+                }
                 guard let (application, app) = WindowInventory.application(for: placement.bundleID),
                     let window = WindowInventory.unclaimedWindows(
                         of: application, excluding: bound.values.lazy.map(\.window)

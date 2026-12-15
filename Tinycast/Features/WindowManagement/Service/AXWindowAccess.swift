@@ -26,17 +26,20 @@ enum AXWindowAccess {
         for attribute in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
             if let window = element(application, attribute), isEligible(window) { return window }
         }
-        return windows(in: application).first(where: isEligible)
+        return try? windows(in: application).first(where: isEligible)
     }
 
-    /// Every window the app reports, unfiltered and in its own order.
-    static func windows(in application: AXUIElement) -> [AXUIElement] {
+    struct WindowListFailure: Error {
+        let status: AXError
+    }
+
+    /// Only a successful empty list can justify opening another window.
+    static func windows(in application: AXUIElement) throws(WindowListFailure) -> [AXUIElement] {
         var value: CFTypeRef?
-        guard
-            AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &value)
-                == .success,
-            let windows = value as? [AXUIElement]
-        else { return [] }
+        let status = AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &value)
+        guard status == .success, let windows = value as? [AXUIElement] else {
+            throw WindowListFailure(status: status == .success ? .failure : status)
+        }
         return windows
     }
 
@@ -73,10 +76,11 @@ enum AXWindowAccess {
     static func focus(
         _ window: AXUIElement, in application: AXUIElement, of app: NSRunningApplication
     ) {
-        AXUIElementPerformAction(window, kAXRaiseAction as CFString)
-        // Belt and braces with `activate()`: an agent-policy app's request can be ignored.
-        AXUIElementSetAttributeValue(
-            application, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        guard Permissions.canControl(app),
+            AXUIElementPerformAction(window, kAXRaiseAction as CFString) != .apiDisabled,
+            AXUIElementSetAttributeValue(
+                application, kAXFrontmostAttribute as CFString, kCFBooleanTrue) != .apiDisabled
+        else { return }
         app.activate()
     }
 

@@ -14,6 +14,10 @@ under its MIT licence; [NOTICE.md](../../NOTICE.md) lists the adapted files.
 
 ## Invariants
 
+- A room can arrange the windows it can read. If a member refuses access or fails to list its
+  windows, the room skips parking and hiding. An unavailable app outside the room also stays
+  untouched. A blocked restore keeps the saved frame for the next attempt.
+
 - **A window's way back is on disk before it moves.** `RoomParkingLedger.record` writes
   synchronously and returns false when the write fails, and then the window is not parked. An
   entry is forgotten only once its window is confirmed back (mostly inside its room spot, or

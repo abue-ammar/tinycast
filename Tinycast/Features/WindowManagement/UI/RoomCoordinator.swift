@@ -438,6 +438,10 @@ final class RoomCoordinator {
         }
         let name = session.roomName
         let base = session.editingID.flatMap(store.room(id:)) ?? Room(name: name)
+        guard !base.windows.contains(where: { snapshot.unavailableApps[$0.bundleID] != nil }) else {
+            core.showMessage(String(localized: "Couldn't save the room"), tone: .danger)
+            return
+        }
         let windows = picks.compactMap { pick -> RoomLiveWindow? in
             guard case .window(let handle) = pick else { return nil }
             return snapshot.window(handle)

@@ -226,8 +226,18 @@ extension WindowRoomTests {
                 == RoomLayoutEngine.frames(count: 2, kind: .auto, in: Self.area, gap: Self.gap))
     }
 
+    @Test func anUnreadableMemberKeepsAllowedPlacementsWithoutParkingOrHiding() {
+        let plan = RoomPlan.make(
+            Self.buildRoom, windows: Self.desktop, on: Self.screen(Self.area), gap: Self.gap,
+            minimums: [:], unavailableApps: ["gone"])
+        #expect(plan.placements.map(\.handle) == [2, 0])
+        #expect(plan.parks.isEmpty)
+        #expect(!plan.canHideApps)
+    }
+
     @Test func aClosedWindowIsMissingAndOnlyRoomAppsStayVisible() {
         let plan = Self.plan(Self.buildRoom)
+        #expect(plan.canHideApps)
         #expect(plan.missing == [2], "missing, not guessed")
         #expect(plan.parks == [1, 5], "other windows of room apps park, and so does the desktop's")
         #expect(plan.keeps == ["editor", "browser", "gone", "com.apple.finder"])
