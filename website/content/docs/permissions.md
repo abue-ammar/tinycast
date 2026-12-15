@@ -100,11 +100,12 @@ fails silently.
 
 Tinycast **checks** whether it has Full Disk Access but **never asks** for it automatically.
 Choose **Settings → Permissions** or **Settings → File Search** to see its status and open System
-Settings. On macOS 27.3 and later, select **Full Disk Access** in **Privacy & Security**, then
-choose Tinycast. Earlier versions open Full Disk Access directly.
+Settings. On macOS 27.3 and later, select **Full Disk Access** in **Privacy & Security**.
+Earlier versions open Full Disk Access directly. Allow Tinycast there. If Tinycast isn't listed,
+click **+** and choose it from **Applications**.
 
-[File Search](/docs/features/file-search) requires this access to build its private index on your Mac.
-For uninstalling apps, it is optional.
+[File Search](/docs/features/file-search#full-disk-access) requires this access to build its private
+index on your Mac. For uninstalling apps, it is optional.
 
 The [uninstaller](/docs/launcher/uninstall) checks in the background to work out which files it can
 move. Without Full Disk Access, protected folders like `~/Library/Containers`,

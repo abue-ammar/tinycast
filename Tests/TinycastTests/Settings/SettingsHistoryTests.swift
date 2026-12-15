@@ -39,6 +39,14 @@ struct SettingsHistoryTests {
         }
     }
 
+    @Test(arguments: ["Full Disk Access", "Доступ ко всему диску"])
+    func fullDiskAccessSearchFindsBothPanes(_ query: String) {
+        let targets = SettingsSearchCatalog.results(for: query).compactMap(\.target)
+        let anchor = SettingsAnchor.permissionsFullDiskAccess
+        #expect(targets.contains(.row(anchor, anchor.title)))
+        #expect(targets.contains(.section(.fileSearchFullDiskAccess)))
+    }
+
     @Test func onlyConfirmedControlOfAllAppsShowsGranted() {
         typealias Access = Permissions.AppControlAccess
         let denied = Access(trusted: false) {
