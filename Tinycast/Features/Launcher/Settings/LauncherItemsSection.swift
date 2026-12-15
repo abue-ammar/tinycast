@@ -145,6 +145,6 @@ struct LauncherVisibilityToggle: View {
         )
         .labelsHidden()
         .toggleStyle(.checkbox)
-        .help("Hiding this item from search keeps its shortcut active.")
+        .floatingTooltip(String(localized: "Show in search"))
     }
 }

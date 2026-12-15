@@ -101,6 +101,7 @@ final class SettingsSyncSource: SyncSource {
         case .navigationCommands: return .pane(.navigation)
         case .windowManagementCommands: return .pane(.windowManagement)
         case .clipboardCommands: return .pane(.clipboard)
+        case .emojiCommands: return .pane(.emoji)
         case .calendarCommands: return .pane(.calendar)
         default: return nil
         }

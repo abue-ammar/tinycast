@@ -216,6 +216,8 @@ struct CloudSyncTests {
         let empty = WindowManagementFileFormat.json(commandShortcuts: [:])
         #expect(SettingsSyncSource.setupFeature(for: .fileSearchCommands, value: hidden) == nil)
         #expect(SettingsSyncSource.setupFeature(for: .fileSearchCommands, value: bound) == .pane(.fileSearch))
+        let emoji = LauncherFileFormat.json([("search-emoji", .init(shortcut: "cmd+e"))])
+        #expect(SettingsSyncSource.setupFeature(for: .emojiCommands, value: emoji) == .pane(.emoji))
         #expect(SettingsSyncSource.setupFeature(for: .windowShortcuts, value: empty) == nil)
         #expect(SettingsSyncSource.setupFeature(for: .windowLayouts, value: .array([])) == nil)
         #expect(SettingsSyncSource.setupFeature(for: .hyperKey, value: .string("none")) == nil)

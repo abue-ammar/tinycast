@@ -2,9 +2,9 @@
 
 ## Invariants
 
-- **`clipboardEnabled` ships on, the only feature switch that does.** Absence of the key therefore
-  has to outrank a stored `false` in `AppSettings.init`, and off means fully off: the poller stops,
-  the SQLite file closes, the launcher commands and their shortcuts go, and Tab skips the screen.
+- **Clipboard History defaults to on.** `AppSettings.init` respects a stored `false` for
+  `clipboardEnabled`. Turning it off stops the poller, closes the SQLite file, removes the
+  launcher commands, pauses their shortcuts and makes Tab skip the screen.
   `ClipboardCoordinator.applyEnabled()` is the single place that applies it.
 - **↵, ⌘↵ and ⌃⌘↵ trade places around one setting, and
   `ClipboardDefaultAction.action(for:on:)` is the only place that says which chord runs what.**

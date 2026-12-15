@@ -59,7 +59,11 @@ These are the things that quietly break the look if changed. Preserve them unles
 - **Resolve every glyph through `SymbolImage`, not `Image(systemName:)`.** Some catalog symbols are bundled assets in `Assets.xcassets` (`toggleBluetooth`), and `Image(systemName:)` silently renders nothing for those.
 - **↵ runs the primary action, Escape cancels, and Cancel always renders leading** (the left button), matching macOS convention. A button never prints its key cap; a deliberate hover reveals its outlined `KeyCapChip` in a `Tooltip`.
   Native launcher forms save with **⌘↵**; a textarea keeps Return for line breaks.
-- **In the palette, a hover label is Tinycast's `tooltip`, never `.help()`**: an AppKit tooltip never appears while the app sits inactive behind the non-activating panel. A Settings window activates the app, so `.help()` shows there and stays the label to use. The tooltip hangs above its control by default; a control in the palette header passes `edge: .bottom`, since above it is off the window, and a label may run to several lines: the chat's attachment pill lists every staged name.
+- **In the palette, use Tinycast's `tooltip` for hover labels.** AppKit tooltips cannot appear
+  while the app sits inactive behind the non-activating panel. Settings normally uses `.help()`.
+  Its launcher visibility checkboxes use the same compact tooltip as the palette. The tooltip
+  hangs above the control by default. Palette header controls pass `edge: .bottom` to keep the
+  label inside the window. A label may run to several lines, as in the chat attachment pill.
   Native form controls opt into `dismissOnPress` to hide the label until the next hover.
 - **A transient readout is a HUD, not a dialog.** `VolumeHUDController`'s box is volume and mute only, since that one needs an actual level and number; the room just entered is `RoomHUDController`'s pill, which names its subject; every other success or info confirmation goes through `MessageHUDController`'s pill, whose leading glyph _is_ its `DialogTone`. The message pill has no subject to name, so the icon rule above does not apply to it, and that mapping stays file-scoped so nothing can reach for it when building a `DialogRequest`. A new HUD means a new controller, not a second shape bolted onto an existing one.
 - **Glass is for floating controls, with dialogs as the deliberate modal exception.** The action capsule, menu circle and `PopoverMenu` use it inside the palette; dialogs apply one system `.glassEffect(.regular)` to their root surface. Dialog buttons stay matte so their roles remain legible. Every HUD keeps the lighter `panelScrim` → `GlassEffectView()` → `clipShape` recipe.
@@ -802,8 +806,9 @@ system-drawn and a pane reads exactly as macOS System Settings does.
 - **A pane scans as section → setting → control, so its words are rationed.** A subtitle is a short
   phrase, and only where the title leaves out a consequence or a limit ("Shortcuts still work when
   hidden."); a footer carries a caveat, such as privacy or cost, never a restatement of its header. A
-  fact every list would repeat lives once, in a tooltip: `launcherVisibilityHelp()` on each launcher
-  checkbox.
+  launcher item's visibility checkbox shows **Show in search** only on hover. Its
+  `floatingTooltip` draws the compact label in a nonactivating child panel. That keeps the
+  label centered above the checkbox even when it extends beyond the row or window.
 - **Settings is one SwiftUI `NavigationSplitView`** (`SettingsRootView`), hosted with
   `sceneBridgingOptions = [.toolbars, .title]` so its toolbar, title and search field reach the AppKit
   window. It was an `NSSplitViewController`; in that sidebar every search bar drew a hard scroll edge
@@ -828,7 +833,7 @@ system-drawn and a pane reads exactly as macOS System Settings does.
   **`SettingsTabIcon`** (the sidebar tile reused by feature switches),
   **`SettingsFeatureToggleLabel`** (the icon, title and subtitle of a feature's master switch),
   **`FeatureSwitchSection`** (a feature's master switch plus its launcher-visibility companion),
-  **`SettingsFilterField`** (the filter row above a long list), **`launcherVisibilityHelp()`**, and the
+  **`SettingsFilterField`** (the filter row above a long list), and the
   Settings editor header, fields and surface. `ModalActionButtonStyle.swift` keeps every borderless surface's actions on one
   implementation: dialogs, Settings editors, the camera footers and the Quick Action panel.
 - **A Settings editor borrows the dialog language, not its job.** `SettingsEditorPresenter` hosts the

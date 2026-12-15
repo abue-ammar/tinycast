@@ -185,7 +185,7 @@ final class LauncherCoordinator {
         case .pasteSequentially:
             core.clipboardCoordinator.pasteNextInSequence()
         case .searchEmoji:
-            paletteCoordinator.togglePalette(mode: .emoji)
+            core.emojiCoordinator.show()
         case .searchFiles:
             fileSearchCoordinator.show()
         case .searchMenuItems:

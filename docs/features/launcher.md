@@ -778,8 +778,8 @@ ranking survive the round trip.
 
 Turning off the whole feature pauses its shortcuts and preserves their bindings. `allowsHotKey`
 checks the category switch. Feature-owned commands use their own feature switch. For example,
-hiding Search Emoji & Symbols still lets its shortcut open the picker. Turning off File Search
-stops its shortcut until File Search is turned back on.
+hiding Search Emoji & Symbols still lets its shortcut open the picker. Turning off **Enable Emoji
+Search** pauses the shortcut until the feature is turned back on.
 
 The row is offered only where Settings can undo it, and `KindDescriptor.canHideFromSearch` is that
 rule: per kind, and a new `Kind` case has to answer it to compile. Applications, System Settings,

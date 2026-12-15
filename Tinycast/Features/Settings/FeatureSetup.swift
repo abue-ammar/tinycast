@@ -10,7 +10,6 @@ enum SetupFeature: Hashable, Codable, Sendable {
         switch action {
         case .command(let command):
             if command.owner == .commands { return .customCommands }
-            if command.owner == .emoji { return nil }
             return .pane(command.owner ?? .commands)
         case .windowCommand, .windowLayout, .windowRoom, .customWindowSize:
             return .pane(.windowManagement)
@@ -43,6 +42,7 @@ enum SetupFeature: Hashable, Codable, Sendable {
         case .pane(.fileSearch): !settings.fileSearchEnabled
         case .pane(.windowManagement): !settings.windowManagementEnabled
         case .pane(.clipboard): !settings.clipboardEnabled
+        case .pane(.emoji): !settings.emojiEnabled
         case .pane(.extensions): !settings.extensionsEnabled
         case .pane(.navigation): !settings.navigationEnabled
         case .pane(.calendar): !settings.calendarEnabled

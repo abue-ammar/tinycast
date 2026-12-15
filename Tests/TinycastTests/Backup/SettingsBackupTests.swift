@@ -76,6 +76,7 @@ struct SettingsBackupTests {
         ("notesShowsFormattingBar", .notesShowsFormattingBar),
         ("notesShowsInMenuBar", .notesShowsInMenuBar),
         ("clipboardEnabled", .clipboardEnabled),
+        ("emojiEnabled", .emojiEnabled),
         ("emojiGridColumns", .emojiGridColumns)
     ])
     func backedUpFieldsReadTheMatchingPreference(_ field: String, _ key: AppSettingsKey) {

@@ -162,10 +162,15 @@ struct HotKeyDispatchTests {
         let files = HotKeyAction.command(.searchFiles)
         settings.fileSearchEnabled = true
         manager.allowsAction = { action in
-            visibility.allowsHotKey(action) && (action != files || settings.fileSearchEnabled)
+            guard visibility.allowsHotKey(action) else { return false }
+            return SetupFeature.owner(of: action)?.needsSetup(settings: settings, visibility: visibility)
+                != true
         }
         manager.activate()
-        manager.setBinding(.combo(Self.hyper(kVK_ANSI_E, includesShift: false)), for: emoji)
+        let binding = HotKeyBinding.combo(Self.hyper(kVK_ANSI_E, includesShift: false))
+        var report = SettingsBackup.ApplySummary()
+        report.apply(binding, for: emoji, using: manager)
+        #expect(report.setup == [.pane(.emoji)])
         manager.setBinding(.combo(Self.hyper(kVK_ANSI_F, includesShift: false)), for: files)
         let entry = CommandCatalog.makeEntry(.searchEmoji)
         visibility.setItemVisible(false, for: entry)
@@ -176,13 +181,19 @@ struct HotKeyDispatchTests {
         #expect(center.entries[emoji.defaultsKey] != nil)
         #expect(center.entries[files.defaultsKey] == nil)
         #expect(manager.binding(for: files) != nil)
-        #expect(SetupFeature.owner(of: emoji) == nil)
         let feature = try #require(SetupFeature.owner(of: files))
         #expect(feature.needsSetup(settings: settings, visibility: visibility))
+        settings.emojiEnabled = false
         settings.fileSearchEnabled = true
         manager.applyAllowance()
         #expect(!feature.needsSetup(settings: settings, visibility: visibility))
         #expect(center.entries[files.defaultsKey] != nil)
+        #expect(center.entries[emoji.defaultsKey] == nil)
+        #expect(manager.binding(for: emoji) == binding)
+        settings.emojiEnabled = true
+        manager.applyAllowance()
+        #expect(center.entries[emoji.defaultsKey]?.shortcut == binding.shortcut)
+        #expect(!visibility.isItemVisible(entry))
     }
 
     @Test func importReportsAConflictWithoutSuggestingSetupForTheSkippedCommand() throws {

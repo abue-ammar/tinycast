@@ -50,6 +50,23 @@ struct PaletteNavigationTests {
         #expect(state.query == "clipboard")
     }
 
+    @Test func disablingEmojiClosesThePickerAndSkipsItOnTheWayBack() {
+        let state = Self.searchingLauncher()
+        state.push(mode: .emoji)
+        state.push(mode: .clipboard)
+        state.query = "copy"
+        state.removeScreen(.emoji)
+        #expect(state.mode == .clipboard)
+        #expect(state.query == "copy")
+        #expect(state.pop())
+        #expect(state.mode == .launcher)
+        #expect(state.query == "clipboard")
+        state.push(mode: .emoji)
+        state.removeScreen(.emoji)
+        #expect(state.mode == .launcher)
+        #expect(!state.canGoBack)
+    }
+
     @Test func aFreshEmojiScreenRestoresAllCategoriesAndTheConfiguredGrid() {
         let state = Self.searchingLauncher()
         state.emojiCategoryFilter = .category(.flags)

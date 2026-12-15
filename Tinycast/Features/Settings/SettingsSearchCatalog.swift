@@ -563,6 +563,9 @@ enum SettingsSearchCatalog {
             pane: .emoji,
             keywords: ["picker", "character", "unicode", "smiley"]),
         .init(
+            .emojiSearch, "Enable Emoji Search",
+            keywords: ["disable", "turn off", "picker", "symbols"]),
+        .init(
             group: .emojiCommands, "Emoji commands",
             keywords: ["shortcut", "hotkey", "launcher", "picker"]),
         .init(
