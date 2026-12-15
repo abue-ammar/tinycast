@@ -12,7 +12,7 @@ nonisolated enum FileIndexHelper {
         else { exit(2) }
         let policy = FileSearchPolicy(request)
         let roots = FileIndexCrawler.roots(of: policy)
-        guard !roots.isEmpty else { exit(2) }
+        guard !roots.isEmpty else { exit(EX_NOINPUT) }
 
         let eventID = FSEventsGetCurrentEventId()
         let crawl = FileIndexCrawler.Crawl(roots: roots, policy: policy)
@@ -22,6 +22,7 @@ nonisolated enum FileIndexHelper {
         reporter.resume()
         let listings = crawl.run(workers: min(ProcessInfo.processInfo.activeProcessorCount, 8))
         reporter.cancel()
+        guard let listings else { exit(EX_NOINPUT) }
 
         do {
             try FileIndexSnapshot.write(

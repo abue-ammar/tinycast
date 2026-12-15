@@ -4,6 +4,49 @@ import Testing
 @testable import Tinycast
 
 struct FileIndexTests {
+    @Test func theBundledHelperDistinguishesAnEmptyFolderFromAFailedListing() async throws {
+        let scratch = try ScratchDirectory("file-index-access")
+        let root = scratch.url.appending(path: "scope")
+        let output = scratch.url.appending(path: "index")
+        let request = FileSearchPolicy.Request(
+            scopes: [root.path], ignorePatterns: [], includesHiddenFiles: false,
+            homeDirectory: scratch.url.path)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        let empty = await FileIndexBuild.run(request: request, output: output, progress: { _ in })
+        #expect(empty == .built)
+        let snapshot = try #require(FileIndexSnapshot(contentsOf: output))
+        #expect(snapshot.entryCount == snapshot.rootCount)
+        try FileManager.default.removeItem(at: root)
+        try Data().write(to: root)
+        let failed = await FileIndexBuild.run(request: request, output: output, progress: { _ in })
+        #expect(failed == .unavailable)
+        try FileManager.default.removeItem(at: root)
+        let missing = await FileIndexBuild.run(request: request, output: output, progress: { _ in })
+        #expect(missing == .unavailable)
+    }
+
+    @Test func theBundledHelperCanRetryTheSameFolderOnceItIsReadable() async throws {
+        let scratch = try ScratchDirectory("index-retry")
+        let root = scratch.url.appending(path: "limited")
+        let output = scratch.url.appending(path: "index")
+        let request = FileSearchPolicy.Request(
+            scopes: [root.path], ignorePatterns: [], includesHiddenFiles: false,
+            homeDirectory: scratch.url.path)
+        let manager = FileManager.default
+        try manager.createDirectory(at: root, withIntermediateDirectories: false)
+        try Data("sample".utf8).write(to: root.appending(path: "example.txt"))
+        try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: root.path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path) }
+        let denied = await FileIndexBuild.run(request: request, output: output, progress: { _ in })
+        #expect(denied == .unavailable)
+        #expect(!manager.fileExists(atPath: output.path))
+        try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: root.path)
+        let retried = await FileIndexBuild.run(request: request, output: output, progress: { _ in })
+        #expect(retried == .built)
+        let snapshot = try #require(FileIndexSnapshot(contentsOf: output))
+        #expect(snapshot.entryCount - snapshot.rootCount == 1)
+    }
+
     @Test func mappedSnapshotKeepsTheTreeAndInternsSharedNames() throws {
         let fixture = try IndexedHome()
         let snapshot = fixture.snapshot
@@ -289,7 +332,7 @@ struct FileIndexTests {
 
     private static func snapshot(for policy: FileSearchPolicy, at file: URL) throws -> FileIndexSnapshot {
         let roots = FileIndexCrawler.roots(of: policy)
-        let listings = FileIndexCrawler.Crawl(roots: roots, policy: policy).run(workers: 4)
+        let listings = try #require(FileIndexCrawler.Crawl(roots: roots, policy: policy).run(workers: 4))
         try FileIndexSnapshot.write(
             listings, roots: roots, eventID: 42, fingerprint: policy.fingerprint, to: file)
         return try #require(FileIndexSnapshot(contentsOf: file))

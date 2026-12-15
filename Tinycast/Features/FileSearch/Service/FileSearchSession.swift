@@ -62,7 +62,12 @@ final class FileSearchSession {
 
     /// Re-runs the published request; Recent's kept rows follow even behind a typed query.
     @discardableResult
-    func refresh() -> Task<Void, Never> {
+    func refresh(clearResults: Bool = false) -> Task<Void, Never> {
+        if clearResults {
+            recentStamp &+= 1
+            recent = nil
+            results = []
+        }
         guard let request else { return refreshRecent() }
         let search = enqueue(request)
         guard request != .recent else { return search }

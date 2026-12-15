@@ -19,7 +19,8 @@ any `.application` entry; it opens the `.uninstall` palette sub-screen scoped to
   throwaway directory there before adding it; _listing_ is not the test. `~/Library/Containers`
   enumerates fine and still refuses the move, while `~/Library/Application Scripts` allows it.
 - **A locked candidate can never enter the checked set.** That invariant lives in `UninstallSelection`'s
-  one intersection, not in the view.
+  one intersection, not in the view. After confirmation the runner rechecks Full Disk Access
+  before attempting protected paths. A newly blocked path appears in the failure report.
 - **Discovery never waits on sizing.** `UninstallScanner.discover` publishes the list; the directory
   walks stream in behind it. Anything that makes the screen wait for a size (a spinner, a completeness
   gate on ↵) puts the slow half back in front of the fast half.

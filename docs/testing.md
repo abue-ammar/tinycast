@@ -613,7 +613,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 
 - The launcher's Uninstall action opens the scan screen; the bundle is first, leftovers sorted by path
 - Rows appear with no loading copy at any point; folder sizes fill in behind them and totals climb
-- Locked rows cannot be checked; filtering by name works
+- Locked rows cannot be checked. Filtering by name still works.
+- Revoke Full Disk Access before confirmation and verify that
+  protected leftovers stay in place. Use disposable fixtures only.
 - Confirming moves items to the Trash and they are **recoverable from it**
 - A running app exits before any files move, including a menu-bar app or one launched during confirmation
 - An app that refuses to quit leaves every item in place after the grace period
@@ -623,6 +625,8 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   all-app grant. Returning from System Settings updates the row without requesting access.
 - Check Full Disk Access in Permissions and File Search. On 27.3 and later both open Privacy &
   Security. Select Full Disk Access manually. Older systems open it directly.
+- Reselect the same scope after a failed scan. Confirm the helper retries it. Cancelling the
+  picker changes nothing. Change roots during a query and verify that old hits and Recent clear.
 - With Full Disk Access granted, protected leftovers become selectable; administrator-only items stay locked
 - Escaping mid-scan cancels promptly with no spinner left behind
 - Hiding and immediately restoring the screen never strands an in-flight file icon as a placeholder

@@ -163,6 +163,8 @@ nonisolated enum FileIndexCrawler {
         var request = request
         while true {
             let count = getattrlistbulk(descriptor, &request, buffer.baseAddress!, buffer.count, 0)
+            if count < 0, errno == EINTR { continue }
+            guard count >= 0 else { return false }
             guard count > 0 else { break }
             var record = UnsafeRawPointer(buffer.baseAddress!)
             for _ in 0..<count {
@@ -227,6 +229,8 @@ nonisolated enum FileIndexCrawler {
         private var pending: [(id: UInt32, path: String, prior: Int8)]
         private var finished: [(id: UInt32, listing: Listing)] = []
         private var busy = 0
+        private let rootCount: UInt32
+        private var rootFailed = false
         private var nextID: UInt32
         private var listedCount = 0
 
@@ -236,15 +240,17 @@ nonisolated enum FileIndexCrawler {
             pending = roots.enumerated().reversed().map { index, root in
                 (UInt32(index), root.path, root.prior)
             }
-            nextID = UInt32(roots.count)
+            rootCount = UInt32(roots.count)
+            nextID = rootCount
         }
 
         var listed: Int { condition.withLock { listedCount } }
 
-        func run(workers: Int) -> [Listing] {
+        func run(workers: Int) -> [Listing]? {
             DispatchQueue.concurrentPerform(iterations: max(1, workers)) { _ in
                 FileIndexCrawler.withBuffer { work($0) }
             }
+            guard !rootFailed else { return nil }
             var listings = [Listing](repeating: Listing(), count: Int(nextID))
             for (id, listing) in finished { listings[Int(id)] = listing }
             finished = []
@@ -260,9 +266,10 @@ nonisolated enum FileIndexCrawler {
                 condition.unlock()
 
                 var listing = Listing()
-                _ = FileIndexCrawler.list(
+                let listed = FileIndexCrawler.list(
                     folder.path, prior: folder.prior, policy: policy, buffer: buffer,
                     into: &listing)
+                if !listed { listing = Listing() }
                 var folders: [(index: Int, path: String)] = []
                 for index in listing.entries.indices where listing.entries[index].isDirectory {
                     let path = FileIndexCrawler.path(
@@ -272,6 +279,7 @@ nonisolated enum FileIndexCrawler {
                 }
 
                 condition.lock()
+                if !listed, folder.id < rootCount { rootFailed = true }
                 for (index, path) in folders {
                     listing.entries[index].child = nextID
                     pending.append((nextID, path, listing.entries[index].prior))

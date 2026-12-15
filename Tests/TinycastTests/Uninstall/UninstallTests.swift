@@ -586,6 +586,19 @@ struct UninstallTests {
             target: target, otherAppNames: [], ownBundleID: ownBundleID, ownBundleURL: ownBundleURL)
     }
 
+    @Test func revokingFullDiskAccessAfterDiscoverySkipsProtectedLeftovers() {
+        let protected = Self.candidate(Self.home + "/Library/Containers/com.example.app", bytes: 42)
+        let ordinary = Self.candidate(Self.home + "/Library/Caches/com.example.app", bytes: 7)
+        let environment = UninstallEnvironment(home: Self.home, hasFullDiskAccess: false)
+        var attempts: [URL] = []
+        let report = UninstallRunner.moveToTrash([protected, ordinary], environment: environment) {
+            attempts.append($0)
+        }
+        #expect(attempts == [ordinary.url])
+        #expect(report.trashed == [ordinary])
+        #expect(report.failed.map(\.name) == [protected.name])
+    }
+
     /// A nil `bytes` is the unmeasured row a directory shows until its walk lands.
     private static func candidate(
         _ path: String, evidence: UninstallEvidence = .bundleID, protection: UninstallProtection = .removable,
