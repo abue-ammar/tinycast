@@ -282,6 +282,36 @@ struct HotKeyDispatchTests {
         #expect(scratch.defaults.object(forKey: action.defaultsKey) == nil)
     }
 
+    @Test func theModifierWatchdogKeepsAWorkingListenerAndRetriesAfterAnInterruption() throws {
+        var context = CFMachPortContext()
+        let port = try #require(CFMachPortCreate(nil, { _, _, _, _ in }, &context, nil))
+        var installations = 0
+        var enabled = false
+        var transitions: [Bool] = []
+        let monitor = ModifierTapMonitor(
+            installer: .init(
+                create: { _, _, _ in
+                    installations += 1
+                    return installations == 1 ? port : nil
+                },
+                enable: { _, value in
+                    transitions.append(value)
+                    enabled = value
+                },
+                isEnabled: { _ in enabled }))
+        monitor.update(bound: [.doubleTap(.shift)])
+        monitor.healthCheck()
+        monitor.healthCheck()
+        #expect(installations == 1)
+        #expect(transitions == [true])
+        #expect(!monitor.needsAccessibility)
+        enabled = false
+        monitor.healthCheck()
+        #expect(transitions == [true, true])
+        monitor.update(bound: [])
+        #expect(transitions == [true, true, false])
+    }
+
     @Test func removingOneBindingThroughItsOwnerKeepsTheOtherItemsIndex() throws {
         let scratch = try ScratchDefaults("hotkey-cross-process")
         let action = HotKeyAction.customCommand(id: UUID())
