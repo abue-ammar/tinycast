@@ -148,11 +148,8 @@ final class FileSearchCoordinator {
         core.showMessage(String(localized: "Copied file"))
     }
 
-    /// Into whichever app the palette was summoned over, which is what the row's title names.
     func pasteFile(_ result: FileSearchResult) {
-        let previous = windowController.previousApp
-        paletteCoordinator.hidePalette(restoreFocus: false)
-        Paster.pasteFile(result.url, previousApp: previous)
+        Paster.pasteFile(result.url, into: paletteCoordinator.dismissForPaste())
     }
 
     func trash(_ result: FileSearchResult) {

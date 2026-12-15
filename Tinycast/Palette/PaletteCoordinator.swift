@@ -47,6 +47,18 @@ final class PaletteCoordinator {
         windowController.isVisible ? windowController.previousApp : FrontmostApp.current
     }
 
+    var pasteTarget: InjectionTarget? {
+        if isVisible { return windowController.previousTarget }
+        if NSApp.keyWindow != nil { return InjectionTarget.current() }
+        return FrontmostApp.current.map(InjectionTarget.external)
+    }
+
+    func dismissForPaste() -> InjectionTarget? {
+        let target = pasteTarget
+        if isVisible { hidePalette(restoreFocus: target?.ownEditor != nil) }
+        return target
+    }
+
     /// The own window the palette covered, for anything acting on it after the palette hides.
     var previousOwnWindow: NSWindow? { windowController.previousOwnWindow }
 

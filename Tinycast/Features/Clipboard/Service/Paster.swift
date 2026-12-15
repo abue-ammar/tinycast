@@ -5,30 +5,27 @@ enum Paster {
     /// Stamped on Tinycast's own synthetic keystrokes so the snippet keyword tap can skip them.
     static let tinycastEventTag: Int64 = 0x54494E59
 
-    /// Covers the gap between `activate()` returning and the target app accepting a keystroke.
-    private static let activationDelay: TimeInterval = 0.08
+    enum Delivery {
+        case activate(delay: TimeInterval = 0.08)
+        case inPlace
+    }
 
-    /// Shorter: no activation to wait on, only the pasteboard write reaching the target's process.
-    private static let directPostDelay: TimeInterval = 0.05
-
-    /// Write the item and paste it into `previousApp`, activating it so ⌘V lands there.
     @MainActor @discardableResult
     static func paste(
-        _ item: ClipboardItem, store: ClipboardStore, previousApp: NSRunningApplication?
+        _ item: ClipboardItem, store: ClipboardStore, into target: InjectionTarget?
     ) -> Bool {
-        guard write(item, store: store) else { return false }
-        store.promote(item)
-        pasteAfterActivation(into: previousApp)
+        guard copy(item, store: store) else { return false }
+        pasteContents(into: target)
         return true
     }
 
     /// Paste only the item's text, so a file arrives as its path and the receiver's style applies.
     @MainActor @discardableResult
     static func pastePlainText(
-        _ item: ClipboardItem, store: ClipboardStore, previousApp: NSRunningApplication?
+        _ item: ClipboardItem, store: ClipboardStore, into target: InjectionTarget?
     ) -> Bool {
         guard let text = item.plainText else { return false }
-        pasteString(text, previousApp: previousApp)
+        pasteString(text, into: target)
         store.promote(item)
         return true
     }
@@ -51,47 +48,22 @@ enum Paster {
         return pb.setString(text, forType: .string)
     }
 
-    /// String counterpart of `paste`, marker-stamped so the text doesn't re-enter history.
     @MainActor
-    static func pasteString(_ text: String, previousApp: NSRunningApplication?) {
-        writeString(text)
-        pasteAfterActivation(into: previousApp)
-    }
-
-    @MainActor
-    static func pasteFile(_ url: URL, previousApp: NSRunningApplication?) {
-        PasteboardFiles.write(url, to: .general)
-        pasteAfterActivation(into: previousApp)
-    }
-
-    @MainActor
-    static func pasteAfterActivation(
-        into app: NSRunningApplication?, delay: TimeInterval = activationDelay
+    static func pasteString(
+        _ text: String, into target: InjectionTarget?, delivery: Delivery = .activate()
     ) {
-        guard let app, !app.isTerminated else { return }
-        app.activate()
-        scheduleDirectPaste(
-            into: app, after: delay,
-            post: { pid in
-                guard NSWorkspace.shared.frontmostApplication == app else { return false }
-                return postDirectPaste(to: pid)
-            })
+        copyString(text)
+        pasteContents(into: target, delivery: delivery)
+    }
+
+    @MainActor
+    static func pasteFile(_ url: URL, into target: InjectionTarget?) {
+        PasteboardFiles.write(url, to: .general)
+        pasteContents(into: target)
     }
 
     @MainActor
     static func copyString(_ text: String) {
-        writeString(text)
-    }
-
-    /// String counterpart of `pasteInPlace`; the palette stays frontmost.
-    @MainActor
-    static func pasteStringInPlace(_ text: String, into app: NSRunningApplication?) {
-        writeString(text)
-        scheduleDirectPaste(into: app)
-    }
-
-    @MainActor
-    private static func writeString(_ text: String) {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.declareTypes([.string, ClipboardManager.internalType], owner: nil)
@@ -99,35 +71,44 @@ enum Paster {
         pb.setData(Data(), forType: ClipboardManager.internalType)
     }
 
-    /// Paste into `app` without activating or promoting, so the palette and its rows hold still.
-    @MainActor @discardableResult
-    static func pasteInPlace(
-        _ item: ClipboardItem, store: ClipboardStore, into app: NSRunningApplication?,
-        completion: (@MainActor (Bool, Int) -> Void)? = nil
-    ) -> Bool {
-        guard write(item, store: store) else { return false }
-        scheduleDirectPaste(into: app, completion: completion)
-        return true
-    }
-
-    /// A pasteboard write can succeed even if we cannot send the keystroke a moment later.
+    /// A nonactivating editor can own the caret while another app is frontmost.
     @MainActor
-    static func scheduleDirectPaste(
-        into app: NSRunningApplication?, after delay: TimeInterval = directPostDelay,
+    static func pasteContents(
+        into target: InjectionTarget?, delivery: Delivery = .activate(),
         on board: NSPasteboard = .general,
         post: @escaping @MainActor (pid_t) -> Bool = postDirectPaste,
         completion: (@MainActor (Bool, Int) -> Void)? = nil
     ) {
         let count = board.changeCount
-        guard let app else {
+        if let editor = target?.ownEditor {
+            let ready =
+                editor.isEditable && editor.window?.isVisible == true
+                && editor.window?.firstResponder === editor
+            if ready { editor.paste(nil) }
+            completion?(ready, count)
+            return
+        }
+        guard let app = target?.externalApp, !app.isTerminated else {
             completion?(false, count)
             return
         }
         let pid = app.processIdentifier
+        let delay: TimeInterval
+        switch delivery {
+        case .activate(let interval):
+            app.activate()
+            delay = interval
+        case .inPlace:
+            delay = 0.05
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             guard board.changeCount == count, pid > 0, !app.isTerminated,
                 app.processIdentifier == pid, NSRunningApplication(processIdentifier: pid) == app
             else {
+                completion?(false, count)
+                return
+            }
+            if case .activate = delivery, NSWorkspace.shared.frontmostApplication != app {
                 completion?(false, count)
                 return
             }

@@ -515,6 +515,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - ⌃X deletes the selected entry and ⌃⇧X clears the history, from the list and from an open ⌘K menu
 - ⌃⇧X asks first, through Tinycast's own dialog; Cancel and Esc both leave every entry in place
 - ↵ pastes into the previous app; ⌥↵ pastes without closing the palette
+- Focus a Tinycast note over a browser text field. Check Paste, Paste as Plain Text, ⌥↵ and
+  Paste Sequentially insert only in the note. Leave the note open, focus the browser field
+  and check that Paste inserts only there. Repeat with Copy as the default and ⌘↵ for Paste.
 - ⌃⌘↵ pastes as plain text: a text entry as typed, a file entry as its path rather than the file
 - Default action ▸ Paste as Plain Text: ↵ pastes plain, ⌃⌘↵ pastes, ⌘↵ still copies; an image
   entry's ↵ still pastes the image and its ⌘K menu has no plain row
