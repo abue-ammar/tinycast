@@ -59355,54 +59355,54 @@
         }
       }
     },
-    "File Search builds a private index on this Mac." : {
+    "File Search builds a private index on this Mac. In System Settings, open Privacy & Security › Full Disk Access and select Tinycast. If Tinycast isn’t listed, click + and choose it from Applications." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Dateisuche erstellt auf diesem Mac einen privaten Index."
+            "value" : "Die Dateisuche erstellt auf diesem Mac einen privaten Index. Öffne in den Systemeinstellungen „Datenschutz & Sicherheit › Festplattenvollzugriff“ und wähle Tinycast aus. Falls Tinycast nicht aufgeführt ist, klicke auf „+“ und wähle Tinycast im Ordner „Programme“ aus."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La búsqueda de archivos crea un índice privado en este Mac."
+            "value" : "La búsqueda de archivos crea un índice privado en este Mac. En Ajustes del Sistema, abre Privacidad y seguridad › Acceso total al disco y selecciona Tinycast. Si Tinycast no aparece en la lista, haz clic en + y selecciona Tinycast en Aplicaciones."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La recherche de fichiers crée un index privé sur ce Mac."
+            "value" : "La recherche de fichiers crée un index privé sur ce Mac. Dans Réglages Système, ouvrez Confidentialité et sécurité › Accès complet au disque et sélectionnez Tinycast. Si Tinycast ne figure pas dans la liste, cliquez sur + et sélectionnez Tinycast dans le dossier Applications."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ファイル検索はこのMacに非公開のインデックスを作成します。"
+            "value" : "ファイル検索はこのMacに非公開のインデックスを作成します。システム設定で「プライバシーとセキュリティ」›「フルディスクアクセス」を開き、Tinycastを選択してください。一覧にない場合は、＋をクリックして「アプリケーション」からTinycastを選択してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "파일 검색은 이 Mac에 비공개 색인을 만듭니다."
+            "value" : "파일 검색은 이 Mac에 비공개 색인을 만듭니다. 시스템 설정에서 개인정보 보호 및 보안 › 전체 디스크 접근 권한을 열고 Tinycast를 선택하세요. 목록에 Tinycast가 없으면 +를 클릭하고 응용 프로그램에서 Tinycast를 선택하세요."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A busca de arquivos cria um índice privado neste Mac."
+            "value" : "A busca de arquivos cria um índice privado neste Mac. Nos Ajustes do Sistema, abra Privacidade e Segurança › Acesso Total ao Disco e selecione Tinycast. Se o Tinycast não estiver na lista, clique em + e selecione o Tinycast na pasta Aplicativos."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поиск файлов создаёт частный индекс на этом Mac."
+            "value" : "Поиск файлов создаёт частный индекс на этом Mac. В Системных настройках откройте «Конфиденциальность и безопасность» › «Полный доступ к диску» и выберите Tinycast. Если Tinycast нет в списке, нажмите «+» и выберите приложение в папке «Программы»."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文件搜索会在此 Mac 上创建私有索引。"
+            "value" : "文件搜索会在此 Mac 上创建私有索引。请在“系统设置”中打开“隐私与安全性”›“完全磁盘访问权限”，然后选择 Tinycast。如果列表中没有 Tinycast，请点按 +，然后从“应用程序”中选取 Tinycast。"
           }
         }
       }
@@ -66036,110 +66036,6 @@
         }
       }
     },
-    "If Tinycast isn’t listed, click + and choose it from Applications." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falls Tinycast nicht aufgeführt ist, klicke auf „+“ und wähle Tinycast im Ordner „Programme“ aus."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si Tinycast no aparece en la lista, haz clic en + y selecciona Tinycast en Aplicaciones."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si Tinycast ne figure pas dans la liste, cliquez sur + et sélectionnez Tinycast dans le dossier Applications."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一覧にない場合は、＋をクリックして「アプリケーション」からTinycastを選択してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "목록에 Tinycast가 없으면 +를 클릭하고 응용 프로그램에서 Tinycast를 선택하세요."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se o Tinycast não estiver na lista, clique em + e selecione o Tinycast na pasta Aplicativos."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Если Tinycast нет в списке, нажмите «+» и выберите приложение в папке «Программы»."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如果列表中没有 Tinycast，请点按 +，然后从“应用程序”中选取 Tinycast。"
-          }
-        }
-      }
-    },
-    "If access still shows as required, quit and reopen Tinycast." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn der Zugriff weiterhin als erforderlich angezeigt wird, beende Tinycast und öffne es erneut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si aún se indica que se necesita acceso, sal de Tinycast y vuelve a abrirlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si l’accès est toujours indiqué comme requis, quittez puis rouvrez Tinycast."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "それでもアクセスが必要と表示される場合は、Tinycastを終了してからもう一度開いてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "그래도 접근 권한이 필요하다고 표시되면 Tinycast를 종료한 후 다시 여세요."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se o acesso ainda aparecer como necessário, encerre e reabra o Tinycast."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Если доступ по-прежнему требуется, завершите работу Tinycast и откройте приложение снова."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如果仍显示需要访问权限，请退出并重新打开 Tinycast。"
-          }
-        }
-      }
-    },
     "If it earns a place on your Mac, consider supporting its development." : {
       "localizations" : {
         "de" : {
@@ -69160,58 +69056,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "导入…"
-          }
-        }
-      }
-    },
-    "In System Settings, allow Tinycast under Privacy & Security › Full Disk Access." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erlaube Tinycast den Zugriff in „Systemeinstellungen › Datenschutz & Sicherheit › Festplattenvollzugriff“."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En Ajustes del Sistema, permite el acceso a Tinycast en Privacidad y seguridad › Acceso total al disco."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dans Réglages Système, autorisez Tinycast dans Confidentialité et sécurité › Accès complet au disque."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「システム設定」›「プライバシーとセキュリティ」›「フルディスクアクセス」でTinycastを許可してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "시스템 설정의 개인정보 보호 및 보안 › 전체 디스크 접근 권한에서 Tinycast를 허용하세요."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nos Ajustes do Sistema, permita o acesso do Tinycast em Privacidade e Segurança › Acesso Total ao Disco."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В Системных настройках разрешите доступ для Tinycast в разделе «Конфиденциальность и безопасность» › «Полный доступ к диску»."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在“系统设置”›“隐私与安全性”›“完全磁盘访问权限”中允许 Tinycast 访问。"
           }
         }
       }

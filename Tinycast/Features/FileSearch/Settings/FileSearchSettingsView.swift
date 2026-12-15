@@ -63,12 +63,13 @@ private struct FileSearchAccessSection: View {
             SettingsSectionHeader(.fileSearchFullDiskAccess)
         } footer: {
             if !granted {
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text("File Search builds a private index on this Mac.")
-                    Text("In System Settings, allow Tinycast under Privacy & Security › Full Disk Access.")
-                    Text("If Tinycast isn’t listed, click + and choose it from Applications.")
-                    Text("If access still shows as required, quit and reopen Tinycast.")
-                }
+                Text(
+                    """
+                    File Search builds a private index on this Mac. In System Settings, open \
+                    Privacy & Security › Full Disk Access and select Tinycast. If Tinycast isn’t \
+                    listed, click + and choose it from Applications.
+                    """
+                )
                 .font(.caption)
                 .foregroundStyle(.secondary)
             }
