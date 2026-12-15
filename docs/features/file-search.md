@@ -11,8 +11,6 @@ design follows [fsearch](https://github.com/noahdunnagan/fsearch).
 - **The crawl runs in `FileIndexHelper`, never in the app.** On macOS 27 malloc keeps freed small blocks
   dirty, so a crawl inside the app would leave its peak behind for good. The helper writes the index and
   exits; the app only maps the file, whose clean pages never count toward its footprint.
-- **Full Disk Access is required, and nothing is indexed without it.** `Permissions.hasFullDiskAccess()`
-  probes a TCC-guarded file, which never prompts. The pane and the palette both say how to grant it.
 - **Scopes are the crawl roots.** Only what lies under a scope appears in indexed results. A scope inside
   another stays listed but folds into it at crawl time, and a cleared list indexes nothing. The default
   is home (`~`): the rest of the disk is the system's, and apps are the launcher's.
@@ -51,6 +49,10 @@ design follows [fsearch](https://github.com/noahdunnagan/fsearch).
   can have.
 
 ## Building the index
+
+The current implementation checks `Permissions.hasFullDiskAccess()` before indexing. It tries to
+open a protected file without prompting. If that check fails, the pane and the palette explain how
+to grant Full Disk Access. This check cannot tell which individual folders Tinycast can read.
 
 `FileIndexer` (main actor) owns the lifecycle. With the feature on and access granted it maps
 `FileIndex/index.bin` if its fingerprint matches the current `FileSearchPolicy`, and otherwise launches

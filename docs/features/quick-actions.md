@@ -26,10 +26,10 @@ selectable Markdown renderer with AI Chat.
   `QuickActionCoordinator.run(_:)`, which captures the target **before** hiding the palette. An
   external app remains the usual target; a selected passage in the Notes editor is captured directly
   from its text view. Hiding there rather than at each caller keeps the two paths identical.
-- **Enabling is consent, and it is the only place Accessibility is requested.** The toggle confirms
-  through `DialogController` first and then calls `Permissions.ensureAccessibility()`, the pattern
-  `SnippetCoordinator.setSnippetsEnabled` established. Everything else (a shortcut press, a
-  delivery) uses `isAccessibilityTrusted()` and degrades to a HUD.
+- **Enabling requires consent.** The toggle confirms through `DialogController` before calling
+  `Permissions.ensureAccessibility()`. Running an action on an external selection also calls
+  `ensureAccessibility()` in `QuickActionRunner.selection(in:using:)`. Enabling the feature
+  alone never reads a selection.
 - **Tinycast is never an event target.** `QuickActionRunner.selection(in:using:)` refuses our own
   bundle identifier, and `TextInjector.targetAcceptsInjection` refuses it again before every event post,
   along with anything raised while Secure Event Input is up. Notes is the narrow in-process exception:

@@ -12,9 +12,9 @@ another app.
   Across Macs, [iCloud Sync](icloud-sync.md) knows a snippet by its file name alone, since each Mac's
   folder differs; one deleted on another Mac goes to the Trash.
 - **The feature ships off, and its enable switch doubles as keyword-expansion consent.**
-  `snippetsEnabled` is excluded from settings backups, and Accessibility (the only permission it needs,
-  since the listen-only tap needs nothing more) may be requested **only** from that explicit Settings
-  gesture, never from startup, callbacks, watchers or health checks.
+  `snippetsEnabled` is excluded from settings backups. Only an explicit Settings gesture may
+  request permission for the keyword listener. Startup, callbacks, watchers and health checks
+  never prompt.
 - **Snippet models stay Foundation-only.** The model, Markdown codec, template engine, repository
   and keyword policies take their environment as input. `SnippetsTests` exercises them through the
   hosted app module.
@@ -192,18 +192,15 @@ Automatic keyword expansion comes with the feature switch: enabling snippets in
 it is missing. The flag is intentionally excluded from settings backups, so importing a backup cannot
 enable keystroke listening.
 
-**Accessibility is the only permission snippets need.** The keyword listener installs a listen-only
-`CGEventTap`, which the Accessibility grant already authorizes, the same grant `HyperKeyTap` uses for
-its _modifying_ tap, and the same one clipboard pasting needs. Input Monitoring is deliberately not
-used: `CGPreflightListenEventAccess()` reports success whenever Accessibility is granted, so a second
-permission would show as permanently granted while never appearing in System Settings, which cannot be
-managed or revoked. It is managed where it always was, in **Settings → Permissions**.
+The keyword listener currently checks `AXIsProcessTrusted()` before installing its listen-only
+`CGEventTap`. It does not request Input Monitoring separately. A running listener alone cannot
+tell whether Tinycast can insert text into the app at the caret.
 
 Runtime status is explicit:
 
 - **Off**: the feature is disabled and no keyword tap is retained.
 - **Needs Accessibility**: the feature is enabled, but the grant, an active session, or a live event tap is missing.
-- **Active**: both grants are present and the listen-only event tap is running.
+- **Active**: the session is active, the trust check passes and the listen-only tap is running.
 
 The listener never prompts from startup, a callback, or its health check. It preflights grants,
 installs or repairs the tap when they become available, and tears it down after revocation, logout, or

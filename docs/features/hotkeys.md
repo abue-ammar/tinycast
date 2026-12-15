@@ -193,9 +193,9 @@ details are load-bearing:
 - It is `.tailAppendEventTap`, unlike the two head-inserted taps, so it observes events **after**
   `HyperKeyTap`'s rewrite. A Hyper-remapped right-side modifier therefore arrives as the full ⌃⌥⇧⌘
   chord and correctly reads as "not a lone modifier"; the left-side twin still double-taps.
-- Like every keyboard tap it needs the **Accessibility** grant, and it never prompts for it. The
-  binding records regardless; the recorder shows an inline warning that opens System Settings, and the
-  one-second health timer installs the tap the moment the grant lands.
+- The monitor never prompts. Its one-second health check retries a missing tap and currently removes
+  an installed tap if the Accessibility trust check fails. The binding records either way. The
+  recorder's inline warning opens System Settings.
 
 ⇧ is bindable this way even though `KeyShortcut` rejects a bare ⇧ combo: a double-_tap_ is unambiguous
 where a bare ⇧ combo would shadow typing.
@@ -212,8 +212,8 @@ matching, so existing combo hotkeys fire from Hyper+key with no extra registrati
 
 Which key is chosen persists as a `HyperKeyPhysicalKey` raw value under `hyperKeyPhysicalKey`;
 renaming a case is a migration, and a removed case decodes to `.none`. Function keys are not offered
-as Hyper keys, so Hyper Key needs only the existing Accessibility grant and does not request Input
-Monitoring.
+as Hyper keys. The manager currently checks Accessibility trust before installing its modifying tap.
+Optional HID observation checks Input Monitoring separately without requesting it.
 
 `HyperKeyManager.apply()` is the one funnel. Settings, sleep, lock, session switches, blocking apps
 and the system notifications under [Lifecycle](#lifecycle) all call it, and it converges on what the
