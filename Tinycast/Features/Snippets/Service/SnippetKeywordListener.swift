@@ -125,7 +125,7 @@ final class SnippetKeywordListener: HealthCheckable {
     @ObservationIgnored private var observers: [NotificationToken] = []
     /// The keystroke buffer: the tap callback mutates it per event, so it stays untracked.
     @ObservationIgnored private var policy = SnippetKeywordPolicy()
-    @ObservationIgnored private var onUserActivity: (() -> Void)?
+    @ObservationIgnored private var cancelExpansion: (() -> Void)?
     @ObservationIgnored
     private var onMatch: ((StoredSnippet.ID, String, Int, InjectionTarget?) -> Void)?
     @ObservationIgnored private(set) var matchTask: Task<Void, Never>?
@@ -167,10 +167,10 @@ final class SnippetKeywordListener: HealthCheckable {
     }
 
     func start(
-        onUserActivity: @escaping () -> Void,
+        cancelExpansion: @escaping () -> Void,
         onMatch: @escaping (StoredSnippet.ID, String, Int, InjectionTarget?) -> Void
     ) {
-        self.onUserActivity = onUserActivity
+        self.cancelExpansion = cancelExpansion
         self.onMatch = onMatch
         installObserversIfNeeded()
         healthTicker?.subscribe(self)
@@ -179,7 +179,7 @@ final class SnippetKeywordListener: HealthCheckable {
 
     func stop() {
         clearBuffer()
-        onUserActivity = nil
+        cancelExpansion = nil
         onMatch = nil
         healthTicker?.unsubscribe(self)
         observers.removeAll()
@@ -199,7 +199,7 @@ final class SnippetKeywordListener: HealthCheckable {
         guard !isPromptingForArguments else { return }
         matchTask?.cancel()
         matchTask = nil
-        onUserActivity?()
+        cancelExpansion?()
     }
 
     func healthCheck() {
@@ -259,6 +259,7 @@ final class SnippetKeywordListener: HealthCheckable {
             reenableTap()
         case .tearDown:
             clearBuffer()
+            cancelExpansion?()
             tapController.tearDown()
         }
         status = lifecycleDecision().status
@@ -292,6 +293,7 @@ final class SnippetKeywordListener: HealthCheckable {
 
     private func reenableTap() {
         clearBuffer()
+        cancelExpansion?()
         guard tapController.reenable() else {
             tapController.tearDown()
             installTapIfNeeded()

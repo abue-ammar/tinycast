@@ -266,7 +266,7 @@ final class SnippetCoordinator {
     func startSnippetKeywordListener() {
         // `beginAutomaticExpansion` is the gate, so this callback doesn't re-check anything.
         listener.start(
-            onUserActivity: { [weak self] in self?.injector.cancelAutomaticExpansion() },
+            cancelExpansion: { [weak self] in self?.injector.cancelAutomaticExpansion() },
             onMatch: { [weak self] id, keyword, keywordLength, target in
                 guard let self,
                     let generation = self.injector.beginAutomaticExpansion(target: target)
