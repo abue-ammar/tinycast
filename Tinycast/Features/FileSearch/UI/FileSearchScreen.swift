@@ -99,8 +99,7 @@ struct FileSearchScreen: PaletteScreen {
                 text: String(localized: "Full Disk Access required"),
                 detail: String(
                     localized: """
-                        File Search indexes your whole disk. Press ↵ to open Privacy & Security, \
-                        then turn on Tinycast under Full Disk Access.
+                        Press ↵ to open Privacy & Security, then select Tinycast under Full Disk Access.
                         """),
                 systemImage: "lock.shield")
         } else if !indexer.hasIndex, case .building(let items) = indexer.status {

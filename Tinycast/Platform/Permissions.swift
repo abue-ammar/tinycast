@@ -5,7 +5,82 @@ import IOKit.hidsystem
 // `@preconcurrency` downgrades AX diagnostics: the option key is a constant C global.
 @preconcurrency import ApplicationServices
 
+struct PrivacySettings {
+    static let current = Self(version: ProcessInfo.processInfo.operatingSystemVersion)
+    private static let accessibility: LocalizedStringResource = "Accessibility"
+    private static let deviceControl: LocalizedStringResource = "Device Control and Data Access"
+    private static let protectionOverride: LocalizedStringResource = "System & App Protection Override"
+    static let appControlNames = [accessibility, deviceControl, protectionOverride]
+
+    let appControl: LocalizedStringResource
+    let diskAccessURL: URL
+
+    init(version: OperatingSystemVersion) {
+        switch (version.majorVersion, version.minorVersion) {
+        case (26, _):
+            appControl = Self.accessibility
+        case (27, 0...2):
+            appControl = Self.deviceControl
+        default:
+            appControl = Self.protectionOverride
+            diskAccessURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy")!
+            return
+        }
+        diskAccessURL = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!
+    }
+}
+
 enum Permissions {
+    enum AppControlAccess {
+        case notGranted, limited, unverified, granted
+
+        init(trusted: Bool, allApps: () -> Bool?) {
+            guard trusted else {
+                self = .notGranted
+                return
+            }
+            guard let allowed = allApps() else {
+                self = .unverified
+                return
+            }
+            self = allowed ? .granted : .limited
+        }
+
+        var title: LocalizedStringResource {
+            switch self {
+            case .notGranted: "Not granted"
+            case .limited: "Selected apps"
+            case .unverified: "Review access"
+            case .granted: "Granted"
+            }
+        }
+    }
+
+    static let appControlName = PrivacySettings.current.appControl.resolved()
+
+    static var appControlRequired: String {
+        String(localized: "“\(appControlName)” required")
+    }
+
+    static var appControlInstructions: String {
+        String(localized: "Allow Tinycast under “\(appControlName)” in System Settings.")
+    }
+
+    static func appControlAccess() -> AppControlAccess {
+        AppControlAccess(trusted: isAccessibilityTrusted()) {
+            guard #available(macOS 27.3, *) else { return true }
+            // The 27.2 SDK on release runners predates the target options.
+            #if compiler(>=6.4.4)
+                let key = kAXTrustedCheckOptionTargetBundleIdentifier as String
+                let allApps = kAXTrustedCheckTargetAllApplications as String
+                return AXIsProcessTrustedWithOptions([key: allApps] as CFDictionary)
+            #else
+                return nil
+            #endif
+        }
+    }
+
     static func isAccessibilityTrusted() -> Bool {
         AXIsProcessTrusted()
     }
@@ -49,11 +124,7 @@ enum Permissions {
 
     @MainActor
     static func openFullDiskAccessSettings() {
-        guard
-            let url = URL(
-                string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
-        else { return }
-        NSWorkspace.shared.open(url)
+        NSWorkspace.shared.open(PrivacySettings.current.diskAccessURL)
     }
 
     static func calendarAccess() -> CalendarAccess {

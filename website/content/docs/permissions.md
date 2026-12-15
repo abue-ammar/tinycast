@@ -6,16 +6,23 @@ description: What Tinycast asks for, why it needs it, and when it asks.
 Tinycast asks for a permission **only when you use a feature that needs it**, never at launch. The
 launcher, calculator, emoji picker and search all work without any permissions.
 
-**Settings → Permissions** shows the status of Accessibility, Full Disk Access, Calendars and
-Microphone, and opens the right System Settings pane for you.
+**Settings → Permissions** shows your current access and opens System Settings.
 
 ## Accessibility
 
-macOS describes this permission as "control your computer". Tinycast uses it to read from and write
-to the window you were using before the palette opened.
+Tinycast uses the macOS accessibility API to work with the window you were using before opening
+the palette. The permission has a different name depending on your macOS version.
 
-Grant it in **System Settings → Privacy & Security → Accessibility**, or from
-**Settings → Permissions**.
+| macOS             | Name in System Settings → Privacy & Security |
+| ----------------- | -------------------------------------------- |
+| 26                | Accessibility                                |
+| 27.0 through 27.2 | Device Control and Data Access               |
+| 27.3 and later    | System & App Protection Override             |
+
+Search for any of these names in Tinycast Settings. Open the permission and allow Tinycast to
+work with the apps you use. On macOS 27.3 and later, **Selected apps** means access is limited.
+If a particular app doesn't respond, check that app in System Settings. **Review access** means
+this build can't verify which apps you've allowed.
 
 ### What needs it
 
@@ -92,11 +99,13 @@ fails silently.
 ## Full Disk Access
 
 Tinycast **checks** whether it has Full Disk Access but **never asks** for it automatically.
-Settings → Permissions and Settings → File Search both show its status and offer a button to open
-System Settings → Privacy & Security → Full Disk Access, where you can grant it manually.
+Choose **Settings → Permissions** or **Settings → File Search** to see its status and open System
+Settings. On macOS 27.3 and later, select **Full Disk Access** in **Privacy & Security**.
+Earlier versions open Full Disk Access directly. Allow Tinycast there. If Tinycast isn't listed,
+click **+** and choose it from **Applications**.
 
-[File Search](/docs/features/file-search) requires this access to build its private index on your Mac.
-For uninstalling apps, it is optional.
+[File Search](/docs/features/file-search#full-disk-access) requires this access to build its private
+index on your Mac. For uninstalling apps, it is optional.
 
 The [uninstaller](/docs/launcher/uninstall) checks in the background to work out which files it can
 move. Without Full Disk Access, protected folders like `~/Library/Containers`,

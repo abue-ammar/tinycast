@@ -71,7 +71,7 @@ private struct ShortcutNotice: View {
             }
         case .needsAccessibility:
             NoticeCard(
-                title: Text("\(keys) needs Accessibility access"),
+                title: Text("\(keys) needs “\(Permissions.appControlName)”"),
                 detail: Text("Grant access or type a different shortcut."),
                 isWarning: true
             ) {

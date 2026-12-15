@@ -50,7 +50,7 @@ private struct FileSearchAccessSection: View {
                     Button(granted ? "Open…" : "Open Privacy Settings…") {
                         Permissions.openFullDiskAccessSettings()
                     }
-                    .help("Opens Privacy & Security › Full Disk Access.")
+                    .help("Open Privacy & Security and select Full Disk Access.")
                 }
             } label: {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
@@ -65,10 +65,9 @@ private struct FileSearchAccessSection: View {
             if !granted {
                 Text(
                     """
-                    File Search reads your disk directly to build a private index on this Mac. \
-                    In System Settings › Privacy & Security › Full Disk Access, turn on \
-                    Tinycast. If it isn’t listed, click + and choose Tinycast from \
-                    Applications. If access still shows as required, quit and reopen Tinycast.
+                    File Search builds a private index on this Mac. In System Settings, open \
+                    Privacy & Security › Full Disk Access and select Tinycast. If Tinycast isn’t \
+                    listed, click + and choose it from Applications.
                     """
                 )
                 .font(.caption)

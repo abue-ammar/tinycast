@@ -32,7 +32,7 @@ struct SnippetsSettingsView: View {
                                 .foregroundStyle(.orange)
                                 .frame(width: SettingsListMetrics.iconSize)
                             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                                Text("Keyword expansion needs Accessibility access")
+                                Text("Check “\(Permissions.appControlName)” for keyword expansion.")
                                     .foregroundStyle(.orange)
                                 Text("Launcher search still works.")
                                     .foregroundStyle(.secondary)

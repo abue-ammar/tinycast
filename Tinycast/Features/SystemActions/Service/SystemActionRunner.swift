@@ -356,10 +356,7 @@ enum SystemActionRunner {
     private static func postMediaKey(_ key: Int32) throws {
         guard Permissions.ensureAccessibility() else {
             throw SystemActionFailure(
-                String(
-                    localized: """
-                        Allow Tinycast to control your Mac in Accessibility settings, then try again.
-                        """),
+                Permissions.appControlInstructions,
                 settings: .accessibility)
         }
         // The same route as the keyboard's media keys; 0xA/0xB are down and up.
@@ -452,10 +449,7 @@ enum SystemActionRunner {
     private static func dismissNotifications() async throws -> Int {
         guard Permissions.ensureAccessibility() else {
             throw SystemActionFailure(
-                String(
-                    localized: """
-                        Allow Tinycast to control your Mac in Accessibility settings, then try again.
-                        """),
+                Permissions.appControlInstructions,
                 settings: .accessibility)
         }
         guard

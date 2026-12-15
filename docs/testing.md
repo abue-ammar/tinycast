@@ -609,7 +609,12 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Confirming moves items to the Trash and they are **recoverable from it**
 - A running app exits before any files move, including a menu-bar app or one launched during confirmation
 - An app that refuses to quit leaves every item in place after the grace period
-- Full Disk Access appears in both Permissions and File Search, and both open the correct privacy pane
+- Search for Accessibility, Device Control and Data Access, and System & App Protection Override.
+  All three reach the same row. Its title matches System Settings on 26, 27.0–27.2 and 27.3+.
+  Check long titles in compact onboarding. On 27.3, a selected-app grant must never show a green
+  all-app grant. Returning from System Settings updates the row without requesting access.
+- Check Full Disk Access in Permissions and File Search. On 27.3 and later both open Privacy &
+  Security. Select Full Disk Access manually. Older systems open it directly.
 - With Full Disk Access granted, protected leftovers become selectable; administrator-only items stay locked
 - Escaping mid-scan cancels promptly with no spinner left behind
 - Hiding and immediately restoring the screen never strands an in-flight file icon as a placeholder
@@ -645,8 +650,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 ### File Search
 
 - With File Search **off**: Search Files is absent, its shortcut no-ops, and no index folder exists
-- Without Full Disk Access the pane shows **Required** with the hint, the palette says so, and ↵ and the
-  button both open Privacy & Security › Full Disk Access; granting it starts a build with no relaunch
+- Without Full Disk Access the pane shows **Required** and explains how to add Tinycast if it is
+  missing. Both ↵ in the palette and the button open Privacy & Security. Choose Full Disk Access on
+  27.3 and later. Indexing starts as soon as Tinycast detects access. If macOS requires a relaunch,
+  quit and reopen Tinycast and check that indexing starts.
 - The first build shows a rising item count in Settings and the palette, then a final count and date;
   Activity Monitor shows the helper's memory, and Tinycast's own footprint is back at its baseline after
 - Enabling in Settings exposes Search Files immediately; it persists across relaunch and backup import

@@ -230,7 +230,7 @@ final class QuicklinkCoordinator {
         effects.showMessage(
             effects.isAccessibilityTrusted()
                 ? String(localized: "Couldn’t get the selected text")
-                : String(localized: "Allow Tinycast to use Accessibility in System Settings"),
+                : Permissions.appControlInstructions,
             .danger)
     }
 

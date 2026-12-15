@@ -5,6 +5,60 @@ import Testing
 
 @MainActor
 struct SettingsHistoryTests {
+    @Test(arguments: [
+        (26, 0, 0, "Accessibility", "Privacy_AllFiles"),
+        (27, 0, 0, "Device Control and Data Access", "Privacy_AllFiles"),
+        (27, 2, 1, "Device Control and Data Access", "Privacy_AllFiles"),
+        (27, 3, 0, "System & App Protection Override", "Privacy"),
+        (27, 3, 1, "System & App Protection Override", "Privacy"),
+        (27, 10, 0, "System & App Protection Override", "Privacy"),
+        (28, 0, 0, "System & App Protection Override", "Privacy")
+    ])
+    func permissionNamesAndDiskLinksFollowTheOS(
+        _ major: Int, _ minor: Int, _ patch: Int, _ name: String, _ destination: String
+    ) {
+        let version = OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: patch)
+        let settings = PrivacySettings(version: version)
+        #expect(settings.appControl.key == name)
+        #expect(
+            settings.diskAccessURL.absoluteString
+                == "x-apple.systempreferences:com.apple.preference.security?\(destination)")
+    }
+
+    @Test(arguments: [
+        "Accessibility", "Device Control and Data Access", "System & App Protection Override"
+    ])
+    func appControlSearchFindsTheCurrentPermissionRow(_ query: String) throws {
+        let entry = try #require(SettingsSearchCatalog.results(for: query).first)
+        let anchor = SettingsAnchor.permissionsAccessibility
+        #expect(entry.target == .row(anchor, anchor.title))
+        #expect(entry.title == anchor.title)
+        #expect(entry.breadcrumb == "Permissions › \(anchor.title)")
+        if #available(macOS 27.3, *) {
+            #expect(entry.title == "System & App Protection Override")
+        }
+    }
+
+    @Test(arguments: ["Full Disk Access", "Доступ ко всему диску"])
+    func fullDiskAccessSearchFindsBothPanes(_ query: String) {
+        let targets = SettingsSearchCatalog.results(for: query).compactMap(\.target)
+        let anchor = SettingsAnchor.permissionsFullDiskAccess
+        #expect(targets.contains(.row(anchor, anchor.title)))
+        #expect(targets.contains(.section(.fileSearchFullDiskAccess)))
+    }
+
+    @Test func onlyConfirmedControlOfAllAppsShowsGranted() {
+        typealias Access = Permissions.AppControlAccess
+        let denied = Access(trusted: false) {
+            Issue.record("No scope check is needed without general trust")
+            return true
+        }
+        #expect(denied == .notGranted)
+        #expect(Access(trusted: true, allApps: { nil }) == .unverified)
+        #expect(Access(trusted: true, allApps: { false }) == .limited)
+        #expect(Access(trusted: true, allApps: { true }) == .granted)
+    }
+
     @Test func selectingAPaneLeavesTheInitialPaneBehind() {
         var history = SettingsHistory(current: .general)
         #expect(!history.canGoBack)

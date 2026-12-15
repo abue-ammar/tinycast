@@ -104,7 +104,7 @@ final class SystemActionCoordinator {
         else { return }
         let pane: String
         switch settings {
-        case .accessibility: pane = "Privacy_Accessibility"
+        case .accessibility: return Permissions.openAccessibilitySettings()
         case .automation: pane = "Privacy_Automation"
         case .bluetooth: pane = "Privacy_Bluetooth"
         }

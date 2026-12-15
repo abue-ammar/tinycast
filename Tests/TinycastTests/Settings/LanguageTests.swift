@@ -236,6 +236,11 @@ struct LanguageTests {
                 == secondSingular)
     }
 
+    @Test func fullDiskAccessMatchesRussianSystemSettings() throws {
+        let bundle = try Self.strings(for: .russian)
+        #expect(String(localized: "Full Disk Access", bundle: bundle) == "Полный доступ к\u{00A0}диску")
+    }
+
     @Test(arguments: [(5, "5 окон"), (21, "21 окно")])
     func russianSelectsManyAndOneByItsOwnRules(_ count: Int, _ expected: String) throws {
         let text = String(
