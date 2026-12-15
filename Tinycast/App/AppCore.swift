@@ -104,8 +104,8 @@ final class AppCore {
                 title: String(localized: "Enable Dictation?"),
                 message: String(
                     localized: """
-                        Tinycast needs microphone access for dictation and Accessibility to paste into \
-                        other apps. Audio is processed on this Mac.
+                        Dictation needs microphone access. To paste into other apps, allow Tinycast \
+                        under “\(Permissions.appControlName)”. Audio is processed on this Mac.
                         """),
                 symbol: "waveform", confirmTitle: String(localized: "Continue"), tone: .neutral,
                 confirmRole: .standard)

@@ -107,8 +107,8 @@ enum SettingsSearchCatalog {
 
     static let entries: [SettingsSearchEntry] =
         general + iCloudSync + applications + systemSettings + systemActions + commands + quicklinks
-        + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + windowManagement
-        + navigation + notes + calendar + emoji + ai + quickActions + dictation + extensions + permissions
+        + appleShortcuts + fallbacks + clipboard + permissions + snippets + fileSearch + windowManagement
+        + navigation + notes + calendar + emoji + ai + quickActions + dictation + extensions
         + backup + about
 
     private static let general: [SettingsSearchEntry] = [
@@ -659,8 +659,9 @@ enum SettingsSearchCatalog {
             pane: .permissions,
             keywords: ["privacy", "tcc", "access", "grant"]),
         .init(
-            .permissionsAccessibility, "Accessibility",
-            keywords: ["paste", "keystrokes", "privacy", "grant"]),
+            .permissionsAccessibility, PrivacySettings.current.appControl,
+            keywords: PrivacySettings.appControlNames.flatMap { [$0.key, $0.resolved()] }
+                + ["paste", "keystrokes", "privacy", "grant"]),
         .init(
             .permissionsFullDiskAccess, "Full Disk Access",
             keywords: ["files", "folders", "uninstall", "leftovers", "privacy", "grant", "fda"]),

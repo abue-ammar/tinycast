@@ -6,7 +6,8 @@ import Testing
 @MainActor
 struct QuickActionTests {
     static let failures: [QuickActionFailure] = [
-        .needsAccessibility, .noTarget, .unreadableApp("Chrome"), .noSelection, .tooLong
+        .needsAccessibility(permission: "Accessibility"), .noTarget, .unreadableApp("Chrome"),
+        .noSelection, .tooLong
     ]
 
     let scratch: ScratchDefaults
@@ -281,13 +282,17 @@ struct QuickActionTests {
         #expect(QuickActionFailure.unreadableApp("Chrome").localizedDescription.contains("Chrome"))
     }
 
-    @Test func thePermissionFailureSaysWhichPermission() {
-        #expect(
-            QuickActionFailure.needsAccessibility.localizedDescription.lowercased().contains("accessibility"))
+    @Test(arguments: ["Accessibility", "Device Control and Data Access", "System & App Protection Override"])
+    func thePermissionFailureSaysWhichPermission(_ name: String) {
+        let failure = QuickActionFailure.needsAccessibility(permission: name)
+        #expect(failure.localizedDescription.contains(name))
     }
 
     @Test func onlyAMissingPermissionOpensSystemSettings() {
-        #expect(Self.failures.filter(\.opensAccessibilitySettings) == [.needsAccessibility])
+        #expect(
+            Self.failures.filter(\.opensAccessibilitySettings) == [
+                .needsAccessibility(permission: "Accessibility")
+            ])
     }
 
     // MARK: - Custom actions

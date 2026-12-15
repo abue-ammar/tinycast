@@ -9,7 +9,7 @@ struct OnboardingView: View {
     let setMarkAnchor: (NSView) -> Void
     @Environment(AppSettings.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var accessibilityTrusted = Permissions.isAccessibilityTrusted()
+    @State private var appControl = Permissions.appControlAccess()
 
     var body: some View {
         let step = model.step
@@ -51,8 +51,8 @@ struct OnboardingView: View {
         .task(id: model.step) {
             guard model.step == .accessibility else { return }
             while !Task.isCancelled {
-                let trusted = Permissions.isAccessibilityTrusted()
-                if trusted != accessibilityTrusted { accessibilityTrusted = trusted }
+                let access = Permissions.appControlAccess()
+                if access != appControl { appControl = access }
                 try? await Task.sleep(for: .seconds(1))
             }
         }
@@ -74,7 +74,7 @@ struct OnboardingView: View {
         case .welcome:
             welcome
         case .accessibility:
-            OnboardingSetupPages.Pasting(trusted: accessibilityTrusted, compact: compact)
+            OnboardingSetupPages.Pasting(access: appControl, compact: compact)
         case .importData:
             OnboardingSetupPages.Import(
                 model: model, compact: compact, contentHeight: contentHeight, scroll: scroll)
@@ -170,7 +170,7 @@ struct OnboardingView: View {
 
     private var showsSkip: Bool {
         switch model.step {
-        case .accessibility: !accessibilityTrusted
+        case .accessibility: appControl == .notGranted
         case .importData: !model.didImport
         case .welcome, .ready: false
         }
@@ -178,7 +178,7 @@ struct OnboardingView: View {
 
     private var primaryTitle: String {
         switch model.step {
-        case .accessibility where !accessibilityTrusted: String(localized: "Grant Access")
+        case .accessibility where appControl == .notGranted: String(localized: "Grant Access")
         case .importData where model.importing: String(localized: "Importing…")
         case .importData where !model.didImport: String(localized: "Import")
         case .ready: String(localized: "Get Started")
@@ -188,7 +188,7 @@ struct OnboardingView: View {
 
     private func primaryAction() {
         switch model.step {
-        case .accessibility where !accessibilityTrusted: Permissions.openAccessibilitySettings()
+        case .accessibility where appControl == .notGranted: Permissions.openAccessibilitySettings()
         case .importData where !model.didImport: runImport()
         case .ready: finish()
         default: advance()

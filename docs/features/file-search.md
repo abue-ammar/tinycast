@@ -52,7 +52,9 @@ design follows [fsearch](https://github.com/noahdunnagan/fsearch).
 
 The current implementation checks `Permissions.hasFullDiskAccess()` before indexing. It tries to
 open a protected file without prompting. If that check fails, the pane and the palette explain how
-to grant Full Disk Access. This check cannot tell which individual folders Tinycast can read.
+to grant Full Disk Access. On macOS 27.3 and later the button opens Privacy & Security, where the
+user selects Full Disk Access. Older systems open the pane directly. This check cannot tell which
+individual folders Tinycast can read.
 
 `FileIndexer` (main actor) owns the lifecycle. With the feature on and access granted it maps
 `FileIndex/index.bin` if its fingerprint matches the current `FileSearchPolicy`, and otherwise launches

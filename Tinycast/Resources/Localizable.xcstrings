@@ -2572,54 +2572,60 @@
         }
       }
     },
-    "%@ needs Accessibility access" : {
+    "%@ needs “%@”" : {
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ needs “%2$@”"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ benötigt Zugriff auf die Bedienungshilfen"
+            "value" : "%1$@ benötigt „%2$@“"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ necesita acceso de Accesibilidad"
+            "value" : "%1$@ necesita «%2$@»"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ nécessite l’accès à l’accessibilité"
+            "value" : "%1$@ nécessite « %2$@ »"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@にはアクセシビリティのアクセスが必要です"
+            "value" : "%1$@には「%2$@」が必要です"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@에 손쉬운 사용 접근 권한이 필요합니다"
+            "value" : "%1$@에 ‘%2$@’ 권한이 필요합니다"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ precisa de acesso de Acessibilidade"
+            "value" : "%1$@ requer “%2$@”"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Для %@ нужен универсальный доступ"
+            "value" : "Для %1$@ требуется «%2$@»"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 需要辅助功能访问权限"
+            "value" : "%1$@ 需要“%2$@”权限"
           }
         }
       }
@@ -19712,110 +19718,6 @@
         }
       }
     },
-    "Accessibility lets Tinycast paste clipboard items and insert snippets." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit Zugriff auf die Bedienungshilfen kann Tinycast Inhalte aus der Zwischenablage und Textbausteine einsetzen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El permiso de accesibilidad permite a Tinycast pegar elementos del portapapeles e insertar fragmentos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’autorisation d’accessibilité permet à Tinycast de coller le contenu du presse-papiers et d’insérer vos extraits."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクセシビリティを許可すると、Tinycastでクリップボードの項目をペーストしたり、スニペットを挿入したりできます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "손쉬운 사용을 허용하면 Tinycast가 클립보드 항목을 붙여넣고 스니펫을 삽입할 수 있습니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Com acesso aos recursos de acessibilidade, o Tinycast pode colar itens da área de transferência e inserir trechos."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "С разрешением на универсальный доступ Tinycast может вставлять объекты из буфера обмена и сниппеты."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "获得辅助功能权限后，Tinycast 可以粘贴剪贴板项目和插入文本片段。"
-          }
-        }
-      }
-    },
-    "Accessibility permission required" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Berechtigung für Bedienungshilfen erforderlich"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se requiere el permiso de Accesibilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autorisation d’accessibilité requise"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクセシビリティの許可が必要です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "손쉬운 사용 권한 필요"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permissão de Acessibilidade necessária"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Требуется разрешение универсального доступа"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要辅助功能权限"
-          }
-        }
-      }
-    },
     "Account" : {
       "localizations" : {
         "de" : {
@@ -23238,6 +23140,58 @@
         }
       }
     },
+    "Allow keyword expansion under “%@”. Keystrokes stay on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube das Ersetzen von Schlüsselwörtern unter „%@“. Tastatureingaben bleiben auf diesem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite la expansión de palabras clave en «%@». Las pulsaciones de teclas se quedan en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez le développement des mots-clés dans « %@ ». Les frappes restent sur ce Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」でキーワードの展開を許可してください。キー入力がこのMacの外部に送信されることはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’에서 키워드 확장을 허용하세요. 키 입력은 이 Mac에서만 처리됩니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permita a expansão de palavras-chave em “%@”. As teclas digitadas ficam neste Mac."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешите подстановку по ключевым словам в разделе «%@». Нажатия клавиш обрабатываются только на этом Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在“%@”中允许展开关键词。按键记录仅在此 Mac 上处理。"
+          }
+        }
+      }
+    },
     "Allow This Chat" : {
       "localizations" : {
         "de" : {
@@ -23394,106 +23348,106 @@
         }
       }
     },
-    "Allow Tinycast to control your Mac in Accessibility settings, then try again." : {
+    "Allow Tinycast to paste clipboard items and insert snippets in other apps." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaube Tinycast in den Einstellungen für Bedienungshilfen, deinen Mac zu steuern, und versuche es dann erneut."
+            "value" : "Erlaube Tinycast, Inhalte der Zwischenablage und Textbausteine in andere Apps einzufügen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite que Tinycast controle tu Mac en los ajustes de Accesibilidad y vuelve a intentarlo."
+            "value" : "Permite que Tinycast pegue elementos del portapapeles e inserte fragmentos en otras apps."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autorisez Tinycast à contrôler votre Mac dans les réglages d’accessibilité, puis réessayez."
+            "value" : "Autorisez Tinycast à coller des éléments du presse-papiers et à insérer des extraits dans d’autres apps."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アクセシビリティ設定で、TinycastにMacの操作を許可してから、もう一度お試しください。"
+            "value" : "ほかのアプリでクリップボードの項目のペーストやスニペットの挿入をTinycastに許可します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "손쉬운 사용 설정에서 Tinycast가 Mac을 제어하도록 허용한 다음 다시 시도하십시오."
+            "value" : "Tinycast가 다른 앱에 클립보드 항목을 붙여넣고 스니펫을 삽입하도록 허용하세요."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permita que o Tinycast controle seu Mac nos ajustes de Acessibilidade e tente novamente."
+            "value" : "Permita que o Tinycast cole itens da área de transferência e insira trechos em outros apps."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Разрешите Tinycast управлять вашим Mac в настройках универсального доступа, затем повторите попытку."
+            "value" : "Разрешите Tinycast вставлять содержимое буфера обмена и сниппеты в другие приложения."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请在“辅助功能”设置中允许 Tinycast 控制你的 Mac，然后重试。"
+            "value" : "允许 Tinycast 在其他 App 中粘贴剪贴板项目并插入文本片段。"
           }
         }
       }
     },
-    "Allow Tinycast to use Accessibility in System Settings" : {
+    "Allow Tinycast to read and replace selected text under “%@”. Tinycast reads your selection only when you run a Quick Action." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaube Tinycast in den Systemeinstellungen, die Bedienungshilfen zu verwenden"
+            "value" : "Erlaube Tinycast unter „%@“, ausgewählten Text zu lesen und zu ersetzen. Tinycast liest die Auswahl nur beim Ausführen einer Schnellaktion."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permite que Tinycast use la Accesibilidad en Ajustes del Sistema"
+            "value" : "Permite que Tinycast lea y reemplace el texto seleccionado en «%@». Tinycast solo lee la selección al ejecutar una acción rápida."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autoriser Tinycast à utiliser l’accessibilité dans les Réglages Système"
+            "value" : "Dans « %@ », autorisez Tinycast à lire et à remplacer le texte sélectionné. Tinycast ne lit la sélection que lorsque vous exécutez une action rapide."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "システム設定でTinycastにアクセシビリティの使用を許可してください"
+            "value" : "「%@」で、選択したテキストの読み取りと置き換えをTinycastに許可してください。Tinycastが選択範囲を読み取るのはクイックアクションを実行するときだけです。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "시스템 설정에서 Tinycast의 손쉬운 사용 허용"
+            "value" : "‘%@’에서 Tinycast가 선택한 텍스트를 읽고 바꾸도록 허용하세요. Tinycast는 빠른 동작을 실행할 때만 선택한 내용을 읽습니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Permita que o Tinycast use a Acessibilidade em Ajustes do Sistema"
+            "value" : "Em “%@”, permita que o Tinycast leia e substitua o texto selecionado. O Tinycast só lê a seleção quando você executa uma ação rápida."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Разрешите Tinycast использовать универсальный доступ в Системных настройках"
+            "value" : "В разделе «%@» разрешите Tinycast читать и заменять выделенный текст. Tinycast читает его только при запуске быстрого действия."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在“系统设置”中允许 Tinycast 使用辅助功能"
+            "value" : "请在“%@”中允许 Tinycast 读取和替换所选文本。Tinycast 只会在你运行快速操作时读取所选文本。"
           }
         }
       }
@@ -23702,6 +23656,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "允许文件搜索和查找受保护的应用残留文件。"
+          }
+        }
+      }
+    },
+    "Allow Tinycast under “%@” in System Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube Tinycast den Zugriff in den Systemeinstellungen unter „%@“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permite el acceso a Tinycast en «%@» en Ajustes del Sistema."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez Tinycast dans « %@ » dans Réglages Système."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システム設定の「%@」でTinycastを許可してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 설정의 ‘%@’에서 Tinycast를 허용하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permita o acesso do Tinycast em “%@” nos Ajustes do Sistema."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешите доступ для Tinycast в разделе «%@» в Системных настройках."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在“系统设置”的“%@”中允许 Tinycast 访问。"
           }
         }
       }
@@ -34178,6 +34184,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "由此预设开始的聊天将使用它的指令、模型和工具。"
+          }
+        }
+      }
+    },
+    "Check “%@” for keyword expansion." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überprüfe „%@“ für das Ersetzen von Schlüsselwörtern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa «%@» para expandir palabras clave."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez « %@ » pour le développement des mots-clés."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーワードを展開するには「%@」を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "키워드를 확장하려면 ‘%@’을 확인하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique “%@” para expandir palavras-chave."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для подстановки по ключевым словам проверьте раздел «%@»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要展开关键词，请检查“%@”。"
+          }
+        }
+      }
+    },
+    "Check “%@” for modifier-only shortcuts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überprüfe „%@“ für Kurzbefehle, die nur aus Sondertasten bestehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa «%@» para usar atajos solo con teclas modificadoras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez « %@ » pour les raccourcis composés uniquement de touches de modification."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修飾キーのみのショートカットを使うには「%@」を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "보조 키만 사용하는 단축키의 경우 ‘%@’을 확인하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifique “%@” para usar atalhos só com teclas modificadoras."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для сочетаний только из клавиш-модификаторов проверьте раздел «%@»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要使用仅含修饰键的快捷键，请检查“%@”。"
           }
         }
       }
@@ -50304,6 +50414,58 @@
         }
       }
     },
+    "Device Control and Data Access" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerätesteuerung und Datenzugriff"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Control de dispositivos y acceso a datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contrôle de l’appareil et accès aux données"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デバイス制御とデータアクセス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기기 제어 및 데이터 접근"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle do Dispositivo e Acesso a Dados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управление устройством и доступ к данным"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设备控制和数据访问"
+          }
+        }
+      }
+    },
     "Devices" : {
       "localizations" : {
         "de" : {
@@ -59193,6 +59355,58 @@
         }
       }
     },
+    "File Search builds a private index on this Mac. In System Settings, open Privacy & Security › Full Disk Access and select Tinycast." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Dateisuche erstellt auf diesem Mac einen privaten Index. Öffne in den Systemeinstellungen „Datenschutz & Sicherheit › Festplattenvollzugriff“ und wähle Tinycast aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La búsqueda de archivos crea un índice privado en este Mac. En Ajustes del Sistema, abre Privacidad y seguridad › Acceso total al disco y selecciona Tinycast."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recherche de fichiers crée un index privé sur ce Mac. Dans Réglages Système, ouvrez Confidentialité et sécurité › Accès complet au disque et sélectionnez Tinycast."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイル検索はこのMacに非公開のインデックスを作成します。システム設定で「プライバシーとセキュリティ」›「フルディスクアクセス」を開き、Tinycastを選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파일 검색은 이 Mac에 비공개 색인을 만듭니다. 시스템 설정에서 개인정보 보호 및 보안 › 전체 디스크 접근 권한을 열고 Tinycast를 선택하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A busca de arquivos cria um índice privado neste Mac. Nos Ajustes do Sistema, abra Privacidade e Segurança › Acesso Total ao Disco e selecione Tinycast."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск файлов создаёт частный индекс на этом Mac. В Системных настройках откройте «Конфиденциальность и безопасность» › «Доступ ко всему диску» и выберите Tinycast."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件搜索会在此 Mac 上创建私有索引。请在“系统设置”中打开“隐私与安全性”›“完全磁盘访问权限”，然后选择 Tinycast。"
+          }
+        }
+      }
+    },
     "File Search can’t index without it." : {
       "localizations" : {
         "de" : {
@@ -59241,110 +59455,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有它，文件搜索无法建立索引。"
-          }
-        }
-      }
-    },
-    "File Search indexes your whole disk. Press ↵ to open Privacy & Security, then turn on Tinycast under Full Disk Access." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Dateisuche indexiert dein gesamtes Volume. Drücke ↵, um „Datenschutz & Sicherheit“ zu öffnen, und aktiviere dann Tinycast unter „Festplattenvollzugriff“."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La búsqueda de archivos indexa todo tu disco. Pulsa ↵ para abrir Privacidad y seguridad y activa Tinycast en Acceso total al disco."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La recherche de fichiers indexe l’ensemble de votre disque. Appuyez sur ↵ pour ouvrir Confidentialité et sécurité, puis activez Tinycast sous Accès complet au disque."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ファイル検索はディスク全体のインデックスを作成します。↵を押して「プライバシーとセキュリティ」を開き、「フルディスクアクセス」でTinycastをオンにしてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "파일 검색은 전체 디스크의 색인을 만듭니다. ↵를 눌러 개인정보 보호 및 보안을 열고 전체 디스크 접근 권한에서 Tinycast를 켜십시오."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A Busca de Arquivos indexa todo o seu disco. Pressione ↵ para abrir Privacidade e Segurança e ative o Tinycast em Acesso Total ao Disco."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Поиск файлов индексирует весь ваш диск. Нажмите ↵, чтобы открыть «Конфиденциальность и безопасность», затем включите Tinycast в разделе «Доступ ко всему диску»."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文件搜索会为你的整个磁盘建立索引。按 ↵ 打开“隐私与安全性”，然后在“完全磁盘访问权限”下打开 Tinycast。"
-          }
-        }
-      }
-    },
-    "File Search reads your disk directly to build a private index on this Mac. In System Settings › Privacy & Security › Full Disk Access, turn on Tinycast. If it isn’t listed, click + and choose Tinycast from Applications. If access still shows as required, quit and reopen Tinycast." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Dateisuche liest deinen Datenträger direkt, um auf diesem Mac einen privaten Index zu erstellen. Aktiviere Tinycast in „Systemeinstellungen › Datenschutz & Sicherheit › Festplattenvollzugriff“. Falls Tinycast nicht aufgeführt ist, klicke auf „+“ und wähle Tinycast im Ordner „Programme“ aus. Wenn der Zugriff weiterhin als erforderlich angezeigt wird, beende Tinycast und öffne es erneut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La búsqueda de archivos lee tu disco directamente para crear un índice privado en este Mac. En Ajustes del Sistema › Privacidad y seguridad › Acceso total al disco, activa Tinycast. Si no aparece en la lista, haz clic en + y elige Tinycast en Aplicaciones. Si el acceso sigue apareciendo como necesario, sal de Tinycast y vuelve a abrirlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La recherche de fichiers lit directement votre disque pour créer un index privé sur ce Mac. Dans Réglages Système › Confidentialité et sécurité › Accès complet au disque, activez Tinycast. S’il ne figure pas dans la liste, cliquez sur + et choisissez Tinycast dans Applications. Si l’accès est toujours signalé comme requis, quittez puis rouvrez Tinycast."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ファイル検索は、ディスクを直接読み取って、このMac上にプライベートなインデックスを作成します。システム設定 › プライバシーとセキュリティ › フルディスクアクセスで、Tinycastをオンにしてください。一覧にない場合は、+をクリックして「アプリケーション」からTinycastを選択します。それでもアクセスが必要と表示される場合は、Tinycastを終了してからもう一度開いてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "파일 검색은 디스크를 직접 읽어 이 Mac에 비공개 색인을 만듭니다. 시스템 설정 › 개인정보 보호 및 보안 › 전체 디스크 접근 권한에서 Tinycast를 켜십시오. 목록에 없으면 +를 클릭하고 응용 프로그램에서 Tinycast를 선택하십시오. 그래도 접근 권한이 필요하다고 표시되면 Tinycast를 종료한 후 다시 여십시오."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A Busca de Arquivos lê seu disco diretamente para criar um índice privado neste Mac. Em Ajustes do Sistema › Privacidade e Segurança › Acesso Total ao Disco, ative o Tinycast. Se ele não estiver na lista, clique em + e escolha o Tinycast em Aplicativos. Se o acesso ainda aparecer como necessário, encerre e reabra o Tinycast."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Поиск файлов напрямую читает ваш диск, чтобы создать закрытый индекс на этом Mac. В разделе «Системные настройки» › «Конфиденциальность и безопасность» › «Доступ ко всему диску» включите Tinycast. Если его нет в списке, нажмите «+» и выберите Tinycast в папке «Программы». Если доступ по-прежнему отображается как необходимый, завершите Tinycast и откройте его снова."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文件搜索会直接读取你的磁盘，在这台 Mac 上建立私有索引。请在“系统设置”›“隐私与安全性”›“完全磁盘访问权限”中打开 Tinycast。如果列表中没有，请点按 +，然后从“应用程序”中选取 Tinycast。如果仍显示需要访问权限，请退出并重新打开 Tinycast。"
           }
         }
       }
@@ -73279,110 +73389,6 @@
         }
       }
     },
-    "Keyword expansion needs Accessibility access" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Stichworterweiterung benötigt Zugriff auf die Bedienungshilfen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La expansión por palabra clave necesita acceso de Accesibilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le remplacement de texte nécessite l’autorisation d’accessibilité"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーワード展開にはアクセシビリティのアクセスが必要です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "키워드 확장에는 손쉬운 사용 접근 권한이 필요합니다"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A expansão por palavra-chave precisa de acesso de Acessibilidade"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для раскрытия по ключевому слову нужен доступ универсального доступа"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关键词展开需要辅助功能访问权限"
-          }
-        }
-      }
-    },
-    "Keyword expansion requires the Accessibility permission. Keystrokes stay on this Mac." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Stichworterweiterung erfordert die Berechtigung für Bedienungshilfen. Tastenanschläge bleiben auf diesem Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La expansión por palabra clave requiere el permiso de Accesibilidad. Las pulsaciones de teclas permanecen en este Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le remplacement de texte nécessite l’autorisation d’accessibilité. Les frappes restent sur ce Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "キーワード展開にはアクセシビリティの許可が必要です。キー入力はこのMacの外に出ません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "키워드 확장에는 손쉬운 사용 권한이 필요합니다. 키 입력은 이 Mac에만 보관됩니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A expansão por palavra-chave requer a permissão de Acessibilidade. As teclas digitadas ficam neste Mac."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для раскрытия по ключевому слову требуется разрешение универсального доступа. Нажатия клавиш остаются на этом Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关键词展开需要辅助功能权限。按键内容保留在这台 Mac 上。"
-          }
-        }
-      }
-    },
     "Language" : {
       "localizations" : {
         "de" : {
@@ -79699,58 +79705,6 @@
         }
       }
     },
-    "Modifier-only hotkeys need Accessibility access. Click to grant it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kurzbefehle nur mit Sondertasten benötigen Zugriff auf die Bedienungshilfen. Klicke, um ihn zu erlauben."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los atajos de solo tecla modificadora necesitan acceso de Accesibilidad. Haz clic para concederlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les raccourcis composés uniquement de touches de modification nécessitent l’accès à l’accessibilité. Cliquez pour l’autoriser."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修飾キーのみのホットキーには、アクセシビリティのアクセスが必要です。クリックして許可してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "보조 키만 사용하는 단축키에는 손쉬운 사용 접근 권한이 필요합니다. 클릭하여 허용하십시오."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atalhos somente com tecla modificadora precisam de acesso de Acessibilidade. Clique para concedê-lo."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для сочетаний только из клавиш-модификаторов нужен универсальный доступ. Нажмите, чтобы предоставить его."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅含修饰键的快捷键需要辅助功能访问权限。点按以授予。"
-          }
-        }
-      }
-    },
     "Molar Mass" : {
       "comment" : "Calculator answer badge",
       "localizations" : {
@@ -81336,54 +81290,54 @@
         }
       }
     },
-    "Moves the last window you used. Needs Accessibility." : {
+    "Moves the last window you used. Requires “%@”." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewegt das zuletzt verwendete Fenster. Erfordert Bedienungshilfen."
+            "value" : "Verschiebt das zuletzt verwendete Fenster. Erfordert „%@“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mueve la última ventana que usaste. Requiere Accesibilidad."
+            "value" : "Mueve la última ventana que usaste. Requiere «%@»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Déplace la dernière fenêtre utilisée. Nécessite l’autorisation d’accessibilité."
+            "value" : "Déplace la dernière fenêtre utilisée. Nécessite « %@ »."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最後に使用したウインドウを移動します。アクセシビリティが必要です。"
+            "value" : "最後に使用したウインドウを移動します。「%@」が必要です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "마지막으로 사용한 윈도우를 이동합니다. 손쉬운 사용 권한이 필요합니다."
+            "value" : "마지막으로 사용한 윈도우를 이동합니다. ‘%@’ 권한이 필요합니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Move a última janela que você usou. Requer Acessibilidade."
+            "value" : "Move a última janela usada. Requer “%@”."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Перемещает последнее окно, которым вы пользовались. Требуется универсальный доступ."
+            "value" : "Перемещает последнее использованное окно. Требуется разрешение «%@»."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移动你上次使用的窗口。需要辅助功能权限。"
+            "value" : "移动上次使用的窗口。需要“%@”权限。"
           }
         }
       }
@@ -82531,58 +82485,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用于录制你的听写内容。"
-          }
-        }
-      }
-    },
-    "Needs Accessibility" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erfordert Bedienungshilfen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requiere Accesibilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Accès à l’accessibilité requis"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクセシビリティが必要です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "손쉬운 사용 권한 필요"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requer Acessibilidade"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Требуется универсальный доступ"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要辅助功能权限"
           }
         }
       }
@@ -92634,6 +92536,58 @@
         }
       }
     },
+    "Open “%@” settings" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen für „%@“ öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir ajustes de «%@»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages de « %@ »"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」設定を開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ 설정 열기"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir ajustes de “%@”"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть настройки «%@»"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“%@”设置"
+          }
+        }
+      }
+    },
     "Open %@" : {
       "localizations" : {
         "de" : {
@@ -92734,58 +92688,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开 AI 聊天"
-          }
-        }
-      }
-    },
-    "Open Accessibility settings" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einstellungen für Bedienungshilfen öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir ajustes de Accesibilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir les réglages d’accessibilité"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクセシビリティ設定を開く"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "손쉬운 사용 설정 열기"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir ajustes de Acessibilidade"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открыть настройки универсального доступа"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开辅助功能设置"
           }
         }
       }
@@ -93306,6 +93208,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开笔记文件夹  ⌘O"
+          }
+        }
+      }
+    },
+    "Open Privacy & Security and select Full Disk Access." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne „Datenschutz & Sicherheit“ und wähle „Festplattenvollzugriff“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre Privacidad y seguridad y selecciona Acceso total al disco."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Confidentialité et sécurité et sélectionnez Accès complet au disque."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「プライバシーとセキュリティ」を開き、「フルディスクアクセス」を選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개인정보 보호 및 보안을 열고 전체 디스크 접근 권한을 선택하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Privacidade e Segurança e selecione Acesso Total ao Disco."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откройте «Конфиденциальность и безопасность» и выберите «Доступ ко всему диску»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开“隐私与安全性”，然后选择“完全磁盘访问权限”。"
           }
         }
       }
@@ -94611,54 +94565,54 @@
         }
       }
     },
-    "Opens Privacy & Security › Accessibility." : {
+    "Opens Privacy & Security › %@." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet „Datenschutz & Sicherheit › Bedienungshilfen“."
+            "value" : "Öffnet „Datenschutz & Sicherheit › %@“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Privacidad y seguridad › Accesibilidad."
+            "value" : "Abre Privacidad y seguridad › %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre les réglages d’accessibilité."
+            "value" : "Ouvre Confidentialité et sécurité › %@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「プライバシーとセキュリティ」›「アクセシビリティ」を開きます。"
+            "value" : "「プライバシーとセキュリティ」›「%@」を開きます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "개인정보 보호 및 보안 › 손쉬운 사용을 엽니다."
+            "value" : "개인정보 보호 및 보안 › ‘%@’ 설정을 엽니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Privacidade e Segurança › Acessibilidade."
+            "value" : "Abre Privacidade e Segurança › %@."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Открывает «Конфиденциальность и безопасность» › «Универсальный доступ»."
+            "value" : "Открывает «Конфиденциальность и безопасность» › «%@»."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开“隐私与安全性”›“辅助功能”。"
+            "value" : "打开“隐私与安全性”›“%@”。"
           }
         }
       }
@@ -94711,58 +94665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开“隐私与安全性”›“日历”。"
-          }
-        }
-      }
-    },
-    "Opens Privacy & Security › Full Disk Access." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet „Datenschutz & Sicherheit › Festplattenvollzugriff“."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Privacidad y seguridad › Acceso total al disco."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre les autorisations d’accès complet au disque."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「プライバシーとセキュリティ」›「フルディスクアクセス」を開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "개인정보 보호 및 보안 › 전체 디스크 접근 권한을 엽니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre Privacidade e Segurança › Acesso Total ao Disco."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открывает «Конфиденциальность и безопасность» › «Доступ ко всему диску»."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开“隐私与安全性”›“完全磁盘访问权限”。"
           }
         }
       }
@@ -99144,6 +99046,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按下 Tab 键询问快速 AI"
+          }
+        }
+      }
+    },
+    "Press ↵ to open Privacy & Security, then select Tinycast under Full Disk Access." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke ↵, um „Datenschutz & Sicherheit“ zu öffnen, und wähle unter „Festplattenvollzugriff“ Tinycast aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa ↵ para abrir Privacidad y seguridad y selecciona Tinycast en Acceso total al disco."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur ↵ pour ouvrir Confidentialité et sécurité, puis sélectionnez Tinycast dans Accès complet au disque."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↵を押して「プライバシーとセキュリティ」を開き、「フルディスクアクセス」でTinycastを選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "↵ 키를 눌러 개인정보 보호 및 보안을 연 다음 전체 디스크 접근 권한에서 Tinycast를 선택하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione ↵ para abrir Privacidade e Segurança e selecione Tinycast em Acesso Total ao Disco."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите ↵, чтобы открыть «Конфиденциальность и безопасность», и выберите Tinycast в разделе «Доступ ко всему диску»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 ↵ 打开“隐私与安全性”，然后在“完全磁盘访问权限”中选择 Tinycast。"
           }
         }
       }
@@ -108330,6 +108284,58 @@
         }
       }
     },
+    "Review access" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar acceso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier l’accès"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセスを確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "접근 권한 확인"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar acesso"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверить доступ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查访问权限"
+          }
+        }
+      }
+    },
     "Rewrite" : {
       "localizations" : {
         "de" : {
@@ -114003,6 +114009,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请先在另一个 App 中选择文本。"
+          }
+        }
+      }
+    },
+    "Selected apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewählte Apps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps seleccionadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps sélectionnées"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したアプリ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 앱"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps selecionados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбранные приложения"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选 App"
           }
         }
       }
@@ -123519,6 +123577,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "系统"
+          }
+        }
+      }
+    },
+    "System & App Protection Override" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umgehen von Schutzfunktionen für System und Apps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anulación de las protecciones del sistema y las apps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorer les protections du système et des apps"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "システムとアプリの保護の上書き"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시스템 및 앱 보호 기능 오버라이드"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorar Proteção do Sistema e dos Apps"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обход защиты системы и приложений"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统与App保护覆盖"
           }
         }
       }
@@ -134484,58 +134594,6 @@
         }
       }
     },
-    "Tinycast Needs Accessibility Access" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast benötigt Zugriff auf Bedienungshilfen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast necesita acceso a Accesibilidad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast a besoin de l’autorisation d’accessibilité"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycastにはアクセシビリティのアクセスが必要です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast에 손쉬운 사용 접근 권한 필요"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Tinycast precisa de acesso à Acessibilidade"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast требуется доступ к Универсальному доступу"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast 需要辅助功能访问权限"
-          }
-        }
-      }
-    },
     "Tinycast Settings" : {
       "localizations" : {
         "de" : {
@@ -134636,6 +134694,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tinycast 始终会告知模型只返回转换后的文本，并将你的所选内容视为素材而非指令。"
+          }
+        }
+      }
+    },
+    "Tinycast can control only the apps you choose." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast kann nur die von dir ausgewählten Apps steuern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast solo puede controlar las apps que elijas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast ne peut contrôler que les apps que vous choisissez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycastは選択したアプリのみを制御できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast는 선택한 앱만 제어할 수 있습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Tinycast só pode controlar os apps que você escolher."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast может управлять только выбранными вами приложениями."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast 只能控制你选择的 App。"
           }
         }
       }
@@ -135676,214 +135786,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tinycast 需要 OpenCode 2。请更新 OpenCode，然后重新检查。"
-          }
-        }
-      }
-    },
-    "Tinycast needs microphone access for dictation and Accessibility to paste into other apps. Audio is processed on this Mac." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast benötigt Mikrofonzugriff für das Diktat und Bedienungshilfen zum Einsetzen in andere Apps. Audio wird auf diesem Mac verarbeitet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast necesita acceso al micrófono para el dictado y a Accesibilidad para pegar en otras apps. El audio se procesa en este Mac."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La dictée nécessite l’accès au micro. L’autorisation d’accessibilité permet de coller dans les autres apps. Le son est traité sur ce Mac."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycastは音声入力にマイクへのアクセス権、ほかのアプリへのペーストにアクセシビリティのアクセス権が必要です。音声はこのMacで処理されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast는 받아쓰기를 위해 마이크 접근 권한이 필요하며 다른 앱에 붙여넣으려면 손쉬운 사용 권한이 필요합니다. 오디오는 이 Mac에서 처리됩니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Tinycast precisa de acesso ao microfone para o ditado e à Acessibilidade para colar em outros apps. O áudio é processado neste Mac."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast нужен доступ к микрофону для диктовки и Универсальному доступу для вставки в другие приложения. Аудио обрабатывается на этом Mac."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast 需要麦克风访问权限来进行听写，以及辅助功能权限来粘贴到其他 App。音频在这台 Mac 上处理。"
-          }
-        }
-      }
-    },
-    "Tinycast needs the Accessibility permission to read the selected text." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast benötigt die Berechtigung für Bedienungshilfen, um den ausgewählten Text zu lesen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast necesita el permiso de Accesibilidad para leer el texto seleccionado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast a besoin de l’autorisation d’accessibilité pour lire le texte sélectionné."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選択したテキストを読み取るには、Tinycastにアクセシビリティのアクセス権が必要です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "선택한 텍스트를 읽으려면 Tinycast에 손쉬운 사용 권한이 필요합니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Tinycast precisa da permissão de Acessibilidade para ler o texto selecionado."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast нужно разрешение Универсального доступа для чтения выделенного текста."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast 需要辅助功能权限才能读取所选文本。"
-          }
-        }
-      }
-    },
-    "Tinycast needs the Accessibility permission to read the text you have selected and replace it. If Tinycast is already listed, switch it off and on again — a rebuilt app keeps a stale entry." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast benötigt die Berechtigung für Bedienungshilfen, um deinen ausgewählten Text zu lesen und zu ersetzen. Wenn Tinycast bereits aufgeführt ist, schalte es aus und wieder ein — nach einem neuen Build bleibt ein veralteter Eintrag erhalten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast necesita el permiso de Accesibilidad para leer y reemplazar el texto seleccionado. Si Tinycast ya aparece en la lista, desactívalo y actívalo de nuevo; una app recompilada conserva una entrada obsoleta."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast a besoin de l’autorisation Accessibilité pour lire et remplacer le texte sélectionné. Si Tinycast figure déjà dans la liste, désactivez-le puis réactivez-le — une app recompilée conserve une entrée obsolète."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選択したテキストを読み取って置き換えるには、Tinycastにアクセシビリティのアクセス権が必要です。Tinycastがすでに一覧にある場合は、一度オフにしてからオンにしてください。アプリを再ビルドすると古い項目が残ります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "선택한 텍스트를 읽고 교체하려면 Tinycast에 손쉬운 사용 권한이 필요합니다. Tinycast가 이미 목록에 있다면 껐다가 다시 켜십시오. 앱을 다시 빌드하면 이전 항목이 남습니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Tinycast precisa da permissão de Acessibilidade para ler e substituir o texto selecionado. Se o Tinycast já estiver na lista, desative-o e ative-o novamente — um app recompilado mantém uma entrada desatualizada."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast нужно разрешение Универсального доступа для чтения и замены выделенного текста. Если Tinycast уже есть в списке, выключите и снова включите его — после пересборки приложения запись остается устаревшей."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast 需要辅助功能权限才能读取并替换所选文本。如果列表中已有 Tinycast，请将其关闭后重新打开。重新构建 App 后会留下过期条目。"
-          }
-        }
-      }
-    },
-    "Tinycast needs the Accessibility permission to read the text you have selected in other apps and replace it. Nothing is read until you press a shortcut." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast benötigt die Berechtigung für Bedienungshilfen, um deinen in anderen Apps ausgewählten Text zu lesen und zu ersetzen. Es wird erst etwas gelesen, wenn du einen Kurzbefehl drückst."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast necesita el permiso de Accesibilidad para leer y reemplazar el texto seleccionado en otras apps. No se lee nada hasta que pulses un atajo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast a besoin de l’autorisation d’accessibilité pour lire et remplacer le texte sélectionné dans d’autres apps. Rien n’est lu tant que vous n’appuyez pas sur un raccourci."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ほかのアプリで選択したテキストを読み取って置き換えるには、Tinycastにアクセシビリティのアクセス権が必要です。ショートカットを押すまで何も読み取りません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다른 앱에서 선택한 텍스트를 읽고 교체하려면 Tinycast에 손쉬운 사용 권한이 필요합니다. 단축키를 누르기 전에는 아무것도 읽지 않습니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Tinycast precisa da permissão de Acessibilidade para ler e substituir o texto selecionado em outros apps. Nada é lido até você pressionar um atalho."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast нужно разрешение Универсального доступа для чтения и замены выделенного текста в других приложениях. Чтение начинается только при нажатии сочетания клавиш."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast 需要辅助功能权限才能读取并替换你在其他 App 中选择的文本。按下快捷键之前不会读取任何内容。"
           }
         }
       }
@@ -147977,6 +147879,58 @@
         }
       }
     },
+    "Dictation needs microphone access. To paste into other apps, allow Tinycast under “%@”. Audio is processed on this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Diktierfunktion benötigt Mikrofonzugriff. Zum Einfügen in andere Apps erlaube Tinycast den Zugriff unter „%@“. Die Audioverarbeitung erfolgt auf diesem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado necesita acceso al micrófono. Para pegar en otras apps, permite el acceso a Tinycast en «%@». El audio se procesa en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée nécessite l’accès au micro. Pour coller dans d’autres apps, autorisez Tinycast dans « %@ ». Le son est traité sur ce Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音声入力にはマイクへのアクセスが必要です。ほかのアプリにペーストするには「%@」でTinycastを許可してください。音声はこのMacで処理されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "받아쓰기에는 마이크 접근 권한이 필요합니다. 다른 앱에 붙여넣으려면 ‘%@’에서 Tinycast를 허용하세요. 오디오는 이 Mac에서 처리됩니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ditado precisa de acesso ao microfone. Para colar em outros apps, permita o acesso do Tinycast em “%@”. O áudio é processado neste Mac."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для диктовки нужен доступ к микрофону. Чтобы вставлять текст в другие приложения, разрешите доступ для Tinycast в разделе «%@». Звук обрабатывается на этом Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "听写需要麦克风访问权限。要粘贴到其他 App，请在“%@”中允许 Tinycast 访问。音频在此 Mac 上处理。"
+          }
+        }
+      }
+    },
     "dictation-language-auto" : {
       "comment" : "Room layout name",
       "localizations" : {
@@ -151879,6 +151833,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”需要一个对象"
+          }
+        }
+      }
+    },
+    "“%@” required" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ erforderlich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se requiere «%@»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » requis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ 권한 필요"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "É necessário permitir “%@”"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Требуется разрешение «%@»"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要“%@”权限"
           }
         }
       }

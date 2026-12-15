@@ -57,8 +57,9 @@ is on, **Macs** lists your Macs and **Delete iCloud Data** removes Tinycast's da
 
 ### Permissions
 
-Shows whether **Accessibility**, **Full Disk Access**, **Calendars** and **Microphone** access is
-granted, and opens the right System Settings pane. See [Permissions](/docs/permissions).
+Check which apps Tinycast can control in System Settings and review **Full Disk Access**,
+**Calendars** and **Microphone**. The [control permission name](/docs/permissions#accessibility)
+depends on your macOS version.
 
 ## Launcher
 

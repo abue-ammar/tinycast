@@ -79,8 +79,8 @@ final class SnippetCoordinator {
                     title: String(localized: "Enable snippets?"),
                     message: String(
                         localized: """
-                            Keyword expansion requires the Accessibility permission. Keystrokes stay on \
-                            this Mac.
+                            Allow keyword expansion under “\(Permissions.appControlName)”. \
+                            Keystrokes stay on this Mac.
                             """),
                     symbol: "curlybraces", confirmTitle: String(localized: "Continue"), tone: .neutral,
                     confirmRole: .standard)

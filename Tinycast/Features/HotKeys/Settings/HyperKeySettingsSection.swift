@@ -122,7 +122,7 @@ struct HyperKeySettingsSection: View {
             switch status {
             case .off: return String(localized: "Off")
             case .active: return String(localized: "Active")
-            case .needsAccessibility: return String(localized: "Needs Accessibility")
+            case .needsAccessibility: return Permissions.appControlRequired
             case .blocked: return String(localized: "Blocked")
             case .remapUnavailable: return String(localized: "Unavailable")
             case .paused: return String(localized: "Paused")

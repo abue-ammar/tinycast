@@ -591,7 +591,8 @@ final class ExtensionHostBridge: ExtensionHostAPI {
     /// Reads the app the palette displaced, never the system-wide focus.
     private func selectedText() throws -> String {
         guard Permissions.ensureAccessibility() else {
-            throw ExtensionHostError.unsupported("getSelectedText without the Accessibility permission")
+            throw ExtensionHostError.unsupported(
+                "getSelectedText without \(Permissions.appControlName) access")
         }
         guard let target = context?.pasteTarget,
             target.processIdentifier != NSRunningApplication.current.processIdentifier

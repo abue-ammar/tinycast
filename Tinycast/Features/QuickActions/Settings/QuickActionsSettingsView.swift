@@ -31,7 +31,7 @@ struct QuickActionsSettingsView: View {
                             .foregroundStyle(.orange)
                             .frame(width: Theme.Size.settingsRowIcon)
                         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                            Text("Accessibility permission required")
+                            Text(Permissions.appControlRequired)
                                 .foregroundStyle(.orange)
                             Text("Needed to read your selection.")
                                 .font(.caption)

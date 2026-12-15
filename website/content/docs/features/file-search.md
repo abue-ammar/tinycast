@@ -19,10 +19,9 @@ typed.
 directly to build the index, and macOS protects many of them, so it needs this access to list them.
 
 Tinycast **checks** for access but **never asks** for it. **Settings → File Search** shows
-**Granted** or **Required**, with a button that opens System Settings → Privacy & Security → Full Disk
-Access. Turn on Tinycast there. If it isn't listed, click **+** and choose Tinycast from
-Applications. Indexing starts on its own once access is granted. If the pane still says
-**Required**, quit and reopen Tinycast.
+**Granted** or **Required**. Click the button to open **Privacy & Security** in System Settings.
+On macOS 27.3 and later, select **Full Disk Access**. Earlier versions open it directly.
+Allow Tinycast there. Indexing starts on its own once access is granted.
 
 What the index holds, and where it goes:
 

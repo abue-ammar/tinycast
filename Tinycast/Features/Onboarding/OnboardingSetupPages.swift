@@ -2,33 +2,45 @@ import SwiftUI
 
 enum OnboardingSetupPages {
     struct Pasting: View {
-        let trusted: Bool
+        let access: Permissions.AppControlAccess
         let compact: Bool
 
         var body: some View {
             VStack(spacing: compact ? Theme.Spacing.xl : Theme.Spacing.xxl) {
                 Icon(symbol: "accessibility", compact: compact)
                 Header(title: "Paste in Active App") {
-                    Text("Accessibility lets Tinycast paste clipboard items and insert snippets.")
+                    Text("Allow Tinycast to paste clipboard items and insert snippets in other apps.")
                         .foregroundStyle(.secondary)
                 }
                 VStack(spacing: Theme.Spacing.lg) {
-                    HStack(spacing: Theme.Spacing.md) {
-                        Text("Accessibility").fontWeight(.medium)
-                        Text(verbatim: "·").accessibilityHidden(true)
-                        Label {
-                            Text(trusted ? "Granted" : "Not granted")
-                        } icon: {
-                            Image(systemName: trusted ? "checkmark.circle.fill" : "circle.dashed")
+                    let name = Text(PrivacySettings.current.appControl).fontWeight(.medium)
+                    let status = Label {
+                        Text(access.title)
+                    } icon: {
+                        Image(systemName: access == .granted ? "checkmark.circle.fill" : "circle.dashed")
+                    }
+                    .foregroundStyle(access == .granted ? Theme.Colors.success : .secondary)
+
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Theme.Spacing.md) {
+                            name
+                            Text(verbatim: "·").accessibilityHidden(true)
+                            status
                         }
-                        .foregroundStyle(trusted ? Theme.Colors.success : .secondary)
+                        VStack(spacing: Theme.Spacing.xs) {
+                            name
+                            status
+                        }
                     }
                     .font(.callout)
                     .padding(.horizontal, Theme.Spacing.xl)
                     .padding(.vertical, Theme.Spacing.sm)
                     .background(Theme.Colors.cardFill, in: Capsule())
                     .accessibilityElement(children: .combine)
-                    if !trusted {
+                    if access == .limited {
+                        Text("Tinycast can control only the apps you choose.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else if access == .notGranted {
                         Text("Optional — you can grant access later in Settings › Permissions.")
                             .font(.callout).foregroundStyle(.secondary)
                     }

@@ -11,7 +11,9 @@ final class QuickActionRunner {
         in targetApp: NSRunningApplication?, using injector: TextInjector
     ) async throws -> String {
         // A shortcut press is an explicit gesture, so it may prompt, as snippet expansion does.
-        guard Permissions.ensureAccessibility() else { throw QuickActionFailure.needsAccessibility }
+        guard Permissions.ensureAccessibility() else {
+            throw QuickActionFailure.needsAccessibility(permission: Permissions.appControlName)
+        }
         guard let targetApp,
             targetApp.bundleIdentifier != Bundle.main.bundleIdentifier
         else { throw QuickActionFailure.noTarget }
