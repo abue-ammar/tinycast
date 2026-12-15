@@ -8,7 +8,7 @@ enum DictationInsertionContext {
             return context(editor.string, range: editor.selectedRange())
         }
         guard let app = target?.externalApp else { return nil }
-        guard let element = AccessibilityText.focusedElement(in: app) else { return nil }
+        guard let element = try? AccessibilityText.focusedElement(in: app) else { return nil }
         var value: CFTypeRef?
         var selected: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, kAXValueAttribute as CFString, &value) == .success,

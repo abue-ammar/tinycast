@@ -63,7 +63,7 @@ struct PasteboardTests {
         let result: (posted: Bool, count: Int) = await withCheckedContinuation { continuation in
             Paster.pasteContents(
                 into: InjectionTarget.behindPalette(ownWindow: nil, app: target),
-                delivery: .inPlace, on: board,
+                delivery: .inPlace, on: board, canPost: { _, _ in true },
                 post: { pid in
                     #expect(pid == target.processIdentifier)
                     attempts += 1
@@ -85,6 +85,7 @@ struct PasteboardTests {
         let result: (posted: Bool, count: Int) = await withCheckedContinuation { continuation in
             Paster.pasteContents(
                 into: hasTarget ? .external(.current) : nil, delivery: .inPlace, on: board,
+                canPost: { _, _ in true },
                 post: { _ in
                     Issue.record("A cancelled paste must never send a keystroke")
                     return true
@@ -96,6 +97,29 @@ struct PasteboardTests {
         #expect(result.count == count)
         #expect((board.changeCount != count) == hasTarget)
         #expect(board.string(forType: .string) == (hasTarget ? "new copy" : "staged"))
+    }
+
+    @Test func revokingAccessDuringThePasteDelayDoesNotDispatchOrChangeTheCopy() async {
+        let board = boards.text("staged")
+        let count = board.changeCount
+        var allowed = true
+        let posted = await withCheckedContinuation { continuation in
+            Paster.pasteContents(
+                into: .external(.current), delivery: .inPlace, on: board,
+                canPost: { _, prompt in
+                    #expect(prompt == allowed)
+                    return allowed
+                },
+                post: { _ in
+                    Issue.record("Access was revoked before dispatch")
+                    return true
+                },
+                completion: { sent, _ in continuation.resume(returning: sent) })
+            allowed = false
+        }
+        #expect(!posted)
+        #expect(board.changeCount == count)
+        #expect(board.string(forType: .string) == "staged")
     }
 
     // MARK: Reading files

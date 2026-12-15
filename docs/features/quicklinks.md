@@ -121,7 +121,8 @@ the row below already carries the glyph.
 every owed argument is in, through the two tiers in
 [quick-actions.md](quick-actions.md#reading-the-selection): Accessibility, then a ⌘C. The ⌘C is sent
 at most once per open, only when the expansion reads `{selection}`, and with the palette hidden
-first, since it holds key. When neither tier yields text, nothing opens: the HUD says "Couldn’t get
+first, since it holds key. A refused read or secure field skips the copy entirely.
+When neither tier yields text, nothing opens: the HUD says "Couldn’t get
 the selected text", or names the Accessibility permission when Tinycast lacks it.
 
 `openQuicklink(id:forcingDefaultApp:values:)` and `openQuicklinkFromHotKey(id:)` share one private

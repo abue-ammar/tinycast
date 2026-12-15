@@ -10,7 +10,7 @@ final class QuicklinkCoordinator {
         let hidePalette: @MainActor (_ restoreFocus: Bool) -> Void
         var currentTarget: @MainActor () -> InjectionTarget? = InjectionTarget.current
         let previousTarget: @MainActor () -> InjectionTarget?
-        let captureContext: @MainActor (InjectionTarget?, [String]) -> SnippetTemplateEngine.ExpansionContext
+        let captureContext: @MainActor (InjectionTarget?, [String]) -> TextInjector.Expansion
         let copySelection: @MainActor (NSRunningApplication) async -> String?
         var isAccessibilityTrusted: @MainActor () -> Bool = Permissions.isAccessibilityTrusted
         let handlesDeepLink: @MainActor (URL) -> Bool
@@ -163,10 +163,10 @@ final class QuicklinkCoordinator {
         // With the palette closed a shortcut still reads the selection from wherever the caret is.
         let target =
             effects.isPaletteVisible() ? effects.previousTarget() : effects.currentTarget()
+        let captured = effects.captureContext(target, clipboardHistory())
         return OpenAttempt(
-            quicklink: quicklink,
-            context: effects.captureContext(target, clipboardHistory()),
-            copySource: target?.externalApp, values: values, forcingDefaultApp: forcingDefaultApp)
+            quicklink: quicklink, context: captured.context,
+            copySource: captured.copySource, values: values, forcingDefaultApp: forcingDefaultApp)
     }
 
     private func selectedTextArgument(for quicklink: Quicklink) -> String? {

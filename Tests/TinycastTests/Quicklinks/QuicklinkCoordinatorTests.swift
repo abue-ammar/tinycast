@@ -87,6 +87,16 @@ struct QuicklinkCoordinatorTests {
             ])
     }
 
+    @Test func aRefusedSelectionCannotReachCopyOrAURL() async throws {
+        let scenario = try makeScenario()
+        scenario.interactions.allowsCopy = false
+        scenario.interactions.copiedSelection = "private"
+        await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
+        #expect(scenario.interactions.copyWhileVisible.isEmpty)
+        #expect(scenario.interactions.launched.isEmpty)
+        #expect(scenario.interactions.messages.count == 1)
+    }
+
     @Test func copyFallbackHidesThePaletteBeforeReadingSelection() async throws {
         let scenario = try makeScenario()
         scenario.interactions.copiedSelection = "Swift & macOS"
@@ -466,6 +476,7 @@ struct QuicklinkCoordinatorTests {
         var previousTarget = InjectionTarget.external(.current)
         var capturedTargets: [InjectionTarget?] = []
         var selection = ""
+        var allowsCopy = true
         var copiedSelection: String?
         var onCopySelection: (() -> Void)?
         var copyWhileVisible: [Bool] = []
@@ -495,12 +506,14 @@ struct QuicklinkCoordinatorTests {
 
         func context(
             target: InjectionTarget?, clipboardHistory: [String]
-        ) -> SnippetTemplateEngine.ExpansionContext {
+        ) -> TextInjector.Expansion {
             capturedTargets.append(target)
-            return SnippetTemplateEngine.ExpansionContext(
+            let context = SnippetTemplateEngine.ExpansionContext(
                 clipboardHistory: clipboardHistory, selection: selection, now: .distantPast,
                 calendar: Calendar(identifier: .gregorian), locale: Locale(identifier: "en_US_POSIX"),
                 timeZone: .gmt)
+            return TextInjector.Expansion(
+                context: context, copySource: allowsCopy ? target?.externalApp : nil)
         }
 
         var effects: QuicklinkCoordinator.Effects {

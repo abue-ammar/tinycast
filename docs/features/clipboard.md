@@ -436,7 +436,8 @@ For an external app, Return activates the recorded app and posts ⌘V only if it
 Clipboard items, plain text, emoji and files use the same 80 ms delay. Extension files keep their
 350 ms delay. With no valid target the item stays on the clipboard for manual paste. A newer copy
 cancels a pending post. The in-place shortcut keeps the palette open and skips activation and the
-foreground check.
+foreground check. Both paths check the app's permission and Secure Input before activation or
+dispatch. The delayed check never prompts. Only the captured process receives the key pair.
 
 The ten palette slots shared with launcher favorites address this visible Pinned block too. A slot
 uses the current query and type filter, so its first entry is the first visible pin; a missing slot is

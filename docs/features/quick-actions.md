@@ -28,7 +28,7 @@ selectable Markdown renderer with AI Chat.
   from its text view. Hiding there rather than at each caller keeps the two paths identical.
 - **Enabling requires consent.** The toggle confirms through `DialogController` before calling
   `Permissions.ensureAccessibility()`. Running an action on an external selection also calls
-  `ensureAccessibility()` in `QuickActionRunner.selection(in:using:)`. Enabling the feature
+  `Permissions.canControl(_:prompt:)` for that app. Enabling the feature
   alone never reads a selection.
 - **Tinycast is never an event target.** `QuickActionRunner.selection(in:using:)` refuses our own
   bundle identifier, and `TextInjector.targetAcceptsInjection` refuses it again before every event post,
@@ -241,9 +241,11 @@ text-marker range browsers use instead. `AXManualAccessibility` is set on the ap
 first, because Chromium builds its accessibility tree only once something asks and Chrome, Electron
 apps and VS Code otherwise answer every attribute with nothing.
 
-When Accessibility yields nothing, `TextInjector.copySelection` borrows a ⌘C: snapshot the
-pasteboard, pause clipboard history, synthesise the chord, wait for `changeCount` to **move**, read,
-restore, resume. The pause keeps the borrowed copy out of history. Only one borrow runs at a time:
+A denied request, Secure Input or a password field ends the read before any copy or provider call.
+An allowed control with no readable text can still use `TextInjector.copySelection`. It snapshots the
+pasteboard, pauses history, sends ⌘C and waits for `changeCount` to **move**. It restores only the
+observed copy while that count still matches. Cancellation or lost access leaves the board alone
+and resumes history. The pause keeps the borrowed copy out of history. Only one borrow runs at a time:
 a second would snapshot the first one's copy and read its restore as a selection, so it returns
 nothing instead. It lives on
 `TextInjector` because the pasteboard has one owner: the same lease, queue and `ClipboardManager`

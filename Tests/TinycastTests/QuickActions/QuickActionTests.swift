@@ -278,6 +278,27 @@ struct QuickActionTests {
         #expect(messages.allSatisfy { !$0.isEmpty })
     }
 
+    @Test(arguments: [AccessibilityText.Selection.denied, .secure])
+    func aRefusedReadNeverBorrowsCopy(_ result: AccessibilityText.Selection) async {
+        let expected: QuickActionFailure =
+            result == .denied
+            ? .needsAccessibility(permission: Permissions.appControlName) : .unreadableApp("Editor")
+        await #expect(throws: expected) {
+            try await QuickActionRunner.selection(from: result, appName: "Editor") {
+                Issue.record("A refused selection cannot be sent to a provider")
+                return "private"
+            }
+        }
+    }
+
+    @Test(arguments: [AccessibilityText.Selection.noFocusedElement, .empty])
+    func anAllowedEditorCanStillProvideTextByCopying(_ result: AccessibilityText.Selection) async throws {
+        let selection = try await QuickActionRunner.selection(from: result, appName: "Editor") {
+            "Browser selection"
+        }
+        #expect(selection == "Browser selection")
+    }
+
     @Test func anUnreadableAppIsNamed() {
         #expect(QuickActionFailure.unreadableApp("Chrome").localizedDescription.contains("Chrome"))
     }
