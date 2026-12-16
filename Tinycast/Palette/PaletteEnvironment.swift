@@ -17,6 +17,7 @@ extension View {
             .environment(core)
             .environment(core.settings)
             .environment(core.palette)
+            .environment(core.widgets)
             .environment(core.appIndex)
             .environment(core.clipboardStore)
             .environment(core.favorites)

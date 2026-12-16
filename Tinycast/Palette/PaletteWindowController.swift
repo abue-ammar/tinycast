@@ -454,6 +454,11 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                 }
                 return true
             }
+            if core.palette.mode == .launcher, let zoom = Self.emojiGridZoom(from: event),
+                zoom != .actualSize, core.widgets.resizeSelected(by: zoom == .zoomIn ? 1 : -1)
+            {
+                return true
+            }
             if self.core.palette.mode == .emoji, let zoom = Self.emojiGridZoom(from: event) {
                 self.core.palette.noteEmojiGridZoom(zoom)
                 return true

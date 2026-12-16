@@ -1,0 +1,262 @@
+import Foundation
+import Testing
+
+@testable import Tinycast
+
+@Suite
+struct WidgetTests {
+    @Test func aFreshUpArrowRequiresAnEmptySearchAndNoCompactShortcut() {
+        func enters(
+            query: String = "", hasWidgets: Bool = true, bare: Bool = true,
+            repeated: Bool = false, shortcut: Bool = false
+        ) -> Bool {
+            WidgetNavigation.canEnter(
+                query: query, hasWidgets: hasWidgets, bare: bare,
+                repeated: repeated, shortcutSelected: shortcut)
+        }
+        #expect(enters())
+        #expect(!enters(query: " "))
+        #expect(!enters(query: "music"))
+        #expect(!enters(hasWidgets: false))
+        #expect(!enters(bare: false))
+        #expect(!enters(repeated: true))
+        #expect(!enters(shortcut: true))
+        #expect(WidgetNavigation.landing(hasWidgets: true, count: 3) == 1)
+        #expect(WidgetNavigation.landing(hasWidgets: true, count: 1) == 0)
+        #expect(WidgetNavigation.landing(hasWidgets: false, count: 3) == 0)
+    }
+
+    @MainActor @Test func preserveCardAcrossBackNavigationAndResetOnSummon() {
+        let palette = PaletteState()
+        palette.prepare(mode: .launcher)
+        palette.selectedWidget = .network
+        palette.push(mode: .fileSearch)
+        #expect(palette.pop(preservingSelection: true))
+        #expect(palette.selectedWidget == .network)
+        palette.prepare(mode: .launcher)
+        #expect(palette.selectedWidget == nil)
+    }
+
+    @MainActor @Test func layoutAndLocalWeatherPlaceSurviveRelaunch() throws {
+        let scratch = try ScratchDefaults("widget-layout")
+        let settings = AppSettings(defaults: scratch.defaults, domain: scratch.name)
+        #expect(settings.widgetLayout.visible.isEmpty)
+        settings.widgetLayout.add(.notes)
+        settings.widgetLayout.add(.weather)
+        settings.widgetLayout.resize(.weather, to: 8)
+        settings.widgetLayout.hideTitles = true
+        settings.widgetLayout.zones = ["Asia/Dhaka"]
+        settings.weatherPlace = WeatherPlace(
+            city: "Tokyo", latitude: 35.676, longitude: 139.65, zone: "Asia/Tokyo")
+        let copied = AppSettings(defaults: scratch.defaults, domain: scratch.name)
+        #expect(copied.weatherPlace == settings.weatherPlace)
+        #expect(copied.widgetLayout == settings.widgetLayout)
+        let file = SettingsFileFormat.render([.widgetLayout: copied.widgetLayout.settingsJSON])
+        let value = try #require(try SettingsFileFormat.parse(file).values[.widgetLayout])
+        #expect(WidgetLayout(settingsJSON: value) == settings.widgetLayout)
+        #expect(SettingsFileKey(rawValue: "appearance.weatherPlace") == nil)
+        settings.weatherPlace = nil
+        #expect(scratch.defaults.data(forKey: AppSettingsKey.weatherPlace.rawValue) == nil)
+        scratch.defaults.set(Data("{}".utf8), forKey: AppSettingsKey.widgetLayout.rawValue)
+        #expect(AppSettings(defaults: scratch.defaults, domain: scratch.name).widgetLayout == WidgetLayout())
+    }
+
+    @Test func allElevenOrderedWidthsRoundTrip() throws {
+        var layout = WidgetLayout()
+        #expect(layout.visible.isEmpty)
+        #expect(LauncherWidget.allCases.count == 10)
+        var shapes = Set<[Int]>()
+        for kind in LauncherWidget.allCases.prefix(4) {
+            layout.add(kind)
+            shapes.insert(layout.slots.map(\.span))
+            for slot in layout.slots {
+                for width in layout.sizes {
+                    var changed = layout
+                    changed.resize(slot.kind, to: width)
+                    #expect(WidgetLayout.valid(changed))
+                    #expect(WidgetLayout(settingsJSON: changed.settingsJSON) == changed)
+                    let data = try JSONEncoder().encode(changed)
+                    #expect(try JSONDecoder().decode(WidgetLayout.self, from: data) == changed)
+                    shapes.insert(changed.slots.map(\.span))
+                }
+            }
+        }
+        #expect(shapes.count == 11)
+    }
+
+    @Test func addingRemovingMovingAndReplacingPreserveAValidLayout() {
+        var layout = WidgetLayout()
+        layout.add(.agenda)
+        layout.add(.network)
+        layout.add(.notes)
+        layout.resize(.agenda, to: 6)
+        layout.move(.agenda, to: 1)
+        #expect(layout.slots.map(\.span) == [3, 6, 3])
+        layout.hidden = true
+        #expect(layout.visible.isEmpty)
+        layout.add(.memory, replacing: .agenda)
+        #expect(layout.visible.map(\.kind) == [.network, .memory, .notes])
+        #expect(layout.visible.map(\.span) == [3, 6, 3])
+        #expect(layout.size(for: .memory, step: 1) == nil)
+        #expect(layout.size(for: .memory, step: -1) == 4)
+        layout.add(.weather)
+        layout.add(.cpu)
+        layout.add(.notes, replacing: .network)
+        #expect(layout.slots.map(\.kind) == [.network, .memory, .notes, .weather])
+        layout.remove(.notes)
+        #expect(layout.visible.map(\.span) == [4, 4, 4])
+        #expect(layout.adjacent(to: .network, by: -1) == .network)
+        #expect(layout.adjacent(to: .network, by: 1) == .memory)
+        #expect(layout.adjacent(to: .weather, by: 1) == .weather)
+    }
+
+    @Test func rejectCorruptWidthsDuplicateCardsAndUnknownZones() {
+        func decode(_ name: String, _ span: Double, zones: [String] = ["Asia/Dhaka"]) -> WidgetLayout? {
+            WidgetLayout(
+                settingsJSON: .object([
+                    "cards": .array([
+                        .object(["id": .string("notes"), "span": .number(6)]),
+                        .object(["id": .string(name), "span": .number(span)])
+                    ]),
+                    "hidden": .bool(false), "hideTitles": .bool(true), "zones": zones.settingsJSON
+                ]))
+        }
+        #expect(decode("cpu", 6)?.hideTitles == true)
+        #expect(decode("notes", 6) == nil)
+        #expect(decode("unknown", 6) == nil)
+        #expect(decode("agenda", 3) == nil)
+        #expect(decode("agenda", 6.1) == nil)
+        #expect(decode("agenda", Double.greatestFiniteMagnitude) == nil)
+        #expect(decode("agenda", 6, zones: []) == nil)
+        #expect(decode("agenda", 6, zones: ["Asia/Dhaka", "Asia/Dhaka"]) == nil)
+        #expect(decode("agenda", 6, zones: ["not-a-zone"]) == nil)
+    }
+
+    @Test func joinWindowAndWidgetChangesPreserveTheSelectedFavorite() {
+        let empty = WidgetNavigation(slots: [], meetingID: nil)
+        var layout = WidgetLayout()
+        layout.add(.notes)
+        layout.add(.agenda)
+        let row = WidgetNavigation(slots: layout.slots, meetingID: nil)
+        let meeting = WidgetNavigation(slots: layout.slots, meetingID: "today")
+        #expect(row.selection(after: empty, at: 0, count: 4) == 1)
+        #expect(meeting.selection(after: row, at: 1, count: 5) == 2)
+        #expect(row.selection(after: meeting, at: 2, count: 4) == 1)
+        #expect(row.selection(after: meeting, at: 1, count: 4) == 1)
+        #expect(meeting.selection(after: row, at: 0, count: 5) == 0)
+        #expect(empty.selection(after: meeting, at: 4, count: 3) == 2)
+        #expect(empty.selection(after: row, at: 0, count: 0) == 0)
+        layout.remove(.agenda)
+        let reduced = WidgetNavigation(slots: layout.slots, meetingID: nil)
+        #expect(reduced.card(after: row, selected: .agenda) == .notes)
+        #expect(meeting.card(after: row, selected: .agenda) == .agenda)
+    }
+
+    @Test func ratesUseElapsedTimeAndIgnoreInterfaceChanges() throws {
+        let start = ContinuousClock.now
+        let first = WidgetCounters(
+            time: start, links: [1: .init(received: 50, sent: 1), 2: .init(received: 500, sent: 200)])
+        let last = WidgetCounters(
+            time: start + .seconds(2),
+            links: [
+                1: .init(received: 750, sent: 251), 2: .init(received: 1, sent: 0),
+                3: .init(received: 9000, sent: 5000)
+            ])
+        let sample = try #require(WidgetMetrics(last, since: first).rates)
+        #expect(sample.down == 350)
+        #expect(sample.up == 125)
+        #expect(WidgetMetrics(first, since: nil).rates == nil)
+        #expect(WidgetMetrics(first, since: last).rates == nil)
+        let switched = WidgetCounters(time: start + .seconds(1), links: [4: .init(received: 1000, sent: 1)])
+        #expect(WidgetMetrics(switched, since: first).rates == nil)
+        let wake = WidgetCounters(time: start + .seconds(90), links: last.links)
+        #expect(WidgetMetrics(wake, since: first).rates == nil)
+    }
+
+    @Test func cpuHandlesTickWrapAndIncludesNiceTime() throws {
+        let first = WidgetCounters.CPU(user: UInt32.max - 1, system: 12, idle: 15, nice: 0)
+        let last = WidgetCounters.CPU(user: 0, system: 14, idle: 20, nice: 1)
+        #expect(first.usage(since: first) == nil)
+        let usage = try #require(last.usage(since: first))
+        #expect(usage.user == 0.3)
+        #expect(usage.system == 0.2)
+        #expect(usage.total == 0.5)
+    }
+
+    @Test func boundedHistoryDropsExpiredSamples() {
+        var history = WidgetHistory()
+        let start = ContinuousClock.now
+        for second in 0...90 {
+            let memory = WidgetMetrics.Memory(used: 24, total: 32)
+            history.append(WidgetMetrics(.init(time: start + .seconds(second), memory: memory), since: nil))
+        }
+        #expect(history.points.count == 61)
+        #expect(history.points.first?.memory?.fraction == 0.75)
+        history.append(WidgetMetrics(.init(time: start + .seconds(160)), since: nil))
+        #expect(history.points.count == 1)
+        #expect(history.points.last?.startsSegment == true)
+        history.retain([.notes])
+        #expect(history.points.isEmpty)
+    }
+
+    @Test func weatherOnlyUsesHourlyForecastsForTheChosenPlace() throws {
+        let data = Data(
+            """
+            {"properties":{"timeseries":[
+              {"time":"2026-12-16T12:00:00Z","data":{"instant":{"details":{"air_temperature":11.5}},
+               "next_1_hours":{"summary":{"symbol_code":"clearsky_night"}}}},
+              {"time":"2026-12-16T13:00:00Z","data":{"instant":{"details":{"air_temperature":12.5}}}}
+            ]}}
+            """.utf8)
+        let hours = try WeatherService.hours(from: data)
+        #expect(hours.count == 1)
+        let hour = try #require(hours.first)
+        #expect(hour.symbol == "moon.stars.fill")
+        #expect(hour.celsius == 11.5)
+        let place = WeatherPlace(
+            city: "London", latitude: 51.50745, longitude: -0.12767, zone: "Europe/London")
+        #expect(place.latitude == 51.507)
+        let other = WeatherPlace(city: "Paris", latitude: 48.857, longitude: 2.352, zone: "Europe/Paris")
+        let now = hour.date
+        let forecast = WidgetForecast(
+            place: place, hours: hours, fetched: now, nextRequest: now, lastModified: "stamp")
+        #expect(forecast.remaining(at: now).count == 1)
+        #expect(forecast.remaining(at: now + 3600).isEmpty)
+        #expect(forecast.refreshed(at: now, expires: nil, modified: nil).nextRequest == now + 10800)
+        #expect(forecast.refreshed(at: now, expires: now + 14400, modified: nil).nextRequest == now + 14400)
+        let old = forecast.refreshed(at: now - 21600, expires: nil, modified: nil)
+        #expect(old.remaining(at: now).isEmpty)
+        let invalid = WeatherPlace(city: "Paris", latitude: 291, longitude: 2.352, zone: "Europe/Paris")
+        #expect(WeatherService.request(for: invalid, previous: nil) == nil)
+        let request = try #require(WeatherService.request(for: place, previous: forecast))
+        #expect(request.value(forHTTPHeaderField: "If-Modified-Since") == "stamp")
+        #expect(
+            WeatherService.request(for: other, previous: forecast)?.value(
+                forHTTPHeaderField: "If-Modified-Since") == nil)
+    }
+
+    @Test func trackProgressFreezesWhenPausedAndStopsAtDuration() {
+        let date = Date(timeIntervalSince1970: 0)
+        func track(playing: Bool) -> PlayerService.Track {
+            .init(
+                target: .init(player: .music, pid: 1), title: "Title", artist: "Artist",
+                playing: playing, position: 10, duration: 45, observed: date)
+        }
+        #expect(track(playing: false).elapsed(at: date + 10) == 10)
+        #expect(track(playing: true).elapsed(at: date + 10) == 20)
+        #expect(track(playing: true).elapsed(at: date + 60) == 45)
+    }
+
+    @MainActor @Test func usagePausePreservesOnlyTheLastReadingUntilAccountChange() {
+        let monitor = PlanUsageMonitor()
+        monitor.providers = { [.chatGPT] }
+        monitor.start()
+        let sample = PlanUsage(plan: "Pro", windows: [], resetCredit: nil)
+        monitor.apply(sample, for: .chatGPT, startedAt: .now)
+        monitor.stop(keepingReadings: true)
+        #expect(!monitor.isRunning)
+        #expect(monitor.usage[.chatGPT] == sample)
+        monitor.drop(.chatGPT)
+        #expect(monitor.entries.isEmpty)
+    }
+}

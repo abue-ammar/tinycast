@@ -107,7 +107,8 @@ enum SettingsSearchCatalog {
 
     static let entries: [SettingsSearchEntry] =
         general + iCloudSync + applications + systemSettings + systemActions + commands + quicklinks
-        + appleShortcuts + fallbacks + clipboard + permissions + snippets + fileSearch + windowManagement
+        + appleShortcuts + fallbacks + widgets + clipboard + permissions + snippets + fileSearch
+        + windowManagement
         + navigation + notes + calendar + emoji + ai + quickActions + dictation + extensions
         + backup + about
 
@@ -278,6 +279,12 @@ enum SettingsSearchCatalog {
         .init(
             group: .appleShortcutsShortcuts, "Aliases and shortcuts",
             keywords: ["alias", "hotkey", "hide"])
+    ]
+
+    private static let widgets: [SettingsSearchEntry] = [
+        .init(
+            pane: .widgets,
+            keywords: ["weather", "clocks", "agenda", "memory", "network", "cpu", "now playing"])
     ]
 
     private static let fallbacks: [SettingsSearchEntry] = [

@@ -15,6 +15,8 @@ final class PlanUsageCoordinator {
     private let subscription: ChatGPTSubscriptionManager
     private unowned let core: AppCore
     @ObservationIgnored private var menuBar: PlanUsageMenuBarController?
+    @ObservationIgnored private var widgetVisible = false
+    @ObservationIgnored private var trackedAccount: ChatGPTSubscription.Account?
     @ObservationIgnored private var trackedProviders: [PlanUsage.Provider]?
     @ObservationIgnored private var trackingGeneration = 0
 
@@ -54,20 +56,36 @@ final class PlanUsageCoordinator {
 
     var target: PlanUsagePin.Target? { pin.target(in: monitor.usage) }
 
+    func setWidgetVisible(_ visible: Bool) {
+        guard widgetVisible != visible else { return }
+        widgetVisible = visible
+        applyEnabled()
+    }
+
     func applyEnabled() {
-        guard settings.aiEnabled, aiSettings.usageMenuBarEnabled else {
-            guard let menuBar else { return }
-            trackingGeneration += 1
+        let showsIcon = settings.aiEnabled && aiSettings.usageMenuBarEnabled
+        let configured = settings.aiEnabled && settings.widgetLayout.visible.contains { $0.kind == .aiUsage }
+        if showsIcon, menuBar == nil {
+            menuBar = PlanUsageMenuBarController(coordinator: self)
+        } else if !showsIcon, let menuBar {
             menuBar.remove()
             self.menuBar = nil
+        }
+        guard configured || showsIcon else {
+            trackingGeneration += 1
             trackedProviders = nil
+            trackedAccount = nil
             monitor.stop()
             return
         }
-        guard menuBar == nil else { return }
-        monitor.start()
-        menuBar = PlanUsageMenuBarController(coordinator: self)
-        trackProviders(generation: trackingGeneration)
+        if trackedProviders == nil { trackProviders(generation: trackingGeneration) }
+        if showsIcon || widgetVisible {
+            guard !monitor.isRunning else { return }
+            monitor.start()
+            monitor.refresh()
+        } else if monitor.isRunning {
+            monitor.stop(keepingReadings: true)
+        }
     }
 
     func setPin(_ pin: PlanUsagePin) {
@@ -123,12 +141,15 @@ final class PlanUsageCoordinator {
 
     private func trackProviders(generation: Int) {
         guard generation == trackingGeneration else { return }
-        let providers = withObservationTracking {
-            availableProviders
+        let (providers, account) = withObservationTracking {
+            (availableProviders, subscription.account)
         } onChange: { [weak self] in
             Task { @MainActor in self?.trackProviders(generation: generation) }
         }
-        guard providers != trackedProviders else { return }
+        guard providers != trackedProviders || account != trackedAccount else { return }
+        if account != trackedAccount { monitor.drop(.chatGPT) }
+        for provider in trackedProviders ?? [] where !providers.contains(provider) { monitor.drop(provider) }
+        trackedAccount = account
         trackedProviders = providers
         monitor.refresh()
     }
@@ -149,7 +170,7 @@ final class PlanUsageCoordinator {
     }
 
     private func alert(_ provider: PlanUsage.Provider, from previous: PlanUsage?, to usage: PlanUsage) {
-        guard aiSettings.usageAlertsEnabled,
+        guard aiSettings.usageMenuBarEnabled, aiSettings.usageAlertsEnabled,
             let alert = PlanUsageAlertPolicy.alert(for: provider, from: previous, to: usage)
         else { return }
         switch alert.kind {

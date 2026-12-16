@@ -16,6 +16,7 @@ final class PaletteState {
     var query: String = "" { didSet { restoredSelection = nil } }
     @ObservationIgnored private(set) var restoredSelection: Int?
     var selection: Int = 0
+    var selectedWidget: LauncherWidget?
     /// True while an IME holds marked text, which leaves `query` empty. The panel publishes it.
     var isComposing = false
     var clipboardFilter: ClipboardFilter = .all {
@@ -87,6 +88,7 @@ final class PaletteState {
     var canGoBack: Bool { !backStack.isEmpty }
 
     func prepare(mode: PaletteMode) {
+        selectedWidget = nil
         backStack.removeAll()
         replace(mode: mode)
     }

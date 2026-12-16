@@ -33,6 +33,7 @@ struct RootPaletteView: View {
     @State private var openMenu: OpenMenu?
     /// Sampled once by `openActions`, so the running-only rows can't appear while the menu is up.
     @State private var selectionIsRunning = false
+    @State private var widgetActions: PopoverMenuContent?
     @State private var menuSelection = 0
     /// The argument field whose choices are up, so `menuContent` can rebuild the same menu.
     @State private var argumentOptionsField: String?
@@ -262,6 +263,14 @@ struct RootPaletteView: View {
     private var menuContent: PaletteMenuContent? {
         switch openMenu {
         case .actions:
+            if let widgetActions {
+                let filtered = widgetActions.matching(ActionMenuSearchQuery(vm.menuQuery))
+                return PaletteMenuContent(
+                    popover: filtered.content, selection: $menuSelection,
+                    search: PopoverMenu.Search(
+                        placeholder: String(localized: "Search for actions…"), placement: .bottom),
+                    onActivate: activateMenuItem, preferredSelection: filtered.bestMatch)
+            }
             let screen = screen
             return screen.menuContent(
                 at: selection(in: screen), searchQuery: ActionMenuSearchQuery(vm.menuQuery),
@@ -386,6 +395,30 @@ struct RootPaletteView: View {
             selection: sel
         )
         .padding(renderingOutset)
+        .onChange(of: widgetMenuSource(for: screen)) { old, new in
+            if old != nil, widgetActions != nil, new != old { closeMenus() }
+        }
+        .onChange(of: widgetNavigation(for: screen)) { old, new in
+            guard let old, let new, !old.slots.isEmpty || !new.slots.isEmpty else { return }
+            if menuOpen { closeMenus() }
+            if vm.selection == 0 || vm.selectedWidget != nil {
+                vm.selectedWidget = new.card(after: old, selected: vm.selectedWidget)
+            }
+            vm.selection = new.selection(after: old, at: vm.selection, count: count)
+            scroll = ScrollIntent(kind: .follow)
+        }
+    }
+
+    private func widgetMenuSource(for screen: any PaletteScreen) -> WidgetCoordinator.MenuSource? {
+        guard widgetActions != nil, let launcher = screen as? LauncherScreen,
+            vm.selection == 0, let widget = launcher.selectedWidget
+        else { return nil }
+        return core.widgets.menuSource(widget)
+    }
+
+    private func widgetNavigation(for screen: any PaletteScreen) -> WidgetNavigation? {
+        guard vm.query.isEmpty, let launcher = screen as? LauncherScreen else { return nil }
+        return launcher.widgetNavigation
     }
 
     /// The emoji grid's observers, split out so `stateObservers` stays within type-checker reach.
@@ -553,21 +586,42 @@ struct RootPaletteView: View {
                         return .handled
                     }
                     // The compact bar shows no selection, so Down reveals the list's first row.
-                    vm.selection = 0
+                    vm.selection = screen.landingSelection
                     core.paletteCoordinator.expandFromCompact()
                     return .handled
                 }
+                if pageWidget(1, modifiers: press.modifiers) { return .handled }
                 return moveVertically(1)
             }
             .onKeyPress(keys: [.upArrow], phases: [.down, .repeat]) { press in
                 if let reorder = movePinnedOrFavorite(-1, modifiers: press.modifiers) { return reorder }
                 if vm.isControlListOpen { return .ignored }
-                if isCollapsed { return .ignored }
                 if menuOpen {
                     moveMenu(-1)
                     return .handled
                 }
                 if vm.isComposing { return .ignored }
+                let bare = press.modifiers.isDisjoint(with: [.command, .control, .option, .shift])
+                if isCollapsed {
+                    guard
+                        WidgetNavigation.canEnter(
+                            query: vm.query,
+                            hasWidgets: !settings.widgetLayout.visible.isEmpty, bare: bare,
+                            repeated: press.phase == .repeat,
+                            shortcutSelected: compactSelection.command != nil)
+                    else { return .ignored }
+                    vm.selectedWidget = nil
+                    vm.selection = 0
+                    scroll = ScrollIntent(kind: .top)
+                    core.paletteCoordinator.expandFromCompact()
+                    return .handled
+                }
+                if pageWidget(-1, modifiers: press.modifiers) { return .handled }
+                if vm.mode == .launcher, vm.query.isEmpty, !settings.widgetLayout.visible.isEmpty,
+                    vm.selection == 1, !bare || press.phase == .repeat
+                {
+                    return .handled
+                }
                 return moveVertically(-1)
             }
             .onKeyPress(keys: [.leftArrow], phases: [.down, .repeat]) { press in
@@ -1086,6 +1140,9 @@ struct RootPaletteView: View {
     /// The one path opening the Actions menu, sampling the state its rows depend on.
     private func openActions() {
         let launcher = screen as? LauncherScreen
+        if let launcher, launcher.hasWidgets, vm.selection == 0 {
+            widgetActions = launcher.actions(at: 0)
+        }
         selectionIsRunning = launcher.map { $0.isRunning(at: selection(in: $0)) } ?? false
         open(.actions, highlighting: 0)
     }
@@ -1227,6 +1284,7 @@ struct RootPaletteView: View {
         menuPanel.hide()
         if menuOpen { searchFocused = !screen.hidesSearchField }
         openMenu = nil
+        widgetActions = nil
         argumentOptionsField = nil
         inputOptions = nil
         vm.menuQuery = ""
@@ -1392,7 +1450,8 @@ struct RootPaletteView: View {
         let restored = restoringSelection ? vm.restoredSelection : nil
         let landing = restored.map { min($0, max(screen.rows.count - 1, 0)) } ?? screen.landingSelection
         vm.selection = landing
-        scroll = ScrollIntent(kind: restored != nil ? .follow : landing == 0 ? .top : .center)
+        let top = landing == 0 || vm.mode == .launcher
+        scroll = ScrollIntent(kind: restored != nil ? .follow : top ? .top : .center)
     }
 
     private func move(_ delta: Int, in screen: any PaletteScreen) {
@@ -1400,6 +1459,14 @@ struct RootPaletteView: View {
         guard count > 0 else { return }
         vm.selection = min(max(selection(count: count) + delta, 0), count - 1)
         scroll = ScrollIntent(kind: .follow)
+    }
+
+    private func pageWidget(_ delta: Int, modifiers: EventModifiers) -> Bool {
+        guard modifiers.intersection([.command, .control, .shift, .option]) == [.command, .shift],
+            vm.selection == 0, let launcher = screen as? LauncherScreen, let widget = launcher.selectedWidget
+        else { return false }
+        core.widgets.page(widget, by: delta)
+        return true
     }
 
     private func moveVertically(_ delta: Int) -> KeyPress.Result {
@@ -1512,8 +1579,13 @@ struct RootPaletteView: View {
             if isCollapsed {
                 return moveCompactSelection(boundary == .leading ? -1 : 1)
             }
-            guard !menuOpen, !vm.isControlListOpen, !isCollapsed,
-                let accessory = headerAccessory, !accessory.fieldNames.isEmpty
+            guard !menuOpen, !vm.isControlListOpen, !vm.isComposing else { return false }
+            if vm.mode == .launcher, vm.selection == 0, vm.query.isEmpty,
+                !settings.widgetLayout.visible.isEmpty
+            {
+                return moveHorizontally(boundary == .leading ? -1 : 1, modifiers: [])
+            }
+            guard let accessory = headerAccessory, !accessory.fieldNames.isEmpty
             else { return false }
             switch boundary {
             case .leading:

@@ -949,6 +949,11 @@ chat reply on Claude lands, and Codex hands over what each turn read. Older read
 newer results, and a forced refresh requested during a read runs as soon as it completes. Nothing
 is cached on disk. The first read takes about a second.
 
+The [AI Usage widget](widgets.md) shares this monitor. With the menu-bar switch off, a visible
+widget starts polling and hiding it pauses polling while retaining successful readings in memory.
+Removing the last source of demand clears the readings. Switching accounts discards the previous
+account’s data. The menu-bar switch controls the status item and alerts independently of the widget.
+
 **Usage alerts** (`aiUsageAlerts`, on by default) shows a HUD when a window crosses 80% or 95%,
 and when one that was at least 80% falls below half of where it was, which only a reset does.
 `PlanUsageAlertPolicy` compares one read with the one before it, so a limit already high at launch

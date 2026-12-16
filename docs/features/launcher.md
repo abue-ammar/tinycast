@@ -739,6 +739,14 @@ Both actions resolve the current order after mutation. A move follows its entry;
 Favorites, selecting the top on add or the neighbour above the removed row. A typed query pins no
 favorites and keeps its selection when one is toggled.
 
+### Widgets and the start of the results
+
+[Launcher widgets](widgets.md) occupy one selectable row before the Join Meeting card when Search
+is empty. `LauncherScreen` records the prefix length as `entryStart` when it constructs the rows.
+Use that offset for favorites, including files, their actions and reselection after edits.
+`WidgetNavigation` compensates for a join card or widget row appearing or disappearing. The
+normal landing row remains the first result after the widgets. A nonempty query removes the row.
+
 ### ⌘-digit slots
 
 `FavoriteSlots` (`Launcher/Model/FavoriteSlots.swift`) defines ten local palette slots: **⌘1…⌘9 then
