@@ -115,7 +115,7 @@ enum AIModelDiscovery {
             let response = try JSONDecoder().decode(GeminiResponse.self, from: data)
             return normalized(
                 response.models.compactMap { model in
-                    guard model.supportedGenerationMethods.contains("generateContent") else {
+                    guard model.supportedGenerationMethods?.contains("generateContent") == true else {
                         return nil
                     }
                     let id =
@@ -298,7 +298,7 @@ enum AIModelDiscovery {
         struct Model: Decodable {
             let name: String
             let displayName: String?
-            let supportedGenerationMethods: [String]
+            let supportedGenerationMethods: [String]?
         }
 
         let models: [Model]
