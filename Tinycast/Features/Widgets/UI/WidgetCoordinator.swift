@@ -8,7 +8,7 @@ final class WidgetCoordinator {
     private(set) var history = WidgetHistory()
     private(set) var forecast: WidgetForecast?
     private(set) var weatherFailed = false
-    private(set) var player = PlayerService.State.idle
+    private(set) var playback = PlayerService.Snapshot()
     private(set) var playerRefresh = 0
     private(set) var weatherRetry = 0
     private(set) var notesRetry = 0
@@ -17,6 +17,7 @@ final class WidgetCoordinator {
     private var listedDirectory: URL?
     private var pages: [LauncherWidget: Int] = [:]
     @ObservationIgnored private var playbackCommand: Task<Void, Never>?
+    @ObservationIgnored private var pendingPlayerChange: PlayerService.Track?
     @ObservationIgnored private var retryWeatherAfter: Date?
     @ObservationIgnored private var weatherSource: WeatherPlace?
 
@@ -28,6 +29,7 @@ final class WidgetCoordinator {
 
     var settings: AppSettings { core.settings }
     var layout: WidgetLayout { settings.widgetLayout }
+    var player: PlayerService.State { playback.state }
     var directory: URL? {
         settings.notesEnabled && !core.notesStore.isLoaded ? core.notesStore.notesDirectory : nil
     }
@@ -39,6 +41,7 @@ final class WidgetCoordinator {
         let retained = Set(layout.slots.map(\.kind))
         pages = pages.filter { retained.contains($0.key) }
         if !retained.contains(.notes) { clearNotes() }
+        if layout.hidden || !retained.contains(.nowPlaying) { stopPlayer(keepingArtwork: false) }
         history.retain(retained)
     }
 
@@ -190,17 +193,25 @@ final class WidgetCoordinator {
     }
 
     func observePlayer() async {
-        var value = await PlayerService.refresh(after: player.track)
+        let previous = pendingPlayerChange
+        pendingPlayerChange = nil
+        var value = await PlayerService.refresh(after: previous)
         while !Task.isCancelled {
-            if player != value { player = value }
+            if player != value {
+                let snapshot = await playback.updating(to: value)
+                guard !Task.isCancelled, layout.visible.contains(where: { $0.kind == .nowPlaying })
+                else { return }
+                playback = snapshot
+            }
             try? await Task.sleep(for: .seconds(3), tolerance: .milliseconds(200))
             guard !Task.isCancelled else { return }
             value = await PlayerService.read()
         }
     }
 
-    func stopPlayer() {
-        player = .idle
+    func stopPlayer(keepingArtwork: Bool = true) {
+        playback.suspend(keepingArtwork: keepingArtwork)
+        pendingPlayerChange = nil
         playbackCommand?.cancel()
         playbackCommand = nil
     }
@@ -262,6 +273,7 @@ final class WidgetCoordinator {
     func performPlayerAction(_ state: PlayerService.State, _ command: PlayerService.Command) {
         guard playbackCommand == nil else { return }
         switch state {
+        case .loading: return
         case .idle:
             openApp(PlayerService.Player.music.bundleID)
         case .denied:
@@ -283,6 +295,7 @@ final class WidgetCoordinator {
                 }
                 guard !Task.isCancelled, let self else { return }
                 playbackCommand = nil
+                pendingPlayerChange = state.track
                 playerRefresh += 1
             }
         }

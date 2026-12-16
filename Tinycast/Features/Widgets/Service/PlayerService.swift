@@ -65,6 +65,7 @@ enum PlayerService {
     }
 
     enum State: Sendable, Equatable {
+        case loading
         case idle
         case connect(Target)
         case denied(Target)
@@ -78,10 +79,39 @@ enum PlayerService {
 
         var target: Target? {
             switch self {
-            case .idle: nil
+            case .loading, .idle: nil
             case .connect(let target), .denied(let target), .unavailable(let target): target
             case .track(let track): track.target
             }
+        }
+    }
+
+    struct Snapshot: Sendable {
+        private(set) var state = State.loading
+        private(set) var artwork: CGImage?
+        private var artworkID: String?
+
+        mutating func suspend(keepingArtwork: Bool) {
+            if !keepingArtwork || artwork == nil { self = Self() }
+        }
+
+        func updating(
+            to state: State, loadArtwork: (Track) async -> CGImage? = PlayerService.artwork
+        ) async -> Self {
+            guard let track = state.track else { return Self(state: state) }
+            let sameItem = self.state.track?.recording == track.recording
+            var next = sameItem ? self : Self()
+            next.state = state
+            if sameItem, artworkID == track.artworkID || (artwork != nil && track.artworkID == nil) {
+                return next
+            }
+            // Keep the previous cover until this recording's replacement is available.
+            let image = await loadArtwork(track)
+            if image != nil || next.artwork == nil {
+                next.artwork = image
+                next.artworkID = track.artworkID
+            }
+            return next
         }
     }
 

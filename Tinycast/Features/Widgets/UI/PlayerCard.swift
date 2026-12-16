@@ -8,10 +8,10 @@ struct PlayerCard: View {
     var body: some View {
         let state = widgets.player
         if let track = state.track {
-            PlaybackContent(track: track, active: active, span: span) {
+            PlaybackContent(track: track, active: active, span: span, artwork: widgets.playback.artwork) {
                 widgets.performPlayerAction(state, $0)
             }
-        } else {
+        } else if state != .loading {
             let detail = [state.target?.player.name, widgets.primaryTitle(.nowPlaying)].compactMap { $0 }
             WidgetPlaceholder(kind: .nowPlaying, detail: detail.joined(separator: " · "))
         }
@@ -23,6 +23,7 @@ struct PlaybackContent: View {
     let track: PlayerService.Track
     let active: Bool
     let span: Int
+    var artwork: CGImage?
     let perform: (PlayerService.Command) -> Void
 
     private var toggleTitle: String {
@@ -63,9 +64,7 @@ struct PlaybackContent: View {
                         if span >= 6 { timeline }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    PlayerArtwork(track: track, active: active)
-                        .id(track.recording)
-
+                    PlayerArtwork(target: track.target, artwork: artwork)
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -131,10 +130,14 @@ struct PlaybackContent: View {
 
 private struct PlayerArtwork: View {
     @Environment(\.metrics) private var metrics
-    @State private var artwork: CGImage?
-    @State private var icon: NSImage?
-    let track: PlayerService.Track
-    let active: Bool
+    let target: PlayerService.Target
+    let artwork: CGImage?
+
+    private var icon: NSImage? {
+        guard target.pid > 0 else { return nil }
+        IconCache.observeStyle()
+        return NSRunningApplication(processIdentifier: target.pid)?.icon
+    }
 
     var body: some View {
         Group {
@@ -146,19 +149,11 @@ private struct PlayerArtwork: View {
             } else {
                 IconTile(
                     symbol: LauncherWidget.nowPlaying.symbol,
-                    tint: track.target.player == .spotify ? .green : .pink)
+                    tint: target.player == .spotify ? .green : .pink)
             }
         }
         .frame(width: metrics.scaled(44), height: metrics.scaled(44))
         .clipShape(RoundedRectangle(cornerRadius: metrics.radius.menu, style: .continuous))
         .accessibilityHidden(true)
-        .task(id: active ? track.artworkID ?? "" : nil) {
-            artwork = nil
-            guard active else { return }
-            icon = NSRunningApplication(processIdentifier: track.target.pid)?.icon
-            let cover = await PlayerService.artwork(for: track)
-            guard !Task.isCancelled else { return }
-            artwork = cover
-        }
     }
 }

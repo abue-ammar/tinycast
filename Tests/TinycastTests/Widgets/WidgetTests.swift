@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import MapKit
 import Testing
@@ -373,6 +374,80 @@ struct WidgetTests {
         }
         #expect(resumed == .track(playing))
         #expect(reads == 3)
+    }
+
+    private func mediaItem(
+        pid: Int32 = 21, identifier: String = "clip", artworkID: String? = "cover", playing: Bool = true
+    ) -> PlayerService.State {
+        let player = PlayerService.Player(bundleID: "example.browser", name: "Browser")
+        return .track(
+            .init(
+                target: .init(player: player, pid: pid), title: "Clip", artist: "Artist",
+                playing: playing, position: 12, duration: 60, observed: .distantPast,
+                source: .system(identifier), artworkID: artworkID))
+    }
+
+    private func artwork() throws -> CGImage {
+        let context = try #require(
+            CGContext(
+                data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        )
+        return try #require(context.makeImage())
+    }
+
+    @Test func reopeningAndTogglingReuseTheSameCover() async throws {
+        let cover = try artwork()
+        let initial = PlayerService.Snapshot()
+        #expect(initial.state == .loading)
+        var snapshot = await initial.updating(to: mediaItem()) { _ in cover }
+        snapshot.suspend(keepingArtwork: true)
+        #expect(snapshot.state == mediaItem())
+        #expect(snapshot.artwork === cover)
+        var requests = 0
+        for state in [mediaItem(), mediaItem(playing: false), mediaItem()] {
+            snapshot = await snapshot.updating(to: state) { _ in
+                requests += 1
+                return nil
+            }
+            #expect(snapshot.state == state)
+            #expect(snapshot.artwork === cover)
+        }
+        #expect(requests == 0)
+    }
+
+    @Test func hidingOrRemovingTheWidgetReleasesTheLastTrackAndArtwork() async throws {
+        let cover = try artwork()
+        var snapshot = await PlayerService.Snapshot().updating(to: mediaItem()) { _ in cover }
+        snapshot.suspend(keepingArtwork: false)
+        #expect(snapshot.state == .loading)
+        #expect(snapshot.artwork == nil)
+    }
+
+    @Test func missingOrDelayedReplacementKeepsTheCoverUntilTheNewOneArrives() async throws {
+        let original = try artwork()
+        let replacement = try artwork()
+        let current = await PlayerService.Snapshot().updating(to: mediaItem()) { _ in original }
+        let paused = mediaItem(artworkID: nil, playing: false)
+        let incomplete = await current.updating(to: paused) { _ in nil }
+        #expect(incomplete.state == paused)
+        #expect(incomplete.artwork === original)
+        let resumed = mediaItem(artworkID: "new")
+        let waiting = await incomplete.updating(to: resumed) { _ in nil }
+        #expect(waiting.state == resumed)
+        #expect(waiting.artwork === original)
+        let updated = await waiting.updating(to: resumed) { _ in replacement }
+        #expect(updated.artwork === replacement)
+    }
+
+    @Test func artworkNeverCrossesRecordingsPlayersOrAnIdleSession() async throws {
+        let original = try artwork()
+        let current = await PlayerService.Snapshot().updating(to: mediaItem()) { _ in original }
+        for state in [mediaItem(identifier: "other"), mediaItem(pid: 22), .idle] {
+            let next = await current.updating(to: state) { _ in nil }
+            #expect(next.state == state)
+            #expect(next.artwork == nil)
+        }
     }
 
     @Test func trackProgressFreezesWhenPausedAndStopsAtDuration() {

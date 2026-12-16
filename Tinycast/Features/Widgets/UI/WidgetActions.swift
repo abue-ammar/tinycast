@@ -71,6 +71,7 @@ extension WidgetCoordinator {
         case .chatSessions: return String(localized: "Chat History")
         case .nowPlaying:
             switch player {
+            case .loading: return String(localized: "Loading…")
             case .idle: return String(localized: "Open Music")
             case .connect: return String(localized: "Connect")
             case .denied: return String(localized: "Open System Settings")

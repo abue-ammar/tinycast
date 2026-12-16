@@ -65,9 +65,15 @@ Remove a widget explicitly in Settings or Actions. Delete chords never remove a 
 Now Playing checks the local session about every three seconds while visible. After a command
 it checks again briefly if the player still reports the previous state. The bundled
 `NowPlaying.js` runs with macOS JavaScript for Automation. It reads MediaRemote, a private system
-framework whose availability can change with macOS. Tinycast asks for a small cover when the item
-or artwork changes. The source icon fills in while it loads. No browser tabs are inspected. No
-track data goes to an external service or a disk cache.
+framework whose availability can change with macOS. Tinycast publishes the track and its small
+cover together. The source icon appears only if the artwork lookup finishes without a cover.
+Play and pause reuse the same cover. If the artwork changes on the same recording, its current
+cover stays visible until the replacement arrives.
+
+Closing the palette stops polling and keeps one track with its cover in memory. Reopening shows
+that pair while checking the current session. Hiding widgets, removing Now Playing or receiving
+an idle session clears it. No browser tabs are inspected. No track data goes to an external
+service or a disk cache.
 
 System transport actions use the same media keys as [System Actions](launcher.md#system-actions) after
 checking the player, item, playback state and supported commands again. If the system has no
@@ -106,6 +112,8 @@ scratch content.
    disconnect a provider and close a player while its menu is open. Exercise denied and granted
    Automation access, progress, pause and track changes. Switch from Music to a browser and back.
    Check a wide video thumbnail, a live stream, playback at a higher speed and a Store preview.
+   Reopen the launcher on the same track and toggle playback. The cover should stay visible
+   throughout. Switch to a different track and check that its title and cover change together.
    Hover the transport control and inspect the rendered **Pause** tag, including the final “e”.
    Click, move away and return to check **Play**. Repeat using Return. Inspect the tag itself
    because the accessibility label can be correct even when displayed text is clipped.
