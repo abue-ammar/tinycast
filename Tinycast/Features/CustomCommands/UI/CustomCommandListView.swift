@@ -55,10 +55,7 @@ struct CustomCommandList: View {
 
         var body: some View {
             HStack(spacing: metrics.spacing.lg) {
-                IconTile(
-                    symbol: command.symbol, tint: SettingsTab.commands.tint, extent: IconCache.appIconBody
-                )
-                .frame(width: metrics.size.resultRowIcon, height: metrics.size.resultRowIcon)
+                ResultRowSymbol(name: command.symbol)
                 Text(command.name).font(metrics.typography.rowTitle).lineLimit(1)
                 Spacer(minLength: metrics.spacing.sm)
                 if !command.showsInRootSearch {

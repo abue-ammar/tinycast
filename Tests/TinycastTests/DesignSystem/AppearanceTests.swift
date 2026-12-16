@@ -108,6 +108,22 @@ struct AppearanceTests {
 
     // MARK: System icon style
 
+    @Test(arguments: InterfaceSize.allCases)
+    func resultRowSymbolsMatchClipboardIcons(_ size: InterfaceSize) throws {
+        let side = size.metrics.size.resultRowIcon
+        let symbol = "bubble.left"
+        let clipboard = Image(nsImage: IconCache.symbolIcon(named: symbol))
+            .resizable()
+            .frame(width: side, height: side)
+        let row = ResultRowSymbol(name: symbol).environment(\.metrics, size.metrics)
+        let expected = try #require(ImageRenderer(content: clipboard).cgImage)
+        let actual = try #require(ImageRenderer(content: row).cgImage)
+        #expect(actual.width == expected.width)
+        #expect(actual.height == expected.height)
+        let pixels = try #require(actual.dataProvider?.data)
+        #expect(pixels == expected.dataProvider?.data)
+    }
+
     @Test(arguments: [nil, "Sepia", "Clear"] as [String?])
     func anUnsetUnknownOrShadelessStyleIsDefault(_ stored: String?) {
         #expect(SystemIconTheme(stored: stored) == .standard)

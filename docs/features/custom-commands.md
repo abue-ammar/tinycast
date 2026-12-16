@@ -52,9 +52,10 @@ to the flat palette selection while allowing edits to invalidate fuzzy results w
 The command text is deliberately not searchable. Only the user-facing name enters fuzzy matching.
 
 **Search Custom Commands** lists enabled commands on the left and previews their literal script on
-the right, including commands hidden from root search. The rows use the same styled icon tiles as the
-launcher. Below the script, Information shows Run In, output mode, declared positional arguments,
-required confirmation and an assigned shortcut when present. The browser filters names, never script content.
+the right, including commands hidden from root search. The rows and inline fields use the command's
+plain symbol. Root search and Settings use its tinted tile. Below the script, Information shows
+Run In, output mode, declared positional arguments, required confirmation and an assigned shortcut
+when present. The browser filters names, never script content.
 Its header collects the same positional arguments as root search; Return uses the existing run funnel
 and confirmation gates. Run and Edit share their action definitions with the launcher home.
 ⌘E edits, ⌘N creates, and the final destructive action deletes with ⌃X. An empty library or filter

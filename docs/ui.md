@@ -430,14 +430,14 @@ Source: `DesignSystem/IconTile.swift`, `DesignSystem/IconTint.swift`, `Theme.Ico
 first icons, previewed with this guide, are in the **Tinycast Icon Pack** artifact
 (https://claude.ai/artifact/9jWyGYLNGDFPQHiNb3s3KB); the code, not the artifact, is the full list.
 
-Every launcher entry drawn from a symbol is an `IconTile`: a white SF Symbol on its tint's gradient,
-the way System Settings draws its sidebar. The Settings sidebar uses the same tile.
+The main launcher list, Settings and widgets use `IconTile` for styled symbol icons. Dedicated
+feature lists use the same plain symbols as Clipboard History.
 
 - **Tile.** The app icon's own outline (`IconCache.appIconCornerRatio`, a continuous corner at 26% of
   the side, measured off the system's icons), with a top-to-bottom gradient and a faint white edge
   light along the top. No shadow, border or glass. It fills its frame; in a row of apps it takes
   `extent: IconCache.appIconBody`, an app icon's 824-of-1024 body, so the two are the same size. The
-  plain symbol tile `IconCache` still draws (clipboard content, fallbacks) uses the same outline and body.
+  plain symbol tile drawn by `IconCache` uses the same outline and body.
 - **Glyph.** Semibold, `.rounded` design, white, one tone. The `.fill` variant whenever one exists,
   scaled so its longer side is 60% of the tile. The tile pins `.light`, so a glyph that swaps in Dark
   (`face.smiling.inverse`) keeps one look.
@@ -459,11 +459,13 @@ the way System Settings draws its sidebar. The Settings sidebar uses the same ti
   switches are exhaustive, so a new case fails the build until it has both.
 - **User-made entries** keep the symbol the user picked and take their feature tab's tint:
   `SettingsTab.quicklinks.tint` for a quicklink, `.windowManagement` for window commands, layouts and
-  rooms, `.extensions` for an extension's icon override. There is no colour to choose. Each feature's
-  own list (Quicklinks, Custom Commands, Snippets, Rooms, Calculator History, chat history) draws the
-  same tile. `AppEntry.iconSource` turns either kind into `EntryIcon.tile`.
-- **Not in the pack.** Clipboard rows keep the plain tile, since their glyph names the content's type.
-  Menus, icon pickers, dialogs, HUDs, the compact bar and menu-bar items draw the symbol with no tile.
+  rooms, `.extensions` for an extension's icon override. There is no colour to choose.
+  `AppEntry.iconSource` turns either kind into `EntryIcon.tile` for the launcher.
+- **Feature lists.** Chat History, Calculator History, Quicklinks, Custom Commands, Snippets and
+  Switch Room use `ResultRowSymbol`. It draws the same plain `IconCache.symbolIcon` as Clipboard
+  History and preserves the symbol chosen for each item. Inline argument icons match the list
+  they belong to. Menus, icon pickers, dialogs, HUDs, the compact bar and menu-bar items draw
+  the symbol with no tile.
 - **Settings list rows** draw a tile through `SettingsSymbolTile`: `.row` at an app icon's body size
   so it matches the app icons in other lists, `.feature` at a feature switch's size for a row with a
   subtitle. A Settings list of user-made items, window commands or quick actions draws the same
@@ -494,7 +496,7 @@ All lists share one row grammar so launcher and clipboard look identical:
 
 - `HStack(spacing: lg)`: leading 26pt icon/thumbnail, title (`.body`, `lineLimit(1)`), optional trailing keycaps/kind label, `Spacer`. Insets: `.horizontal md`, `.vertical sm`.
 - **The palette result slot is always `Theme.Size.resultRowIcon`, whatever fills it.** A glyph smaller than an app icon (the uninstall list's 16pt checkbox) is centred _inside_ that 26pt slot rather than sizing the slot to itself. Every list then starts its title at the same x, so switching palette modes doesn't jog the column sideways. The slot doubles as the hit target. A Settings list keeps its own 25pt `SettingsListMetrics.iconSize`, whose icon body matches a sidebar tile.
-- Clipboard thumbnails use `IconCache.appIconExtent` within that slot. A symbol entry draws its [icon pack](#icon-pack) tile at an app icon's body size.
+- Clipboard thumbnails use `IconCache.appIconExtent` within that slot. Both plain and styled [symbol tiles](#icon-pack) draw at an app icon's body size.
 - Background is a `RoundedRectangle(row, .continuous)` filled by `fill`: **selection → hover → clear**, in that precedence. This `fill` computed property is copy-identical across `AppRow`, `ClipboardRow` and `UninstallRow`; keep them in sync. The launcher's lead cards don't restate it: `.leadCard(selected:)` (`Features/Launcher/UI/LeadCard.swift`) owns their fill and hover, so a card can't answer a selection differently from its siblings.
 - **Hover state lives on the row**, not the list, so a mouse sweep repaints only the rows entering/leaving (a list-level hover rebuilds every row per move; don't do that).
 - **Hover is armed by pointer movement, not by the pointer's position** (`armedHover`, `Palette/HoverArming.swift`). A palette shown under a resting pointer lights nothing, and keys or a scroll drop the highlight until the pointer moves clear of the slop radius around where it stood; a row must never light up because it _slid under_ a still pointer. Two measured facts the rule rests on: SwiftUI fires hover phases for rows arriving under a stationary pointer, but **not** for a lit row that merely shifts, so `PaletteState.hoverDisarmToken` clears what is already lit; and a wheel gesture ends with a mouse-moved event carrying no displacement, so _event type is not evidence the pointer moved_. `PaletteNavigationTests` pins both halves.

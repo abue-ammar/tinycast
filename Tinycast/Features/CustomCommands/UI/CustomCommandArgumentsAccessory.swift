@@ -27,7 +27,8 @@ enum CustomCommandArgumentsAccessory {
             // Identity per row, so "which fields were left unanswered" starts clean on the next one.
             view: AnyView(
                 InlineArgumentFields(
-                    arguments: arguments, symbol: command.symbol, tint: SettingsTab.commands.tint,
+                    arguments: arguments, symbol: command.symbol,
+                    tint: vm.mode == .launcher ? SettingsTab.commands.tint : nil,
                     value: value, focused: focus,
                     openOptions: { _ in },
                     // ↵ never runs short, it moves to the required field instead.
