@@ -8,14 +8,14 @@ struct CameraButton: View {
     }
 
     let title: String
-    var keyCaps: [String] = []
+    var shortcut = ""
     var emphasis: Emphasis = .primary
     let onActivate: () -> Void
 
     var body: some View {
         Button(title, action: onActivate)
             .buttonStyle(.modalAction(role, fillsWidth: false))
-            .tooltip(keyCaps: keyCaps)
+            .help(shortcut)
     }
 
     private var role: ModalActionButtonStyle.Role {

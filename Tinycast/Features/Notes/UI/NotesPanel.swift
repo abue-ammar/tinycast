@@ -27,6 +27,7 @@ final class NotesPanel: NSPanel, AnimatedPanel {
             defer: false
         )
         isFloatingPanel = true
+        allowsToolTipsWhenApplicationIsInactive = true
         hidesOnDeactivate = false
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]

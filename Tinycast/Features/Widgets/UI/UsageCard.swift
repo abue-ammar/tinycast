@@ -70,7 +70,7 @@ struct UsageIndicator: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(detail)
-        .floatingTooltip(detail, edge: .bottom)
+        .help(detail)
     }
 
     private var detail: String {

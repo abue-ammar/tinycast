@@ -71,7 +71,7 @@ struct PlaybackContent: View {
                 .contentShape(Rectangle())
             }
             .accessibilityLabel([track.title, track.artist, toggleTitle].joined(separator: " · "))
-            .floatingTooltip([track.title, track.artist].joined(separator: " · "), edge: .bottom)
+            .help([track.title, track.artist].joined(separator: " · "))
         }
         .buttonStyle(.plain)
     }
@@ -124,7 +124,7 @@ struct PlaybackContent: View {
                 .frame(width: metrics.scaled(24), height: metrics.scaled(30))
                 .contentShape(Rectangle())
         }
-        .floatingTooltip(title, edge: .bottom)
+        .help(title)
         .accessibilityLabel(title)
     }
 }

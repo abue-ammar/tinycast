@@ -329,7 +329,7 @@ everything that feature owns.
 Tinycast/
   App/              @main, AppDelegate, AppCore (the composition root), ProcessRole, SettingsApp,
                     SharedStateMirror
-  DesignSystem/     Theme (the token source), KeyCapChip, Tooltip, SymbolImage,
+  DesignSystem/     Theme (the token source), KeyCapChip, SymbolImage,
                     GlassEffectView, PopoverMenu, SettingsComponents, Scrolling/, Interaction/
   Platform/         system shims: Permissions, LaunchAtLogin, InputSourceSwitcher, ScreenTarget,
                     AppDisplayName,

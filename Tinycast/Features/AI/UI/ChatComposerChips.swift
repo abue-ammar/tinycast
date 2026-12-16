@@ -21,7 +21,7 @@ struct ComposerChip: View {
             .padding(.horizontal, metrics.spacing.sm)
             .padding(.vertical, metrics.spacing.xxs)
             .background(Capsule().fill(Theme.Colors.controlSurface))
-            .tooltip(String(localized: "Offers only \(label)'s tools"), edge: .bottom)
+            .help("Offers only \(label)'s tools")
             .accessibilityLabel("Addressed to \(label)")
     }
 }

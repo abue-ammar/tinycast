@@ -95,7 +95,8 @@ A failed request retries after five minutes or on demand. Readings expire after 
 
 `WidgetTests` covers ordering, layout validation, settings, selection, counters, forecast parsing,
 system media metadata, transport capabilities, progress and usage lifetime. `FormInputTests`
-covers tooltip sizing, placement and changes to a visible playback label. For the signed app sweep, use scratch content.
+checks that the nonactivating panels opt into AppKit help tags. For the signed app sweep, use
+scratch content.
 
 1. Try Weather, Agenda and World Clocks at 25/50/25. Move from the first result to the row, type,
    clear, and let a meeting enter its join window while a favorite is selected. Confirm Return
@@ -105,8 +106,13 @@ covers tooltip sizing, placement and changes to a visible playback label. For th
    disconnect a provider and close a player while its menu is open. Exercise denied and granted
    Automation access, progress, pause and track changes. Switch from Music to a browser and back.
    Check a wide video thumbnail, a live stream, playback at a higher speed and a Store preview.
+   Hover the transport control and inspect the rendered **Pause** tag, including the final “e”.
+   Click, move away and return to check **Play**. Repeat using Return. Inspect the tag itself
+   because the accessibility label can be correct even when displayed text is clipped.
 3. Try all three graphs. Compare rates and memory with Activity Monitor over the same interval.
    Verify idle work stops while hidden, including after sleep. Check the gap on resuming.
 4. Check the row and gallery in Light and Dark at all interface sizes. Replace a fourth card,
    undo, hide and restore the row, then relaunch. Hover over the first and last cards near a
-   display edge. Check that labels stay on screen. Repeat with Extensions disabled.
+   display edge. Check that labels stay on screen, including long track names and multi-line
+   details. Move between controls and dismiss the launcher. Check for lingering tags and repeat
+   with Extensions disabled.

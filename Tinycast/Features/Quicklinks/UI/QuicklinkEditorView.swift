@@ -202,7 +202,7 @@ struct QuicklinkEditorView: View {
         } action: {
             iconMenuFrame = $0
         }
-        .tooltip(String(localized: "Choose an icon"), alignment: .trailing, dismissOnPress: true)
+        .help("Choose an icon")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Quicklink icon")
         .accessibilityAddTraits(.isButton)

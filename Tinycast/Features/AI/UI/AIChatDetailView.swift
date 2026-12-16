@@ -21,7 +21,7 @@ struct AIChatDetailView: View {
         GeometryReader { geometry in
             pane(composerHeight: ChatComposerTextView.maximumHeight(in: geometry.size.height))
         }
-        .animation(.easeOut(duration: Theme.Duration.tooltip), value: showsContext)
+        .animation(.easeOut(duration: Theme.Duration.contextCard), value: showsContext)
         .dropDestination(for: URL.self) { files, _ in
             coordinator.attach(files: files, to: chat)
             return true
@@ -745,7 +745,7 @@ private struct ContextCard: View {
         .glassEffect(.regular, in: shape)
         // Solid under the glass: the card rises over the transcript, whose text must not show through.
         .background { shape.fill(Theme.Colors.windowSurface) }
-        .shadow(color: Theme.Colors.tooltipShadow, radius: Theme.Spacing.xl, y: Theme.Spacing.xs)
+        .shadow(color: Theme.Colors.contextCardShadow, radius: Theme.Spacing.xl, y: Theme.Spacing.xs)
     }
 
     private func section(_ title: LocalizedStringResource) -> some View {

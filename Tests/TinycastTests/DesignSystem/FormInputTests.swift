@@ -6,91 +6,20 @@ import Testing
 
 @MainActor
 struct FormInputTests {
-    @Test func tooltipStaysCenteredAboveAClippedRowAndDetachesWithIt() throws {
-        let side: CGFloat = 16
-        let gap = InterfaceMetrics.standard.spacing.sm
-        let row = TooltipAnchor(text: "Show in search", edge: .top, metrics: .standard)
-            .frame(width: side, height: side)
-            .frame(width: 300, height: 44, alignment: .trailing)
-            .clipped()
-        let mounted = Mounted(row, height: 44)
-        let window = mounted.window
-        let panel = try #require(window.childWindows?.first)
-        let frame = window.convertFromScreen(panel.frame)
-        let bounds = mounted.hosting.bounds
-        #expect(!frame.isEmpty)
-        #expect(abs(frame.midX - (bounds.maxX - side / 2)) <= 0.5)
-        #expect(frame.minY == bounds.midY + side / 2 + gap)
-        #expect(frame.maxX > bounds.maxX)
-        #expect(panel.ignoresMouseEvents)
-        window.contentView = nil
-        #expect(panel.parent == nil)
-    }
-
-    @Test func floatingTooltipMeasuresWrappedLinesWithinTheAvailableWidth() throws {
-        func measure(_ label: String, scale: CGFloat = 1) throws -> CGSize {
-            let anchor = TooltipAnchor(text: label, edge: .bottom, metrics: .init(scale: scale))
-            let mounted = Mounted(anchor.frame(width: 20, height: 20), height: 64)
-            let panel = try #require(mounted.window.childWindows?.first)
-            return panel.frame.size
+    @Test func nonactivatingPanelsAllowNativeHelpWhileAnotherAppIsActive() {
+        let frame = NSRect(x: 0, y: 0, width: 300, height: 100)
+        let panels: [NSPanel] = [
+            PalettePanel(rootView: Color.clear),
+            NotesPanel(
+                content: NSView(frame: frame), size: frame.size, styleMask: .borderless, acceptsMain: true),
+            DialogPanel(content: NSView(frame: frame), cornerRadius: Theme.Radius.dialog),
+            CameraPanel(content: NSView(frame: frame))
+        ]
+        for panel in panels {
+            defer { panel.close() }
+            #expect(panel.styleMask.contains(.nonactivatingPanel))
+            #expect(panel.allowsToolTipsWhenApplicationIsInactive)
         }
-        let short = try measure("Play")
-        let long = String(repeating: "Album and recording details ", count: 10)
-        let wide = try measure(long)
-        let narrow = try measure(long, scale: 0.75)
-        #expect(short.width < wide.width)
-        #expect(wide.width <= 320)
-        #expect(narrow.width <= 240)
-        #expect(wide.height > short.height)
-        #expect(narrow.height > short.height)
-    }
-
-    @Test func playbackTooltipResizesInPlaceAndSettlesAfterEachChange() throws {
-        let anchor = TooltipAnchor.AnchorView(frame: CGRect(x: 0, y: 0, width: 24, height: 30))
-        let window = NSWindow(
-            contentRect: CGRect(x: 300, y: 300, width: 300, height: 64), styleMask: .borderless,
-            backing: .buffered, defer: true)
-        window.contentView?.addSubview(anchor)
-        func show(_ text: String) throws -> NSWindow {
-            let tip = TooltipAnchor(text: text, edge: .bottom, metrics: .standard)
-            anchor.update(tip)
-            anchor.layoutSubtreeIfNeeded()
-            let panel = try #require(window.childWindows?.first)
-            panel.layoutIfNeeded()
-            anchor.update(tip)
-            #expect(!anchor.needsLayout)
-            #expect(window.childWindows?.count == 1)
-            return panel
-        }
-        let panel = try show("Play")
-        let width = panel.frame.width
-        for _ in 0..<10 {
-            let paused = try show("Pause")
-            #expect(paused === panel)
-            #expect(paused.frame.width > width)
-            let playing = try show("Play")
-            #expect(playing.frame.width == width)
-        }
-        anchor.removeFromSuperview()
-        #expect(panel.parent == nil)
-    }
-
-    @Test func widgetTooltipsStayBelowTheirControlAndInsideItsDisplay() {
-        let screen = CGRect(x: -1000, y: 50, width: 1000, height: 700)
-        let size = CGSize(width: 180, height: 32)
-        func origin(x: CGFloat, y: CGFloat) -> CGPoint {
-            TooltipPlacement.origin(
-                for: size, control: CGRect(x: x, y: y, width: 40, height: 24),
-                edge: .bottom, gap: 6, screen: screen)
-        }
-        #expect(origin(x: -500, y: 600) == CGPoint(x: -570, y: 562))
-        #expect(origin(x: -40, y: 600) == CGPoint(x: -180, y: 562))
-        #expect(origin(x: -990, y: 600) == CGPoint(x: -1000, y: 562))
-        #expect(origin(x: -450, y: 52) == CGPoint(x: -520, y: 82))
-        #expect(
-            TooltipPlacement.origin(
-                for: size, control: CGRect(x: -500, y: 720, width: 40, height: 24), edge: .top, gap: 6,
-                screen: screen) == CGPoint(x: -570, y: 682))
     }
 
     // MARK: Single-line input

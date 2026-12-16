@@ -64,7 +64,7 @@ struct WeatherCard: View {
             .buttonStyle(.plain)
             .monospacedDigit()
             .accessibilityHint(widgets.primaryTitle(.weather))
-            .floatingTooltip(String(localized: "Updated \(updated)"), edge: .bottom)
+            .help("Updated \(updated)")
         } else {
             WidgetPlaceholder(
                 kind: .weather,

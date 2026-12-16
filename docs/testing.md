@@ -1099,7 +1099,8 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
 - Assign a shortcut to Search Emoji & Symbols. Clear its checkbox and verify the command
   leaves search, the shortcut stays editable and works, and the hidden state is explained.
 - Hover over the first checkbox in Emoji & Symbols and one in Applications. The small **Show in
-  search** tooltip should be centered above the tick, fully visible and gone on mouse exit.
+  search** help tag should be fully visible, even in the last row. Move to a different control
+  and check that the old label disappears.
 - **Enable Emoji Search** starts on. Turn it off with the picker open and check that the launcher
   returns, the compact button disappears and the shortcut stops working. Turn it on again and
   verify the same shortcut, hidden state, compact slot, pins and appearance return.

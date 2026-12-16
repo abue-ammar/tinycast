@@ -60,7 +60,6 @@ enum Theme {
         static let roomCard: CGFloat = 16
         static let keyCap: CGFloat = 6
         static let recorderKeyCap: CGFloat = 4
-        static let tooltip: CGFloat = 8
     }
 
     enum Blur {
@@ -327,10 +326,8 @@ enum Theme {
         /// A dialog moves with its launcher dimming; its fade-in is a shorter sub-beat.
         static let dialogEnter: TimeInterval = 0.12
         static let dialogExit: TimeInterval = 0.10
-        /// Fade-in/out for a hover `Tooltip`, after a wait only a deliberate hover outlasts.
-        static let tooltip: TimeInterval = 0.15
+        static let contextCard: TimeInterval = 0.15
         static let dropGuide: TimeInterval = 0.24
-        static let tooltipDelay: TimeInterval = 0.4
         static let hover: TimeInterval = 0.12
         static let menuChevron: TimeInterval = 0.34
         static let copyFeedback: TimeInterval = 1.2
@@ -622,7 +619,7 @@ enum Theme {
         /// Black on the solid mark in both appearances, as a highlighter's ink stays readable.
         static let findCurrentInk = adaptive(
             dark: .srgbInk(0, alpha: 1), light: .srgbInk(0, alpha: 1))
-        static let tooltipShadow = adaptive(
+        static let contextCardShadow = adaptive(
             dark: .srgbInk(0, alpha: 0.18), light: .srgbInk(0, alpha: 0.18))
 
         /// Selection fill, shared by every list so they look identical.
