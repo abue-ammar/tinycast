@@ -190,11 +190,12 @@ final class WidgetCoordinator {
     }
 
     func observePlayer() async {
+        var value = await PlayerService.refresh(after: player.track)
         while !Task.isCancelled {
-            let value = await PlayerService.read()
-            guard !Task.isCancelled else { return }
             if player != value { player = value }
             try? await Task.sleep(for: .seconds(3), tolerance: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            value = await PlayerService.read()
         }
     }
 

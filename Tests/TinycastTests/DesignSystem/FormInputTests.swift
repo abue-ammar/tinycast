@@ -8,13 +8,11 @@ import Testing
 struct FormInputTests {
     @Test func tooltipStaysCenteredAboveAClippedRowAndDetachesWithIt() throws {
         let side: CGFloat = 16
-        let gap: CGFloat = 6
-        let row = TooltipAnchor(
-            bubble: Text(verbatim: "Show in search").fixedSize(), gap: gap, edge: .top, maximumWidth: 320
-        )
-        .frame(width: side, height: side)
-        .frame(width: 300, height: 44, alignment: .trailing)
-        .clipped()
+        let gap = InterfaceMetrics.standard.spacing.sm
+        let row = TooltipAnchor(text: "Show in search", edge: .top, metrics: .standard)
+            .frame(width: side, height: side)
+            .frame(width: 300, height: 44, alignment: .trailing)
+            .clipped()
         let mounted = Mounted(row, height: 44)
         let window = mounted.window
         let panel = try #require(window.childWindows?.first)
@@ -30,22 +28,51 @@ struct FormInputTests {
     }
 
     @Test func floatingTooltipMeasuresWrappedLinesWithinTheAvailableWidth() throws {
-        func measure(_ label: String, width: CGFloat) throws -> CGSize {
-            let text = Text(verbatim: label).lineLimit(3).fixedSize(horizontal: false, vertical: true)
-            let anchor = TooltipAnchor(bubble: text, gap: 6, edge: .bottom, maximumWidth: width)
+        func measure(_ label: String, scale: CGFloat = 1) throws -> CGSize {
+            let anchor = TooltipAnchor(text: label, edge: .bottom, metrics: .init(scale: scale))
             let mounted = Mounted(anchor.frame(width: 20, height: 20), height: 64)
             let panel = try #require(mounted.window.childWindows?.first)
             return panel.frame.size
         }
-        let short = try measure("Play", width: 320)
+        let short = try measure("Play")
         let long = String(repeating: "Album and recording details ", count: 10)
-        let wide = try measure(long, width: 320)
-        let narrow = try measure(long, width: 160)
+        let wide = try measure(long)
+        let narrow = try measure(long, scale: 0.75)
         #expect(short.width < wide.width)
         #expect(wide.width <= 320)
-        #expect(narrow.width <= 160)
+        #expect(narrow.width <= 240)
         #expect(wide.height > short.height)
-        #expect(narrow.height >= wide.height)
+        #expect(narrow.height > short.height)
+    }
+
+    @Test func playbackTooltipResizesInPlaceAndSettlesAfterEachChange() throws {
+        let anchor = TooltipAnchor.AnchorView(frame: CGRect(x: 0, y: 0, width: 24, height: 30))
+        let window = NSWindow(
+            contentRect: CGRect(x: 300, y: 300, width: 300, height: 64), styleMask: .borderless,
+            backing: .buffered, defer: true)
+        window.contentView?.addSubview(anchor)
+        func show(_ text: String) throws -> NSWindow {
+            let tip = TooltipAnchor(text: text, edge: .bottom, metrics: .standard)
+            anchor.update(tip)
+            anchor.layoutSubtreeIfNeeded()
+            let panel = try #require(window.childWindows?.first)
+            panel.layoutIfNeeded()
+            anchor.update(tip)
+            #expect(!anchor.needsLayout)
+            #expect(window.childWindows?.count == 1)
+            return panel
+        }
+        let panel = try show("Play")
+        let width = panel.frame.width
+        for _ in 0..<10 {
+            let paused = try show("Pause")
+            #expect(paused === panel)
+            #expect(paused.frame.width > width)
+            let playing = try show("Play")
+            #expect(playing.frame.width == width)
+        }
+        anchor.removeFromSuperview()
+        #expect(panel.parent == nil)
     }
 
     @Test func widgetTooltipsStayBelowTheirControlAndInsideItsDisplay() {

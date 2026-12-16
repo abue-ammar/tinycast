@@ -107,6 +107,19 @@ enum PlayerService {
         return fallback
     }
 
+    // A media key can return before the player publishes the new playback state.
+    static func refresh(after previous: Track?, read: () async -> State = read) async -> State {
+        var value = await read()
+        guard let previous else { return value }
+        for delay in [80, 180, 350] {
+            if let current = value.track, !current.matches(previous) { break }
+            try? await Task.sleep(for: .milliseconds(delay))
+            guard !Task.isCancelled else { break }
+            value = await read()
+        }
+        return value
+    }
+
     @concurrent
     static func connect(_ target: Target) async {
         guard Target.running(target.player) == target, !Task.isCancelled else { return }

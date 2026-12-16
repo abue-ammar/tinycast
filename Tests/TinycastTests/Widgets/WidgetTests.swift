@@ -1,4 +1,5 @@
 import Foundation
+import MapKit
 import Testing
 
 @testable import Tinycast
@@ -199,6 +200,70 @@ struct WidgetTests {
         #expect(history.points.isEmpty)
     }
 
+    private final class CityCompleter: MKLocalSearchCompleter {
+        private var text = ""
+        var suggestions = [MKLocalSearchCompletion(), MKLocalSearchCompletion()]
+
+        override var queryFragment: String {
+            get { text }
+            set { text = newValue }
+        }
+
+        override var results: [MKLocalSearchCompletion] { suggestions }
+    }
+
+    @MainActor @Test func changingTheCityQueryDiscardsLateResultsAndPendingReturn() {
+        var requests: [CityCompleter] = []
+        let search = WeatherCitySearch {
+            let request = CityCompleter()
+            requests.append(request)
+            return request
+        }
+        search.query = "   "
+        #expect(!search.busy)
+        #expect(requests.isEmpty)
+        search.query = " Dhaka "
+        search.submit()
+        search.query = "London"
+        #expect(requests[0].queryFragment == "Dhaka")
+        search.completerDidUpdateResults(requests[0])
+        #expect(search.busy)
+        #expect(search.matches.isEmpty)
+        search.completerDidUpdateResults(requests[1])
+        #expect(!search.busy)
+        #expect(search.choice == nil)
+        #expect(search.matches.count == 2)
+        #expect(search.move(by: -1))
+        #expect(search.highlight == 0)
+        #expect(search.move(by: 1))
+        #expect(search.move(by: 1))
+        #expect(search.highlight == 1)
+        search.submit()
+        #expect(search.choice === requests[1].suggestions.last)
+        search.query = ""
+        #expect(!search.busy)
+        #expect(search.choice == nil)
+        #expect(!search.move(by: 1))
+    }
+
+    @MainActor @Test func citySearchCanRetryAndSubmitBeforeSuggestionsArrive() {
+        let request = CityCompleter()
+        let search = WeatherCitySearch { request }
+        search.query = "Dhaka"
+        search.completer(request, didFailWithError: CancellationError())
+        #expect(search.failed)
+        search.submit()
+        #expect(!search.failed)
+        search.completerDidUpdateResults(request)
+        #expect(search.choice === request.suggestions.first)
+        #expect(search.matches.isEmpty)
+        search.query = "City"
+        request.suggestions = []
+        search.completerDidUpdateResults(request)
+        #expect(search.failed)
+        #expect(!search.busy)
+    }
+
     @Test func weatherOnlyUsesHourlyForecastsForTheChosenPlace() throws {
         let data = Data(
             """
@@ -285,6 +350,29 @@ struct WidgetTests {
         var preview = original
         preview.source = .system("id")
         #expect(!original.matches(preview))
+    }
+
+    @Test func playbackRefreshWaitsForThePlayerToAcknowledgeTheToggle() async {
+        func track(playing: Bool) -> PlayerService.Track {
+            .init(
+                target: .init(player: .music, pid: 1), title: "Title", artist: "Artist",
+                playing: playing, position: 10, duration: 45, observed: .distantPast)
+        }
+        let playing = track(playing: true)
+        let paused = track(playing: false)
+        var reads = 0
+        let result = await PlayerService.refresh(after: playing) {
+            reads += 1
+            return .track(reads == 1 ? playing : paused)
+        }
+        #expect(result == .track(paused))
+        #expect(reads == 2)
+        let resumed = await PlayerService.refresh(after: paused) {
+            reads += 1
+            return .track(playing)
+        }
+        #expect(resumed == .track(playing))
+        #expect(reads == 3)
     }
 
     @Test func trackProgressFreezesWhenPausedAndStopsAtDuration() {

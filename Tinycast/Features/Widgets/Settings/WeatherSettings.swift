@@ -1,89 +1,112 @@
-import MapKit
 import SwiftUI
 
 struct WeatherSettings: View {
     @Environment(AppSettings.self) private var settings
-    @State private var query = ""
-    @State private var search: String?
-    @State private var matches: [MKMapItem] = []
-    @State private var failed = false
+    @State private var changing = false
 
     var body: some View {
-        Section {
-            if let place = settings.weatherPlace {
-                LabeledContent(place.city) {
-                    Button("Remove") {
+        Section("Weather") {
+            if let place = settings.weatherPlace, !changing {
+                HStack {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint)
+                    Text(place.city).fontWeight(.medium)
+                    Spacer()
+                    Button("Change City") { changing = true }
+                    Button {
                         settings.weatherPlace = nil
-                        query = ""
+                    } label: {
+                        Label("Remove", systemImage: "minus.circle").labelStyle(.iconOnly)
                     }
                 }
+            } else {
+                WeatherCityPicker(changing: $changing)
             }
-            HStack {
-                TextField("City", text: $query)
-                    .onSubmit(submit)
-                if search != nil { ProgressView().controlSize(.small) }
-                Button("Search", action: submit)
-                    .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || search != nil)
-            }
-            if failed {
-                Text("Couldn’t find a city. Try a city and country.")
-                    .foregroundStyle(.secondary)
-            }
-            ForEach(matches, id: \.self) { item in
+        }
+    }
+}
+
+private struct WeatherCityPicker: View {
+    @Environment(AppSettings.self) private var settings
+    @Binding var changing: Bool
+    @State private var search = WeatherCitySearch()
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search cities", text: $search.query, prompt: Text("Search cities"))
+                .labelsHidden()
+                .textFieldStyle(.plain)
+                .multilineTextAlignment(.leading)
+                .focused($focused)
+                .onSubmit { search.submit() }
+                .onKeyPress(.upArrow) { search.move(by: -1) ? .handled : .ignored }
+                .onKeyPress(.downArrow) { search.move(by: 1) ? .handled : .ignored }
+                .onExitCommand { cancel() }
+            if search.busy { ProgressView().controlSize(.small) }
+            if !search.query.isEmpty {
                 Button {
-                    choose(item)
+                    search.query = ""
+                    focused = true
                 } label: {
-                    Text(
-                        item.addressRepresentations?.cityWithContext ?? item.address?.fullAddress ?? item.name
-                            ?? query)
+                    Label("Clear", systemImage: "xmark.circle.fill").labelStyle(.iconOnly)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+            }
+            if changing { Button("Cancel", action: cancel) }
+        }
+        .frame(minHeight: 24)
+        .task {
+            guard changing else { return }
+            // The form installs the field after the Change City button leaves the row.
+            await Task.yield()
+            if !Task.isCancelled { focused = true }
+        }
+        .onDisappear { search.query = "" }
+        .task(id: search.choice) {
+            guard let place = await search.resolve(), !Task.isCancelled else { return }
+            settings.weatherPlace = place
+            changing = false
+        }
+        if search.failed {
+            Text("Couldn’t find a city. Try a city and country.")
+                .foregroundStyle(.secondary)
+        }
+        if !search.matches.isEmpty {
+            VStack(spacing: Theme.Spacing.xxs) {
+                ForEach(search.matches.enumerated(), id: \.offset) { index, match in
+                    let selected = index == search.highlight
+                    Button {
+                        search.choose(index)
+                    } label: {
+                        HStack {
+                            Image(systemName: "mappin.and.ellipse").foregroundStyle(.secondary)
+                            Text(match.title).fontWeight(.medium)
+                            Text(match.subtitle).foregroundStyle(.secondary)
+                            Spacer()
+                            if selected {
+                                Image(systemName: "return").foregroundStyle(.secondary)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .lineLimit(1)
+                        .padding(Theme.Spacing.sm)
+                        .contentShape(Rectangle())
+                        .background(
+                            selected ? Color.accentColor.opacity(0.12) : .clear,
+                            in: RoundedRectangle(cornerRadius: Theme.Radius.menu))
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { if $0 { search.highlight = index } }
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-        } header: {
-            Text("Weather")
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(
-                    "Apple Maps looks up the city you enter."
-                )
-                Text("MET Norway receives the chosen coordinates and your IP address.")
-                Text(
-                    "Rounded forecasts from [MET Norway](https://api.met.no/weatherapi/locationforecast/2.0/documentation) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
-                )
-            }
-        }
-        .onChange(of: query) {
-            if query.trimmingCharacters(in: .whitespacesAndNewlines) != search {
-                search = nil
-                matches = []
-                failed = false
-            }
-        }
-        .task(id: search) {
-            guard let search else { return }
-            let request = MKGeocodingRequest(addressString: search)
-            let items = (try? await request?.mapItems) ?? []
-            guard !Task.isCancelled, self.search == search else { return }
-            matches = Array(items.filter { $0.timeZone != nil }.prefix(5))
-            failed = matches.isEmpty
-            self.search = nil
         }
     }
 
-    private func submit() {
-        let city = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !city.isEmpty else { return }
-        failed = false
-        matches = []
-        search = city
-    }
-
-    private func choose(_ item: MKMapItem) {
-        guard let zone = item.timeZone else { return }
-        let point = item.location.coordinate
-        let city = item.addressRepresentations?.cityName ?? item.name ?? query
-        settings.weatherPlace = WeatherPlace(
-            city: city, latitude: point.latitude, longitude: point.longitude, zone: zone.identifier)
-        matches = []
-        query = ""
+    private func cancel() {
+        search.query = ""
+        changing = false
     }
 }

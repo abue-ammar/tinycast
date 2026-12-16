@@ -533,6 +533,7 @@
 		6FD1F3D46B5B1E92E038C658 /* HotKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F727E6A8868053BEA5120206 /* HotKeyTests.swift */; };
 		718FA56D496E7C5705F3C03B /* CustomCommandTests+Runner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D93F6F9AA8C0C6905B39BF7 /* CustomCommandTests+Runner.swift */; };
 		71AA40FC4B8C57FFDE5F8DFC /* SystemAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE72CE02F853ACE956627347 /* SystemAction.swift */; };
+		7231451EF223BA2918084D75 /* WeatherCitySearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D4AD11AAFFC0696D39B9A76 /* WeatherCitySearch.swift */; };
 		72894232BBEBF826F12EBC3B /* CalcTests+Phrases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FC3FAF747DF8518BCB046C /* CalcTests+Phrases.swift */; };
 		7320E4B2ABFAE8C1D76A3526 /* ExtensionArgumentsAccessory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 154222C91EFDB4D4490B6CE2 /* ExtensionArgumentsAccessory.swift */; };
 		73B05CCB452970FFAF67BC09 /* UsageCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA777651377458DC2AB42B6D /* UsageCard.swift */; };
@@ -1742,6 +1743,7 @@
 		6CC627943C02026A8943D954 /* AIChatTests+Surfaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AIChatTests+Surfaces.swift"; sourceTree = "<group>"; };
 		6CEF382DAC52A2A806C072E0 /* EventEditorScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventEditorScreen.swift; sourceTree = "<group>"; };
 		6D469F0ACEE4F696616EA39B /* WindowSwitchList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowSwitchList.swift; sourceTree = "<group>"; };
+		6D4AD11AAFFC0696D39B9A76 /* WeatherCitySearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeatherCitySearch.swift; sourceTree = "<group>"; };
 		6D594CB90475093D58A2AB1E /* NoteSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteSearch.swift; sourceTree = "<group>"; };
 		6D9A42DDB24803373938A19F /* CustomCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomCommandTests.swift; sourceTree = "<group>"; };
 		6DA4145CFBB855DF1699C744 /* BackupCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCategory.swift; sourceTree = "<group>"; };
@@ -2536,6 +2538,7 @@
 			isa = PBXGroup;
 			children = (
 				4B83C12232BB1489B53AE148 /* ClockSettings.swift */,
+				6D4AD11AAFFC0696D39B9A76 /* WeatherCitySearch.swift */,
 				A4B19E587C0EFA37325452EE /* WeatherSettings.swift */,
 				B547387578EE7AF23DC9228A /* WidgetSample.swift */,
 				7E767F53C3432F23EED087BD /* WidgetsSettingsView.swift */,
@@ -6332,6 +6335,7 @@
 				15292937738B7CD3AE23EF73 /* VolumeSlider.swift in Sources */,
 				1F1AD34A26931AF6E11E13F7 /* VolumeState.swift in Sources */,
 				30FDA281FE4A8B026A5934A7 /* WeatherCard.swift in Sources */,
+				7231451EF223BA2918084D75 /* WeatherCitySearch.swift in Sources */,
 				FEDB527535F248581CED4759 /* WeatherService.swift in Sources */,
 				9C6637003327E6B069DBFD02 /* WeatherSettings.swift in Sources */,
 				B0DEE3961627929CE340F7B9 /* WidgetActions.swift in Sources */,

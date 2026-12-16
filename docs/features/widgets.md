@@ -51,7 +51,7 @@ Remove a widget explicitly in Settings or Actions. Delete chords never remove a 
 
 | Card | Data and action |
 | --- | --- |
-| Weather | Search a city with Apple Maps and choose a result. The city’s hourly forecast uses regional temperature units and the city’s clock. Return advances or retries. |
+| Weather | Type a city in Settings and click a suggestion or use ↑, ↓ and Return. Change City keeps the saved location until you choose a replacement. The city’s hourly forecast uses regional temperature units and the city’s clock. Return advances or retries. |
 | Agenda | The existing calendar agenda omits the occurrence already shown by Join Meeting. Open an event directly, or open My Schedule from a wider card. |
 | World Clocks | Configure up to twelve named time zones. Times use the calculator’s clock format. Click a city to copy its time. The footer identifies the city Return copies. |
 | Notes | Open a recent note or Search Notes. A cold read lists Markdown files off the main actor without creating a folder or opening the editor. Once loaded, the Notes store supplies summaries. |
@@ -62,7 +62,8 @@ Remove a widget explicitly in Settings or Actions. Delete chords never remove a 
 | Memory Usage | Estimate used physical memory from internal pages less purgeable pages, plus wired and compressed pages. Scale by physical memory. |
 | CPU Usage | Compare host ticks across all cores. User time includes nice ticks. The range is always 0–100%. |
 
-Now Playing checks the local session about every three seconds while visible. The bundled
+Now Playing checks the local session about every three seconds while visible. After a command
+it checks again briefly if the player still reports the previous state. The bundled
 `NowPlaying.js` runs with macOS JavaScript for Automation. It reads MediaRemote, a private system
 framework whose availability can change with macOS. Tinycast asks for a small cover when the item
 or artwork changes. The source icon fills in while it loads. No browser tabs are inspected. No
@@ -80,11 +81,12 @@ samples over 60 seconds. New baselines, missing counters and long gaps break the
 Activity Monitor. Switching screens, typing, hiding the launcher, scrolling the row out of view or
 sleeping stops widget work. Returning starts a fresh measurement.
 
-Weather sends the chosen coordinates rounded to three decimals to
+Weather uses Apple Maps for city suggestions and resolves the location you choose. It sends the
+chosen coordinates rounded to three decimals to
 [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation).
 The service also sees the requesting IP address. The widget formats and rounds the data under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Settings → Widgets → Weather includes
-the source and license links. The private ephemeral session disables
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The bundled [notices](../../NOTICE.md#weather-data)
+include the source and license. The private ephemeral session disables
 the URL cache. A single per-channel cache file holds the last forecast. Successful responses wait
 at least three hours and respect the server expiry. Revalidation uses the last modification time.
 A failed request retries after five minutes or on demand. Readings expire after six hours.
@@ -93,7 +95,7 @@ A failed request retries after five minutes or on demand. Readings expire after 
 
 `WidgetTests` covers ordering, layout validation, settings, selection, counters, forecast parsing,
 system media metadata, transport capabilities, progress and usage lifetime. `FormInputTests`
-covers tooltip sizing and placement. For the signed app sweep, use scratch content.
+covers tooltip sizing, placement and changes to a visible playback label. For the signed app sweep, use scratch content.
 
 1. Try Weather, Agenda and World Clocks at 25/50/25. Move from the first result to the row, type,
    clear, and let a meeting enter its join window while a favorite is selected. Confirm Return
