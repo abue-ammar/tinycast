@@ -106,10 +106,13 @@ enum PlayerService {
                 return next
             }
             // Keep the previous cover until this recording's replacement is available.
-            let image = await loadArtwork(track)
-            if image != nil || next.artwork == nil {
+            if let image = await loadArtwork(track) {
                 next.artwork = image
                 next.artworkID = track.artworkID
+            } else if next.artwork == nil {
+                // Remember a miss only after a second poll with the same artwork identifier.
+                let retried = sameItem && self.state.track?.artworkID == track.artworkID
+                next.artworkID = retried ? track.artworkID : nil
             }
             return next
         }

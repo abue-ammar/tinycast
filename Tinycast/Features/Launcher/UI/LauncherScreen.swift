@@ -37,7 +37,7 @@ struct LauncherScreen: PaletteScreen {
     var hasWidgets: Bool { !widgetSlots.isEmpty }
     private var cardIndex: Int { hasWidgets ? 1 : 0 }
     var widgetNavigation: WidgetNavigation {
-        WidgetNavigation(slots: widgetSlots, meetingID: meeting?.id)
+        WidgetNavigation(slots: widgetSlots, meetingID: meeting?.id, isPoppedToRoot: vm.isPoppedToRoot)
     }
     private let entryStart: Int
     var landingSelection: Int { WidgetNavigation.landing(hasWidgets: hasWidgets, count: rows.count) }

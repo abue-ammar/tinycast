@@ -83,10 +83,10 @@ answers through `perform(_:at:)`, so a new chord never adds a cast to the shell.
 Where a reset leaves the highlight is the screen's to say too. Every reset (an open, a new query, a
 new filter) goes through `RootPaletteView.land()`, which reads `landingSelection`, so handlers that
 fire in one update agree whatever order they run in. `onAppear` lands as well: the first show builds
-the view after `prepare` has run, so no change handler ever sees that reset. The landing is row 0 on
-every screen but two: the clipboard lands past its pins
-([clipboard.md](clipboard.md#pinned-entries)), and Search Quicklinks lands on the row a prompt names
-([quicklinks.md](quicklinks.md)).
+the view after `prepare` has run, so no change handler ever sees that reset. Most screens land on
+row 0. The launcher lands on the first result after the [widgets](widgets.md), including a meeting
+that became due while the launcher was closed. [Clipboard](clipboard.md#pinned-entries) lands past
+its pins and [Search Quicklinks](quicklinks.md) lands on the row a prompt names.
 
 | Mode                   | Screen                      | Inner list                                                                                               |
 | ---------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------- |

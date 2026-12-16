@@ -399,12 +399,16 @@ struct RootPaletteView: View {
             if old != nil, widgetActions != nil, new != old { closeMenus() }
         }
         .onChange(of: widgetNavigation(for: screen)) { old, new in
-            guard let old, let new, !old.slots.isEmpty || !new.slots.isEmpty else { return }
+            guard let old, let new, !new.isPoppedToRoot, !old.slots.isEmpty || !new.slots.isEmpty else {
+                return
+            }
             if menuOpen { closeMenus() }
-            if vm.selection == 0 || vm.selectedWidget != nil {
+            let previous = vm.selection
+            vm.selection = new.selection(after: old, at: previous, count: count)
+            guard !old.isPoppedToRoot else { return }
+            if previous == 0 || vm.selectedWidget != nil {
                 vm.selectedWidget = new.card(after: old, selected: vm.selectedWidget)
             }
-            vm.selection = new.selection(after: old, at: vm.selection, count: count)
             scroll = ScrollIntent(kind: .follow)
         }
     }

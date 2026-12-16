@@ -12,9 +12,8 @@ final class WidgetCoordinator {
     private(set) var playerRefresh = 0
     private(set) var weatherRetry = 0
     private(set) var notesRetry = 0
-    private var failedDirectory: URL?
-    private var listing: [NoteSummary] = []
-    private var listedDirectory: URL?
+    private var listedSource: NotesSource?
+    private var listing: [NoteSummary]?
     private var pages: [LauncherWidget: Int] = [:]
     @ObservationIgnored private var playbackCommand: Task<Void, Never>?
     @ObservationIgnored private var pendingPlayerChange: PlayerService.Track?
@@ -30,12 +29,32 @@ final class WidgetCoordinator {
     var settings: AppSettings { core.settings }
     var layout: WidgetLayout { settings.widgetLayout }
     var player: PlayerService.State { playback.state }
-    var directory: URL? {
-        settings.notesEnabled && !core.notesStore.isLoaded ? core.notesStore.notesDirectory : nil
+
+    struct NotesSource: Equatable, Sendable {
+        let folder: URL
+        let summaries: [NoteSummary]?
+
+        @MainActor init(store: NotesStore) {
+            folder = store.notesDirectory
+            summaries = store.isLoaded ? store.summaries : nil
+        }
+
+        @concurrent func list() async -> [NoteSummary]? {
+            guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
+            return try? NotesRepository(notesDirectory: folder).list(createIfMissing: false)
+        }
     }
 
-    var notesLoading: Bool { directory != nil && directory != listedDirectory }
-    var notesFailed: Bool { failedDirectory != nil && failedDirectory == directory }
+    var notesSource: NotesSource? {
+        settings.notesEnabled ? NotesSource(store: core.notesStore) : nil
+    }
+
+    var notesLoading: Bool {
+        guard let source = notesSource else { return false }
+        return source.summaries == nil && source != listedSource
+    }
+
+    var notesFailed: Bool { listing == nil && listedSource != nil && listedSource == notesSource }
 
     func layoutChanged() {
         let retained = Set(layout.slots.map(\.kind))
@@ -46,16 +65,13 @@ final class WidgetCoordinator {
     }
 
     func clearNotes() {
-        failedDirectory = nil
-        listedDirectory = nil
-        listing = []
+        listedSource = nil
+        listing = nil
     }
 
     var notes: [NoteSummary] {
-        guard settings.notesEnabled else { return [] }
-        let store = core.notesStore
-        if store.isLoaded { return store.summaries }
-        return listedDirectory == store.notesDirectory ? listing : []
+        guard let source = notesSource else { return [] }
+        return source == listedSource ? listing ?? [] : source.summaries ?? []
     }
 
     var now: Date { core.meetingClock.now }
@@ -140,26 +156,14 @@ final class WidgetCoordinator {
         }
     }
 
-    func loadNotes(_ folder: URL) async {
-        if folder != listedDirectory { clearNotes() }
-        while !Task.isCancelled, directory == folder {
-            let summaries = await Self.summaries(in: folder)
-            guard !Task.isCancelled, directory == folder else { return }
-            listedDirectory = folder
-            if let summaries {
-                failedDirectory = nil
-                if summaries != listing { listing = summaries }
-            } else {
-                failedDirectory = folder
-            }
+    func loadNotes(_ source: NotesSource) async {
+        while !Task.isCancelled, source == notesSource {
+            let summaries = await source.list()
+            guard !Task.isCancelled, source == notesSource else { return }
+            listedSource = source
+            if summaries != listing { listing = summaries }
             try? await Task.sleep(for: .seconds(30), tolerance: .seconds(1))
         }
-    }
-
-    @concurrent
-    private static func summaries(in folder: URL) async -> [NoteSummary]? {
-        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
-        return try? NotesRepository(notesDirectory: folder).list(createIfMissing: false)
     }
 
     func observeWeather(_ place: WeatherPlace) async {

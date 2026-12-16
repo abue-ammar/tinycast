@@ -74,7 +74,7 @@ struct WidgetRow: View {
         let graphs = kinds.filter(\.isGraph)
         let usage = kinds.contains(.aiUsage)
         let media = kinds.contains(.nowPlaying)
-        let folder = kinds.contains(.notes) ? widgets.directory : nil
+        let notes = kinds.contains(.notes) ? widgets.notesSource : nil
         let place = kinds.contains(.weather) ? widgets.settings.weatherPlace : nil
         let center = NSWorkspace.shared.notificationCenter
         WidgetStrip(slots: slots) { slot in
@@ -86,8 +86,8 @@ struct WidgetRow: View {
         .onReceive(center.publisher(for: NSWorkspace.willSleepNotification)) { _ in asleep = true }
         .onReceive(center.publisher(for: NSWorkspace.didWakeNotification)) { _ in asleep = false }
         .task(id: graphs) { await widgets.collect(graphs) }
-        .task(id: Load(source: folder, revision: widgets.notesRetry)) {
-            if let folder { await widgets.loadNotes(folder) }
+        .task(id: Load(source: notes, revision: widgets.notesRetry)) {
+            if let notes { await widgets.loadNotes(notes) }
         }
         .task(id: Load(source: place, revision: widgets.weatherRetry)) {
             if let place { await widgets.observeWeather(place) }
@@ -95,7 +95,7 @@ struct WidgetRow: View {
         .task(id: media ? widgets.playerRefresh : nil) {
             if media { await widgets.observePlayer() }
         }
-        .onChange(of: folder) { if folder == nil { widgets.clearNotes() } }
+        .onChange(of: notes) { if notes == nil { widgets.clearNotes() } }
         .onChange(of: usage, initial: true) { widgets.setUsageVisible(usage) }
         .onChange(of: media) { if !media { widgets.stopPlayer() } }
         .onDisappear {

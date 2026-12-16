@@ -134,6 +134,23 @@ struct WidgetTests {
         #expect(decode("agenda", 6, zones: ["not-a-zone"]) == nil)
     }
 
+    @MainActor @Test func aMeetingDueOnReopenOnlyTakesSelectionAfterAReset() {
+        let palette = PaletteState()
+        var layout = WidgetLayout()
+        layout.add(.notes)
+        for reset in [true, false] {
+            palette.noteVisible(false)
+            if reset { palette.prepare(mode: .launcher) }
+            let hidden = WidgetNavigation(
+                slots: layout.slots, meetingID: nil, isPoppedToRoot: palette.isPoppedToRoot)
+            palette.noteVisible(true)
+            let shown = WidgetNavigation(
+                slots: layout.slots, meetingID: "due", isPoppedToRoot: palette.isPoppedToRoot)
+            #expect(!shown.isPoppedToRoot)
+            #expect(shown.selection(after: hidden, at: 1, count: 3) == (reset ? 1 : 2))
+        }
+    }
+
     @Test func joinWindowAndWidgetChangesPreserveTheSelectedFavorite() {
         let empty = WidgetNavigation(slots: [], meetingID: nil)
         var layout = WidgetLayout()
@@ -288,6 +305,9 @@ struct WidgetTests {
             place: place, hours: hours, fetched: now, nextRequest: now, lastModified: "stamp")
         #expect(forecast.remaining(at: now).count == 1)
         #expect(forecast.remaining(at: now + 3600).isEmpty)
+        let refreshed = forecast.refreshed(at: now + 51, expires: nil, modified: nil)
+        #expect(refreshed.remaining(at: now).isEmpty)
+        #expect(refreshed.remaining(at: now + 51) == hours[...])
         #expect(forecast.refreshed(at: now, expires: nil, modified: nil).nextRequest == now + 10800)
         #expect(forecast.refreshed(at: now, expires: now + 14400, modified: nil).nextRequest == now + 14400)
         let old = forecast.refreshed(at: now - 21600, expires: nil, modified: nil)
@@ -440,6 +460,31 @@ struct WidgetTests {
         #expect(updated.artwork === replacement)
     }
 
+    @Test func aDelayedFirstCoverGetsOneRetryForTheSameIdentifier() async throws {
+        let cover = try artwork()
+        let initial = await PlayerService.Snapshot().updating(to: mediaItem()) { _ in nil }
+        #expect(initial.artwork == nil)
+        let loaded = await initial.updating(to: mediaItem()) { _ in cover }
+        #expect(loaded.artwork === cover)
+
+        let missing = await initial.updating(to: mediaItem()) { _ in nil }
+        let unchanged = await missing.updating(to: mediaItem()) { _ in
+            Issue.record("A missing cover should not be requested on every poll")
+            return nil
+        }
+        let changed = mediaItem(artworkID: "new")
+        let waiting = await unchanged.updating(to: changed) { _ in nil }
+        let updated = await waiting.updating(to: changed) { _ in cover }
+        #expect(updated.artwork === cover)
+
+        let noIdentifier = mediaItem(artworkID: nil)
+        let unavailable = await initial.updating(to: noIdentifier) { _ in nil }
+        _ = await unavailable.updating(to: noIdentifier) { _ in
+            Issue.record("An item without an artwork identifier does not need a retry")
+            return nil
+        }
+    }
+
     @Test func artworkNeverCrossesRecordingsPlayersOrAnIdleSession() async throws {
         let original = try artwork()
         let current = await PlayerService.Snapshot().updating(to: mediaItem()) { _ in original }
@@ -460,6 +505,37 @@ struct WidgetTests {
         #expect(track(playing: false).elapsed(at: date + 10) == 10)
         #expect(track(playing: true).elapsed(at: date + 10) == 20)
         #expect(track(playing: true).elapsed(at: date + 60) == 45)
+    }
+
+    @MainActor @Test func notesListExternalChangesWithoutTouchingTheEditor() async throws {
+        let scratch = try ScratchDirectory()
+        let folder = scratch.url.appending(path: "Notes")
+        let repository = NotesRepository(notesDirectory: folder)
+        let store = NotesStore(repository: repository)
+        defer { store.stop() }
+        let cold = WidgetCoordinator.NotesSource(store: store)
+        #expect(await cold.list() == [])
+        #expect(!FileManager.default.fileExists(atPath: folder.path))
+
+        let first = try repository.create(title: "First")
+        try #require(await store.start())
+        let loaded = WidgetCoordinator.NotesSource(store: store)
+        #expect(loaded.summaries?.map(\.id) == [first.id])
+        try FileManager.default.moveItem(
+            at: repository.fileURL(for: first.id), to: folder.appending(path: "Renamed.md"))
+        _ = try repository.create(title: "Added")
+        let notes = try #require(await loaded.list())
+        #expect(notes.map(\.displayTitle).sorted() == ["Added", "Renamed"])
+        #expect(store.activeID == first.id)
+        #expect(store.summaries == loaded.summaries)
+
+        try #require(await store.start())
+        #expect(WidgetCoordinator.NotesSource(store: store) != loaded)
+        store.updateSource("Unsaved")
+        store.stop()
+        _ = await WidgetCoordinator.NotesSource(store: store).list()
+        #expect(store.isDirty)
+        #expect(store.source == "Unsaved")
     }
 
     @MainActor @Test func usagePausePreservesOnlyTheLastReadingUntilAccountChange() {

@@ -188,7 +188,7 @@ final class ChatGPTSubscriptionManager {
     func readUsage() async -> PlanUsage.Reading {
         guard let account, !account.usesAPIKey else { return .unavailable }
         do {
-            let response = try await withUsageServer {
+            let response = try await client.withTemporaryServer {
                 try await $0.request(method: "account/rateLimits/read")
             }
             return PlanUsage(codex: response).map(PlanUsage.Reading.usage) ?? .failed
@@ -198,7 +198,7 @@ final class ChatGPTSubscriptionManager {
     }
 
     func consumeResetCredit(_ credit: PlanUsage.ResetCredit) async throws -> PlanUsage.ResetOutcome {
-        try await withUsageServer { server in
+        try await client.withTemporaryServer { server in
             let current = try await server.request(method: "account/rateLimits/read")
             guard PlanUsage.availableResetCredit(in: current, matching: credit.id) != nil else {
                 return .noCredit
@@ -210,16 +210,6 @@ final class ChatGPTSubscriptionManager {
             else { throw AIProviderError.malformedResponse }
             return outcome
         }
-    }
-
-    private func withUsageServer<Answer>(
-        _ body: (CodexAppServerClient) async throws -> Answer
-    ) async throws -> Answer {
-        let server = CodexAppServerClient(workspace: client.workspace)
-        server.launchSettings = client.launchSettings
-        defer { server.stop() }
-        try await server.start()
-        return try await body(server)
     }
 
     private func restoreAccess() async throws -> Bool {

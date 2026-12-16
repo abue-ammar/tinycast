@@ -28,6 +28,8 @@ final class PaletteState {
     var emojiGridColumnsOverride: EmojiGridColumns?
     /// Ordering out leaves the SwiftUI tree mounted, so a media preview needs this to stop playing.
     private(set) var isVisible = false
+    /// A launcher reset while hidden has no selection to preserve on the next show.
+    private(set) var isPoppedToRoot = false
     /// Changes every time the palette is shown so the search field can re-focus.
     var focusToken = UUID()
     /// Bumped when a screen opens fresh, so its list lands again even when nothing else changed.
@@ -83,11 +85,13 @@ final class PaletteState {
 
     func noteVisible(_ visible: Bool) {
         isVisible = visible
+        if visible { isPoppedToRoot = false }
     }
 
     var canGoBack: Bool { !backStack.isEmpty }
 
     func prepare(mode: PaletteMode) {
+        isPoppedToRoot = !isVisible && mode == .launcher
         selectedWidget = nil
         backStack.removeAll()
         replace(mode: mode)

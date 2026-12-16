@@ -54,7 +54,7 @@ Remove a widget explicitly in Settings or Actions. Delete chords never remove a 
 | Weather | Type a city in Settings and click a suggestion or use ↑, ↓ and Return. Change City keeps the saved location until you choose a replacement. The city’s hourly forecast uses regional temperature units and the city’s clock. Return advances or retries. |
 | Agenda | The existing calendar agenda omits the occurrence already shown by Join Meeting. Open an event directly, or open My Schedule from a wider card. |
 | World Clocks | Configure up to twelve named time zones. Times use the calculator’s clock format. Click a city to copy its time. The footer identifies the city Return copies. |
-| Notes | Open a recent note or Search Notes. A cold read lists Markdown files off the main actor without creating a folder or opening the editor. Once loaded, the Notes store supplies summaries. |
+| Notes | Open a recent note or Search Notes. The card shows any loaded summaries while it lists Markdown files off the main actor. It refreshes on each appearance and every 30 seconds while visible, without creating a folder or changing the editor. |
 | AI Usage | The [plan monitor](ai.md#plan-usage-in-the-menu-bar) supplies Claude and ChatGPT windows. Up to four readings use gauges. Larger sets use rows. Hover for reset times and refresh status. Return refreshes without enabling an icon or alerts. |
 | AI Chat Sessions | Open a recent chat or the history list. A speech bubble with dots indicates an active reply. |
 | Now Playing | Follow the current macOS media session, including browser players. Wider cards show progress and supported transport actions. Return toggles playback or opens the source if it offers no toggle. |
@@ -66,7 +66,8 @@ Now Playing checks the local session about every three seconds while visible. Af
 it checks again briefly if the player still reports the previous state. The bundled
 `NowPlaying.js` runs with macOS JavaScript for Automation. It reads MediaRemote, a private system
 framework whose availability can change with macOS. Tinycast publishes the track and its small
-cover together. The source icon appears only if the artwork lookup finishes without a cover.
+cover together. If the player supplies an artwork identifier before the first cover arrives,
+the card shows the source icon and retries once on the next poll.
 Play and pause reuse the same cover. If the artwork changes on the same recording, its current
 cover stays visible until the replacement arrives.
 
@@ -106,8 +107,9 @@ scratch content.
 
 1. Try Weather, Agenda and World Clocks at 25/50/25. Move from the first result to the row, type,
    clear, and let a meeting enter its join window while a favorite is selected. Confirm Return
-   still targets the favorite. Repeat with a file in slot one and verify ⌃X on a card leaves it
-   untouched. Check marked text and inline arguments.
+   still targets the favorite. Let another meeting become due while the expanded launcher is
+   closed. After Pop to Root, reopening should select Join Meeting. Repeat with a file in slot
+   one and verify ⌃X on a card leaves it untouched. Check marked text and inline arguments.
 2. Try Notes, AI Usage, AI Chat Sessions and Now Playing. Toggle title privacy, change folders,
    disconnect a provider and close a player while its menu is open. Exercise denied and granted
    Automation access, progress, pause and track changes. Switch from Music to a browser and back.

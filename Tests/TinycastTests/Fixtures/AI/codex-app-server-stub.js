@@ -6,15 +6,22 @@
 import fs from "node:fs";
 import path from "node:path";
 
-if (process.argv.includes("mcp")) {
-    fs.writeSync(1, "[]\n");
-    process.exit(0);
-}
-
 const root = process.env.TC_CODEX_STUB_ROOT;
 const record = (entry) => fs.appendFileSync(path.join(root, "received"), entry + "\n");
 const send = (message) => fs.writeSync(1, JSON.stringify(message) + "\n");
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const pause = () => {
+    while (!fs.existsSync(path.join(root, "resume"))) sleep(2);
+};
+
+if (process.argv.includes("mcp")) {
+    if (fs.existsSync(path.join(root, "pause-probe"))) {
+        record("probing");
+        pause();
+    }
+    fs.writeSync(1, "[]\n");
+    process.exit(0);
+}
 
 function* lines() {
     const chunk = Buffer.alloc(65_536);
@@ -51,8 +58,6 @@ for (const line of lines()) {
     if (typeof message.method !== "string") continue;
     record(message.method);
     if (message.id !== undefined && message.id !== null) send({ id: message.id, result: {} });
-    if (message.method === "pause") {
-        while (!fs.existsSync(path.join(root, "resume"))) sleep(2);
-    }
+    if (message.method === "pause") pause();
 }
 record("eof");

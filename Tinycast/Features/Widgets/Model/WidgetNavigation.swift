@@ -3,6 +3,7 @@ import Foundation
 struct WidgetNavigation: Equatable {
     let slots: [WidgetLayout.Slot]
     let meetingID: String?
+    var isPoppedToRoot = false
 
     static func canEnter(
         query: String, hasWidgets: Bool, bare: Bool, repeated: Bool, shortcutSelected: Bool
@@ -18,6 +19,7 @@ struct WidgetNavigation: Equatable {
     var firstEntry: Int { firstResult + (meetingID == nil ? 0 : 1) }
 
     func selection(after previous: Self, at index: Int, count: Int) -> Int {
+        if previous.isPoppedToRoot { return Self.landing(hasWidgets: !slots.isEmpty, count: count) }
         guard count > 0 else { return 0 }
         if index < previous.firstResult { return 0 }
         if index < previous.firstEntry { return min(firstResult, count - 1) }

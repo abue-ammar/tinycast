@@ -7,14 +7,16 @@ struct WeatherCard: View {
 
     var body: some View {
         if active {
-            TimelineView(.everyMinute) { context in conditions(at: context.date) }
+            TimelineView(.everyMinute) { _ in conditions }
         } else {
-            conditions(at: Date())
+            conditions
         }
     }
 
     @ViewBuilder
-    private func conditions(at now: Date) -> some View {
+    private var conditions: some View {
+        // A new forecast can be newer than the timeline's last minute boundary.
+        let now = Date()
         if let forecast = widgets.forecast, forecast.place == widgets.settings.weatherPlace,
             let zone = TimeZone(identifier: forecast.place.zone),
             !forecast.remaining(at: now).isEmpty
