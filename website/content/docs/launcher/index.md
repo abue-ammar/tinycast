@@ -12,7 +12,10 @@ with it.
 
 ## With nothing typed
 
-[Favorites](/docs/launcher/favorites) come first, then upcoming Meetings and
+If you've added [widgets](/docs/launcher/widgets), they sit above the results. When a meeting is
+about to start, its [join card](/docs/features/calendar#the-join-card) appears above Favorites.
+
+The first three sections are [Favorites](/docs/launcher/favorites), upcoming Meetings and
 [Suggestions](#suggestions), followed by each section in this order:
 
 Applications → System Settings → Extensions → Quicklinks → Apple Shortcuts → Snippets → System
@@ -31,9 +34,6 @@ sorted alphabetically. Meetings stay in the order they start.
 
 Favorites, meetings and AI commands are never suggested. A suggested entry doesn't appear again in
 its own section. To hide Suggestions, turn off **Settings → General → Search → Show suggestions**.
-
-When a meeting is about to start, a [join card](/docs/features/calendar#the-join-card) appears above
-everything else.
 
 ## When you type
 

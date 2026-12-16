@@ -44,11 +44,10 @@ These work anywhere in the palette:
 | <kbd>⌃</kbd><kbd>F</kbd> | <kbd>→</kbd> |
 | <kbd>⌃</kbd><kbd>B</kbd> | <kbd>←</kbd> |
 
-On the [emoji grid](/docs/features/emoji), all four move the selection. Everywhere else,
-<kbd>⌃</kbd><kbd>F</kbd> and <kbd>⌃</kbd><kbd>B</kbd> move the text cursor, which is what you
-usually want in a search field. In the collapsed compact bar, they select Search or a shortcut.
-Chords with an extra modifier, like
-<kbd>⌃</kbd><kbd>⇧</kbd><kbd>Q</kbd>, are ignored.
+On the [emoji grid](/docs/features/emoji), all four move the selection. In a search field,
+<kbd>⌃</kbd><kbd>F</kbd> and <kbd>⌃</kbd><kbd>B</kbd> move the text cursor. In the compact bar
+they select Search or a shortcut, and in the widget row they move between widgets.
+Chords with an extra modifier, like <kbd>⌃</kbd><kbd>⇧</kbd><kbd>Q</kbd>, are ignored.
 
 Letter shortcuts use your ASCII keyboard layout, so a Japanese, Russian or other non-Latin input
 source keeps them working. ASCII layouts such as Dvorak keep their own letter positions, including
@@ -134,9 +133,10 @@ stays the same size.
 
 **Window mode.** **Compact** opens the launcher as a slim search bar that expands into the full list
 as you type. In the slim bar, <kbd>←</kbd> and <kbd>→</kbd> select Search or a shortcut, stopping at
-either end. <kbd>↓</kbd> on Search expands the list and selects its first row; on a shortcut it
-opens that item. <kbd>return</kbd> opens a selected shortcut. Typing from any shortcut starts a
-search. **Expanded** always shows the full list.
+either end. From Search, press <kbd>↓</kbd> for the first result or <kbd>↑</kbd> for your
+[widgets](/docs/launcher/widgets) if you've added any. On a shortcut, <kbd>↓</kbd> or
+<kbd>return</kbd> opens that item. Typing from any shortcut starts a search. **Expanded** always
+shows the full list.
 
 **Settings → General → Compact Shortcuts** appears when Compact is selected. Add, change, remove
 and reorder up to four shortcuts, or remove them all for a search-only bar. The defaults are Clipboard
