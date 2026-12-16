@@ -27,7 +27,7 @@ enum SyncSettingScope {
         case .showInMenuBar: .showInMenuBar
         case .appearance, .animationsEnabled, .iconStyle: .appearance
         case .interfaceSize: .interfaceSize
-        case .compactMode, .compactBarCommands: .windowMode
+        case .compactMode, .compactBarCommands, .widgetLayout: .windowMode
         case .aiSystemPrompt, .aiSystemPromptEnabled: .aiCommands
         case .aiRetention: .aiChats
         case .dictationMode, .dictationPlaysSounds, .dictationDestination,

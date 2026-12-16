@@ -34,6 +34,28 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
 
 ## Layout
 
+`appearance.widgets` holds the [launcher widget row](widgets.md). The example places Agenda
+between Weather and World Clocks. A valid object includes all four fields. Cards have unique
+identifiers and widths in twelfths. Use an empty array to clear the row or set `hidden` to keep
+the placement. One to twelve distinct time zone identifiers are required. Choose the weather
+city locally in Settings.
+
+```json
+{
+  "cards": [
+    { "id": "weather", "span": 3 },
+    { "id": "agenda", "span": 6 },
+    { "id": "worldClocks", "span": 3 }
+  ],
+  "hidden": false,
+  "hideTitles": false,
+  "zones": ["Europe/London", "Asia/Tokyo", "America/New_York"]
+}
+```
+
+The other identifiers are `notes`, `aiUsage`, `chatSessions`, `nowPlaying`, `network`, `memory` and
+`cpu`. Invalid or incomplete arrangements leave the existing layout intact.
+
 `appearance.compactBarCommands` is an ordered array of zero to four unique command identifiers.
 For example, `["command:clipboard-history", "command:search-emoji", "command:ai-chat"]` shows
 Clipboard History, Emoji & Symbols and Quick AI in that order. Only the eight commands offered by

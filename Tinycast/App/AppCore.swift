@@ -57,6 +57,7 @@ final class AppCore {
     let pinnedEmoji = PinnedEmojiStore()
     let runningApps = RunningAppsMonitor()
     let palette = PaletteState()
+    @ObservationIgnored private(set) lazy var widgets = WidgetCoordinator(core: self)
     let fileIndexer = FileIndexer()
     @ObservationIgnored private(set) lazy var fileSearch = FileSearchSession(index: fileIndexer.index)
     let dictionary = DictionarySession()
@@ -863,6 +864,10 @@ final class AppCore {
             { _ = $0.notesShowsInMenuBar }, reproject: { $0.notesCoordinator.applyMenuBarItem() })
         track({ _ = $0.aiEnabled }, reproject: { $0.aiChatCoordinator.applyEnabled() })
         track({ _ = $0.aiEnabled }, reproject: { $0.planUsageCoordinator.applyEnabled() })
+        track({ _ = $0.widgetLayout }) { core in
+            core.widgets.layoutChanged()
+            core.planUsageCoordinator.applyEnabled()
+        }
         track(
             aiSettings, { _ = $0.usageMenuBarEnabled },
             reproject: { $0.planUsageCoordinator.applyEnabled() })

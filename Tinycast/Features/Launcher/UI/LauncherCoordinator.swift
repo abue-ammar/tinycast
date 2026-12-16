@@ -264,6 +264,9 @@ final class LauncherCoordinator {
         case .checkForUpdates:
             dismissPalette()
             core.updateCoordinator.checkForUpdates()
+        case .manageWidgets:
+            dismissPalette()
+            settingsCoordinator.showSettings(tab: .widgets)
         case .settings:
             dismissPalette()
             settingsCoordinator.showSettings()

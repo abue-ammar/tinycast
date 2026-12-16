@@ -38,11 +38,11 @@ struct CameraView: View {
                 }
             }
             Spacer(minLength: Theme.Spacing.md)
-            CameraButton(title: String(localized: "Close"), keyCaps: ["esc"], emphasis: .secondary) {
+            CameraButton(title: String(localized: "Close"), shortcut: "esc", emphasis: .secondary) {
                 coordinator.close()
             }
             if isLive {
-                CameraButton(title: String(localized: "Take Photo"), keyCaps: ["↵"]) {
+                CameraButton(title: String(localized: "Take Photo"), shortcut: "↵") {
                     coordinator.takePhoto()
                 }
             }

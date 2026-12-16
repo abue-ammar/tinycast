@@ -119,11 +119,7 @@ private struct CalcHistoryRow: View {
 
     var body: some View {
         HStack(spacing: metrics.spacing.lg) {
-            IconTile(
-                symbol: CommandID.calculatorHistory.sfSymbol, tint: CommandID.calculatorHistory.tint,
-                extent: IconCache.appIconBody
-            )
-            .frame(width: metrics.size.resultRowIcon, height: metrics.size.resultRowIcon)
+            ResultRowSymbol(name: CommandID.calculatorHistory.sfSymbol)
             Text(format.localizedExpression(entry.expression))
                 .font(metrics.typography.rowTitle)
                 .foregroundStyle(.secondary)

@@ -10,11 +10,9 @@ The command palette is a borderless floating `NSPanel` hosting SwiftUI; see
   panel to fit content and the top edge drifts on the compact↔expanded swap. A user drag is the one
   frame change that starts elsewhere, and `windowDidMove` folds it back into the anchor so the
   controller stays the authority.
-- **The flat `selection` index must match the visible row order exactly**, including the inline
-  calculator card at index 0 when present. Selection is the single source of truth for highlight and
-  activation. `Features/PaletteRowIndex.swift` is that mapping and stays **Foundation-only and pure**
-  (no SwiftUI, no AppKit), so `PaletteSelectionTests` drives the shipped type rather than a copy.
-  Section headers are not selectable and never consume an index.
+- **The flat `selection` index must match the visible row order exactly.** Highlight and activation
+  read the same index in `LauncherScreen.rows`. A widget row consumes one index, as does each
+  calculator, color or meeting card. Section headers never consume an index.
 - **A menu owns native text input while it is open.** Its panel becomes key so the menu field gets an
   AppKit field editor; the palette field stays mounted and inert beneath it.
 - **The search field is never mounted conditionally.** A screen that owns the keyboard itself hides it
@@ -85,10 +83,10 @@ answers through `perform(_:at:)`, so a new chord never adds a cast to the shell.
 Where a reset leaves the highlight is the screen's to say too. Every reset (an open, a new query, a
 new filter) goes through `RootPaletteView.land()`, which reads `landingSelection`, so handlers that
 fire in one update agree whatever order they run in. `onAppear` lands as well: the first show builds
-the view after `prepare` has run, so no change handler ever sees that reset. The landing is row 0 on
-every screen but two: the clipboard lands past its pins
-([clipboard.md](clipboard.md#pinned-entries)), and Search Quicklinks lands on the row a prompt names
-([quicklinks.md](quicklinks.md)).
+the view after `prepare` has run, so no change handler ever sees that reset. Most screens land on
+row 0. The launcher lands on the first result after the [widgets](widgets.md), including a meeting
+that became due while the launcher was closed. [Clipboard](clipboard.md#pinned-entries) lands past
+its pins and [Search Quicklinks](quicklinks.md) lands on the row a prompt names.
 
 | Mode                   | Screen                      | Inner list                                                                                               |
 | ---------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -239,9 +237,9 @@ later requests wait a turn for the show's navigation to settle. A custom command
 its own, so it also sets `argumentEntryID`, which lists that row alone in root search while the query
 is its name. Both are set **after** `showPalette`, since `prepare` clears them.
 
-The flat `selection` index is the single source of truth for highlight / activation and **must always
-match the visible row order**, including the card at index 0 when present: the calculator's (see
-[calculator.md](calculator.md)) or the meeting join card (see [calendar.md](calendar.md)), never both.
+With an empty query, the optional [widget row](widgets.md) precedes the
+[meeting join card](calendar.md). A typed query can instead lead with a
+[calculator](calculator.md) or color card. The first ordinary row keeps the scroll origin in view.
 
 ## The compact bar
 
@@ -258,7 +256,8 @@ list, so a slot can be ready before its feature is.
 The ordered command identifiers persist in preferences, backups and `appearance.compactBarCommands`
 in settings.json. Invalid lists are rejected whole, and an empty array deliberately removes all slots.
 
-Search starts selected on every presentation. Left/Right traverses Search and the visible buttons,
+Search starts selected on every presentation. With widgets configured and visible, a fresh Up
+from Search expands directly onto the first card. Left/Right traverses Search and the visible buttons,
 stopping at either end; Down expands Search or opens the selected button, and Return opens only a
 selected button. Typing, pasting or clicking Search resets the selection. The AppKit field editor's
 boundary-arrow hook handles navigation without moving input focus away from Search; marked IME text

@@ -97,8 +97,7 @@ private struct ChatHistoryRow: View {
 
     var body: some View {
         HStack(spacing: metrics.spacing.lg) {
-            IconTile(symbol: "bubble.left.fill", tint: SettingsTab.ai.tint, extent: IconCache.appIconBody)
-                .frame(width: metrics.size.resultRowIcon, height: metrics.size.resultRowIcon)
+            ResultRowSymbol(name: "bubble.left")
             VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
                 Text(conversation.displayTitle)
                     .font(metrics.typography.rowTitle)

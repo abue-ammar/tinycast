@@ -127,10 +127,10 @@ feature's doc, under its own `## Invariants`.
   `String(localized:)` wherever text travels as a `String`, one literal per sentence. Run
   `./Scripts/sync-strings.sh` once after batching source text edits, then translate all eight languages.
   Lint checks the finished catalog. See [development.md](docs/development.md#localization).
-- **Every symbol icon comes from the icon pack.** Settings tabs, system actions and built-in commands
-  pair an SF Symbol with an `IconTint` in their catalog; a user-made item keeps its symbol and takes its
-  feature tab's tint. All draw as `IconTile`. To add one, follow
-  [ui.md#adding-an-icon](docs/ui.md#adding-an-icon).
+- **Match symbol icons to the surface.** Settings, the main launcher list and widgets use `IconTile`.
+  System actions and built-in commands pair an SF Symbol with an `IconTint` in their catalog.
+  A user-made item keeps its symbol and takes its feature tab's tint. Dedicated feature lists use
+  `ResultRowSymbol` for the plain Clipboard History style. See [ui.md#icon-pack](docs/ui.md#icon-pack).
 - **A new preference also gets a `SettingsFileKey`** and its binding in `SettingsFileSchema`, so the
   opt-in `settings.json` mirror carries it; the exhaustive switch fails the build until it is bound.
   See [settings-file.md](docs/features/settings-file.md).

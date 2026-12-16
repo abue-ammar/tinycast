@@ -3,6 +3,11 @@
 Tinycast is licensed under the GNU Affero General Public License v3 (see [LICENSE](LICENSE)). It
 also redistributes the third-party material recorded below, under the terms stated for each.
 
+## Weather data
+
+The Weather widget rounds and formats [MET Norway forecasts](https://api.met.no/weatherapi/locationforecast/2.0/documentation)
+under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 ## Dictation model resources
 
 Tinycast's dictation code uses Apple's frameworks only. No speech model is bundled with the app.

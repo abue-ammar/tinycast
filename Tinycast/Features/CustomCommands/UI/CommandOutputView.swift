@@ -64,7 +64,7 @@ struct CommandOutputView: View {
                 .font(Theme.Typography.bar)
                 .foregroundStyle(Theme.Colors.textSecondary)
         }
-        .tooltip(help)
+        .help(help)
     }
 
     // MARK: - Footer
@@ -148,7 +148,7 @@ private struct CopyLogButton: View {
                 .font(Theme.Typography.bar)
                 .foregroundStyle(copiedAt == nil ? Theme.Colors.textSecondary : Theme.Colors.success)
         }
-        .tooltip(String(localized: "Copy Output"))
+        .help("Copy Output")
         .task(id: copiedAt) {
             guard copiedAt != nil else { return }
             try? await Task.sleep(for: .seconds(Theme.Duration.copyFeedback))

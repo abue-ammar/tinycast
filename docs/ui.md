@@ -57,14 +57,13 @@ These are the things that quietly break the look if changed. Preserve them unles
   keep running, because they report work rather than move between states.
 - **A dialog has three independent axes; never let one infer another.** The **icon** (`DialogRequest.symbol`, required) is always the _subject's_ own glyph: a command being confirmed uses its `SystemAction.sfSymbol`, so the Restart dialog shows the same icon as the Restart row. Tone never picks an icon. The **tone** (`DialogTone`: `.neutral` / `.success` / `.danger`) tints only that glyph. The **button** takes its color from `DialogAction.Role` (`.standard` white / `.destructive` red / `.cancel` secondary), so a red-glyph security warning can still carry a plain white button, as "Import executable commands?" does.
 - **Resolve every glyph through `SymbolImage`, not `Image(systemName:)`.** Some catalog symbols are bundled assets in `Assets.xcassets` (`toggleBluetooth`), and `Image(systemName:)` silently renders nothing for those.
-- **↵ runs the primary action, Escape cancels, and Cancel always renders leading** (the left button), matching macOS convention. A button never prints its key cap; a deliberate hover reveals its outlined `KeyCapChip` in a `Tooltip`.
+- **↵ runs the primary action, Escape cancels, and Cancel always renders leading** (the left button), matching macOS convention. A button’s native help tag reveals its keyboard shortcut on hover.
   Native launcher forms save with **⌘↵**; a textarea keeps Return for line breaks.
-- **In the palette, use Tinycast's `tooltip` for hover labels.** AppKit tooltips cannot appear
-  while the app sits inactive behind the non-activating panel. Settings normally uses `.help()`.
-  Its launcher visibility checkboxes use the same compact tooltip as the palette. The tooltip
-  hangs above the control by default. Palette header controls pass `edge: .bottom` to keep the
-  label inside the window. A label may run to several lines, as in the chat attachment pill.
-  Native form controls opt into `dismissOnPress` to hide the label until the next hover.
+- **Use SwiftUI’s `.help` on the control itself.** The same string supplies the macOS help tag
+  and accessibility hint. AppKit handles placement, wrapping and dismissal outside the view tree.
+  Set `allowsToolTipsWhenApplicationIsInactive` during setup on nonactivating panels that need
+  help tags. The palette, Notes, dialogs and Camera opt in so hovering works while another app
+  is active. Keep labels short and update them with the action, such as Play or Pause.
 - **A transient readout is a HUD, not a dialog.** `VolumeHUDController`'s box is volume and mute only, since that one needs an actual level and number; the room just entered is `RoomHUDController`'s pill, which names its subject; every other success or info confirmation goes through `MessageHUDController`'s pill, whose leading glyph _is_ its `DialogTone`. The message pill has no subject to name, so the icon rule above does not apply to it, and that mapping stays file-scoped so nothing can reach for it when building a `DialogRequest`. A new HUD means a new controller, not a second shape bolted onto an existing one.
 - **Glass is for floating controls, with dialogs as the deliberate modal exception.** The action capsule, menu circle and `PopoverMenu` use it inside the palette; dialogs apply one system `.glassEffect(.regular)` to their root surface. Dialog buttons stay matte so their roles remain legible. Every HUD keeps the lighter `panelScrim` → `GlassEffectView()` → `clipShape` recipe.
 
@@ -341,14 +340,11 @@ around a `noteGlyph` frame, so the capsule is 36 points wide collapsed and 397 e
 gives way from 524 points down. Collapsing and expanding grows the buttons out of the round button on
 `MenuMotion.chevronAnimation`, wrapped in an explicit `withAnimation` in the coordinator because the
 chord changes that state outside any view's transaction, and skips the animation under Reduce Motion. The band takes only the width it is offered, so the bar can never widen the note; past that,
-only the capsule's leading end clips. Lit buttons
-use `BarButton.isSelected`; hovering shows a `Tooltip` with the name and shortcut, because an AppKit
-tooltip does not appear while the app is inactive behind this non-activating panel. The glass is a
-`background`, never a wrapper, and nothing clips the row, because either one swallows that tooltip. The
-round button aligns its tooltip trailing and the heading button leading, so neither runs past the
-window edge. The heading menu is a borderless child window like the switcher, `noteHeadingMenu` in
-size, hung off the heading button's own reported frame and `xs` above it, drawn with
-`PopoverMenuRow`'s metrics on `menuPanel` glass.
+only the capsule's leading end clips. Lit buttons use `BarButton.isSelected`. Hovering shows the name
+and shortcut in a native help tag. The heading button suppresses its help while the menu is open.
+The heading menu is a borderless child window like the switcher, `noteHeadingMenu` in size, hung
+`xs` above the heading button's reported frame and drawn with `PopoverMenuRow`'s metrics on
+`menuPanel` glass.
 
 The switcher is its own glass panel over the editor, sized to its list up to a 240-point ceiling and
 never resizing the note window. Its plain search field and
@@ -434,14 +430,14 @@ Source: `DesignSystem/IconTile.swift`, `DesignSystem/IconTint.swift`, `Theme.Ico
 first icons, previewed with this guide, are in the **Tinycast Icon Pack** artifact
 (https://claude.ai/artifact/9jWyGYLNGDFPQHiNb3s3KB); the code, not the artifact, is the full list.
 
-Every launcher entry drawn from a symbol is an `IconTile`: a white SF Symbol on its tint's gradient,
-the way System Settings draws its sidebar. The Settings sidebar uses the same tile.
+The main launcher list, Settings and widgets use `IconTile` for styled symbol icons. Dedicated
+feature lists use the same plain symbols as Clipboard History.
 
 - **Tile.** The app icon's own outline (`IconCache.appIconCornerRatio`, a continuous corner at 26% of
   the side, measured off the system's icons), with a top-to-bottom gradient and a faint white edge
   light along the top. No shadow, border or glass. It fills its frame; in a row of apps it takes
   `extent: IconCache.appIconBody`, an app icon's 824-of-1024 body, so the two are the same size. The
-  plain symbol tile `IconCache` still draws (clipboard content, fallbacks) uses the same outline and body.
+  plain symbol tile drawn by `IconCache` uses the same outline and body.
 - **Glyph.** Semibold, `.rounded` design, white, one tone. The `.fill` variant whenever one exists,
   scaled so its longer side is 60% of the tile. The tile pins `.light`, so a glyph that swaps in Dark
   (`face.smiling.inverse`) keeps one look.
@@ -463,11 +459,13 @@ the way System Settings draws its sidebar. The Settings sidebar uses the same ti
   switches are exhaustive, so a new case fails the build until it has both.
 - **User-made entries** keep the symbol the user picked and take their feature tab's tint:
   `SettingsTab.quicklinks.tint` for a quicklink, `.windowManagement` for window commands, layouts and
-  rooms, `.extensions` for an extension's icon override. There is no colour to choose. Each feature's
-  own list (Quicklinks, Custom Commands, Snippets, Rooms, Calculator History, chat history) draws the
-  same tile. `AppEntry.iconSource` turns either kind into `EntryIcon.tile`.
-- **Not in the pack.** Clipboard rows keep the plain tile, since their glyph names the content's type.
-  Menus, icon pickers, dialogs, HUDs, the compact bar and menu-bar items draw the symbol with no tile.
+  rooms, `.extensions` for an extension's icon override. There is no colour to choose.
+  `AppEntry.iconSource` turns either kind into `EntryIcon.tile` for the launcher.
+- **Feature lists.** Chat History, Calculator History, Quicklinks, Custom Commands, Snippets and
+  Switch Room use `ResultRowSymbol`. It draws the same plain `IconCache.symbolIcon` as Clipboard
+  History and preserves the symbol chosen for each item. Inline argument icons match the list
+  they belong to. Menus, icon pickers, dialogs, HUDs, the compact bar and menu-bar items draw
+  the symbol with no tile.
 - **Settings list rows** draw a tile through `SettingsSymbolTile`: `.row` at an app icon's body size
   so it matches the app icons in other lists, `.feature` at a feature switch's size for a row with a
   subtitle. A Settings list of user-made items, window commands or quick actions draws the same
@@ -498,7 +496,7 @@ All lists share one row grammar so launcher and clipboard look identical:
 
 - `HStack(spacing: lg)`: leading 26pt icon/thumbnail, title (`.body`, `lineLimit(1)`), optional trailing keycaps/kind label, `Spacer`. Insets: `.horizontal md`, `.vertical sm`.
 - **The palette result slot is always `Theme.Size.resultRowIcon`, whatever fills it.** A glyph smaller than an app icon (the uninstall list's 16pt checkbox) is centred _inside_ that 26pt slot rather than sizing the slot to itself. Every list then starts its title at the same x, so switching palette modes doesn't jog the column sideways. The slot doubles as the hit target. A Settings list keeps its own 25pt `SettingsListMetrics.iconSize`, whose icon body matches a sidebar tile.
-- Clipboard thumbnails use `IconCache.appIconExtent` within that slot. A symbol entry draws its [icon pack](#icon-pack) tile at an app icon's body size.
+- Clipboard thumbnails use `IconCache.appIconExtent` within that slot. Both plain and styled [symbol tiles](#icon-pack) draw at an app icon's body size.
 - Background is a `RoundedRectangle(row, .continuous)` filled by `fill`: **selection → hover → clear**, in that precedence. This `fill` computed property is copy-identical across `AppRow`, `ClipboardRow` and `UninstallRow`; keep them in sync. The launcher's lead cards don't restate it: `.leadCard(selected:)` (`Features/Launcher/UI/LeadCard.swift`) owns their fill and hover, so a card can't answer a selection differently from its siblings.
 - **Hover state lives on the row**, not the list, so a mouse sweep repaints only the rows entering/leaving (a list-level hover rebuilds every row per move; don't do that).
 - **Hover is armed by pointer movement, not by the pointer's position** (`armedHover`, `Palette/HoverArming.swift`). A palette shown under a resting pointer lights nothing, and keys or a scroll drop the highlight until the pointer moves clear of the slop radius around where it stood; a row must never light up because it _slid under_ a still pointer. Two measured facts the rule rests on: SwiftUI fires hover phases for rows arriving under a stationary pointer, but **not** for a lit row that merely shifts, so `PaletteState.hoverDisarmToken` clears what is already lit; and a wheel gesture ends with a mouse-moved event carrying no displacement, so _event type is not evidence the pointer moved_. `PaletteNavigationTests` pins both halves.
@@ -598,10 +596,9 @@ alike.
   callout face; semantic roles change colour, never weight. `dialogButtonHeight 34` is shared by the
   actions and dialog text fields. The fields use the non-pill `row 10` radius.
 - **Keys.** `DialogPanel.sendEvent` intercepts Esc and ↵ directly instead of relying on SwiftUI
-  `onKeyPress`, so the keys work without anything inside the dialog holding focus. Buttons don't
-  print a key cap; after `tooltipDelay` of deliberate hover, `.tooltip(keyCaps:)` fades in the shared
-  `Tooltip` tile holding one outlined `KeyCapChip` per key the panel actually handles (`↵`, `esc`,
-  or `⌘` `↵`). Only those keys are ever advertised, so a shown cap cannot drift from dialog behavior.
+  `onKeyPress`, so the keys work without anything inside the dialog holding focus. Each button’s
+  native help tag shows the shortcut the panel handles for it
+  (`↵`, `esc` or `⌘↵`). Actions without a shortcut have no help tag.
   **↵ runs the dialog's primary action; Escape cancels**, on every dialog including destructive ones.
   Arrow keys walk the volume slider along the same 5% grid the volume commands use (`DialogPanel`
   reports `.increment` / `.decrement` and `DialogController` applies `VolumeLevel.stepped`, so the
@@ -806,9 +803,7 @@ system-drawn and a pane reads exactly as macOS System Settings does.
 - **A pane scans as section → setting → control, so its words are rationed.** A subtitle is a short
   phrase, and only where the title leaves out a consequence or a limit ("Shortcuts still work when
   hidden."); a footer carries a caveat, such as privacy or cost, never a restatement of its header. A
-  launcher item's visibility checkbox shows **Show in search** only on hover. Its
-  `floatingTooltip` draws the compact label in a nonactivating child panel. That keeps the
-  label centered above the checkbox even when it extends beyond the row or window.
+  launcher item’s visibility checkbox uses the native **Show in search** help tag on hover.
 - **Settings is one SwiftUI `NavigationSplitView`** (`SettingsRootView`), hosted with
   `sceneBridgingOptions = [.toolbars, .title]` so its toolbar, title and search field reach the AppKit
   window. It was an `NSSplitViewController`; in that sidebar every search bar drew a hard scroll edge

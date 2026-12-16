@@ -55,7 +55,6 @@ struct InterfaceSizeTests {
         Length("radius.card", \.radius.card, Theme.Radius.card),
         Length("radius.codeBlock", \.radius.codeBlock, Theme.Radius.codeBlock),
         Length("radius.keyCap", \.radius.keyCap, Theme.Radius.keyCap),
-        Length("radius.tooltip", \.radius.tooltip, Theme.Radius.tooltip),
         Length("size.panelWidth", \.size.panelWidth, Theme.Size.panelWidth),
         Length("size.panelHeight", \.size.panelHeight, Theme.Size.panelHeight),
         Length("size.headerHeight", \.size.headerHeight, Theme.Size.headerHeight),

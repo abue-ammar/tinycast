@@ -148,6 +148,6 @@ struct LauncherVisibilityToggle: View {
         )
         .labelsHidden()
         .toggleStyle(.checkbox)
-        .floatingTooltip(String(localized: "Show in search"))
+        .help("Show in search")
     }
 }

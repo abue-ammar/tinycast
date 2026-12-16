@@ -85,7 +85,7 @@ final class CodexAppServerClient {
     ) async -> [String]? {
         var environment = ExecutableLocator.environment(running: executable, inherited: inherited)
         if let codexHome { environment["CODEX_HOME"] = codexHome.path }
-        let result = await InstalledAIProbe.run(
+        let result = await CommandProbe.run(
             executable: executable, arguments: configurationFlags + ["mcp", "list", "--json"],
             workspace: workspace, environment: environment)
         guard result.status == 0 else { return nil }
@@ -124,12 +124,19 @@ final class CodexAppServerClient {
         try await start()
     }
 
-    private func checkStillWanted(since generation: Int) throws {
-        try Task.checkCancellation()
-        try checkNotStopped(since: generation)
+    /// Only this caller owns the launch, so cancellation also ends the probe and handshake.
+    func withTemporaryServer<Answer>(
+        _ body: (CodexAppServerClient) async throws -> Answer
+    ) async throws -> Answer {
+        let server = CodexAppServerClient(codexHome: codexHome, workspace: workspace)
+        server.launchSettings = launchSettings
+        defer { server.stop() }
+        try await server.launch([], since: server.generation)
+        return try await body(server)
     }
 
     private func launch(_ toolServers: [AIToolServer], since generation: Int) async throws {
+        try Task.checkCancellation()
         let settings = launchSettings()
         let executable: URL
         switch settings.command() {
@@ -145,7 +152,7 @@ final class CodexAppServerClient {
         }
         self.executable = executable
         let inherited = settings.inherited(for: .codex)
-        try checkNotStopped(since: generation)
+        try checkStillWanted(since: generation)
         // The list is only readable at launch, so the old process cannot be talked into it.
         if isRunning {
             onRelaunch?()
@@ -172,11 +179,11 @@ final class CodexAppServerClient {
         }
 
         // Unread, the reader's servers would start inside the chat; so Codex does not start either.
-        guard
-            let foreign = await Self.foreignServerNames(
-                executable: executable, workspace: workspace, codexHome: codexHome,
-                inherited: inherited)
-        else {
+        let foreign = await Self.foreignServerNames(
+            executable: executable, workspace: workspace, codexHome: codexHome,
+            inherited: inherited)
+        try checkStillWanted(since: generation)
+        guard let foreign else {
             throw ClientError.launchFailed(
                 String(
                     localized: """
@@ -185,7 +192,6 @@ final class CodexAppServerClient {
                         Terminal to see why.
                         """))
         }
-        try checkNotStopped(since: generation)
         if let name = CodexMCPLaunch.unaddressableName(foreign) {
             throw ClientError.launchFailed(
                 String(
@@ -319,7 +325,8 @@ final class CodexAppServerClient {
     }
 
     /// A `stop` that landed while a launch was reading the list outranks the launch.
-    private func checkNotStopped(since generation: Int) throws {
+    private func checkStillWanted(since generation: Int) throws {
+        try Task.checkCancellation()
         guard generation == self.generation else {
             throw ClientError.processExited(String(localized: "Codex stopped."))
         }

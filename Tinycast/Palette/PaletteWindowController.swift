@@ -14,8 +14,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     private var popToRootTimer: Timer?
     // Reopen beat the timeout, so select the preserved query.
     private var queryWasPreserved = false
-    /// Set by a pop to root while hidden and spent by the next show: that screen is already fresh.
-    private(set) var isPoppedToRoot = false
     /// Resolved once per show; the top edge is the one that must not drift.
     private var anchor: CGPoint?
     // The laid-out frame's inset, including during synchronous resize callbacks.
@@ -62,7 +60,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
 
     func show() {
         Signposts.interval("PaletteWindowController.show") {
-            isPoppedToRoot = false
             core.palette.focusToken = UUID()
             let key = NSApp.keyWindow
             // A mode switch must keep the editor or app that held the caret at summon time.
@@ -202,7 +199,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     private func popToRoot() {
         core.fileSearch.cancel()
         core.palette.prepare(mode: .launcher)
-        isPoppedToRoot = true
     }
 
     /// Skip the Pop to Root Search delay, for a close that means to reset as well as hide.
@@ -452,6 +448,11 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                     core.customCommandCoordinator.saveCustomCommand()
                 default: break
                 }
+                return true
+            }
+            if core.palette.mode == .launcher, let zoom = Self.emojiGridZoom(from: event),
+                zoom != .actualSize, core.widgets.resizeSelected(by: zoom == .zoomIn ? 1 : -1)
+            {
                 return true
             }
             if self.core.palette.mode == .emoji, let zoom = Self.emojiGridZoom(from: event) {

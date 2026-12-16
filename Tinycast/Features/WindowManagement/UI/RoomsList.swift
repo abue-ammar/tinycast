@@ -85,8 +85,7 @@ private struct RoomRowView: View {
 
     var body: some View {
         HStack(spacing: metrics.spacing.lg) {
-            IconTile(symbol: symbol, tint: SettingsTab.windowManagement.tint, extent: IconCache.appIconBody)
-                .frame(width: metrics.size.resultRowIcon, height: metrics.size.resultRowIcon)
+            ResultRowSymbol(name: symbol)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title)
                     .font(metrics.typography.rowTitle)

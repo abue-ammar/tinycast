@@ -6,25 +6,20 @@ import Testing
 
 @MainActor
 struct FormInputTests {
-    @Test func tooltipStaysCenteredAboveAClippedRowAndDetachesWithIt() throws {
-        let side: CGFloat = 16
-        let gap: CGFloat = 6
-        let row = TooltipAnchor(bubble: Text(verbatim: "Show in search").fixedSize(), gap: gap)
-            .frame(width: side, height: side)
-            .frame(width: 300, height: 44, alignment: .trailing)
-            .clipped()
-        let mounted = Mounted(row, height: 44)
-        let window = mounted.window
-        let panel = try #require(window.childWindows?.first)
-        let frame = window.convertFromScreen(panel.frame)
-        let bounds = mounted.hosting.bounds
-        #expect(!frame.isEmpty)
-        #expect(abs(frame.midX - (bounds.maxX - side / 2)) <= 0.5)
-        #expect(frame.minY == bounds.midY + side / 2 + gap)
-        #expect(frame.maxX > bounds.maxX)
-        #expect(panel.ignoresMouseEvents)
-        window.contentView = nil
-        #expect(panel.parent == nil)
+    @Test func nonactivatingPanelsAllowNativeHelpWhileAnotherAppIsActive() {
+        let frame = NSRect(x: 0, y: 0, width: 300, height: 100)
+        let panels: [NSPanel] = [
+            PalettePanel(rootView: Color.clear),
+            NotesPanel(
+                content: NSView(frame: frame), size: frame.size, styleMask: .borderless, acceptsMain: true),
+            DialogPanel(content: NSView(frame: frame), cornerRadius: Theme.Radius.dialog),
+            CameraPanel(content: NSView(frame: frame))
+        ]
+        for panel in panels {
+            defer { panel.close() }
+            #expect(panel.styleMask.contains(.nonactivatingPanel))
+            #expect(panel.allowsToolTipsWhenApplicationIsInactive)
+        }
     }
 
     // MARK: Single-line input

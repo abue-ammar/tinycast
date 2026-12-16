@@ -36,17 +36,27 @@ final class PlanUsageMonitor {
         observeSleep()
     }
 
-    func stop() {
+    func stop(keepingReadings: Bool = false) {
         isRunning = false
         isAsleep = false
         poll?.cancel()
         poll = nil
         for read in reads.values { read.task.cancel() }
         reads = [:]
-        lastRead = [:]
-        latestResult = [:]
         sleepObservers = []
-        entries = [:]
+        if keepingReadings {
+            for provider in entries.keys {
+                if entries[provider]?.usage == nil {
+                    drop(provider)
+                } else {
+                    entries[provider]?.isRefreshing = false
+                }
+            }
+        } else {
+            lastRead = [:]
+            latestResult = [:]
+            entries = [:]
+        }
     }
 
     func refresh(force: Bool = false) {
@@ -140,7 +150,7 @@ final class PlanUsageMonitor {
         onChange?(provider, previous, usage)
     }
 
-    private func drop(_ provider: PlanUsage.Provider) {
+    func drop(_ provider: PlanUsage.Provider) {
         reads.removeValue(forKey: provider)?.task.cancel()
         lastRead[provider] = nil
         latestResult[provider] = nil

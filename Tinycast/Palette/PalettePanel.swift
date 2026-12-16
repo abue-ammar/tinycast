@@ -265,6 +265,7 @@ final class PalettePanel: NSPanel, AnimatedPanel {
         )
 
         isFloatingPanel = true
+        allowsToolTipsWhenApplicationIsInactive = true
         acceptsMouseMovedEvents = true
         level = .palette
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]

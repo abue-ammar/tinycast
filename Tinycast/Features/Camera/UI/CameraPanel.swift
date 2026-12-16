@@ -19,6 +19,7 @@ final class CameraPanel: NSPanel, AnimatedPanel {
             defer: false
         )
         isFloatingPanel = true
+        allowsToolTipsWhenApplicationIsInactive = true
         // Above the palette, below a dialog: a confirmation must still land on top of it.
         level = .floating
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
