@@ -176,7 +176,7 @@ extension LauncherWidget {
         case .notes: String(localized: "Open recently edited notes.")
         case .aiUsage: String(localized: "Check plan limits and reset times.")
         case .chatSessions: String(localized: "Resume a conversation or see who’s replying.")
-        case .nowPlaying: String(localized: "Control Music and Spotify on this Mac.")
+        case .nowPlaying: String(localized: "See and control what’s playing on your Mac.")
         case .network: String(localized: "Track download and upload speeds.")
         case .memory: String(localized: "See how much physical memory is in use.")
         case .cpu: String(localized: "Follow CPU activity across all cores.")

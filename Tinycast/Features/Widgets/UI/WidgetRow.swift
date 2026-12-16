@@ -128,12 +128,14 @@ private struct WidgetCard: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             if count > 1 {
-                pageControl(count)
+                WidgetPager(count: count, page: widgets.pageIndex(kind, count: count)) {
+                    widgets.page(kind, by: $0)
+                }
             }
         }
         .font(metrics.typography.rowTrailing)
         .lineLimit(1)
-        .padding(.horizontal, metrics.spacing.md)
+        .padding(.horizontal, metrics.spacing.lg)
         .padding(.vertical, metrics.spacing.sm)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
@@ -169,28 +171,52 @@ private struct WidgetCard: View {
             }
         }
     }
+}
 
-    private func pageControl(_ count: Int) -> some View {
-        let page = widgets.pageIndex(kind, count: count)
-        return Button {
-            widgets.page(kind, by: 1)
-        } label: {
-            VStack(spacing: metrics.spacing.xxs) {
+private struct WidgetPager: View {
+    @Environment(\.metrics) private var metrics
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var hovered = false
+    let count: Int
+    let page: Int
+    let turn: (Int) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            arrow(-1)
+            arrow(1)
+        }
+        .frame(width: metrics.scaled(16))
+        .overlay {
+            VStack(spacing: metrics.spacing.xs) {
                 ForEach(0..<count, id: \.self) { index in
                     Circle()
-                        .fill(index == page ? Color.primary : Color.secondary)
-                        .frame(width: metrics.scaled(4), height: metrics.scaled(4))
+                        .fill(Theme.Colors.textPrimary)
+                        .opacity(index == page ? 0.95 : contrast == .increased ? 0.4 : 0.2)
+                        .frame(width: metrics.scaled(3), height: metrics.scaled(3))
                 }
             }
-            .frame(width: metrics.spacing.md)
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
+            .allowsHitTesting(false)
+        }
+        .contentShape(Rectangle())
+        .armedHover($hovered)
+        .accessibilityElement(children: .contain)
+        .accessibilityValue(Text(verbatim: "\(page + 1) / \(count)"))
+    }
+
+    private func arrow(_ direction: Int) -> some View {
+        let forward = direction > 0
+        return Button {
+            turn(direction)
+        } label: {
+            SymbolImage(name: forward ? "chevron.down" : "chevron.up", size: metrics.scaled(9))
+                .opacity(hovered ? 1 : 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: forward ? .bottom : .top)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .tooltip(String(localized: "Next Page"))
-        .accessibilityLabel(Text("Next Page"))
+        .accessibilityLabel(forward ? Text("Next Page") : Text("Previous Page"))
         .accessibilityValue(Text(verbatim: "\(page + 1) / \(count)"))
-        .accessibilityAction(named: Text("Previous Page")) { widgets.page(kind, by: -1) }
     }
 }
 
@@ -212,6 +238,5 @@ struct WidgetPlaceholder: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .onTapGesture { widgets.activate(kind) }
-        .tooltip(detail)
     }
 }

@@ -235,6 +235,58 @@ struct WidgetTests {
                 forHTTPHeaderField: "If-Modified-Since") == nil)
     }
 
+    @Test func systemSessionFollowsTheCurrentPlayerAndItsCapabilities() throws {
+        let sample = """
+            {"pid":21,"title":"Movement 1","artist":"Orchestra","identifier":"item-1",
+             "playing":true,"rate":1.5,"duration":300,"position":20,"commands":[24,3,2,1,0]}
+            """
+        let session = try JSONDecoder().decode(SystemMediaSession.self, from: Data(sample.utf8))
+        let app = PlayerService.Player(bundleID: "example.Player", name: "Player")
+        let start = Date(timeIntervalSince1970: 30)
+        let track = try #require(session.track(for: app, at: start))
+        #expect(track.target == .init(player: app, pid: 21))
+        #expect(track.source == .system("item-1"))
+        #expect(track.title == "Movement 1")
+        #expect(track.artist == "Orchestra")
+        #expect(track.commands == [.toggle])
+        #expect(track.elapsed(at: start + 6) == 29)
+    }
+
+    @Test func liveAndPausedSystemSessionsHandlePartialMetadata() throws {
+        let sample = """
+            {"pid":12,"title":"Radio","artist":"","playing":false,"duration":null,"commands":[0,4,5]}
+            """
+        let session = try JSONDecoder().decode(SystemMediaSession.self, from: Data(sample.utf8))
+        let app = PlayerService.Player(bundleID: "example.Radio", name: "Radio App")
+        let track = try #require(session.track(for: app, at: .distantPast))
+        #expect(track.commands == [.toggle, .next, .previous])
+        #expect(track.artist == app.name)
+        #expect(track.elapsed(at: .distantFuture) == 0)
+        let blank = sample.replacingOccurrences(of: "Radio", with: "  ")
+        let empty = try JSONDecoder().decode(SystemMediaSession.self, from: Data(blank.utf8))
+        #expect(empty.track(for: app, at: .distantPast) == nil)
+    }
+
+    @Test func transportRechecksThePlayerAndRecordingButAllowsProgress() {
+        func track(
+            pid: Int32 = 1, title: String = "A", playing: Bool = true, position: Double = 0
+        )
+            -> PlayerService.Track
+        {
+            .init(
+                target: .init(player: .music, pid: pid), title: title, artist: "Music",
+                playing: playing, position: position, duration: 45, observed: .distantPast)
+        }
+        let original = track()
+        #expect(original.matches(track(position: 5)))
+        #expect(!original.matches(track(pid: 2)))
+        #expect(!original.matches(track(title: "B")))
+        #expect(!original.matches(track(playing: false)))
+        var preview = original
+        preview.source = .system("id")
+        #expect(!original.matches(preview))
+    }
+
     @Test func trackProgressFreezesWhenPausedAndStopsAtDuration() {
         let date = Date(timeIntervalSince1970: 0)
         func track(playing: Bool) -> PlayerService.Track {

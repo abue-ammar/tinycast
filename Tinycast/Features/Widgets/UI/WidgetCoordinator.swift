@@ -217,13 +217,13 @@ final class WidgetCoordinator {
         min(pages[widget] ?? 0, max(0, count - 1))
     }
 
-    func capacity(_ widget: LauncherWidget) -> Int {
+    func capacity(_ widget: LauncherWidget, count: Int = 0) -> Int {
         let span = layout.slots.first { $0.kind == widget }?.span ?? 3
         let columns = max(1, span / 3)
         switch widget {
         case .weather: return span <= 4 ? 1 : min(9, span - 2)
         case .agenda: return span == 3 ? 1 : columns * 2
-        case .aiUsage: return columns
+        case .aiUsage: return count > 4 ? columns * 2 : min(4, span / 2)
         case .notes, .chatSessions: return columns * 2
         case .worldClocks: return columns * 3
         default: return 1
@@ -242,7 +242,7 @@ final class WidgetCoordinator {
         case .aiUsage: count = usage.count
         default: return 1
         }
-        let perPage = capacity(widget)
+        let perPage = capacity(widget, count: count)
         return min(4, max(1, (count + perPage - 1) / perPage))
     }
 
@@ -253,7 +253,7 @@ final class WidgetCoordinator {
     }
 
     func visible<T>(_ items: [T], for widget: LauncherWidget) -> ArraySlice<T> {
-        let size = capacity(widget)
+        let size = capacity(widget, count: items.count)
         let start = pageIndex(widget, count: min(4, (items.count + size - 1) / size)) * size
         return items.dropFirst(start).prefix(size)
     }
@@ -262,11 +262,13 @@ final class WidgetCoordinator {
         guard playbackCommand == nil else { return }
         switch state {
         case .idle:
-            openApp(PlayerService.Player.music.rawValue)
+            openApp(PlayerService.Player.music.bundleID)
         case .denied:
             openURL("x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
         case .unavailable:
             playerRefresh += 1
+        case .track(let track) where !track.commands.contains(command):
+            if command == .toggle { openApp(track.target.player.bundleID) }
         case .connect, .track:
             playbackCommand = Task { [weak self] in
                 do {

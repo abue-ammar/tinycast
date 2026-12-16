@@ -53,7 +53,7 @@ struct AgendaCard: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .tooltip(meeting.title)
+                .floatingTooltip(meeting.title, edge: .bottom)
             }
         }
     }
@@ -114,7 +114,9 @@ struct ClockCard: View {
                 .font(metrics.typography.rowTrailing)
                 .contentShape(Rectangle())
             }
-            .tooltip([name, time, offset].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+            .floatingTooltip(
+                [name, time, offset].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
+                edge: .bottom)
         }
     }
 }
@@ -180,6 +182,6 @@ struct RecentItemsCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .contentShape(Rectangle())
-        .tooltip(title)
+        .floatingTooltip(title, edge: .bottom)
     }
 }

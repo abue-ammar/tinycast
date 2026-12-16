@@ -183,7 +183,7 @@ extension AIProviderTests {
         let shadowing = ["TC_MCP_0_0": "zero", "TC_MCP_0_1": "one", "Z": "zed"]
         let derived = try #require(
             CodexMCPLaunch.environment(servers: [LaunchFixtures.local("s", shadowing)]))
-        var reads: [InstalledAIProbe.Result] = []
+        var reads: [CommandProbe.Result] = []
         for key in ["TC_MCP_0_0", "TC_MCP_0_1", "Z", "TC_MCP_0_2"] {
             let launch = CodexMCPLaunch.command(
                 path: "/usr/bin/printenv", arguments: [key], environment: shadowing, server: 0)
@@ -432,8 +432,8 @@ private enum LaunchFixtures {
     static func run(
         _ launch: (path: String, arguments: [String]), environment: [String: String],
         in scratch: ScratchDirectory
-    ) async -> InstalledAIProbe.Result {
-        await InstalledAIProbe.run(
+    ) async -> CommandProbe.Result {
+        await CommandProbe.run(
             executable: URL(filePath: launch.path), arguments: launch.arguments, workspace: scratch.url,
             environment: environment.merging(["PATH": "/usr/bin:/bin"]) { value, _ in value })
     }

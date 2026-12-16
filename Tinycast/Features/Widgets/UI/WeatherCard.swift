@@ -20,68 +20,51 @@ struct WeatherCard: View {
             !forecast.remaining(at: now).isEmpty
         {
             let hours = widgets.visible(Array(forecast.remaining(at: now)), for: .weather)
-            HStack(spacing: metrics.spacing.sm) {
-                if let first = hours.first {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Button {
-                            widgets.activate(.weather)
-                        } label: {
-                            HStack(spacing: metrics.spacing.sm) {
-                                SymbolImage(name: first.symbol, size: metrics.scaled(22))
-                                    .foregroundStyle(.tint)
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(forecast.place.city).fontWeight(.medium)
-                                    HStack(spacing: metrics.spacing.xs) {
-                                        temperature(first).font(metrics.typography.panelTitle).fixedSize()
-                                        if first.date > now {
-                                            time(first, zone: zone)
-                                        }
-                                    }
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        Button {
-                            widgets.openURL(WeatherService.attribution)
-                        } label: {
-                            HStack(spacing: metrics.spacing.xxs) {
+            let updated = forecast.fetched.formatted(date: .abbreviated, time: .shortened)
+            Button {
+                widgets.activate(.weather)
+            } label: {
+                HStack(spacing: metrics.spacing.md) {
+                    if let first = hours.first {
+                        SymbolImage(name: first.symbol, size: metrics.scaled(27))
+                            .foregroundStyle(
+                                first.condition.hasPrefix("clearsky_day") ? Color.orange : .primary)
+                        VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
+                            HStack(spacing: metrics.spacing.xs) {
+                                Text(forecast.place.city).font(metrics.typography.bar)
                                 if widgets.weatherFailed {
-                                    SymbolImage(name: "exclamationmark.triangle", size: metrics.scaled(10))
-                                        .foregroundStyle(.orange)
-                                }
-                                Text(verbatim: "MET Norway ↗")
-                                if widgets.capacity(.weather) > 1 {
-                                    Text(forecast.fetched, style: .relative)
+                                    SymbolImage(
+                                        name: "exclamationmark.triangle.fill", size: metrics.scaled(11)
+                                    )
+                                    .foregroundStyle(.orange)
                                 }
                             }
-                            .font(metrics.typography.compactKeyCap)
-                            .foregroundStyle(.secondary)
-                        }
-                        .tooltip(forecast.fetched.formatted(date: .abbreviated, time: .shortened))
-                    }
-                }
-                if hours.count > 1 {
-                    Divider()
-                    Button {
-                        widgets.activate(.weather)
-                    } label: {
-                        HStack(spacing: metrics.spacing.xs) {
-                            ForEach(hours.dropFirst()) { hour in
-                                VStack(spacing: metrics.spacing.xxs) {
-                                    time(hour, zone: zone)
-                                    SymbolImage(name: hour.symbol, size: metrics.scaled(14))
-                                    temperature(hour).font(metrics.typography.keyCap)
-                                }
-                                .frame(width: metrics.scaled(51))
+                            HStack(spacing: metrics.spacing.xs) {
+                                temperature(first).font(metrics.typography.panelTitle).fixedSize()
+                                if first.date > now { time(first, zone: zone) }
                             }
                         }
-                        .contentShape(Rectangle())
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if hours.count > 1 {
+                        Divider()
+                        ForEach(hours.dropFirst()) { hour in
+                            VStack(spacing: metrics.spacing.xxs) {
+                                time(hour, zone: zone)
+                                SymbolImage(name: hour.symbol, size: metrics.scaled(14))
+                                temperature(hour).font(metrics.typography.keyCap)
+                            }
+                            .frame(width: metrics.scaled(49))
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .monospacedDigit()
+            .accessibilityHint(widgets.primaryTitle(.weather))
+            .floatingTooltip(String(localized: "Updated \(updated)"), edge: .bottom)
         } else {
             WidgetPlaceholder(
                 kind: .weather,

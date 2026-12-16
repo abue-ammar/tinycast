@@ -1,8 +1,6 @@
 import Foundation
 
 enum WeatherService {
-    static let attribution = "https://api.met.no/weatherapi/locationforecast/2.0/documentation"
-
     private static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil

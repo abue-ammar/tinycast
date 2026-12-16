@@ -135,7 +135,7 @@ struct DictationWorkerTests {
         let held = await HeldDownload(into: downloads)
         try #require(held.firstProgress != nil)
         let staging = try contents(of: downloads)
-        let attempt = await InstalledAIProbe.run(
+        let attempt = await CommandProbe.run(
             executable: URL(filePath: "/usr/bin/lockf"),
             arguments: [
                 "-s", "-k", "-n", "-t", "0", downloads.appending(path: ".download-lock").path, "/usr/bin/true"

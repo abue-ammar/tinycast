@@ -51,9 +51,11 @@ private struct TooltipModifier: ViewModifier {
                 shape.fill(Color(nsColor: .windowBackgroundColor))
                 shape.fill(Theme.Colors.controlSurface)
             }
-            .fixedSize()
+            .fixedSize(horizontal: !inPanel, vertical: true)
         if inPanel {
-            TooltipAnchor(bubble: bubble.environment(\.metrics, metrics), gap: metrics.spacing.sm)
+            TooltipAnchor(
+                bubble: bubble.environment(\.metrics, metrics), gap: metrics.spacing.sm, edge: edge,
+                maximumWidth: metrics.scaled(320))
         } else {
             bubble
                 .shadow(
@@ -73,6 +75,7 @@ private struct TooltipModifier: ViewModifier {
                 .font(metrics.typography.keyCap)
                 .foregroundStyle(Theme.Colors.textSecondary)
                 .padding(.horizontal, metrics.spacing.xs)
+                .lineLimit(inPanel ? 3 : nil)
                 .frame(minHeight: metrics.size.keyCap)
         case .keyCaps(let caps):
             HStack(spacing: metrics.spacing.xxs) {
@@ -86,6 +89,8 @@ private struct TooltipModifier: ViewModifier {
 struct TooltipAnchor<Bubble: View>: NSViewRepresentable {
     let bubble: Bubble
     let gap: CGFloat
+    let edge: VerticalEdge
+    let maximumWidth: CGFloat
 
     func makeNSView(context: Context) -> AnchorView {
         AnchorView(bubble: bubble)
@@ -94,6 +99,8 @@ struct TooltipAnchor<Bubble: View>: NSViewRepresentable {
     func updateNSView(_ view: AnchorView, context: Context) {
         view.host.rootView = bubble
         view.gap = gap
+        view.edge = edge
+        view.maximumWidth = maximumWidth
         view.needsLayout = true
     }
 
@@ -102,17 +109,19 @@ struct TooltipAnchor<Bubble: View>: NSViewRepresentable {
     }
 
     final class AnchorView: NSView {
-        let host: NSHostingView<Bubble>
+        let host: NSHostingController<Bubble>
         var gap: CGFloat = 0
+        var edge: VerticalEdge = .top
+        var maximumWidth: CGFloat = 0
         private let panel = NSPanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered, defer: true)
 
         init(bubble: Bubble) {
-            host = NSHostingView(rootView: bubble)
+            host = NSHostingController(rootView: bubble)
             super.init(frame: .zero)
-            host.sizingOptions = [.intrinsicContentSize]
-            panel.contentView = host
+            host.sizingOptions = []
+            panel.contentViewController = host
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.ignoresMouseEvents = true
@@ -133,12 +142,11 @@ struct TooltipAnchor<Bubble: View>: NSViewRepresentable {
             super.layout()
             guard let window, !bounds.isEmpty else { return }
             let control = window.convertToScreen(convert(bounds, to: nil))
-            let size = host.intrinsicContentSize
-            var x = control.midX - size.width / 2
-            if let screen = window.screen?.visibleFrame {
-                x = max(screen.minX, min(x, screen.maxX - size.width))
-            }
-            let origin = CGPoint(x: x, y: control.maxY + gap)
+            let screen = window.screen?.visibleFrame
+            let width = min(maximumWidth, screen?.width ?? maximumWidth)
+            let size = host.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
+            let origin = TooltipPlacement.origin(
+                for: size, control: control, edge: edge, gap: gap, screen: screen)
             panel.setFrame(CGRect(origin: origin, size: size), display: false)
             if panel.parent !== window {
                 window.addChildWindow(panel, ordered: .above)
@@ -154,11 +162,27 @@ struct TooltipAnchor<Bubble: View>: NSViewRepresentable {
     }
 }
 
+enum TooltipPlacement {
+    static func origin(
+        for size: CGSize, control: CGRect, edge: VerticalEdge, gap: CGFloat, screen: CGRect?
+    ) -> CGPoint {
+        let above = control.maxY + gap
+        let below = control.minY - gap - size.height
+        var point = CGPoint(x: control.midX - size.width / 2, y: edge == .top ? above : below)
+        guard let screen else { return point }
+        point.x = max(screen.minX, min(point.x, screen.maxX - size.width))
+        if point.y < screen.minY { point.y = above }
+        if point.y + size.height > screen.maxY { point.y = below }
+        point.y = max(screen.minY, min(point.y, screen.maxY - size.height))
+        return point
+    }
+}
+
 extension View {
-    func floatingTooltip(_ text: String) -> some View {
+    func floatingTooltip(_ text: String, edge: VerticalEdge = .top) -> some View {
         modifier(
             TooltipModifier(
-                label: .text(text), alignment: .center, edge: .top,
+                label: .text(text), alignment: .center, edge: edge,
                 dismissOnPress: true, inPanel: true))
     }
 

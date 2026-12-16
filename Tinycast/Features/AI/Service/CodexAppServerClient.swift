@@ -85,7 +85,7 @@ final class CodexAppServerClient {
     ) async -> [String]? {
         var environment = ExecutableLocator.environment(running: executable, inherited: inherited)
         if let codexHome { environment["CODEX_HOME"] = codexHome.path }
-        let result = await InstalledAIProbe.run(
+        let result = await CommandProbe.run(
             executable: executable, arguments: configurationFlags + ["mcp", "list", "--json"],
             workspace: workspace, environment: environment)
         guard result.status == 0 else { return nil }

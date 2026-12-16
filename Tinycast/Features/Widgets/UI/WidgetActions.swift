@@ -76,6 +76,7 @@ extension WidgetCoordinator {
             case .denied: return String(localized: "Open System Settings")
             case .unavailable: return String(localized: "Retry")
             case .track(let track):
+                guard track.commands.contains(.toggle) else { return String(localized: "Open") }
                 return track.playing ? String(localized: "Pause") : String(localized: "Play")
             }
         case .cpu, .network, .memory: return String(localized: "Open Activity Monitor")
@@ -195,17 +196,16 @@ extension WidgetCoordinator {
             case .aiUsage:
                 add(SettingsTab.ai.title, "gearshape") { self.core.planUsageCoordinator.showSettings() }
             case .nowPlaying:
-                if case .track = snapshot {
+                if snapshot.track?.commands.contains(.previous) == true {
                     add(String(localized: "Previous Track"), "backward.fill") {
                         self.performPlayerAction(snapshot, .previous)
                     }
+                }
+                if snapshot.track?.commands.contains(.next) == true {
                     add(String(localized: "Next Track"), "forward.fill") {
                         self.performPlayerAction(snapshot, .next)
                     }
                 }
-            case .weather:
-                add("MET Norway", "cloud") { self.openURL(WeatherService.attribution) }
-                add("CC BY 4.0", "link") { self.openURL("https://creativecommons.org/licenses/by/4.0/") }
             default: break
             }
             if pageCount(kind) > 1 {

@@ -39,7 +39,7 @@ sync and [settings.json](settings-file.md#layout). The weather city stays on thi
 | ← and → on a widget | Select adjacent cards and stop at the ends. |
 | ↓ on a widget | Select the first ordinary result. |
 | Return and ⌘K | Run the footer action or search the selected card’s actions. Right-click selects a card and opens its actions. |
-| ⇧⌘↑ and ⇧⌘↓ | Move through the selected card’s pages. The dots also advance a page. Scrolling moves the launcher list. |
+| ⇧⌘↑ and ⇧⌘↓ | Move through the selected card’s pages. Hover over the dots and click the upper or lower arrow to go back or forward. Scrolling moves the launcher list. |
 | ⌘+ or ⌘= and ⌘− | Change width when the selected card has a larger or smaller size available. |
 | ⌘1 through ⌘0 | Launch the existing favorite in that position. |
 | Typing or pasting | Keep input in Search. The first character, including a space, removes the widget row. |
@@ -55,12 +55,24 @@ Remove a widget explicitly in Settings or Actions. Delete chords never remove a 
 | Agenda | The existing calendar agenda omits the occurrence already shown by Join Meeting. Open an event directly, or open My Schedule from a wider card. |
 | World Clocks | Configure up to twelve named time zones. Times use the calculator’s clock format. Click a city to copy its time. The footer identifies the city Return copies. |
 | Notes | Open a recent note or Search Notes. A cold read lists Markdown files off the main actor without creating a folder or opening the editor. Once loaded, the Notes store supplies summaries. |
-| AI Usage | The existing [plan monitor](ai.md#plan-usage-in-the-menu-bar) supplies Claude and ChatGPT windows. The widget can request a refresh without enabling an icon or alerts. |
+| AI Usage | The [plan monitor](ai.md#plan-usage-in-the-menu-bar) supplies Claude and ChatGPT windows. Up to four readings use gauges. Larger sets use rows. Hover for reset times and refresh status. Return refreshes without enabling an icon or alerts. |
 | AI Chat Sessions | Open a recent chat or the history list. A speech bubble with dots indicates an active reply. |
-| Now Playing | Music and Spotify expose track and playback information through Apple events. Passive reads suppress prompts. Connect requests Automation access for the running player. Matching the process and track protects transport actions. |
+| Now Playing | Follow the current macOS media session, including browser players. Wider cards show progress and supported transport actions. Return toggles playback or opens the source if it offers no toggle. |
 | Network | Download above and upload below a common baseline, in bytes per second. Match 64-bit counters by interface on `en*` links. Virtual tunnels are excluded to avoid double counting. |
 | Memory Usage | Estimate used physical memory from internal pages less purgeable pages, plus wired and compressed pages. Scale by physical memory. |
 | CPU Usage | Compare host ticks across all cores. User time includes nice ticks. The range is always 0–100%. |
+
+Now Playing checks the local session about every three seconds while visible. The bundled
+`NowPlaying.js` runs with macOS JavaScript for Automation. It reads MediaRemote, a private system
+framework whose availability can change with macOS. Tinycast asks for a small cover when the item
+or artwork changes. The source icon fills in while it loads. No browser tabs are inspected. No
+track data goes to an external service or a disk cache.
+
+System transport actions use the same media keys as [System Actions](launcher.md#system-actions) after
+checking the player, item, playback state and supported commands again. If the system has no
+readable session, Tinycast checks running Music and Spotify through Apple events. Only **Connect**
+requests Automation access. With existing app control access, Music’s mini player can also supply
+a Store preview that has no scriptable track. Preview actions target its own controls.
 
 The visible graphs share a sampling task. It reads the requested counters off the main actor, takes
 a second sample after 350 ms and then samples about once per second. A history holds at most 61
@@ -71,7 +83,8 @@ sleeping stops widget work. Returning starts a fresh measurement.
 Weather sends the chosen coordinates rounded to three decimals to
 [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation).
 The service also sees the requesting IP address. The widget formats and rounds the data under
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its private ephemeral session disables
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Settings → Widgets → Weather includes
+the source and license links. The private ephemeral session disables
 the URL cache. A single per-channel cache file holds the last forecast. Successful responses wait
 at least three hours and respect the server expiry. Revalidation uses the last modification time.
 A failed request retries after five minutes or on demand. Readings expire after six hours.
@@ -79,7 +92,8 @@ A failed request retries after five minutes or on demand. Readings expire after 
 ## Verification
 
 `WidgetTests` covers ordering, layout validation, settings, selection, counters, forecast parsing,
-player progress and usage lifetime. For the signed app sweep, use scratch content.
+system media metadata, transport capabilities, progress and usage lifetime. `FormInputTests`
+covers tooltip sizing and placement. For the signed app sweep, use scratch content.
 
 1. Try Weather, Agenda and World Clocks at 25/50/25. Move from the first result to the row, type,
    clear, and let a meeting enter its join window while a favorite is selected. Confirm Return
@@ -87,8 +101,10 @@ player progress and usage lifetime. For the signed app sweep, use scratch conten
    untouched. Check marked text and inline arguments.
 2. Try Notes, AI Usage, AI Chat Sessions and Now Playing. Toggle title privacy, change folders,
    disconnect a provider and close a player while its menu is open. Exercise denied and granted
-   Automation access, progress, pause and track changes.
+   Automation access, progress, pause and track changes. Switch from Music to a browser and back.
+   Check a wide video thumbnail, a live stream, playback at a higher speed and a Store preview.
 3. Try all three graphs. Compare rates and memory with Activity Monitor over the same interval.
    Verify idle work stops while hidden, including after sleep. Check the gap on resuming.
 4. Check the row and gallery in Light and Dark at all interface sizes. Replace a fourth card,
-   undo, hide and restore the row, then relaunch. Repeat with Extensions disabled.
+   undo, hide and restore the row, then relaunch. Hover over the first and last cards near a
+   display edge. Check that labels stay on screen. Repeat with Extensions disabled.

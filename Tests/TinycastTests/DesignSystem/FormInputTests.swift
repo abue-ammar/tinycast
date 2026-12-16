@@ -9,10 +9,12 @@ struct FormInputTests {
     @Test func tooltipStaysCenteredAboveAClippedRowAndDetachesWithIt() throws {
         let side: CGFloat = 16
         let gap: CGFloat = 6
-        let row = TooltipAnchor(bubble: Text(verbatim: "Show in search").fixedSize(), gap: gap)
-            .frame(width: side, height: side)
-            .frame(width: 300, height: 44, alignment: .trailing)
-            .clipped()
+        let row = TooltipAnchor(
+            bubble: Text(verbatim: "Show in search").fixedSize(), gap: gap, edge: .top, maximumWidth: 320
+        )
+        .frame(width: side, height: side)
+        .frame(width: 300, height: 44, alignment: .trailing)
+        .clipped()
         let mounted = Mounted(row, height: 44)
         let window = mounted.window
         let panel = try #require(window.childWindows?.first)
@@ -25,6 +27,43 @@ struct FormInputTests {
         #expect(panel.ignoresMouseEvents)
         window.contentView = nil
         #expect(panel.parent == nil)
+    }
+
+    @Test func floatingTooltipMeasuresWrappedLinesWithinTheAvailableWidth() throws {
+        func measure(_ label: String, width: CGFloat) throws -> CGSize {
+            let text = Text(verbatim: label).lineLimit(3).fixedSize(horizontal: false, vertical: true)
+            let anchor = TooltipAnchor(bubble: text, gap: 6, edge: .bottom, maximumWidth: width)
+            let mounted = Mounted(anchor.frame(width: 20, height: 20), height: 64)
+            let panel = try #require(mounted.window.childWindows?.first)
+            return panel.frame.size
+        }
+        let short = try measure("Play", width: 320)
+        let long = String(repeating: "Album and recording details ", count: 10)
+        let wide = try measure(long, width: 320)
+        let narrow = try measure(long, width: 160)
+        #expect(short.width < wide.width)
+        #expect(wide.width <= 320)
+        #expect(narrow.width <= 160)
+        #expect(wide.height > short.height)
+        #expect(narrow.height >= wide.height)
+    }
+
+    @Test func widgetTooltipsStayBelowTheirControlAndInsideItsDisplay() {
+        let screen = CGRect(x: -1000, y: 50, width: 1000, height: 700)
+        let size = CGSize(width: 180, height: 32)
+        func origin(x: CGFloat, y: CGFloat) -> CGPoint {
+            TooltipPlacement.origin(
+                for: size, control: CGRect(x: x, y: y, width: 40, height: 24),
+                edge: .bottom, gap: 6, screen: screen)
+        }
+        #expect(origin(x: -500, y: 600) == CGPoint(x: -570, y: 562))
+        #expect(origin(x: -40, y: 600) == CGPoint(x: -180, y: 562))
+        #expect(origin(x: -990, y: 600) == CGPoint(x: -1000, y: 562))
+        #expect(origin(x: -450, y: 52) == CGPoint(x: -520, y: 82))
+        #expect(
+            TooltipPlacement.origin(
+                for: size, control: CGRect(x: -500, y: 720, width: 40, height: 24), edge: .top, gap: 6,
+                screen: screen) == CGPoint(x: -570, y: 682))
     }
 
     // MARK: Single-line input

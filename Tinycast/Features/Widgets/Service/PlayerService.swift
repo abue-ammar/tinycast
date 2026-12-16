@@ -1,20 +1,22 @@
 import AppKit
+import ImageIO
 
 enum PlayerService {
-    enum Player: String, Sendable, CaseIterable {
-        case music = "com.apple.Music"
-        case spotify = "com.spotify.client"
+    struct Player: Sendable, Hashable {
+        let bundleID: String
+        let name: String
 
-        var name: String { self == .music ? "Music" : "Spotify" }
+        static let music = Self(bundleID: "com.apple.Music", name: "Music")
+        static let spotify = Self(bundleID: "com.spotify.client", name: "Spotify")
     }
 
-    struct Target: Equatable, Sendable {
+    struct Target: Hashable, Sendable {
         let player: Player
         let pid: pid_t
 
         static func running(_ player: Player) -> Self? {
             guard
-                let app = NSRunningApplication.runningApplications(withBundleIdentifier: player.rawValue)
+                let app = NSRunningApplication.runningApplications(withBundleIdentifier: player.bundleID)
                     .first(where: { !$0.isTerminated && $0.isFinishedLaunching })
             else { return nil }
             return Self(player: player, pid: app.processIdentifier)
@@ -29,9 +31,36 @@ enum PlayerService {
         let position: Double
         let duration: Double
         let observed: Date
+        var source = Source.automation
+        var commands: Set<Command> = [.previous, .toggle, .next]
+        var rate = 1.0
+        var artworkID: String?
+        var previewProgress: Double?
+
+        enum Source: Hashable, Sendable {
+            case system(String?)
+            case automation
+            case preview
+        }
+
+        struct Recording: Hashable, Sendable {
+            let target: Target
+            let title: String
+            let artist: String
+            let source: Source
+        }
+
+        var recording: Recording {
+            Recording(target: target, title: title, artist: artist, source: source)
+        }
+
+        func matches(_ other: Self) -> Bool {
+            recording == other.recording && playing == other.playing
+        }
 
         func elapsed(at now: Date) -> Double {
-            min(duration, max(0, position + (playing ? now.timeIntervalSince(observed) : 0)))
+            let delta = playing ? now.timeIntervalSince(observed) * rate : 0
+            return min(duration, max(0, position + delta))
         }
     }
 
@@ -41,6 +70,11 @@ enum PlayerService {
         case denied(Target)
         case unavailable(Target)
         case track(Track)
+
+        var track: Track? {
+            if case .track(let track) = self { return track }
+            return nil
+        }
 
         var target: Target? {
             switch self {
@@ -59,16 +93,16 @@ enum PlayerService {
 
     @concurrent
     static func read() async -> State {
+        if let track = await SystemMediaSession.current() { return .track(track) }
         var fallback = State.idle
-        for player in Player.allCases {
+        for player in [Player.music, .spotify] {
             guard !Task.isCancelled, let target = Target.running(player) else { continue }
-            let state = snapshot(target)
-            if case .track(let track) = state {
-                if track.playing { return state }
-                fallback = state
-            } else if fallback == .idle {
-                fallback = state
+            var state = snapshot(target)
+            if player == .music, state.track == nil, let preview = MusicPreview.read(target) {
+                state = .track(preview)
             }
+            if state.track?.playing == true { return state }
+            if fallback == .idle || state.track != nil { fallback = state }
         }
         return fallback
     }
@@ -82,13 +116,30 @@ enum PlayerService {
 
     @concurrent
     static func send(_ command: Command, for track: Track) async throws {
-        guard Target.running(track.target.player) == track.target, !Task.isCancelled,
-            case .track(let current) = snapshot(track.target),
-            current.title == track.title, current.artist == track.artist, current.playing == track.playing
-        else { return }
+        guard track.commands.contains(command) else { return }
         try Task.checkCancellation()
-        let suite = track.target.player == .music ? "hook" : "Spfy"
-        _ = try event(track.target, suite: suite, id: command.rawValue)
+        switch track.source {
+        case .system:
+            guard let current = await SystemMediaSession.current(), current.matches(track),
+                current.commands.contains(command)
+            else { return }
+            try Task.checkCancellation()
+            let action: SystemAction.ID =
+                switch command {
+                case .toggle: .playPause
+                case .previous: .previousTrack
+                case .next: .nextTrack
+                }
+            _ = try await SystemActionRunner.run(action, previousApp: nil)
+        case .preview:
+            try MusicPreview.send(command, for: track)
+        case .automation:
+            guard Target.running(track.target.player) == track.target,
+                let current = snapshot(track.target).track, current.matches(track)
+            else { return }
+            let suite = track.target.player == .music ? "hook" : "Spfy"
+            _ = try event(track.target, suite: suite, id: command.rawValue)
+        }
     }
 
     private static func snapshot(_ target: Target) -> State {
@@ -102,7 +153,8 @@ enum PlayerService {
         do {
             let state = try property("pPlS", of: target)?.enumCodeValue
             guard state == code("kPSP") || state == code("kPSp") else { return .idle }
-            guard let title = try property("pnam", of: target, track: true)?.stringValue else {
+            guard let title = try property("pnam", of: target, track: true)?.stringValue, !title.isEmpty
+            else {
                 return .unavailable(target)
             }
             let artist = try? property("pArt", of: target, track: true)?.stringValue
@@ -126,22 +178,60 @@ enum PlayerService {
         value.utf8.reduce(0) { $0 << 8 | OSType($1) }
     }
 
+    @concurrent
+    static func artwork(for track: Track) async -> CGImage? {
+        let media = await SystemMediaSession.artwork(for: track)
+        guard !Task.isCancelled, let data = media ?? musicArtwork(for: track),
+            let source = CGImageSourceCreateWithData(data as CFData, nil)
+        else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 112,
+            kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    private static func musicArtwork(for track: Track) -> Data? {
+        guard track.source != .preview, track.target.player.bundleID == Player.music.bundleID,
+            Target.running(.music)?.pid == track.target.pid,
+            let object = try? propertySpecifier("pTrk", in: .null()),
+            let artwork = try? specifier(
+                code("cArt"), form: UInt32(formAbsolutePosition), key: .init(int32: 1), in: object),
+            let raw = try? propertySpecifier("pRaw", in: artwork),
+            let data = try? event(track.target, suite: "core", id: "getd", object: raw)?.data,
+            data.count <= 16 * 1024 * 1024,
+            (try? property("pnam", of: track.target, track: true)?.stringValue) == track.title,
+            (try? property("pArt", of: track.target, track: true)?.stringValue) == track.artist
+        else { return nil }
+        return data
+    }
+
     private static func property(
         _ key: String, of target: Target, track: Bool = false
     ) throws -> NSAppleEventDescriptor? {
-        func specifier(_ name: String, container: NSAppleEventDescriptor) throws -> NSAppleEventDescriptor {
-            let spec = NSAppleEventDescriptor.record()
-            spec.setDescriptor(.init(typeCode: typeProperty), forKeyword: UInt32(keyAEDesiredClass))
-            spec.setDescriptor(.init(enumCode: UInt32(formPropertyID)), forKeyword: UInt32(keyAEKeyForm))
-            spec.setDescriptor(.init(typeCode: code(name)), forKeyword: UInt32(keyAEKeyData))
-            spec.setDescriptor(container, forKeyword: UInt32(keyAEContainer))
-            guard let object = spec.coerce(toDescriptorType: typeObjectSpecifier) else {
-                throw CocoaError(.coderInvalidValue)
-            }
-            return object
+        let parent = track ? try propertySpecifier("pTrk", in: .null()) : .null()
+        return try event(target, suite: "core", id: "getd", object: propertySpecifier(key, in: parent))
+    }
+
+    private static func propertySpecifier(
+        _ name: String, in container: NSAppleEventDescriptor
+    ) throws -> NSAppleEventDescriptor {
+        try specifier(
+            typeProperty, form: UInt32(formPropertyID), key: .init(typeCode: code(name)), in: container)
+    }
+
+    private static func specifier(
+        _ type: OSType, form: OSType, key: NSAppleEventDescriptor, in container: NSAppleEventDescriptor
+    ) throws -> NSAppleEventDescriptor {
+        let spec = NSAppleEventDescriptor.record()
+        spec.setDescriptor(.init(typeCode: type), forKeyword: UInt32(keyAEDesiredClass))
+        spec.setDescriptor(.init(enumCode: form), forKeyword: UInt32(keyAEKeyForm))
+        spec.setDescriptor(key, forKeyword: UInt32(keyAEKeyData))
+        spec.setDescriptor(container, forKeyword: UInt32(keyAEContainer))
+        guard let object = spec.coerce(toDescriptorType: typeObjectSpecifier) else {
+            throw CocoaError(.coderInvalidValue)
         }
-        let parent = track ? try specifier("pTrk", container: .null()) : .null()
-        return try event(target, suite: "core", id: "getd", object: specifier(key, container: parent))
+        return object
     }
 
     private static func event(

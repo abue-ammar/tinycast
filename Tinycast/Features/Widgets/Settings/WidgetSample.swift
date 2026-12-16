@@ -18,7 +18,7 @@ struct WidgetSample: View {
             }
         }
         .lineLimit(1)
-        .padding(.horizontal, Theme.Spacing.md)
+        .padding(.horizontal, Theme.Spacing.lg)
         .padding(.vertical, Theme.Spacing.sm)
         .frame(maxWidth: .infinity, minHeight: 64, maxHeight: 64)
         .background(Theme.Colors.controlSurface, in: RoundedRectangle(cornerRadius: Theme.Radius.row))
@@ -30,10 +30,14 @@ struct WidgetSample: View {
     private var sample: some View {
         switch kind {
         case .aiUsage:
-            HStack {
-                UsageRing(fraction: 0.38, level: .normal)
-                lines("Claude", "5 h")
-            }
+            UsageIndicator(
+                reading: .init(
+                    provider: .claude,
+                    window: .init(
+                        id: "five_hour", title: PlanUsage.windowTitle(minutes: 300), usedPercent: 38,
+                        duration: PlanUsage.fiveHours, resetsAt: nil),
+                    status: nil),
+                style: .single)
         case .worldClocks:
             VStack(spacing: 3) {
                 clock("London", time: "09:00")
@@ -43,14 +47,23 @@ struct WidgetSample: View {
             .font(.callout)
         case .weather:
             HStack {
-                SymbolImage(name: kind.symbol, size: 28).foregroundStyle(.tint)
-                lines("Dhaka", "24 °C")
-                Text(verbatim: "25°   27°").foregroundStyle(.secondary)
+                SymbolImage(name: kind.symbol, size: 27).foregroundStyle(.orange)
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text(verbatim: "Dhaka").font(Theme.Typography.bar)
+                    Text(verbatim: "24 °C").font(Theme.Typography.panelTitle)
+                }
+                Spacer(minLength: 0)
             }
         case .agenda: example("15:20", String(localized: "Design review"))
         case .notes: example(String(localized: "Weekend plans"), String(localized: "Reading list"))
         case .chatSessions: example(String(localized: "Design review"), String(localized: "Replying"))
-        case .nowPlaying: example("Nocturne", "Frédéric Chopin")
+        case .nowPlaying:
+            PlaybackContent(
+                track: .init(
+                    target: .init(player: .music, pid: 0), title: "Nocturne", artist: "Frédéric Chopin",
+                    playing: true, position: 28, duration: 100, observed: .distantPast),
+                active: false, span: 3
+            ) { _ in }
         case .cpu, .network, .memory: EmptyView()
         }
     }
