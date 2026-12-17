@@ -284,7 +284,10 @@ enum SettingsSearchCatalog {
     private static let widgets: [SettingsSearchEntry] = [
         .init(
             pane: .widgets,
-            keywords: ["weather", "clocks", "agenda", "memory", "network", "cpu", "now playing"])
+            keywords: [
+                "weather", "clocks", "agenda", "memory", "network", "cpu", "now playing",
+                "flight number", LauncherWidget.flightTracker.title, "flight tracker"
+            ])
     ]
 
     private static let fallbacks: [SettingsSearchEntry] = [

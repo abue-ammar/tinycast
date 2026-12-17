@@ -28,6 +28,7 @@ If Calendar, Notes or AI is off, click its widget to open that feature's setting
 | Widget           | How to use it                                                                                                              |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Weather          | Type a city in **Settings → Widgets** and pick a suggestion. Click the forecast to see later hours.                        |
+| Flight Tracker   | Enter a flight number in **Settings → Widgets**. Click the route to see local times, gates and aircraft details.             |
 | Agenda           | Click a meeting for details. Agenda skips meetings that already have a [join card](/docs/features/calendar#the-join-card). |
 | World Clocks     | Use **Add Clock** to choose up to 12 time zones. Click a city to copy the local time.                                      |
 | Notes            | Click a recent note to open it. Press <kbd>return</kbd> to search all your notes.                                          |
@@ -43,6 +44,20 @@ Click any graph to open Activity Monitor.
 
 Before sharing your screen, you can turn on **Hide note and chat titles** in **Settings → Widgets**.
 This also hides titles in the widgets' Actions menus.
+
+## Track a flight
+
+Enter a number such as **BA282** to follow the flight nearest to the current time. Tinycast
+accepts spaces and lowercase letters. Clear the number to stop tracking.
+
+Give Flight Tracker at least **67%** of the row to see both airport clocks and the flight’s
+progress. Open it to see the route on Apple Maps when both airport locations are available.
+The map labels estimated positions. Press <kbd>return</kbd> to copy the flight number,
+<kbd>⇧</kbd><kbd>⌘</kbd><kbd>C</kbd> to copy the arrival time or <kbd>⌘</kbd><kbd>R</kbd> to refresh.
+
+Tinycast sends the flight number to tinycast.dev when you view the widget or its details.
+The card updates every 30 seconds. Tinycast reuses a flight for five minutes and a confirmed
+miss for 24 hours. Each Mac has its own flight number.
 
 ## Use the keyboard
 

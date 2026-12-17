@@ -113,6 +113,8 @@ struct RootPaletteView: View {
                 vm: vm, metrics: metrics, openActions: openActions)
         case .meetingDetails:
             return MeetingDetailsScreen(store: calendarStore, core: core)
+        case .flightDetails:
+            return FlightDetailsScreen(widgets: core.widgets)
         case .clipboard:
             return ClipboardScreen(
                 store: store, core: core, vm: vm, openActions: openActions,
@@ -354,7 +356,7 @@ struct RootPaletteView: View {
                     if !isCollapsed {
                         bottomBar(
                             pillLabel: screen.primaryActionTitle, showActionGroup: showActionGroup,
-                            formPrimaryShortcut: screen.hidesSearchField && screen.actsWithoutRows,
+                            formPrimaryShortcut: vm.mode.isNativeEditor || isExtensionForm,
                             primaryActionEnabled: screen.isPrimaryActionEnabled(at: sel),
                             showActions: screen.hasActions(at: sel))
                     }

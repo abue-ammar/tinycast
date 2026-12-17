@@ -35,7 +35,9 @@ struct WidgetsSettingsView: View {
                 }
                 if !layout.slots.isEmpty {
                     WidgetStrip(slots: layout.slots) { slot in
-                        WidgetSample(kind: slot.kind, compact: layout.slots.count > 2 && slot.span < 6)
+                        WidgetSample(
+                            kind: slot.kind, compact: layout.slots.count > 2 && slot.span < 6, span: slot.span
+                        )
                     }
                     .opacity(layout.hidden ? 0.55 : 1)
                     ForEach(layout.slots) { slot in
@@ -47,6 +49,9 @@ struct WidgetsSettingsView: View {
                     Text("Choose up to four widgets.")
                     Text("With search empty, press ↑ for widgets or ↓ for results.")
                 }
+            }
+            if layout.index(of: .flightTracker) != nil || settings.widgetFlight != nil {
+                FlightSettings()
             }
             if layout.index(of: .weather) != nil || settings.weatherPlace != nil {
                 WeatherSettings()
@@ -171,6 +176,7 @@ extension LauncherWidget {
     fileprivate var purpose: String {
         switch self {
         case .weather: String(localized: "Hourly forecast for a city you choose.")
+        case .flightTracker: String(localized: "Track a flight’s status, gate and arrival time.")
         case .agenda: String(localized: "See upcoming meetings and open their details.")
         case .worldClocks: String(localized: "Compare cities and copy the local time.")
         case .notes: String(localized: "Open recently edited notes.")

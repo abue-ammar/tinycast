@@ -3,6 +3,7 @@ import SwiftUI
 struct WidgetSample: View {
     let kind: LauncherWidget
     var compact = false
+    var span = 3
 
     var body: some View {
         Group {
@@ -53,6 +54,20 @@ struct WidgetSample: View {
                     Text(verbatim: "24 °C").font(Theme.Typography.panelTitle)
                 }
                 Spacer(minLength: 0)
+            }
+        case .flightTracker:
+            if let number = FlightNumber(rawValue: "BA282") {
+                let now = Date(timeIntervalSince1970: 1_797_386_400)
+                let route = FlightRoute(
+                    status: "inFlight",
+                    origin: .init(iata: "LAX", timeZone: "America/Los_Angeles"),
+                    destination: .init(iata: "LHR", timeZone: "Europe/London"),
+                    scheduledDeparture: now.addingTimeInterval(-14400),
+                    scheduledArrival: now.addingTimeInterval(22500))
+                FlightContent(
+                    flight: FlightSummary(
+                        route: route, number: number, now: now, calendar: .current, locale: .current),
+                    span: span)
             }
         case .agenda: example("15:20", String(localized: "Design review"))
         case .notes: example(String(localized: "Weekend plans"), String(localized: "Reading list"))

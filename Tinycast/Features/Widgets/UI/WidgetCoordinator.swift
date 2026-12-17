@@ -5,6 +5,7 @@ import Observation
 @Observable
 final class WidgetCoordinator {
     unowned let core: AppCore
+    let flightTracker = FlightTracker()
     private(set) var history = WidgetHistory()
     private(set) var forecast: WidgetForecast?
     private(set) var weatherFailed = false
@@ -135,12 +136,37 @@ final class WidgetCoordinator {
         case .notes where !settings.notesEnabled: .notes
         case .aiUsage, .chatSessions: settings.aiEnabled ? nil : .ai
         case .weather where settings.weatherPlace == nil: .widgets
+        case .flightTracker where settings.widgetFlight == nil: .widgets
         default: nil
         }
     }
 
     func setUsageVisible(_ visible: Bool) {
         core.planUsageCoordinator.setWidgetVisible(visible)
+    }
+
+    var flightNumber: FlightNumber? {
+        guard !layout.hidden, layout.index(of: .flightTracker) != nil else { return nil }
+        return settings.widgetFlight
+    }
+
+    var flight: FlightTracker.Snapshot? {
+        guard let snapshot = flightTracker.snapshot, snapshot.number == flightNumber else { return nil }
+        return snapshot
+    }
+
+    func observeFlight(_ number: FlightNumber, in mode: PaletteMode) async {
+        func current() -> Bool {
+            core.palette.isVisible && core.palette.mode == mode && number == flightNumber
+                && (mode != .launcher || core.palette.query.isEmpty)
+        }
+        while !Task.isCancelled, current() {
+            await flightTracker.update(number, isCurrent: current)
+            guard !Task.isCancelled, current(),
+                let interval = flight?.updateInterval(showingDetails: mode == .flightDetails)
+            else { return }
+            try? await Task.sleep(for: interval, tolerance: .seconds(1))
+        }
     }
 
     func collect(_ kinds: Set<LauncherWidget>) async {

@@ -9,7 +9,7 @@
   content, they take selection.
 - `AppCore` owns `WidgetCoordinator`. The visible row drives work with SwiftUI tasks. The gallery
   uses fixed examples and can run in the Settings process without the launcher or live providers.
-  All ten cards are built in. They work with Extensions disabled.
+  All eleven cards are built in. They work with Extensions disabled.
 - A card cannot enable its source. Calendar, Notes and AI keep their own switches and access
   checks. A disabled card offers setup. Hiding note and chat titles also hides the named items in
   Actions. No message body appears on a card.
@@ -27,7 +27,8 @@ Turning off **Show Widgets** preserves the layout.
 Widths use twelve tracks. Valid arrangements, including permutations, are `12`, `6+6`, `4+8`,
 `3+9`, `4+4+4`, `3+3+6` and `3+3+3+3`. The launcher uses a 64 pt row at standard interface size.
 The layout, title privacy and clock zones travel together in preferences, backups, window-mode
-sync and [settings.json](settings-file.md#layout). The weather city stays on this Mac.
+sync and [settings.json](settings-file.md#layout). Choose the weather city and flight number
+separately on each Mac.
 
 ## Keyboard and pointer
 
@@ -52,6 +53,7 @@ Remove a widget explicitly in Settings or Actions. Delete chords never remove a 
 | Card | Data and action |
 | --- | --- |
 | Weather | Type a city in Settings and click a suggestion or use ↑, ↓ and Return. Change City keeps the saved location until you choose a replacement. The city’s hourly forecast uses regional temperature units and the city’s clock. Return advances or retries. |
+| Flight Tracker | Enter one flight number. The card follows the nearest flight. Return opens the [flight details](#flight-tracker). |
 | Agenda | The existing calendar agenda omits the occurrence already shown by Join Meeting. Open an event directly, or open My Schedule from a wider card. |
 | World Clocks | Configure up to twelve named time zones. Times use the calculator’s clock format. Click a city to copy its time. The footer identifies the city Return copies. |
 | Notes | Open a recent note or Search Notes. The card shows any loaded summaries while it lists Markdown files off the main actor. It refreshes on each appearance and every 30 seconds while visible, without creating a folder or changing the editor. |
@@ -98,10 +100,31 @@ the URL cache. A single per-channel cache file holds the last forecast. Successf
 at least three hours and respect the server expiry. Revalidation uses the last modification time.
 A failed request retries after five minutes or on demand. Readings expire after six hours.
 
+### Flight Tracker
+
+In **Settings → Widgets**, enter a number such as `BA282`. Spaces and case are normalized on
+save. An invalid edit leaves the saved number intact. Clear the field to stop tracking.
+The widget sends only the configured number to `https://tinycast.dev/api/v1/flights/{designator}`.
+The opt-in settings file includes the number. Backups and iCloud Sync exclude it.
+
+Narrow cards prioritize the route and status. At eight tracks or wider, departure and arrival
+sit at opposite ends of the card. Times follow each airport’s clock, with UTC marked when the
+airport time zone is missing. Revised times take precedence. The progress bar estimates elapsed
+time. When both airport coordinates are available, the details page uses Apple Maps and marks
+an estimated aircraft position if the feed has none. Return copies the flight code, ⇧⌘C copies
+the arrival time with date and time zone, and ⌘R refreshes the lookup.
+
+The visible card updates every 30 seconds. The details page checks on open and every minute
+while airborne. Both use the same in-memory cache of up to 128 flight numbers. A match lasts
+five minutes and a confirmed miss lasts 24 hours. Refresh bypasses the local cache. Errors
+are never cached as misses. HTTP 429 pauses new requests across numbers for `Retry-After`.
+The private ephemeral session has no URL cache. Search text never triggers a flight lookup.
+
 ## Verification
 
 `WidgetTests` covers ordering, layout validation, settings, selection, counters, forecast parsing,
-system media metadata, transport capabilities, progress and usage lifetime. `FormInputTests`
+system media metadata, transport capabilities, progress and usage lifetime. `FlightTests` covers
+flight numbers, lookup responses, timing, route geometry, cache expiry and cancellation. `FormInputTests`
 checks that the nonactivating panels opt into AppKit help tags. For the signed app sweep, use
 scratch content.
 
@@ -126,3 +149,6 @@ scratch content.
    display edge. Check that labels stay on screen, including long track names and multi-line
    details. Move between controls and dismiss the launcher. Check for lingering tags and repeat
    with Extensions disabled.
+5. Add Flight Tracker, click **Add a Flight** and enter `ba 282`. Check the 25% and 100%
+   layouts. Open details, check the map and airport times, refresh, and use Escape to go
+   back. Change the flight while a lookup is pending, then clear it and confirm setup returns.
