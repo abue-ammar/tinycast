@@ -66,7 +66,7 @@ struct WidgetTests {
     @Test func allElevenOrderedWidthsRoundTrip() throws {
         var layout = WidgetLayout()
         #expect(layout.visible.isEmpty)
-        #expect(LauncherWidget.allCases.count == 10)
+        #expect(LauncherWidget.allCases.count == 11)
         var shapes = Set<[Int]>()
         for kind in LauncherWidget.allCases.prefix(4) {
             layout.add(kind)

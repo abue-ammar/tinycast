@@ -53,8 +53,11 @@ city locally in Settings.
 }
 ```
 
-The other identifiers are `notes`, `aiUsage`, `chatSessions`, `nowPlaying`, `network`, `memory` and
+The other identifiers are `flightTracker`, `notes`, `aiUsage`, `chatSessions`, `nowPlaying`, `network`, `memory` and
 `cpu`. Invalid or incomplete arrangements leave the existing layout intact.
+
+`appearance.widgetFlight` holds a flight number such as `"BA282"`. Use `null` to clear it.
+The number stays out of backups and iCloud Sync. Only a visible Flight Tracker requests data.
 
 `appearance.compactBarCommands` is an ordered array of zero to four unique command identifiers.
 For example, `["command:clipboard-history", "command:search-emoji", "command:ai-chat"]` shows

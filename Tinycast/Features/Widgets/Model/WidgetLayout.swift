@@ -1,7 +1,8 @@
 import Foundation
 
 enum LauncherWidget: String, CaseIterable, Identifiable, Sendable, Codable {
-    case weather, agenda, worldClocks, notes, aiUsage, chatSessions, nowPlaying, network, memory, cpu
+    case weather, flightTracker, agenda, worldClocks, notes, aiUsage, chatSessions, nowPlaying, network,
+        memory, cpu
 
     var id: Self { self }
 
@@ -15,6 +16,7 @@ enum LauncherWidget: String, CaseIterable, Identifiable, Sendable, Codable {
     var title: String {
         switch self {
         case .weather: String(localized: "Weather")
+        case .flightTracker: String(localized: "Flight Tracker")
         case .agenda: String(localized: "Agenda")
         case .worldClocks: String(localized: "World Clocks")
         case .notes: String(localized: "Notes")

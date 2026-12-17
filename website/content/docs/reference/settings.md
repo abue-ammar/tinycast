@@ -70,7 +70,7 @@ depends on your macOS version.
 | Quicklinks      | [Quicklinks](/docs/launcher/quicklinks) switch, its commands, behavior, import and export                                             |
 | Apple Shortcuts | [Apple Shortcuts](/docs/features/apple-shortcuts) switch (**Off**), a row per shortcut from the Shortcuts app, and **Open Shortcuts** |
 | Fallbacks       | Which [fallbacks](/docs/launcher/fallbacks) show under a search, and their order                                                      |
-| Widgets         | [Widget Gallery](/docs/launcher/widgets), order and width, weather city, world clocks, and **Hide note and chat titles**              |
+| Widgets         | [Widget Gallery](/docs/launcher/widgets), order and width, weather city, flight number, world clocks and **Hide note and chat titles** |
 
 Most rows have a launcher checkbox, a shortcut recorder and an [alias](/docs/launcher/aliases)
 field. Long lists have a filter field.

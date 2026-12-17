@@ -59,7 +59,7 @@ agreement to run its code. Passwords and file paths in its preferences stay on e
 
 **Open at Login**, **Show in Menu Bar**, **Appearance**, **Interface Size** and **Window Mode**.
 Each one has its own checkbox. **Window Mode** also syncs your [widget layout](/docs/launcher/widgets)
-and world clocks. You choose a weather city separately on each Mac.
+and world clocks. You choose a weather city and flight number separately on each Mac.
 
 ### Always Synced
 
