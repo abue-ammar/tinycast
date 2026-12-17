@@ -1122,6 +1122,20 @@ final class AppCore {
 
     // MARK: - Dialogs, routed here so `dialogs` stays the single owner
 
+    func showRaycastBackupNotice() {
+        Task {
+            await RaycastBackupNotice.show(
+                enabled: settings.extensionsEnabled, defaults: .standard, present: dialogs.present
+            ) {
+                if ProcessRole.current == .main, paletteCoordinator.isVisible {
+                    paletteCoordinator.hidePalette(restoreFocus: false)
+                }
+                settingsCoordinator.showSettings(
+                    tab: .extensions, revealing: RaycastBackupNotice.Guide.target)
+            }
+        }
+    }
+
     func showNotice(title: String, message: String, symbol: String, tone: DialogTone) async {
         await dialogs.notice(title: title, message: message, symbol: symbol, tone: tone)
     }

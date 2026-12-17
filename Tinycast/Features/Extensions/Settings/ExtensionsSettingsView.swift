@@ -34,6 +34,10 @@ struct ExtensionsSettingsView: View {
                 showsInLauncher: $settings.extensionsShowInLauncher,
                 showsIcon: true)
 
+            if settings.extensionsEnabled {
+                RaycastBackupNotice.Guide(readNotice: core.showRaycastBackupNotice)
+            }
+
             Group {
                 install
                 installedSection
