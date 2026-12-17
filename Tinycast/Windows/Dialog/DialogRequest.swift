@@ -36,6 +36,7 @@ struct DialogRequest {
 
 /// A dialog carries at most one control, so the cases are exclusive by construction.
 enum DialogAccessory {
+    case raycastBackup(screenHeight: CGFloat)
     case volume(VolumeState)
     case snippetArguments(SnippetArgumentsState)
     case clipboardText(ClipboardEditState)

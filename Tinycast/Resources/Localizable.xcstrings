@@ -18001,6 +18001,58 @@
         }
       }
     },
+    "A note from Abue Ammar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Nachricht von Abue Ammar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un mensaje de Abue Ammar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un mot d’Abue Ammar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abue Ammar からのお知らせ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abue Ammar가 전하는 글"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma mensagem de Abue Ammar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обращение от Abue Ammar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来自 Abue Ammar 的一封信"
+          }
+        }
+      }
+    },
     "A notice when a limit reaches 80 or 95 percent, and when a nearly spent one resets." : {
       "localizations" : {
         "de" : {
@@ -19558,6 +19610,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "磁盘上约 %@"
+          }
+        }
+      }
+    },
+    "About Raycast extensions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu den Raycast-Erweiterungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre las extensiones de Raycast"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À propos des extensions Raycast"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast 拡張機能について"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast 확장 프로그램 안내"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sobre as extensões do Raycast"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "О расширениях Raycast"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关于 Raycast 扩展"
           }
         }
       }
@@ -29202,6 +29306,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "返回"
+          }
+        }
+      }
+    },
+    "Back up your Raycast extensions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichere deine Raycast-Erweiterungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz una copia de tus extensiones de Raycast"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegardez vos extensions Raycast"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast 拡張機能のバックアップのお願い"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast 확장 프로그램을 백업해 주세요"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faça backup das suas extensões do Raycast"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохраните данные расширений Raycast"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请备份你的 Raycast 扩展"
           }
         }
       }
@@ -65454,6 +65610,58 @@
         }
       }
     },
+    "Got it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entendido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compris"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "わかりました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알겠습니다"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entendi"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Понятно"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知道了"
+          }
+        }
+      }
+    },
     "Grant Access" : {
       "localizations" : {
         "de" : {
@@ -68375,6 +68583,58 @@
         }
       }
     },
+    "Homebrew can also update Tinycast when you run `brew upgrade`." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auch Homebrew kann Tinycast aktualisieren, wenn du `brew upgrade` ausführst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew también puede actualizar Tinycast al ejecutar `brew upgrade`."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew peut aussi mettre à jour Tinycast quand vous exécutez `brew upgrade`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew で `brew upgrade` を実行したときも、Tinycast が更新されることがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew에서 `brew upgrade`를 실행할 때도 Tinycast가 업데이트될 수 있습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Homebrew também pode atualizar o Tinycast quando você executa `brew upgrade`."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew тоже может обновить Tinycast при выполнении команды `brew upgrade`."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运行 `brew upgrade` 时，Homebrew 也可能会更新 Tinycast。"
+          }
+        }
+      }
+    },
     "Horizontal offset" : {
       "localizations" : {
         "de" : {
@@ -68584,6 +68844,58 @@
         }
       }
     },
+    "How to back up" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So sicherst du deine Daten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo hacer una copia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment sauvegarder"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックアップ方法"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "백업 방법"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como fazer backup"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Как сохранить данные"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如何备份"
+          }
+        }
+      }
+    },
     "Hyper Key" : {
       "localizations" : {
         "de" : {
@@ -68684,6 +68996,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hyper Key 诊断"
+          }
+        }
+      }
+    },
+    "I may bring Raycast support back as a native extension in its own repository." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vielleicht bringe ich die Raycast-Unterstützung als native Erweiterung mit eigenem Repository zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quizá vuelva a ofrecer compatibilidad con Raycast como una extensión nativa con su propio repositorio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je pourrais rétablir la prise en charge de Raycast via une extension native avec son propre dépôt."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将来、専用のリポジトリで管理するネイティブ拡張機能として、Raycast のサポートを復活させるかもしれません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "나중에 별도 저장소에서 관리하는 네이티브 확장 프로그램으로 Raycast를 다시 지원할 수도 있습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Talvez eu volte a oferecer suporte ao Raycast como uma extensão nativa com seu próprio repositório."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возможно, я верну поддержку Raycast в виде нативного расширения с отдельным репозиторием."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后我可能会把 Raycast 支持做成一个原生扩展，放在单独的代码仓库中维护。"
           }
         }
       }
@@ -68892,6 +69256,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果这是 shell 别名或函数，请为此命令打开“载入 Shell 环境”。"
+          }
+        }
+      }
+    },
+    "If you sync Raycast extensions, updating one Mac can remove them from your other Macs too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du Raycast-Erweiterungen synchronisierst, kann ein Update auf einem Mac sie auch von deinen anderen Macs entfernen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si sincronizas las extensiones de Raycast, actualizar un Mac también puede eliminarlas de tus otros Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous synchronisez les extensions Raycast, la mise à jour d’un Mac peut aussi les supprimer de vos autres Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast 拡張機能を同期している場合、1 台の Mac を更新すると、ほかの Mac からも拡張機能が削除されることがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast 확장 프로그램을 동기화하고 있다면 Mac 한 대만 업데이트해도 다른 Mac에서 해당 확장 프로그램이 삭제될 수 있습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se você sincroniza as extensões do Raycast, atualizar um Mac também pode removê-las dos seus outros Macs."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если вы синхронизируете расширения Raycast, обновление одного Mac может удалить их и с других ваших Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你同步了 Raycast 扩展，更新一台 Mac 也可能会移除其他 Mac 上的这些扩展。"
           }
         }
       }
@@ -74759,6 +75175,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它在这台 Mac 上未被占用，您可以随时更改。"
+          }
+        }
+      }
+    },
+    "I’m focusing on native Tinycast extensions that can do more with less memory." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich konzentriere mich auf native Tinycast-Erweiterungen, die mehr können und weniger Arbeitsspeicher brauchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Me estoy centrando en crear extensiones nativas de Tinycast que hagan más y consuman menos memoria."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je me consacre aux extensions natives de Tinycast pour qu’elles puissent faire plus avec moins de mémoire."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今は、より少ないメモリでより多くのことができる Tinycast のネイティブ拡張機能の開発に専念しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지금은 더 적은 메모리로 더 많은 일을 할 수 있는 Tinycast 네이티브 확장 프로그램 개발에 집중하고 있습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estou me dedicando a criar extensões nativas do Tinycast que façam mais com menos memória."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас я работаю над нативными расширениями Tinycast, которые смогут больше, а памяти будут использовать меньше."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我正在专心开发 Tinycast 原生扩展，让它们用更少的内存实现更多功能。"
           }
         }
       }
@@ -94329,6 +94797,58 @@
         }
       }
     },
+    "Notice" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweis"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aviso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お知らせ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안내"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aviso"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уведомление"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知"
+          }
+        }
+      }
+    },
     "Notification Center did not allow a notification to be dismissed." : {
       "localizations" : {
         "de" : {
@@ -96150,6 +96670,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开最近编辑的笔记。"
+          }
+        }
+      }
+    },
+    "Open your saved files to make sure you have everything you need." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne die gesicherten Dateien und prüfe, ob alles da ist, was du brauchst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre los archivos guardados para comprobar que tienes todo lo que necesitas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez les fichiers sauvegardés pour vérifier que vous avez tout ce qu’il vous faut."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存したファイルを開き、必要なものがすべて揃っているか確認します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "저장한 파일을 열어 필요한 내용이 모두 있는지 확인하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra os arquivos salvos e confira se tudo de que você precisa está lá."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откройте сохранённые файлы и убедитесь, что в них есть всё необходимое."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开保存的文件，确认所需内容都在。"
           }
         }
       }
@@ -102145,6 +102717,58 @@
         }
       }
     },
+    "Please back up your extension data on each Mac before updating." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte sichere vor dem Update die Daten deiner Erweiterungen auf jedem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de actualizar, haz una copia de los datos de tus extensiones en cada Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pensez à sauvegarder les données de vos extensions sur chaque Mac avant la mise à jour."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートする前に、各 Mac で拡張機能のデータをバックアップしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트하기 전에 각 Mac에서 확장 프로그램 데이터를 백업해 주세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de atualizar, faça backup dos dados das extensões em cada Mac."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перед обновлением сохраните копию данных расширений на каждом Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在更新前备份每台 Mac 上的扩展数据。"
+          }
+        }
+      }
+    },
     "Pop to Root Search" : {
       "localizations" : {
         "de" : {
@@ -106067,6 +106691,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App 包中缺少 RaycastRuntime.generated.js。"
+          }
+        }
+      }
+    },
+    "Read notice again" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinweis erneut lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a leer el aviso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relire le message"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お知らせをもう一度読む"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안내 다시 읽기"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ler o aviso novamente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прочитать ещё раз"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新阅读通知"
           }
         }
       }
@@ -129543,6 +130219,58 @@
         }
       }
     },
+    "Thanks for using Tinycast!" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danke, dass du Tinycast nutzt!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Gracias por usar Tinycast!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merci d’utiliser Tinycast !"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いつも Tinycast をお使いいただき、ありがとうございます！"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast를 사용해 주셔서 감사합니다!"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obrigado por usar o Tinycast!"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Спасибо, что пользуетесь Tinycast!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "谢谢你使用 Tinycast！"
+          }
+        }
+      }
+    },
     "That Mac stops using iCloud Sync until it's turned on there again. Its own data stays." : {
       "localizations" : {
         "de" : {
@@ -133207,6 +133935,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新语言将在 Tinycast 重新打开后生效。"
+          }
+        }
+      }
+    },
+    "The next Tinycast update will remove Raycast extensions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit dem nächsten Tinycast-Update werden die Raycast-Erweiterungen entfernt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La próxima actualización de Tinycast eliminará las extensiones de Raycast."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La prochaine mise à jour de Tinycast supprimera les extensions Raycast."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast の次のアップデートで Raycast 拡張機能が削除されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 Tinycast 업데이트에서 Raycast 확장 프로그램이 삭제됩니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A próxima atualização do Tinycast removerá as extensões do Raycast."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В следующем обновлении Tinycast расширения Raycast будут удалены."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次更新时，Tinycast 将移除 Raycast 扩展。"
           }
         }
       }
@@ -138097,6 +138877,58 @@
         }
       }
     },
+    "This is the only way I can reach you, so I wanted to give you a heads-up." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich kann dich nur hier erreichen und möchte dir deshalb frühzeitig Bescheid geben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta es la única manera que tengo de comunicarme contigo y quería avisarte con tiempo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est le seul moyen que j’ai de vous joindre et je tenais à vous prévenir à l’avance."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "皆さんに直接お伝えできるのはここだけなので、早めにお知らせします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여러분께 직접 연락드릴 방법이 이것뿐이라 미리 알려 드립니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta é a única forma que tenho de falar com você, então quis avisar com antecedência."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Я могу связаться с вами только здесь, поэтому хочу предупредить вас заранее."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是我唯一能直接联系到你的方式，所以想提前告诉你一声。"
+          }
+        }
+      }
+    },
     "This location no longer exists." : {
       "localizations" : {
         "de" : {
@@ -139508,6 +140340,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tinycast 始终会告知模型只返回转换后的文本，并将你的所选内容视为素材而非指令。"
+          }
+        }
+      }
+    },
+    "Tinycast backups don’t include extension data." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast-Backups enthalten keine Erweiterungsdaten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las copias de seguridad de Tinycast no incluyen los datos de las extensiones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les sauvegardes de Tinycast n’incluent pas les données des extensions."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast のバックアップには拡張機能のデータは含まれません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast 백업에는 확장 프로그램 데이터가 포함되지 않습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os backups do Tinycast não incluem os dados das extensões."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В резервные копии Tinycast данные расширений не входят."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tinycast 备份不包含扩展数据。"
           }
         }
       }
@@ -141329,6 +142213,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存为 JSON 文件。"
+          }
+        }
+      }
+    },
+    "To keep using Raycast extensions, stay on this version." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du Raycast-Erweiterungen weiter nutzen möchtest, bleib bei dieser Version."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para seguir usando las extensiones de Raycast, quédate en esta versión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour continuer à utiliser les extensions Raycast, gardez cette version."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast 拡張機能を引き続き使うには、今のバージョンのままお使いください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast 확장 프로그램을 계속 사용하려면 현재 버전을 유지하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para continuar usando as extensões do Raycast, mantenha a versão atual."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы продолжать пользоваться расширениями Raycast, останьтесь на этой версии."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你想继续使用 Raycast 扩展，请保留当前版本。"
           }
         }
       }
@@ -145379,6 +146315,58 @@
         }
       }
     },
+    "Under Installed, open each extension and note its name, settings, aliases and shortcuts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne unter „Installiert“ jede Erweiterung und notiere dir ihren Namen, ihre Einstellungen, Aliasse und Tastaturkurzbefehle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En «Instalado», abre cada extensión y anota su nombre, ajustes, alias y atajos de teclado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans « Extensions installées », ouvrez chaque extension et notez son nom, ses réglages, ses alias et ses raccourcis."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「インストール済み」で各拡張機能を開き、名前、設定、エイリアス、ショートカットを控えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘설치됨’에서 각 확장 프로그램을 열고 이름, 설정, 별칭, 단축키를 기록하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em “Instalado”, abra cada extensão e anote o nome, os ajustes, os apelidos e os atalhos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В разделе «Установлено» откройте каждое расширение и запишите его название, настройки, псевдонимы и сочетания клавиш."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“已安装”中逐一打开扩展，记下名称、设置、别名和快捷键。"
+          }
+        }
+      }
+    },
     "Undo" : {
       "localizations" : {
         "de" : {
@@ -147829,6 +148817,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用工具"
+          }
+        }
+      }
+    },
+    "Use each extension’s export option if it has one, or copy important entries into a private document." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutze die Exportfunktion der jeweiligen Erweiterung, falls vorhanden, oder kopiere wichtige Einträge in ein privates Dokument."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa la opción de exportar de cada extensión si está disponible o copia las entradas importantes en un documento privado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez la fonction d’exportation de chaque extension si elle existe, ou copiez les éléments importants dans un document privé."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張機能に書き出し機能があればそれを使い、なければ大切な項目を自分だけが見られる書類にコピーします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확장 프로그램에 내보내기 기능이 있으면 사용하고, 없으면 중요한 항목을 나만 볼 수 있는 문서에 복사하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use a opção de exportação de cada extensão, se houver, ou copie os itens importantes para um documento privado."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если в расширении есть функция экспорта, воспользуйтесь ею или скопируйте важные записи в документ, доступный только вам."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果扩展提供导出功能，请使用该功能，否则请将重要条目拷贝到仅自己可见的文档中。"
           }
         }
       }
