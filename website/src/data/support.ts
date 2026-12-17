@@ -1,4 +1,4 @@
-// Copy for /support. Amounts are whole US dollars; the Worker turns them into Polar's cents.
+// The checkout form sends whole US dollars.
 
 export type Plan = "monthly" | "one-time";
 
