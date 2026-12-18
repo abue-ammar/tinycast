@@ -56,10 +56,6 @@ struct FileSearchIgnoreList: Sendable, Equatable {
         let path = path()
         return path.withCString { path in pathGlobs.contains { $0.matches(path) } }
     }
-
-    func excludes(name: String, path: String) -> Bool {
-        name.withCString { excludes(name: $0, length: name.utf8.count, path: { path }) }
-    }
 }
 
 /// One compiled pattern; `fnmatch` runs without `FNM_PATHNAME`, so `*` spans `/`.

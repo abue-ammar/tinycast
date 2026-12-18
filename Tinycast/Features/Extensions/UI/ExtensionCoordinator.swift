@@ -239,16 +239,12 @@ final class ExtensionCoordinator {
         }
     }
 
-    func menuBarIsEnabled(_ reference: ExtensionCommandRef) -> Bool {
-        extensions.menuBarIsEnabled(reference)
-    }
-
     func setMenuBarEnabled(_ enabled: Bool, reference: ExtensionCommandRef) {
         extensions.setMenuBarEnabled(enabled, reference: reference)
     }
 
-    func commandArguments(for entry: AppEntry?) -> [ExtensionCommandArgument]? {
-        guard let entry, entry.kind == .extensionCommand,
+    func commandArguments(for entry: AppEntry) -> [ExtensionCommandArgument]? {
+        guard entry.kind == .extensionCommand,
             let (_, command) = extensions.resolve(entry), !command.arguments.isEmpty
         else { return nil }
         return command.arguments

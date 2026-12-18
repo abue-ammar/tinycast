@@ -8,13 +8,14 @@ import Testing
 extension WindowLayoutTests {
     // MARK: The layout library
 
-    @Test func anAddedLayoutIsListedAndFoundByEitherID() throws {
+    @Test func anAddedLayoutIsListedAndFoundFromItsLauncherEntry() throws {
         let scratch = try ScratchDefaults("window-layouts")
         let store = WindowLayoutStore(defaults: scratch.defaults)
         let office = try store.add(Self.layout(entries: [Self.entry()]))
         #expect(store.layouts.map(\.name) == ["Office"])
-        #expect(store.layout(id: office.id)?.name == "Office")
-        #expect(store.layout(entryID: office.entryID)?.id == office.id)
+        let id = try #require(WindowLayout.id(fromEntryID: office.entryID))
+        #expect(id == office.id)
+        #expect(store.layout(id: id)?.name == "Office")
     }
 
     @Test func anUpdateLandsAndKeepsTheIdentity() throws {

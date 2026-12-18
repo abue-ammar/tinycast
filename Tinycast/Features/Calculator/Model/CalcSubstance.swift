@@ -4,7 +4,7 @@ import Foundation
 enum CalcSubstance {
     static func evaluate(_ tokens: [CalcToken], query: String) -> CalcResult? {
         guard tokens.contains(where: isIngredientWord) else { return nil }
-        return density(tokens, query: query) ?? converted(tokens, query: query)
+        return density(tokens, query: query) ?? converted(tokens)
     }
 
     /// Grams per US cup, from USDA FoodData Central's household measures; the only curated data here.
@@ -73,7 +73,7 @@ enum CalcSubstance {
     // MARK: - Weight and volume
 
     /// `1 cup of flour in grams`, `200 g butter in cups`: the ingredient sits between amount and target.
-    private static func converted(_ tokens: [CalcToken], query: String) -> CalcResult? {
+    private static func converted(_ tokens: [CalcToken]) -> CalcResult? {
         guard tokens.count >= 4, case .ident(let targetName) = tokens.last,
             CalcUnits.isConnector(tokens[tokens.count - 2]),
             let target = CalcUnits.byName[targetName] ?? CalcUnits.byName[targetName.lowercased()],

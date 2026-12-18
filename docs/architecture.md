@@ -21,7 +21,6 @@ test suites and the purity check in `./Scripts/lint.sh` are what hold them apart
 │ VolumeLevel ·                                                              │
 │ WindowCommand · WindowPlacementEngine · WindowActionMemory · WindowLayout/* ·      │
 │ CustomWindowSize{,Store} · Room/* ·                                        │
-│ PaletteRowIndex ·                                                          │
 │ Uninstall{Target,SearchRoot,Rules,Protection,Plan} ·                       │
 │ Quicklink{,Destination,Store,Archive} · AppleShortcut · Notes/Model/* ·    │
 │ Snippets/Model/* ·                                                         │
@@ -82,9 +81,9 @@ The boundary keeps effects out of decisions: `CalcEngine.evaluate` is handed a f
 Confirmation gates live in the coordinator, never in the runner, which is why `ShellCommandRunner`
 and `SystemActionRunner` stay testable without a UI while the "are you sure?" step still cannot be bypassed.
 
-Two things sit deliberately outside a feature folder: `Features/PaletteRowIndex.swift`, because the
-palette rather than any one feature owns the flat selection index, and `DesignSystem/` + `Platform/`,
-the shared primitives and system shims every feature draws on. Neither may depend on a feature.
+Each `PaletteScreen` supplies its selectable rows in visible order. `PaletteState` clamps the
+selection to that row count. The shared primitives in `DesignSystem/` and system shims in
+`Platform/` may not depend on a feature.
 
 ## Single-owner core
 
@@ -340,10 +339,10 @@ Tinycast/
   Palette/          the palette shell: PalettePanel, PaletteWindowController, RootPaletteView,
                     the PaletteScreen protocol, PaletteCoordinator, PaletteState, PaletteMode
   Windows/          the non-palette AppKit surfaces: AppWindowController, Dialog/, HUD/, About/
-  Assets.xcassets/  the app icon and the bundled image sets some catalog symbols resolve to
+  tinycast.icon/    the app icon
+  Assets.xcassets/  bundled image sets
   Migrations/       one-shot repairs, each deleted after one stable release (migrations.md)
   Features/
-    PaletteRowIndex.swift   the flat selection index, palette-owned, so it sits at the top
     Launcher/ Clipboard/ Calculator/ Calendar/ Emoji/ FileSearch/ MenuSearch/ Notes/
     Quicklinks/ Snippets/ Uninstall/ SystemActions/ CustomCommands/ HotKeys/ Backup/
     WindowManagement/ Onboarding/ Updates/ Support/ AI/ Settings/

@@ -3,36 +3,22 @@ import Testing
 @testable import Tinycast
 
 struct FavoritesTests {
-    @Test func allTenSlotsHaveDistinctDigits() {
-        #expect(FavoriteSlots.digits.count == 10)
-        #expect(Set(FavoriteSlots.digits).count == FavoriteSlots.digits.count)
-    }
-
-    @Test(arguments: [("1", 0), ("9", 8), ("0", 9), ("a", nil)] as [(Character, Int?)])
-    func digitSelectsItsSlot(_ digit: Character, _ index: Int?) {
-        #expect(FavoriteSlots.index(for: digit) == index)
-    }
-
     @Test(
-        arguments: Array(
-            zip(
-                [18, 19, 20, 21, 23, 22, 26, 28, 25, 29] as [UInt16], 0..<10)))
-    func physicalKeySelectsItsSlot(_ keyCode: UInt16, _ index: Int) {
+        arguments: [
+            (18, 0, "1"), (19, 1, "2"), (20, 2, "3"), (21, 3, "4"), (23, 4, "5"),
+            (22, 5, "6"), (26, 6, "7"), (28, 7, "8"), (25, 8, "9"), (29, 9, "0")
+        ] as [(UInt16, Int, Character)])
+    func physicalKeySelectsTheSlotWithItsDigit(_ keyCode: UInt16, _ index: Int, _ digit: Character) {
         #expect(FavoriteSlots.index(forKeyCode: keyCode) == index)
+        #expect(FavoriteSlots.digit(at: index) == digit)
     }
 
     @Test func unknownKeyHasNoSlot() {
         #expect(FavoriteSlots.index(forKeyCode: 0) == nil)
     }
 
-    @Test(arguments: [(0, "1"), (9, "0"), (10, nil), (-1, nil)] as [(Int, Character?)])
-    func slotDisplaysItsDigit(_ index: Int, _ digit: Character?) {
-        #expect(FavoriteSlots.digit(at: index) == digit)
-    }
-
-    @Test(arguments: FavoriteSlots.digits.indices)
-    func displayedDigitSelectsTheSameSlot(_ index: Int) throws {
-        let digit = try #require(FavoriteSlots.digit(at: index))
-        #expect(FavoriteSlots.index(for: digit) == index)
+    @Test(arguments: [-1, 10])
+    func outOfRangeSlotsHaveNoDigit(_ index: Int) {
+        #expect(FavoriteSlots.digit(at: index) == nil)
     }
 }

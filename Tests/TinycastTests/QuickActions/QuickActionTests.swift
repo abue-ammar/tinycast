@@ -51,7 +51,8 @@ struct QuickActionTests {
     }
 
     @Test func onlyASummaryRendersMarkdown() {
-        #expect(QuickAction.allBuiltIn.filter(\.rendersMarkdown) == [.summarize])
+        let actions = BuiltInQuickAction.allCases.map(QuickAction.builtIn)
+        #expect(actions.filter(\.rendersMarkdown) == [.summarize])
     }
 
     // MARK: - Prompts
@@ -411,8 +412,9 @@ struct QuickActionTests {
         let reopened = CustomQuickActionStore(directory: directory.url)
         reopened.load()
         #expect(reopened.actions.count == 3)
-        #expect(reopened.action(id: saved.id)?.previewsResult == false)
-        #expect(reopened.action(entryID: saved.entryID)?.id == saved.id)
+        let id = try #require(CustomQuickAction.id(fromEntryID: saved.entryID))
+        #expect(id == saved.id)
+        #expect(reopened.action(id: id)?.previewsResult == false)
     }
 
     @Test func aDeletedActionStaysDeleted() throws {

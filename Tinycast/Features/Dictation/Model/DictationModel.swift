@@ -21,7 +21,6 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
     case qwenLarge = "qwen-1.7b"
 
     var id: Self { self }
-    var title: String { "\(family.rawValue) · \(variantTitle)" }
     var variantTitle: String {
         switch self {
         case .ultra: "Ultra"

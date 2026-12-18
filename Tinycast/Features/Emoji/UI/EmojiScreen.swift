@@ -120,9 +120,7 @@ struct EmojiScreen: PaletteScreen {
                 counts: sections.map(\.entries.count), columns: columns.rawValue)
             return delta > 0 ? geometry.down(from: selection) : geometry.up(from: selection)
         case .horizontal:
-            // With one result or none there is nothing to step to, so the caret keeps ←/→.
-            guard count > 1 else { return nil }
-            return min(max(selection + delta, 0), count - 1)
+            return EmojiGridGeometry.horizontalMove(from: selection, by: delta, count: count)
         }
     }
 

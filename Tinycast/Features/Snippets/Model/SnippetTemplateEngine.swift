@@ -31,26 +31,6 @@ enum SnippetTemplateEngine {
             self.timeZone = timeZone
             self.makeUUID = makeUUID
         }
-
-        /// Convenience for a caller that only knows the current clipboard.
-        init(
-            clipboard: String,
-            selection: String,
-            now: Date,
-            calendar: Calendar,
-            locale: Locale,
-            timeZone: TimeZone,
-            makeUUID: @escaping @Sendable () -> String = { UUID().uuidString }
-        ) {
-            self.init(
-                clipboardHistory: [clipboard],
-                selection: selection,
-                now: now,
-                calendar: calendar,
-                locale: locale,
-                timeZone: timeZone,
-                makeUUID: makeUUID)
-        }
     }
 
     /// An `{argument}` still needing a value, with any `options=` the prompt should offer.

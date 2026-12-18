@@ -64,9 +64,14 @@ struct DictationTests {
         #expect(model.folderName == folder)
     }
 
-    @Test(arguments: [(DictationModel.redux, "Parakeet · Redux"), (.ultra, "Parakeet · Ultra")])
-    func modelTitleNamesItsEngine(_ model: DictationModel, _ title: String) {
-        #expect(model.title == title)
+    @Test(arguments: [
+        (DictationModel.redux, "Parakeet", "Redux"), (.ultra, "Parakeet", "Ultra"),
+        (.qwenSmall, "Qwen", "0.6B"), (.qwenLarge, "Qwen", "1.7B")
+    ])
+    func engineAndModelPickersShowTheirOwnLabels(_ model: DictationModel, _ engine: String, _ variant: String)
+    {
+        #expect(model.family.rawValue == engine)
+        #expect(model.variantTitle == variant)
     }
 
     @Test(arguments: DictationModel.Family.allCases)

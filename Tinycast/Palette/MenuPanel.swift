@@ -72,8 +72,6 @@ final class MenuPanelController {
     private weak var parent: NSWindow?
     private var placement: Placement?
 
-    var isOpen: Bool { panel?.isVisible ?? false }
-
     func show(
         _ content: AnyView, corner: MenuPanelCorner, parent: NSWindow, core: AppCore,
         onKeyDown: @escaping (NSEvent) -> Bool, onDismiss: @escaping () -> Void

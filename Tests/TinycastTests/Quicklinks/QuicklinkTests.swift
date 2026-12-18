@@ -456,7 +456,7 @@ struct QuicklinkTests {
             Self.link("Jira Two", "https://jira.example.com")
         ]
         let result = QuicklinkArchive.merge(incoming, into: existing)
-        #expect(result.imported == 1)
+        #expect(result.additions.count == 1)
         #expect(result.skipped == 3)
         let added = try #require(result.additions.first)
         #expect(added.name == "Jira")
@@ -466,7 +466,7 @@ struct QuicklinkTests {
     @Test func importingTheSameFileTwiceAddsNothing() {
         let existing = [Self.link("GitHub", "https://github.com"), Self.link("Downloads", "~/Downloads")]
         let result = QuicklinkArchive.merge(existing, into: existing)
-        #expect(result.imported == 0)
+        #expect(result.additions.isEmpty)
         #expect(result.skipped == 2)
     }
 

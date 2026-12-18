@@ -86,8 +86,7 @@ struct RootPaletteView: View {
             return FileSearchScreen(
                 session: fileSearch, core: core, vm: vm, openActions: openActions)
         case .menuSearch:
-            return MenuSearchScreen(
-                session: menuSearch, core: core, vm: vm, openActions: openActions)
+            return MenuSearchScreen(session: menuSearch, core: core)
         case .switchWindows:
             return WindowSwitchScreen(session: windowSwitch, core: core)
         case .rooms:
@@ -159,14 +158,9 @@ struct RootPaletteView: View {
         vm.mode == .extensionCommand && extensionScreen.kind == .form
     }
 
-    /// Selection clamped into the results: one source for highlight, preview and activation.
-    private func selection(count: Int) -> Int {
-        count == 0 ? 0 : min(max(vm.selection, 0), count - 1)
-    }
-
     /// Takes a resolved screen — reaching `rows` costs a list build, so callers resolve it once.
     private func selection(in screen: any PaletteScreen) -> Int {
-        selection(count: screen.rows.count)
+        vm.clampedSelection(rowCount: screen.rows.count)
     }
 
     private var menuOpen: Bool { openMenu != nil }
@@ -335,7 +329,7 @@ struct RootPaletteView: View {
         // Resolve the screen once per render, so the flat index can't drift from the rows.
         let screen = screen
         let count = screen.rows.count
-        let sel = selection(count: count)
+        let sel = vm.clampedSelection(rowCount: count)
         // An extension's Form has no rows to count, but ↵ still acts.
         let showActionGroup =
             (count > 0 || screen.actsWithoutRows)
@@ -1467,7 +1461,7 @@ struct RootPaletteView: View {
     private func move(_ delta: Int, in screen: any PaletteScreen) {
         let count = screen.rows.count
         guard count > 0 else { return }
-        vm.selection = min(max(selection(count: count) + delta, 0), count - 1)
+        vm.selection = min(max(vm.clampedSelection(rowCount: count) + delta, 0), count - 1)
         scroll = ScrollIntent(kind: .follow)
     }
 

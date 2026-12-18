@@ -6,10 +6,11 @@ import Testing
 struct VolumeTests {
     static let locale = Locale(identifier: "en_US")
     static let tolerance = 1e-9
+    private static let step = 0.05
 
     @Test func theGridIsTwentyStepsOfFivePercent() {
         #expect(VolumeLevel.steps == 20)
-        #expect((VolumeLevel.step - 0.05).magnitude < Self.tolerance)
+        #expect((VolumeLevel.stepped(0, up: true) - Self.step).magnitude < Self.tolerance)
     }
 
     @Test(arguments: [(-0.5, 0.0), (1.5, 1), (0.42, 0.42)])
@@ -29,16 +30,16 @@ struct VolumeTests {
 
     @Test(arguments: 0..<VolumeLevel.steps)
     func upFromAGridLineMovesOneStep(_ line: Int) {
-        let level = Double(line) * VolumeLevel.step
+        let level = Double(line) * Self.step
         #expect(
-            (VolumeLevel.stepped(level, up: true) - (level + VolumeLevel.step)).magnitude < Self.tolerance)
+            (VolumeLevel.stepped(level, up: true) - (level + Self.step)).magnitude < Self.tolerance)
     }
 
     @Test(arguments: 1...VolumeLevel.steps)
     func downFromAGridLineMovesOneStep(_ line: Int) {
-        let level = Double(line) * VolumeLevel.step
+        let level = Double(line) * Self.step
         #expect(
-            (VolumeLevel.stepped(level, up: false) - (level - VolumeLevel.step)).magnitude < Self.tolerance)
+            (VolumeLevel.stepped(level, up: false) - (level - Self.step)).magnitude < Self.tolerance)
     }
 
     /// Off-grid levels move one line from their nearest line; the ends absorb further presses.
@@ -91,7 +92,7 @@ struct VolumeTests {
     }
 
     @Test func theGlyphBandsOnlyClimbAndAreAllReachableOnTheGrid() {
-        let bands = stride(from: 0.0, through: 1.0, by: VolumeLevel.step).map {
+        let bands = stride(from: 0.0, through: 1.0, by: Self.step).map {
             VolumeLevel.symbol(level: $0)
         }
         #expect(zip(bands, bands.dropFirst()).allSatisfy { $0 <= $1 }, "a rising level never draws quieter")
@@ -109,6 +110,6 @@ struct VolumeTests {
 
     @Test(arguments: 0...VolumeLevel.steps)
     func noGridLevelReadsAsAFraction(_ line: Int) {
-        #expect(!VolumeLevel.percentage(Double(line) * VolumeLevel.step, locale: Self.locale).contains("."))
+        #expect(!VolumeLevel.percentage(Double(line) * Self.step, locale: Self.locale).contains("."))
     }
 }

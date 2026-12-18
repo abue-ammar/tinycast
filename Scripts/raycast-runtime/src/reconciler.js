@@ -245,11 +245,3 @@ export class Surface {
     return out;
   }
 }
-
-export function flushSync(fn) {
-  return reconciler.flushSyncWork ? reconciler.flushSyncWork(fn) : fn?.();
-}
-
-export function actBatch(fn) {
-  return fn();
-}

@@ -174,8 +174,6 @@ struct AIModelCapabilities: Equatable, Sendable {
 
     static let none = AIModelCapabilities(
         images: false, documents: false, webSearch: false, tools: false)
-    static let chatGPT = AIModelCapabilities(
-        images: true, documents: false, webSearch: true, tools: false)
     static let codex = AIModelCapabilities(
         images: true, documents: false, webSearch: true, tools: true)
     /// Pictures ride in its stream-json input; its own client runs Tinycast's MCP servers.

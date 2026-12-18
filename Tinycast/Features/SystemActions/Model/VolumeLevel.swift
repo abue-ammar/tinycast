@@ -4,7 +4,6 @@ import Foundation
 enum VolumeLevel {
     /// 20 steps of 5%, so every level is round and the presets sit on the grid.
     static let steps = 20
-    static let step = 1 / Double(steps)
 
     static func clamped(_ level: Double) -> Double {
         min(max(level, 0), 1)

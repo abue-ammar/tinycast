@@ -2,8 +2,6 @@ import SwiftUI
 
 struct FallbacksSettingsView: View {
     @Environment(AppCore.self) private var core
-    /// Observed so a reorder or a checkbox redraws the list under the button that moved it.
-    @Environment(FallbackStore.self) private var store
 
     private var fallbacks: [Fallback] { core.fallbackCoordinator.available }
 
