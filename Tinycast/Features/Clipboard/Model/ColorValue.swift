@@ -72,21 +72,18 @@ extension ColorValue {
 
     static func parse(_ text: String) -> ColorValue? {
         // Every visible row runs this per render, so the shape is rejected before allocating.
-        guard text.utf8.count <= scanLimit, couldBeColor(text.utf8) else { return nil }
-        // Trimmed before the cap, as the classifier is; else a newline files an unreadable row.
-        let token = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !token.isEmpty, token.utf8.count <= detectionLimit else { return nil }
-        if token.hasPrefix("#") { return parseHex(token.dropFirst()) }
-        return parseFunctional(token)
-    }
-
-    /// Prose and links fail on the closing byte alone: a colour ends in a hex digit or a `)`.
-    private static func couldBeColor(_ bytes: String.UTF8View) -> Bool {
-        guard let first = bytes.first(where: { !isSpace($0) }),
-            let last = bytes.reversed().first(where: { !isSpace($0) })
-        else { return false }
-        if first == UInt8(ascii: "#") { return isHex(last) }
-        return isLetter(first) && last == UInt8(ascii: ")")
+        let bytes = text.utf8
+        guard bytes.count <= scanLimit,
+            let start = bytes.firstIndex(where: { !isSpace($0) }),
+            let end = bytes.lastIndex(where: { !isSpace($0) })
+        else { return nil }
+        let length = bytes[start...end].count
+        guard length <= detectionLimit else { return nil }
+        if bytes[end] == UInt8(ascii: ")"), isLetter(bytes[start]) {
+            return parseFunctional(text[start...end])
+        }
+        guard isHex(bytes[end]), bytes[start] == UInt8(ascii: "#") || length == 6 else { return nil }
+        return parseHex(text[start...end].trimmingPrefix("#"))
     }
 
     private static func isSpace(_ byte: UInt8) -> Bool {
@@ -102,7 +99,6 @@ extension ColorValue {
             || ((byte | 0x20) >= UInt8(ascii: "a") && (byte | 0x20) <= UInt8(ascii: "f"))
     }
 
-    /// `#rgb`, `#rgba`, `#rrggbb`, `#rrggbbaa` — the four lengths CSS defines.
     private static func parseHex(_ digits: Substring) -> ColorValue? {
         // ASCII, since `isHexDigit` also accepts the fullwidth forms no colour is written in.
         guard digits.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
@@ -127,7 +123,7 @@ extension ColorValue {
     }
 
     /// `rgb()` / `rgba()` / `hsl()` / `hsla()` / `oklch()`, in the comma and CSS4 space forms.
-    private static func parseFunctional(_ token: String) -> ColorValue? {
+    private static func parseFunctional(_ token: Substring) -> ColorValue? {
         guard let open = token.firstIndex(of: "("), token.hasSuffix(")") else { return nil }
         let function = token[token.startIndex..<open].lowercased()
         let body = token[token.index(after: open)..<token.index(before: token.endIndex)]

@@ -344,6 +344,9 @@ and CSS4 space-and-slash syntax) and stores **sRGB components**, so every notati
 one source rather than a second parser that can drift from it. An extension's tints and grid
 swatches read the same parser, which is how a colour picker's `oklch()` swatch draws as its colour.
 
+Only six-digit hex colours can omit `#`, including all-numeric values like `123456`.
+Clipboard History shows the same swatch for `FF5733` and `#FF5733` and pastes the original text.
+
 **A colour is rejected rather than approximated**, because a wrong swatch filed under Colors Only
 is worse than none. An HSL channel must carry its `%`, or `hsl(120, 100, 50)` clamps to white.
 Arguments are counted, so `rgb(255,,87,51)` is malformed rather than three good ones with a hole;
@@ -382,8 +385,8 @@ narrow by design: anything past 64 UTF-8 bytes is not a colour, and no named col
 recognised, since a bare English word is prose far more often than CSS; and **a colour is never
 named**: `#D6D6D6` is a swatch and its digits, never _Silver_. `NSColorList` naming was built,
 measured and removed; it knew only the 59 names macOS ships, so most colours read as nothing, and
-CSS's own (`gainsboro`) are in no catalog at all. The card runs **after** the calculator, which
-costs nothing: no colour notation is also an expression.
+CSS's own (`gainsboro`) are in no catalog at all. If a bare hex value also yields a calculator
+result, the launcher shows the calculator result. Prefix the value with `#` to show the colour.
 
 `ColorCard` is built from the calculator card's own parts (`LeadCardColumn` and
 `.leadCard(selected:)`), so a lead card can't change height or hover with its kind. Its swatch is
