@@ -346,8 +346,12 @@ enum SettingsSearchCatalog {
             keywords: ["shortcut", "launcher", "chat"])
     ]
 
-    private static let extensions: [SettingsSearchEntry] = [
-        .init(pane: .extensions, keywords: ["plugins", "add-ons", "store"]),
+    private static let extensions: [SettingsSearchEntry] =
+        [
+            .init(pane: .extensions, keywords: ["plugins", "add-ons", "store"])
+        ] + ExtensionsSettingsView.searchRows
+
+    static let extensionRows: [SettingsSearchEntry] = [
         .init(.extensionsExtensions, "Enable Extensions", keywords: ["plugins", "add-ons"]),
         .init(
             group: .extensionsInstalled, "Installed extensions",

@@ -123,8 +123,9 @@ Run the full scheme and lint, then build Release. Check a fresh launch, an upgra
 backup restore, sync off and on, and two test Macs including an older client rejoining.
 Confirm unrelated projects and native bundles survive. Retry with a previously locked asset
 and check a deferred payload missing from the index. In both builds, verify that
-`extensionsEnabled` stays on, off or absent across cleanup and that a later change survives
-relaunch. Only Debug exposes Developer Mode.
+`extensionsEnabled` stays on, off or absent across cleanup. In Tinycast Dev, change the switch
+and check it again after relaunch. Release and public beta show only **Coming Soon** in the
+Extensions pane. Settings search lists the pane in all builds and its controls only in Debug.
 
 ## Removed migrations
 

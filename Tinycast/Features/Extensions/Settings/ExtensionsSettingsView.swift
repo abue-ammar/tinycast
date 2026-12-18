@@ -1,42 +1,43 @@
 import SwiftUI
 
-struct ExtensionsSettingsView: View {
-    @Environment(ExtensionCoordinator.self) private var coordinator
-    @Environment(AppSettings.self) private var settings
-
-    var body: some View {
-        @Bindable var settings = settings
-        return Form {
-            Section {
-                Toggle(isOn: $settings.extensionsEnabled) {
-                    SettingsFeatureToggleLabel(
-                        anchor: .extensionsExtensions, title: "Enable Extensions",
-                        subtitle: "Run extension commands from the launcher.")
-                }
-            }
-            .settingsAnchor(.extensionsExtensions)
-
-            if settings.extensionsEnabled {
-                InstalledExtensionsSection()
-                Section {
-                    LauncherItemsList(entries: coordinator.entries, query: "", isEnabled: true)
-                } header: {
-                    SettingsSectionHeader(.extensionsCommands)
-                }
-            }
-
-            ExtensionDeveloperModeSection()
-        }
-        .formStyle(.grouped)
-        .settingsScrollTarget(.extensions)
-        .releasesFocusOnOutsideClick()
-        // Bundles change while Settings sits closed, so the pane reads the manifests fresh.
-        .task(id: coordinator.listingKey) { coordinator.refresh() }
-    }
-}
-
 #if DEBUG
-    /// Debug builds only, so its text stays out of the catalog that Release ships.
+    struct ExtensionsSettingsView: View {
+        nonisolated static let searchRows = SettingsSearchCatalog.extensionRows
+
+        @Environment(ExtensionCoordinator.self) private var coordinator
+        @Environment(AppSettings.self) private var settings
+
+        var body: some View {
+            @Bindable var settings = settings
+            return Form {
+                Section {
+                    Toggle(isOn: $settings.extensionsEnabled) {
+                        SettingsFeatureToggleLabel(
+                            anchor: .extensionsExtensions, title: "Enable Extensions",
+                            subtitle: "Run extension commands from the launcher.")
+                    }
+                }
+                .settingsAnchor(.extensionsExtensions)
+
+                if settings.extensionsEnabled {
+                    InstalledExtensionsSection()
+                    Section {
+                        LauncherItemsList(entries: coordinator.entries, query: "", isEnabled: true)
+                    } header: {
+                        SettingsSectionHeader(.extensionsCommands)
+                    }
+                }
+
+                ExtensionDeveloperModeSection()
+            }
+            .formStyle(.grouped)
+            .settingsScrollTarget(.extensions)
+            .releasesFocusOnOutsideClick()
+            // Bundles change while Settings sits closed, so the pane reads the manifests fresh.
+            .task(id: coordinator.listingKey) { coordinator.refresh() }
+        }
+    }
+
     private struct ExtensionDeveloperModeSection: View {
         @Environment(AppSettings.self) private var settings
 
@@ -158,5 +159,25 @@ struct ExtensionsSettingsView: View {
         }
     }
 #else
-    private typealias ExtensionDeveloperModeSection = EmptyView
+    struct ExtensionsSettingsView: View {
+        nonisolated static let searchRows: [SettingsSearchEntry] = []
+
+        var body: some View {
+            Form {
+                HStack(spacing: Theme.Spacing.xl) {
+                    IconTile(symbol: SettingsTab.extensions.systemImage, tint: SettingsTab.extensions.tint)
+                        .frame(width: 36, height: 36)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                        Text(verbatim: "Coming Soon").font(.headline)
+                        Text(verbatim: "You’ll be able to run native extensions from the launcher.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.vertical, Theme.Spacing.sm)
+                .accessibilityElement(children: .combine)
+            }
+            .formStyle(.grouped)
+        }
+    }
 #endif
