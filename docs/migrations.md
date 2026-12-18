@@ -1,0 +1,28 @@
+# Migrations
+
+Give each temporary migration one entry under **Active migrations**. Add it with the code and
+update it whenever the implementation changes. Someone removing it should be able to work from
+the entry alone.
+
+| Field | What to record |
+| --- | --- |
+| Added | Date (`YYYY-MM-DD`) and commit SHA that introduced the migration. |
+| Purpose | Which old state it repairs, when it runs and which files, keys or records it touches. |
+| Safe to remove when | What makes the migration unnecessary, including what happens if someone skips the update. |
+| Remove | Exact paths and symbols for the implementation, every call site and any helpers, flags, tests, fixtures, strings or docs used only by this migration. |
+| Keep | Shared code, data and behavior that must survive removal. |
+| Verify | Search terms and tests that prove the cleanup is complete and the retained behavior still works. |
+
+When removing a migration, work through its checklist. Search the repository for the listed symbols
+and keys, inspect every remaining match and run the [affected checks](testing.md#definition-of-done).
+Replace the active entry with a single history row below. Fill in commit SHAs once they are known,
+using the squash commit if the change was squashed.
+
+## Active migrations
+
+None.
+
+## Removed migrations
+
+| Migration | Added (date and commit) | Removed (date and commit) |
+| --- | --- | --- |
