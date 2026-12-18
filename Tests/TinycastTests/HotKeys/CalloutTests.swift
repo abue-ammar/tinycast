@@ -144,7 +144,7 @@ struct CalloutTests {
 
     @Test(arguments: instructions, AppLanguage.allCases)
     func anInstructionFitsTwoLines(_ key: String, _ language: AppLanguage) throws {
-        let table = try #require(Bundle.main.url(forResource: language.rawValue, withExtension: "lproj"))
+        let table = try #require(Bundle.tinycast.url(forResource: language.rawValue, withExtension: "lproj"))
         let label = try #require(Bundle(url: table)).localizedString(forKey: key, value: nil, table: nil)
         let text = Text(verbatim: label)
             .font(Theme.Typography.compactKeyCap)

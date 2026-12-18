@@ -1,3 +1,4 @@
+import DictationCore
 import Foundation
 
 /// What only the main app knows, mirrored into Settings' process for its panes to show.

@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 
+@testable import FileIndexing
 @testable import Tinycast
 
 struct FileIndexTests {

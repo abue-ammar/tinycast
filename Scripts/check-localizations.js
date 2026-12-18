@@ -12,7 +12,11 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
-const CATALOGS = ["Tinycast/Resources/Localizable.xcstrings", "Tinycast/Resources/InfoPlist.xcstrings"];
+const CATALOGS = [
+  "Tinycast/Resources/Localizable.xcstrings",
+  "Tinycast/Resources/InfoPlist.xcstrings",
+  "Packages/CalculatorEngine/Sources/CalculatorEngine/Resources/Localizable.xcstrings",
+];
 
 // CLDR cardinal categories each language must spell out.
 const LANGUAGES = {
@@ -79,9 +83,8 @@ function checkPlurals(localization, required, context, problems) {
 
 const problems = [];
 
-for (const file of CATALOGS) {
-  const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf8"));
-  const name = path.basename(file);
+for (const name of CATALOGS) {
+  const catalog = JSON.parse(fs.readFileSync(path.join(ROOT, name), "utf8"));
   for (const [key, entry] of Object.entries(catalog.strings)) {
     if (entry.extractionState === "stale") {
       problems.push(`${name}: “${key}” is stale — no source uses it any more`);

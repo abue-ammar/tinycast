@@ -122,18 +122,19 @@ than shared-memory coordination. If native shared buffers are available, both gl
 
 ## The Swift host
 
-`Tinycast/Features/Extensions/`, split the same way as every other feature:
+In `Tinycast/Features/Extensions/`, the runtime and its bridges live in `Service/Runtime/`.
+Catalog records live in `Model/Catalog/`, with form and list controls in `UI/Forms/` and `UI/Lists/`.
 
 | File                                          | Role                                                                                                       |
 | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `Service/ExtensionRuntime.swift`              | the `JSContext`, host-function installation, timers, exception reporting                                   |
-| `Service/ExtensionHostBridge.swift`           | main-actor host APIs (clipboard, storage, cache, window, toasts, system)                                   |
-| `Service/ExtensionSignInSession.swift`        | the browser step of an extension's OAuth sign-in (`ASWebAuthenticationSession`)                            |
-| `Service/ExtensionNodeShims.swift`            | the synchronous `fs` / `os` / `child_process` / `crypto` / `zlib` services                                 |
-| `Service/ExtensionFetcher.swift`              | HTTP over `URLSession` or a Unix socket, plus async `exec` collection and the shared PATH resolver         |
-| `Service/ExtensionWebSocketBridge.swift`      | `URLSessionWebSocketTask` connections, opened and read from JS                                             |
-| `Service/ExtensionNameResolver.swift`         | `getaddrinfo`, which is how a `.local` name resolves                                                       |
-| `Service/ExtensionStorage.swift`              | per-extension `LocalStorage`, `Cache` and preference values (one JSON file each)                           |
+| `Service/Runtime/ExtensionRuntime.swift`      | the `JSContext`, host-function installation, timers, exception reporting                                   |
+| `Service/Runtime/ExtensionHostBridge.swift`   | main-actor host APIs (clipboard, storage, cache, window, toasts, system)                                   |
+| `Service/Runtime/ExtensionSignInSession.swift` | the browser step of an extension's OAuth sign-in (`ASWebAuthenticationSession`)                            |
+| `Service/Runtime/ExtensionNodeShims.swift`    | the synchronous `fs` / `os` / `child_process` / `crypto` / `zlib` services                                 |
+| `Service/Runtime/ExtensionFetcher.swift`      | HTTP over `URLSession` or a Unix socket, plus async `exec` collection and the shared PATH resolver         |
+| `Service/Runtime/ExtensionWebSocketBridge.swift` | `URLSessionWebSocketTask` connections, opened and read from JS                                             |
+| `Service/Runtime/ExtensionNameResolver.swift` | `getaddrinfo`, which is how a `.local` name resolves                                                       |
+| `Service/Runtime/ExtensionStorage.swift`      | per-extension `LocalStorage`, `Cache` and preference values (one JSON file each)                           |
 | `Service/ExtensionCommandMetadataStore.swift` | every command's subtitle override, refresh bookkeeping and menu-bar state, in one small file               |
 | `Service/ExtensionCatalog.swift`              | discovery on disk, install, uninstall, import-from-Raycast                                                 |
 | `Service/ExtensionCleanup.swift`              | the build workspace's name, the launch sweep, and reclaiming orphans                                       |
@@ -142,7 +143,7 @@ than shared-memory coordination. If native shared buffers are available, both gl
 | `Service/ExtensionMenuBarHost.swift`          | immutable per-session namespace and menu-specific host behavior                                            |
 | `UI/ExtensionMenuBarController.swift`         | native `NSStatusItem` and `NSMenu` rendering and dispatch                                                  |
 | `UI/ExtensionMenuBarImage.swift`              | small native icons with light/dark variants                                                                |
-| `Model/ExtensionManifest.swift`               | `package.json` → commands, preferences, arguments                                                          |
+| `Model/Catalog/ExtensionManifest.swift`       | `package.json` → commands, preferences, arguments                                                          |
 | `Model/ExtensionRefreshPolicy.swift`          | background-refresh decisions: interval parsing, due dates, backoff                                         |
 | `Model/ExtensionLaunchType.swift`             | `userInitiated` / `background`, mirroring `@raycast/api` `LaunchType`                                      |
 | `Model/RenderNode.swift`                      | the decoded render tree (`RenderTree` / `RenderNode` / `RenderValue`)                                      |
@@ -466,10 +467,9 @@ often wants a few. Both write `VisibilityStore`, so a hidden command keeps its s
 the launcher unticks the same checkbox. The
 extension's switch reads on while any command is shown, and flipping it shows or hides every one.
 
-A published row carries the extension's own title in `AppEntry.ownerName`, which both labels the row
-and makes the extension a keyword for every command it ships: `lucide` finds _Search Icons_. It is
-matched in the launcher's weakest literal band, so a third-party title can never take a query from a
-real app; see [launcher.md](launcher.md#owner-names).
+A published row carries the extension's title in `AppEntry.ownerName`. The launcher searches that
+title as the [subtitle](launcher.md#subtitles) unless the command has its own subtitle. In that
+case the extension title becomes a keyword. Either way, `lucide` finds _Search Icons_.
 
 ## The Settings pane
 

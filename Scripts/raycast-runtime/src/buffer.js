@@ -1,5 +1,5 @@
 // A Buffer subset over Uint8Array — enough for the encode/decode and binary-parse work bundles do.
-// Anything stream-shaped is deliberately absent; see docs/extensions.md for the supported surface.
+// Anything stream-shaped is deliberately absent; see docs/features/extensions.md for the supported surface.
 
 import { base64ToBytes, bytesToBase64, utf8Decode, utf8Encode } from "./polyfills.js";
 

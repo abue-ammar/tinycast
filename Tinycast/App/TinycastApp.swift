@@ -1,6 +1,9 @@
 import SwiftUI
 
-@main
+#if !SWIFT_PACKAGE
+    @main
+#endif
+@MainActor
 enum TinycastLaunch {
     static func main() {
         // A test host starts no app, so no suite ever runs under its hotkeys, monitors or prefs.

@@ -1,6 +1,7 @@
 import AVFoundation
 import AudioToolbox
 import CoreMedia
+import DictationCore
 
 @MainActor
 protocol DictationCapturing: AnyObject {

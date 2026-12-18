@@ -11,6 +11,10 @@ asks what you typed, and the answer appears in place. **AI Chat** is a window: s
 in a sidebar on the left, the open one on the right, and a composer at the bottom with the model
 picker. ⌘J hands a Quick AI conversation to the window.
 
+Under `Tinycast/Features/AI/`, `Chat/` owns both surfaces and history. `Providers/` owns routing
+and streaming, with installed command integrations in `Providers/Installed/`. `Markdown/`, `Tools/`,
+`PlanUsage/` and `Settings/` hold the renderer, tool calls, usage monitoring and preferences.
+
 ## Invariants
 
 - **AI is off out of the box, and off means fully off.** `AppSettings.aiEnabled` is the flag:
@@ -218,9 +222,8 @@ picker. ⌘J hands a Quick AI conversation to the window.
   stopped the response when there is no sentence to show.
 - **`Model/` stays Foundation-only.** `AIProviderTests` pins the shipped provider models'
   endpoints, request bodies, stream parsing, persistence repair, Codex protocol framing and both
-  CLI routes' MCP launch encodings. Request
-  bodies are `AIRequestBody`'s, in `Model/`, precisely so a wrong shape fails a test rather than a
-  conversation.
+  CLI routes' MCP launch encodings. `Providers/Model/AIRequestBody.swift` builds the request
+  bodies so tests can verify them before a conversation starts.
 - **Grok and Cursor are text transports, not agents, and so is Claude with no server to
   run.** Claude runs one turn with no tools, browser integration, slash commands or persisted
   session, but never `--bare`, which reads neither
@@ -566,8 +569,8 @@ and the Actions menu's own chords, and dies with the window.
   flashes as source nor jumps from the left to the centre. Only the last segment of a streaming reply
   is mid-stream, an opener the stream has passed stays visible, and a lone `$` is never held back,
   since it may be a price.
-- **Code is coloured by a small lexer, not a dependency.** `SyntaxHighlighter.tokens(in:language:)`
-  (`Features/AI/Model/Syntax*.swift`, Foundation-only) walks a fenced block's UTF-16 once and returns
+- **The local `SyntaxHighlighting` package tokenizes code.** Its Foundation-only
+  `SyntaxHighlighter.tokens(in:language:)` walks a fenced block's UTF-16 once and returns
   non-overlapping `SyntaxToken`s, which `ChatMarkdownRenderer` paints from `Theme.Colors.Syntax`.
   `SyntaxLanguage(named:)` maps the fence's name and its usual aliases: Swift, JavaScript,
   TypeScript, Python, Java, Kotlin, C, C++, Objective-C, C#, Go, Rust, Ruby, PHP, Lua, SQL, shell,

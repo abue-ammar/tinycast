@@ -2,6 +2,7 @@ import CoreFoundation
 import Foundation
 import Testing
 
+@testable import FileIndexing
 @testable import Tinycast
 
 @MainActor

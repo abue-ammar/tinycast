@@ -256,8 +256,8 @@ ever setting `.fullScreenPrimary` on it, so testing that flag would make Fullscr
 Settings. The Notes panel is `.fullScreenAuxiliary` and stays a no-op, as an unwilling external
 window already is.
 
-This mirrors `InjectionTarget` in [Text injection](text-injection.md), which solved the same problem
-for keystrokes: same shape, same `Service/` position, one idea applied twice.
+[InjectionTarget](../../Tinycast/Features/TextInjection/InjectionTarget.swift) makes the same
+distinction for keystrokes. See [Text delivery and pasteboard safety](snippets.md#text-delivery-and-pasteboard-safety).
 
 ## Applying a placement
 

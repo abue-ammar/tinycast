@@ -1,4 +1,5 @@
 import Combine
+import FileIndexing
 import SwiftUI
 
 struct FileSearchSettingsView: View {

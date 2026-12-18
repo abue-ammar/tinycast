@@ -1,3 +1,4 @@
+import CalculatorEngine
 import SwiftUI
 
 struct WidgetColumns<Element: Identifiable, Content: View>: View {
@@ -98,7 +99,7 @@ struct ClockCard: View {
             let time = CalcTimeZone.clockString(now, zone: city.zone, calendar: .current)
             let name = CalcTimeZone.label(for: city.zone)
             let offset = CalcTimeZone.dayOffsetNote(
-                .init(date: now, zone: .current), target: city.zone, calendar: .current)
+                at: now, from: .current, to: city.zone, calendar: .current)
             Button {
                 widgets.copyTime(city.zone)
             } label: {

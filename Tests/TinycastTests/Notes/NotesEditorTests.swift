@@ -196,7 +196,7 @@ struct NotesEditorTests {
 
 @MainActor
 final class EditorFixture {
-    let window: NSWindow
+    let window: EditorWindow
     let scroll: NSScrollView
     let text: NoteTextView
     let coordinator: NoteEditorView.Coordinator
@@ -299,6 +299,19 @@ final class EditorChanges {
     }
 }
 
-private final class EditorWindow: NSWindow {
+final class EditorWindow: NSWindow {
+    var pendingMouseUp: NSEvent?
     override var isKeyWindow: Bool { true }
+
+    override func nextEvent(
+        matching mask: NSEvent.EventTypeMask, until expiration: Date?, inMode mode: RunLoop.Mode,
+        dequeue flag: Bool
+    ) -> NSEvent? {
+        // Polling AppKit's queue during tracking can stop the SwiftPM runner's main run loop.
+        guard mask.contains(.leftMouseUp), let event = pendingMouseUp else {
+            return super.nextEvent(matching: mask, until: expiration, inMode: mode, dequeue: flag)
+        }
+        if flag { pendingMouseUp = nil }
+        return event
+    }
 }

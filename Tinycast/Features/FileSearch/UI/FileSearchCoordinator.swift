@@ -1,4 +1,5 @@
 import AppKit
+import FileIndexing
 
 @MainActor
 final class FileSearchCoordinator {

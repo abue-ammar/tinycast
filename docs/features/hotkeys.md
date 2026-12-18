@@ -58,7 +58,7 @@ uses Spotlight's shortcut.
   left-side device bits, which no display path wants.
 - **The private symbolic-hotkey SPI lives in `Service/SpotlightShortcut.swift` alone**, resolved at
   runtime, so a macOS without it shows the ordinary conflict warning instead of Replace Spotlight.
-- **The private HID SPI lives in `Platform/HIDEventSystem.swift` alone**, resolved at runtime, so a
+- **The private HID SPI lives in `Platform/Input/HIDEventSystem.swift` alone**, resolved at runtime, so a
   macOS without it degrades the Hyper Key to `.remapUnavailable` instead of crashing.
 - **`KeyboardRemapper` only ever removes the Hyper Key's own entries**, tracked in its recovery journal,
   so another tool's mapping for another key always survives Tinycast turning the Hyper Key off.
@@ -247,7 +247,7 @@ installed or repaired.
 
 `KeyboardRemapper` writes through a `KeyboardMappingSystem`. The app uses `HIDEventSystem`, which
 drives the same private IOKit SPI as `hidutil`. `HyperKeyTests` supplies fake keyboards. The SPI is
-bound with `dlsym` in `Platform/HIDEventSystem.swift`, the only file that touches it, so a macOS that
+bound with `dlsym` in `Platform/Input/HIDEventSystem.swift`, the only file that touches it, so a macOS that
 drops a symbol reports `.remapUnavailable` instead of crashing. Each keyboard's original Caps Lock
 mapping is preserved. A matching entry already placed by another tool is left unowned; Tinycast only
 restores an original while the keyboard still carries its own installed mapping. Entries for other

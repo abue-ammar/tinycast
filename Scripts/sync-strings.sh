@@ -19,18 +19,28 @@ fi
 xcodebuild build -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
     "${settings[@]}" -derivedDataPath "$DERIVED" -quiet
 
-# A read loop rather than `mapfile`, which is bash 4 — macOS ships bash 3.2.
-args=()
-while IFS= read -r f; do args+=(--stringsdata "$f"); done < <(
-    find "$DERIVED/Build/Intermediates.noindex/Tinycast.build/Debug/Tinycast.build" \
-        -name '*.stringsdata'
-)
-if [[ ${#args[@]} -eq 0 ]]; then
-    echo "No extracted strings found in $DERIVED." >&2
-    exit 1
-fi
+# A cached build can retain stringsdata for files that moved to another target.
+sync_catalog() {
+    local catalog=$1 sources=$2 directory=${2%/*} source name
+    local args=()
+    if [[ ! -s "$sources" ]]; then
+        echo "Missing Swift source list for $catalog in $DERIVED." >&2
+        exit 1
+    fi
+    while IFS= read -r source; do
+        name=${source##*/}
+        args+=(--stringsdata "$directory/${name%.swift}.stringsdata")
+    done < "$sources"
+    if [[ -f "$directory/ExtractedAppShortcutsMetadata.stringsdata" ]]; then
+        args+=(--stringsdata "$directory/ExtractedAppShortcutsMetadata.stringsdata")
+    fi
+    xcrun xcstringstool sync "$catalog" "${args[@]}"
+}
 
-# The catalog's file name is its table, so only `Localizable` strings land in it.
-xcrun xcstringstool sync Tinycast/Resources/Localizable.xcstrings "${args[@]}"
+intermediates="$DERIVED/Build/Intermediates.noindex"
+sync_catalog Tinycast/Resources/Localizable.xcstrings \
+    "$intermediates/Tinycast.build/Debug/Tinycast.build/Objects-normal/arm64/Tinycast Dev.SwiftFileList"
+sync_catalog Packages/CalculatorEngine/Sources/CalculatorEngine/Resources/Localizable.xcstrings \
+    "$intermediates/CalculatorEngine.build/Debug/CalculatorEngine-t.build/Objects-normal/arm64/CalculatorEngine.SwiftFileList"
 
 node Scripts/check-localizations.js
