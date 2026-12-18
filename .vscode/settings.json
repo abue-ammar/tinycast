@@ -1,9 +1,5 @@
 {
-  "swift.searchSubfoldersForPackages": true,
-  // The extension normally skips Packages, which contains two of our test targets.
-  "swift.ignoreSearchingForPackagesInSubfolders": [
-    ".", ".build", ".git", ".swiftpm", "build", "dist", "node_modules", "out", "website"
-  ],
+  "swift.searchSubfoldersForPackages": false,
   "swift.additionalTestArguments": ["--no-parallel"],
 
   // F5 launches the signed app bundle assembled by Xcode.

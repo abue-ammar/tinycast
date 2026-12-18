@@ -22,7 +22,7 @@ using the squash commit if the change was squashed.
 
 ### Developer extension preferences
 
-- **Added** on 2026-12-19, commit `6941367f8540`.
+- **Added** on 2026-12-19, commit `7a4d6d198455`.
 - **Purpose** — When the store opens, move a regular `installed-extensions.json` in the
   current channel's Application Support folder to `extensions.json`. An existing destination
   wins and both files stay intact. A failed move retries on the next open.
@@ -31,14 +31,14 @@ using the squash commit if the change was squashed.
 - **Remove** the move and its logging from `InstalledExtensionStore.recordsURL(in:)` in
   `Tinycast/Features/Extensions/Service/InstalledExtensionStore.swift` and the tests
   `movesExistingDeveloperRecordsOnFirstOpen` and `existingDestinationWinsWithoutOverwritingEitherFile`
-  in `Tests/TinycastTests/Extensions/InstalledExtensionStoreTests.swift`.
+  in `Tests/TinycastTests/Features/Extensions/Installation/InstalledExtensionStoreTests.swift`.
 - **Keep** the new filename, record format, file selections, Keychain and normal store tests.
 - **Verify** by searching for `installed-extensions.json`, reviewing protection fixtures separately,
   and running `InstalledExtensionStoreTests` including a fresh save and reopen.
 
 ### Legacy extension removal
 
-**Added** on 2026-12-19, commit `92603588aed8`.
+**Added** on 2026-12-19, commit `7a4d6d198455`.
 
 **Purpose**
 
@@ -89,11 +89,13 @@ after retirement.
 
 - [ ] Delete `Tinycast/Migrations/LegacyExtensionMigration.swift`, `LegacyExtensionFiles.swift` and
   `LegacyExtensionSync.swift`, plus the corresponding three suites in `Tests/TinycastTests/Migrations/`.
+  Delete `MigrationsSuite.swift` if no other migration tests use it.
   Remove the `removePreferences` call and file task from `Tinycast/App/TinycastApp.swift`.
 - [ ] Under `Tinycast/Features/` remove the ranking rewrite from `Launcher/Model/LauncherRankingStore.swift`,
   the import filters from `Backup/Service/SettingsBackup+Stores.swift` and `Backup/Service/BackupApplier.swift`,
   and the cleanup write from `Settings/Service/SettingsFileRepository.swift`. Restore ordinary parse-only
-  imports. Remove the `extensions.showInLauncher` test input in `Tests/TinycastTests/Settings/SettingsFileTests.swift`.
+  imports. Remove the `extensions.showInLauncher` test input in
+  `Tests/TinycastTests/Features/Settings/SettingsFileTests.swift`.
 - [ ] Under `Tinycast/Features/CloudSync/` remove `LegacyExtensionSync.clearDeferred` in
   `UI/CloudSyncCoordinator.swift`, the catalog marker, retired record branches in `receive`,
   favorites republish in `merge` and retired delete failure handling in `Service/CloudSyncSession.swift`.

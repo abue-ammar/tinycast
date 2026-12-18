@@ -45,7 +45,8 @@ system-wide chord, and HIToolbox's TIS APIs remain the public input-source mecha
 | `Sources/`               | Swift libraries shared by the app and its helpers                                   |
 | `Helpers/`               | one folder per embedded helper executable                                           |
 | `Packages/`              | independent Swift packages with their own sources, resources and Swift Testing suites |
-| `Tests/TinycastTests/`   | app suites grouped by feature, shared test support and fixtures                        |
+| `Tests/TinycastTests/`   | app suites in `Features/` and shared areas, with `Support/` and `Fixtures/`          |
+| `Tests/TinycastEndToEndTests/` | Xcode UI automation grouped by feature, run with the `TinycastEndToEnd` scheme |
 | `Scripts/`               | data generators, packaging, linting and formatting tools                              |
 
 | Read it before you                                         | Doc                                                          |
@@ -139,7 +140,8 @@ feature's doc, under its own `## Invariants`.
   newly persisted must stay keyed by `Bundle.main.bundleIdentifier`.
 - **Tests are Swift Testing suites** (`@Suite`, `@Test`, `#expect`). Xcode hosts `TinycastTests` in the
   Debug app. SwiftPM runs them against the same sources as a library. Each package owns its tests,
-  which also run in the shared Xcode scheme. A suite never touches state the machine
+  which also run in the shared Xcode scheme. UI automation uses Swift Testing and XCUIAutomation
+  in the separate `EndToEnd` configuration. A suite never touches state the machine
   shares: no `UserDefaults.standard`, `NSPasteboard.general` or real `AppPaths`; scratch state is the
   suite's own. See [testing.md](docs/testing.md#writing-a-suite).
 - **Xcode owns signing and app packaging.** Keep `Tinycast.xcodeproj` and the root `Package.swift`

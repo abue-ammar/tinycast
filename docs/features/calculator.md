@@ -8,8 +8,8 @@ tables. The app owns `CalcMemo`, the rate store, region monitoring, history and 
 ## Invariants
 
 - **`CalculatorEngine` stays Foundation-only.** It reads neither the clock nor the network.
-  `CalcTests` exercises the package directly. The caller supplies the current instant and locale
-  via `now` and `calendar`, the FX table via `rates`,
+  The [package tests](../../Packages/CalculatorEngine/Tests/CalculatorEngineTests) exercise it directly.
+  The caller supplies the current instant and locale via `now` and `calendar`, the FX table via `rates`,
   the Mac's own currency via `region`, which `RegionCurrency` reads and `CalcMemo` passes down, and
   the number format via `format`, which `RegionNumberFormatMonitor` reads from Language & Region.
 - **The engine only ever reads and writes canonical English numbers.** `CalcNumberFormat.canonical`
@@ -19,13 +19,13 @@ tables. The app owns `CalcMemo`, the rate store, region monitoring, history and 
   text, so history re-renders in whatever format is chosen later.
 - **`CalcEngine.evaluate` never fetches**: it takes a finished `CurrencyRates?`, nil meaning no
   snapshot has landed yet. `CurrencyRateStore` owns the fetch and the cacheless `.ephemeral` session,
-  and `CurrencyFeed` (pure, so `CalcTests` covers it) turns the payloads into that snapshot.
+  and `CurrencyFeed` (pure, so `CurrencyTests` covers it) turns the payloads into that snapshot.
 - **The time-zone table is Foundation's, never generated and never hand-listed.**
   `TimeZone.knownTimeZoneIdentifiers` already carries the whole IANA database, so `CalcTimeZone`
   builds its city index from that on first use rather than shipping a copy that would rot every time
   IANA moves a zone. `TimeZone.abbreviationDictionary` stays deliberately unused; it holds 51
   entries and its `BDT` is the Bangladeshi taka. The home zone is read off the **injected calendar**,
-  never `TimeZone.current`, which is what keeps the path pure and `CalcTests` deterministic.
+  never `TimeZone.current`, which is what keeps the path pure and `TimeZonesTests` deterministic.
   `localizedName` needs a `Locale`, so a badge is the identifier's own city component instead.
   Countries are the one exception: Foundation carries no country for a zone, so
   `CountryZoneData.generated.swift` comes from `node Scripts/gen-countries.js` and is never hand-edited.
@@ -480,7 +480,7 @@ destination keeps its meaning: `5pm in SF` still converts from the Mac's zone to
 
 The source is the Mac's own zone unless the query names one, which is what makes `5pm london in sf`
 work without either side being local. That zone comes from the **injected calendar**, so the engine
-performs no environment read and `CalcTests` pins UTC exactly as it pins the clock. A result that
+performs no environment read and `CalcFixtures` fixes both UTC and the clock. A result that
 lands on another date is suffixed `(tomorrow)` / `(yesterday)`, or `(in 2 days)` / `(2 days ago)`
 for a two-date jump across the date line. The difference compares the source and target calendar
 dates; the copyable text stays the bare time.

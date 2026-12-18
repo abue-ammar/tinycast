@@ -1,6 +1,6 @@
 import Foundation
 
-/// Decodes the rate feeds into one snapshot. Pure, so `CalcTests` covers it; the store does the IO.
+/// The store fetches both feeds so decoding stays independent of the network.
 public enum CurrencyFeed {
     public static let cryptoCodes = CalcCurrency.crypto.map(\.code)
 

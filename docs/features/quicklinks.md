@@ -302,7 +302,7 @@ one turns the feature on; the switch grants no permission class.
 ```sh
 xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" \
     -derivedDataPath build/DerivedData -quiet \
-    -only-testing:TinycastTests/QuicklinkTests -only-testing:TinycastTests/QuicklinkCoordinatorTests
+    -only-testing:TinycastTests/QuicklinksSuite
 ```
 
 `QuicklinkCoordinatorTests` uses a scratch library and isolated preferences. It checks opening,

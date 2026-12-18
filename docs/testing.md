@@ -1,8 +1,8 @@
 # Testing and verification
 
-The shared scheme runs Swift Testing suites for the app and its local packages. The Debug app
-hosts `TinycastTests`. The two package test targets run independently. Use the manual sweep below
-for UI behavior.
+The shared Xcode scheme and the root Swift package each run the app and both local packages’
+Swift Testing suites together. The [end-to-end UI tests](#end-to-end-ui-tests) run separately
+because they take focus on the desktop.
 
 ## Definition of done
 
@@ -33,13 +33,13 @@ xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platf
     -derivedDataPath build/DerivedData -parallel-testing-enabled NO -quiet
 ```
 
-For a focused run, append `-only-testing:TinycastTests/PaletteSelectionTests` or
-`-only-testing:CalculatorEngineTests/CalcTests`. Each package can also run without the app.
+For a focused run, append `-only-testing:TinycastTests/PaletteSuite` or
+`-only-testing:CalculatorEngineTests/ArithmeticTests`.
+
+In VS Code, choose **Run All Tests**. The equivalent command from the repository root is
 
 ```sh
-swift test --no-parallel                   # TinycastTests through SwiftPM
-swift test --package-path Packages/CalculatorEngine --no-parallel
-swift test --package-path Packages/SyntaxHighlighting --no-parallel
+swift test --no-parallel
 ```
 
 After a successful focused `xcodebuild test` or `build-for-testing`, use the Xcode command above with
@@ -51,9 +51,7 @@ Run one heavy command at a time. Retry a failed test in isolation with `test-wit
 the same products and report both outcomes.
 
 `-quiet` leaves the build's errors and each failed check with its values. Xcode's test navigator
-runs the same targets, down to a single test (editor setup:
-[development.md](development.md#tests-in-the-editor)). There is no test script: nothing wraps
-`xcodebuild`.
+and [VS Code’s Testing view](development.md#tests-in-the-editor) can run a single test.
 
 The Test action runs the host in English so assertions on localized text use the same language
 on every Mac. The Run action uses the system language.
@@ -64,12 +62,12 @@ for app resources and `Fixture.url` for files in the test bundle.
 The hosted test target includes the clipboard extractor and the dictation tensor, tokenizer and mel
 sources from the helper folders. SwiftPM tests import the helper targets directly. The signed app
 keeps Vision and Core ML in helper processes. File Search uses PDFKit for its own previews.
-A host launched for tests does not start the app: `TinycastLaunch` sees the test session and runs a
+When hosting `TinycastTests`, `TinycastLaunch` sees the test session and runs a
 bare `NSApplication`, so no hotkey, menu-bar item, monitor or preference load runs underneath a suite.
 
 The shared `Tinycast` scheme uses one test runner for `TinycastTests`. Keep each test's scratch
 state [isolated](#isolation) so tests can also run safely in parallel. Use `.serialized` only when
-tests in a suite share an exclusive resource, such as the fixed callback port in `MCPOAuthTests`.
+tests in a suite share an exclusive resource, such as the fixed callback port in `CallbackListenerTests`.
 Add a one-line comment naming that resource.
 
 Suites test the **shipped sources**, never a copy. The pure layer's boundary is held by
@@ -78,24 +76,39 @@ injected environment: a `Model/` type handed its clock, filesystem and rates is 
 deterministically. A `Model/` type a suite cannot build without the running app is the signal that an
 effect leaked into a decision.
 
-### Opt-in checks
+### End-to-end UI tests
 
-A check that needs something a machine may not have stays off unless its `TINYCAST_TEST_*` variable is
-set. In a suite that is `.enabled(if:)` on the variable. `xcodebuild` hands a test process only the
-variables prefixed `TEST_RUNNER_`, with the prefix removed, so set it under that prefix:
+Use an unlocked macOS session. Xcode may request permission to automate the desktop on the first run.
+
+- In VS Code, run **TinycastEndToEndTests → Onboarding** or an individual test in that suite.
+- In Terminal, run `swift test --no-parallel --filter TinycastEndToEndTests`.
+- In Xcode, choose the **TinycastEndToEnd** scheme and press ⌘U.
+
+The default SwiftPM run and VS Code’s **Run All Tests** mark UI tests as skipped. Selecting
+the UI target on its own runs each selected test through the same Xcode scheme and checks its
+result bundle. To run the scheme directly, use
 
 ```sh
-TEST_RUNNER_TINYCAST_TEST_APPLE_INTELLIGENCE=1 xcodebuild test -project Tinycast.xcodeproj \
-    -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/DerivedData -quiet \
-    -only-testing:TinycastTests/AppleIntelligenceTests
+xcodebuild test -project Tinycast.xcodeproj -scheme TinycastEndToEnd -destination "platform=macOS,arch=$(uname -m)" \
+    -derivedDataPath build/DerivedData -parallel-testing-enabled NO -quiet
 ```
 
-`AppleIntelligenceTests`' real generation still skips with a reason when the Mac cannot run the
-on-device model.
+The `EndToEnd` configuration builds the same app target with Debug behavior, a dedicated
+`com.abueammar.tinycast.dev.e2e` identifier, and no iCloud entitlement. Swift Testing drives
+the app through XCUIAutomation. The onboarding test opens a fresh home, advances from Welcome
+to paste setup, then goes back without granting access. It closes the app and restores focus.
 
-`TEST_RUNNER_TINYCAST_TEST_HELLO_BUNDLE` takes the path of a packed `hello.tcext` and turns on the
-`hello` cases of `ExtensionSessionTests`, `ExtensionHostCallTests` and `ExtensionSignatureTests`. `swift run tinycast pack hello`
-in `tinycast-extensions` makes one at `extensions/hello/.build/hello.tcext`.
+Add UI tests under `Tests/TinycastEndToEndTests/<Feature>/`. Follow
+[`OnboardingTests`](../Tests/TinycastEndToEndTests/Onboarding/OnboardingTests.swift).
+Gate the suite with `EndToEnd.isSelected` and put the interactions in `EndToEnd.run`.
+
+### Packed Hello extension
+
+The integration cases in `ExtensionSessionTests`, `ExtensionHostCallTests` and
+`ExtensionSignatureTests` need a packed `hello.tcext`. Run `swift run tinycast pack hello`
+in `tinycast-extensions` to create `extensions/hello/.build/hello.tcext`. Pass the absolute
+path as `TINYCAST_TEST_HELLO_BUNDLE` to SwiftPM or `TEST_RUNNER_TINYCAST_TEST_HELLO_BUNDLE`
+to `xcodebuild`. These cases skip when the variable is absent.
 
 ### Writing a suite
 
@@ -105,7 +118,8 @@ import Testing
 
 @testable import CalculatorEngine
 
-struct CalcTests {
+@Suite("Arithmetic")
+struct ArithmeticTests {
     @Test(arguments: [("2+2", "4"), ("2^3^2", "512"), ("5!", "120")])
     func display(_ query: String, _ expected: String) throws {
         let display = try #require(Self.display(of: query))
@@ -120,16 +134,18 @@ struct CalcTests {
 }
 ```
 
-- **Where.** Package suites go in `Packages/<Name>/Tests/<Name>Tests/`. App suites go in
-  `Tests/TinycastTests/<Area>/<Subject>Tests.swift`. Use the feature folder (`Launcher`, `Clipboard`, …)
-  or its top-level folder (`App`, `Platform`, `Palette`, `DesignSystem`, `Windows`). The type has the
-  file's name. A file extending a suite is
-  `<Suite>+<Topic>.swift`; helpers shared by suites live in `Support/`, fixture files in `Fixtures/`,
-  which the bundle carries as a folder and `Fixture.url("MCP/mcp-stub.js")` reads. Xcode and SwiftPM
-  discover new test files automatically.
-- **Shape.** A `struct` of `@Test` functions is a suite; write `@Suite` only to attach a trait. Make it
-  `@MainActor` when what it tests is. Per-test setup goes in `init`; a suite that must clean up is a
-  `final class` with a `deinit`, or holds a helper from `Support/` that cleans up after itself.
+- **Where to put a test** — Mirror the feature under `Tests/TinycastTests/Features/<Feature>/`.
+  Shared areas such as `App/`, `DesignSystem/`, `Palette/` and `Platform/` sit beside `Features/`.
+  Package suites stay in `Packages/<Name>/Tests/<Name>Tests/`.
+- **Grouping** — A feature with multiple suites has a parent such as `ClipboardSuite`.
+  Declare `ClipboardSearchTests` inside `extension ClipboardSuite` and give it `@Suite("Search")`.
+  The navigator shows **Clipboard → Search**. A feature with one suite can use its own name directly.
+  Keep the type and file names aligned. Split a long suite into `<Suite>+<Topic>.swift` files.
+- **Shared inputs** — Put helpers in `Support/` and bundled files in `Fixtures/`.
+  Use `Fixture.url("MCP/mcp-stub.js")` to locate a bundled file.
+- **Shape** — Put `@Test` functions in a struct. Use `@MainActor` when the subject requires it.
+  Per-test setup goes in `init`. Use a `final class` with a `deinit` for cleanup or hold a
+  helper from `Support/` that cleans up after itself.
 - **Names.** A test's name says the behaviour it pins: `tooDeepAnExpressionHasNoResult`. Add a
   display string only when a name cannot carry it.
 - **Tables.** A list of cases is `@Test(arguments:)`, one argument per case, so a failure names its
@@ -179,7 +195,7 @@ with the reason in the message.
 
 ### Isolation
 
-Under Xcode, `Bundle.main` in `TinycastTests` is `Tinycast Dev.app`, with access to the dev channel's
+Under the default Xcode scheme, `Bundle.main` in `TinycastTests` is `Tinycast Dev.app`, with access to the dev channel's
 real state. Under SwiftPM the runner supplies `Bundle.main`. Both have access to your login session.
 Keep test state separate from the apps you use.
 
@@ -235,7 +251,7 @@ If a change touches anything in the right column, the suite on the left is manda
 | `AppNameTests`              | `Platform/Localization/AppDisplayName.swift`: every path that names a scanned bundle                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `LanguageTests`             | `AppLanguage` and the app and calculator catalogs: every language's compiled tables, privacy prompts, and plural forms and independent counts selected at runtime                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `LocalizedResourceTests`    | `Platform/Localization/LocalizedResource.swift`: `resolved()` matches `String(localized:)` in every language, for plain, contextual, interpolated, plural and missing keys                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `CalcTests`                 | the `CalculatorEngine` package                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `CalculatorEngineTests`     | Arithmetic, currencies, dates, number formats, phrases, time zones, units and wording                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `CalendarTests`             | all of `Calendar/Model/` plus `EventEditorSession`: links, join window, day buckets, draft and form focus                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `ClipboardSearchTests`      | Ordinary and OCR result ordering, opt-in lifecycle, cancellation, pins and type filters                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `ClipboardTextTests`        | Apple Vision/PDF extraction, scheduling, retry backoff and recovery                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -286,7 +302,7 @@ If a change touches anything in the right column, the suite on the left is manda
 | `MarkdownInlineTests`       | `Extensions/UI/Markdown/MarkdownInline.swift`: inline math shows its source |
 | `ExtensionRecordTests`      | `Extensions/Model/ExtensionRecord.swift`: the values a run is sent, the ones that no longer fit their preference left out, a secret never read from the record, which required preferences are missing, the menu bar and background defaults, which commands show in the menu bar and which refresh in the background, a hidden menu bar command never refreshing; and which permissions need Accessibility |
 | `InstalledExtensionStoreTests` | `Extensions/Service/InstalledExtensionStore.swift` on a scratch file and Keychain scope: a record read back by the next store, a secret in the Keychain and never in the file, a cleared secret's item removed, a record saved alone keeping the secret, a removed extension leaving nothing, a failed write keeping nothing |
-| `ExtensionAuthorizationTests` and `MCPOAuthTests.CallbackListener` | Account-scoped credentials, one rotation for concurrent callers, expired authorization codes, revoked refresh, account switching, sign-out during refresh, uninstall, and callbacks arriving after cancellation. Device sign-in covers the poll interval, backoff, approval, refusal, expiry and cancellation during a pending grant. |
+| `ExtensionAuthorizationTests` and `CallbackListenerTests` | Account-scoped credentials, one rotation for concurrent callers, expired authorization codes, revoked refresh, account switching, sign-out during refresh, uninstall, and callbacks arriving after cancellation. Device sign-in covers the poll interval, backoff, approval, refusal, expiry and cancellation during a pending grant. |
 | `ExtensionFileAccessTests` | Exact picker choice, same-name replacement, local bookmark storage, folder boundaries, cancellation, staged export collisions, targeted file and bookmark opens, and ordering the capture handoff. Multiple selections cover source order, partial failures, temporary targets and overflow. Open With covers the default handler, a different selection, cancellation, missing or removed apps, replaced files and lost read access. |
 | `ExtensionHostCallTests`    | Both disable switches in `ExtensionManager` reject late calls and drop queued runs. `ExtensionHostCallRunner` checks clipboard and selection disclosures, target permissions and foreground paste. Packed Hello exercises allowed and denied selection and paste with simulated targets. File paste covers scoped selections, staged file sizes, snapshot lifetime, failed writes, lost destinations and permission changes. The suite also covers opening Permissions and extension settings, sibling launches and failures, subtitle and menu invalidation scope, Automation targets and consent, cancellation and power assertion grants. |
 | `ExtensionSnapshotStoreTests` | `Extensions/Service/ExtensionSnapshotStore.swift` on a scratch file: public snapshot and last-success restoration, private snapshots staying in memory, old unclassified snapshots purged, a loading refresh keeping the previous result, policy changes and account invalidation clearing snapshots, and subtitle and scheduler timestamp persistence |
@@ -345,8 +361,8 @@ If a change touches anything in the right column, the suite on the left is manda
 | `PlanUsageTests`            | Claude and Codex limits and reset credits, window pace, pinning, alerts, display text and overlapping monitor reads                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `OpenCodeCatalogTests`      | Reading OpenCode's models from a private server: the wait for plugins, signed out against failed, timeout, cancellation and shutdown                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `OpenCodeMCPTests`          | OpenCode's per-turn MCP bridge and installed CLI launch, authentication, scoped catalog, consent dispatch, serial calls, result budgets and cancellation                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `AppleIntelligenceTests`    | On-device status, snapshot deltas, transcript assembly and error mapping; real generation is opt-in                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `SyntaxHighlightTests`      | the `SyntaxHighlighting` package: every grammar's tokens, language aliases, the size limit and streaming prefixes                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `AppleIntelligenceTests`    | On-device status, snapshot deltas, transcript assembly and error mapping                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `SyntaxHighlightingTests`   | every grammar's tokens, language aliases, the size limit and streaming prefixes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `AIChatTests`               | `ChatSession` requests and budgets, attachments, `ChatHistoryStore` saves, repair, retention, renames and pins, Markdown blocks and math, choices, citations, find, the tool loop and the chat surfaces                                                                                                                                                                                                                                                                                                                                                                                      |
 | `ChatMarkdownTests`         | Selectable Markdown rendering, find highlights, link filtering and display and inline math                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `MCPTests`                  | `MCP/Model/` and `MCPSettingsStore`: JSON-RPC framing, handles, tool names, output flattening, trust, `@server` addressing, the shape a vendor CLI is handed, and which servers Tinycast leaves to that CLI                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -363,9 +379,9 @@ Completion checks use bounded state waits; exclusion windows and intentional tim
 observation delays.
 
 `MCPOAuthTests` runs `Fixtures/MCP/mcp-oauth-stub.js` with `node`, one stub per test on a loopback
-port the stub picks and announces, so those tests run in parallel. Its `CallbackListener` tests share
-the single-use callback on `127.0.0.1:4962`, which must be free, and run serialized, each closing
-its listener before the next. Each stub owns a Keychain scope of its own, removed with the stub.
+port the stub picks and announces, so those tests run in parallel. `CallbackListenerTests` shares
+the callback on `127.0.0.1:4962` with extension authorization. Each test releases the port
+before the next runs. Each stub removes its own Keychain scope when it stops.
 
 ### Purity checks
 
@@ -466,9 +482,8 @@ so any of them can be taken from `main` whenever a change makes it worth knowing
 
 ## Manual regression sweep
 
-There is no UI test suite, so this is it. Run the core sweep for any change that touches the palette;
-run the scoped section for whatever feature you touched. Budget about five minutes plus three per
-section.
+Run the core sweep for any change that touches the palette. Run the scoped section for each
+feature you touched. Budget about five minutes plus three per section.
 
 Run against the **Debug channel** (`Tinycast Dev.app`, `com.abueammar.tinycast.dev`). It has its own
 prefs, caches, TCC grants and login item, so this cannot disturb an installed copy.

@@ -111,6 +111,7 @@ struct OnboardingView: View {
                         footerButton(String(localized: "Back"), symbol: "chevron.left") {
                             model.step = previous
                         }
+                        .accessibilityIdentifier("onboarding.back")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -138,6 +139,7 @@ struct OnboardingView: View {
                     }
                     if showsPrimary {
                         footerButton(primaryTitle, usesReturn: true, action: primaryAction)
+                            .accessibilityIdentifier("onboarding.primary")
                             .disabled(model.step == .importData && !model.didImport && !model.canImport)
                     }
                 }

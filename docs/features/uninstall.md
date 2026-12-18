@@ -261,7 +261,7 @@ what stayed behind.
 ```sh
 xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" \
     -derivedDataPath build/DerivedData -quiet \
-    -only-testing:TinycastTests/UninstallTests -only-testing:TinycastTests/UninstallCoordinatorTests
+    -only-testing:TinycastTests/UninstallSuite
 ```
 
 `UninstallCoordinatorTests` records confirmation, quit, and Trash requests and checks the result

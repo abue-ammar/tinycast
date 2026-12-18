@@ -46,8 +46,9 @@ chooses the colors. Text outside the token ranges keeps its original styling.
 
 ## Run the tests
 
-From the repository root, run the [highlighting tests](Tests/SyntaxHighlightingTests) independently.
+The [highlighting tests](Tests/SyntaxHighlightingTests) run with the rest of Tinycast.
+Choose **Run All Tests** in VS Code or run this command from the repository root.
 
 ```sh
-swift test --package-path Packages/SyntaxHighlighting --no-parallel
+swift test --no-parallel
 ```
