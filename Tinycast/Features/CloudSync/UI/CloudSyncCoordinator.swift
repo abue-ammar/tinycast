@@ -29,7 +29,6 @@ final class CloudSyncCoordinator {
             Set(core.appIndex.apps.map(\.id))
                 .union(core.quicklinks.quicklinks.map(\.entryID))
                 .union(core.snippetsStore.snippets.map(\.entryID))
-                .union(core.extensions.installed.flatMap(\.commandEntryIDs))
         }, entryKeys: { [unowned self] in self.entryKeys })
     @ObservationIgnored private lazy var sources: [any SyncSource] = makeSources()
     @ObservationIgnored private var session: CloudSyncSession?
@@ -239,13 +238,12 @@ final class CloudSyncCoordinator {
             case .clipboardText, .clipboardImages: features.insert(.pane(.clipboard))
             case .chats, .chatPresets, .mcpServers: features.insert(.pane(.ai))
             case .quickActions: features.insert(.pane(.quickActions))
-            case .extensions: features.insert(.pane(.extensions))
             case .device, .settings, .launcherLists, .launcherShortcuts: break
             }
         }
         for (name, item) in store.state.deferred where !item.isDeletion {
             guard SyncSourceID(recordName: name) == .launcherShortcuts,
-                let action = EntryShortcutSyncSource.action(for: item.key),
+                let action = HotKeyAction(entryID: item.key),
                 let feature = SetupFeature.owner(of: action)
             else { continue }
             features.insert(feature)
@@ -383,7 +381,6 @@ final class CloudSyncCoordinator {
             RecordSyncSource.mcpServers(
                 { core.mcpSettings.servers }, apply: { core.mcpCoordinator.applySynced($0) },
                 remove: { id in (try? core.mcpCoordinator.remove(id)) != nil }),
-            ExtensionSyncSource(manager: core.extensions),
             ClipboardSyncSource(.text, store: core.clipboardStore) { [unowned self] in
                 core.settings.clipboardEnabled && includes(.clipboardText)
             },

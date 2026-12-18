@@ -221,7 +221,7 @@ struct UpdatesTests {
         [(WritableKeyPath<UpdateActivity, Bool> & Sendable, UpdateReadiness.Blocker)] = [
             (\.isPaletteVisible, .paletteOpen), (\.isShowingDialog, .dialogOpen),
             (\.isRecordingHotKey, .recordingHotKey), (\.isUninstalling, .uninstalling),
-            (\.isRunningExtension, .runningExtension), (\.isExpandingSnippet, .expandingSnippet)
+            (\.isExpandingSnippet, .expandingSnippet)
         ]
 
     @Test(arguments: activities)

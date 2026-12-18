@@ -84,6 +84,7 @@ fit the table.
 | `Monitor`     | Watches an external stream and reports changes; owns no policy                |
 | `Scanner`     | Reads the filesystem or system state to produce candidates                    |
 | `Runner`      | Performs one effectful operation on request                                   |
+| `Scheduler`   | Repeats work on a timer whose tolerance lets macOS coalesce the wake          |
 | `Launcher`    | An `NSWorkspace.open` wrapper specifically                                    |
 | `Center`      | The Carbon registration layer specifically                                    |
 | `Access`      | One surface's raw platform reads, shared so its walkers cannot disagree       |
@@ -99,7 +100,6 @@ fit the table.
 | `Lock`        | Holds a cross-process exclusive claim that the kernel frees on exit           |
 | `Link`        | One process's typed line to another of this app's processes                   |
 | `Mirror`      | Keeps two processes' copies of shared state in step                           |
-| `Library`     | Another process's collection, read locally and changed through its owner      |
 
 Use `Manager` for a type that owns both lifecycle and policy. For example, `ClipboardManager` owns
 polling, capture policy and the paste handshake. `HotKeyManager` persists bindings and drives Carbon
@@ -193,10 +193,9 @@ Use `@Observable` for UI state rather than `ObservableObject` or `@Published`:
 
 ## Performance and memory
 
-Budgets, not aspirations:
-
-- **Resident memory under 100 MB, always.** No feature is worth going over. Memory returns to baseline
-  after the palette closes.
+- **Memory.** Aim for about 100 MB of RAM or less with Extensions off. With Extensions on, usage
+  varies by workload. For 30–40 installed extensions, the rough target is under 350 MB total. Keep
+  memory as low as possible after the palette closes, ideally back at baseline.
 - Launch is the thing the app protects most. Work added to `AppCore.start()` or to an initialiser is the
   most expensive place to put it; defer it into a `Task` or do it on first use.
 - The palette must feel instant. Anything on the summon path is resolved once per show, never per render.
@@ -275,9 +274,8 @@ keys. The six privacy prompts live in `InfoPlist.xcstrings`, keyed by their `Inf
 - **A count is one interpolated string** (`"\(count) items"`) with plural variations in the catalog, never
   a `== 1 ?` branch.
 - **Not language, not in the catalog**: glyphs, separators and samples are `Text(verbatim:)`.
-- **Never localized**: anything from macOS, the user or an extension (app and pane names, user
-  content, everything a Raycast extension supplies or receives) and persisted formats, identifiers,
-  log text, prompts sent to a model, and what the calculator parses.
+- **Never localized**: anything from macOS or the user (app and pane names, user content) and
+  persisted formats, identifiers, log text, prompts sent to a model, and what the calculator parses.
 - **Tinycast's own command names are translated and stay findable in English**: `CommandID`,
   `SystemAction` and `WindowCommand` keep their English source as `englishName`, which the launcher
   indexes as an alternate title.

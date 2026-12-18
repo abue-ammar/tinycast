@@ -160,7 +160,7 @@ enum Paster {
         return true
     }
 
-    private static func canSendCommand(to app: NSRunningApplication, prompt: Bool) -> Bool {
+    static func canSendCommand(to app: NSRunningApplication, prompt: Bool) -> Bool {
         !IsSecureEventInputEnabled() && Permissions.canControl(app, prompt: prompt)
     }
 

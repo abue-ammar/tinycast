@@ -17,7 +17,6 @@ final class LauncherCoordinator {
     private let menuSearchCoordinator: MenuSearchCoordinator
     private let windowSwitchCoordinator: WindowSwitchCoordinator
     private let notesCoordinator: NotesCoordinator
-    private let extensionCoordinator: ExtensionCoordinator
     private let calendarCoordinator: CalendarCoordinator
     /// The backup commands only, which need the live stores to gather from and apply to.
     private unowned let core: AppCore
@@ -37,7 +36,6 @@ final class LauncherCoordinator {
         menuSearchCoordinator: MenuSearchCoordinator,
         windowSwitchCoordinator: WindowSwitchCoordinator,
         notesCoordinator: NotesCoordinator,
-        extensionCoordinator: ExtensionCoordinator,
         calendarCoordinator: CalendarCoordinator,
         core: AppCore
     ) {
@@ -55,7 +53,6 @@ final class LauncherCoordinator {
         self.menuSearchCoordinator = menuSearchCoordinator
         self.windowSwitchCoordinator = windowSwitchCoordinator
         self.notesCoordinator = notesCoordinator
-        self.extensionCoordinator = extensionCoordinator
         self.calendarCoordinator = calendarCoordinator
         self.core = core
     }
@@ -65,10 +62,17 @@ final class LauncherCoordinator {
     func launch(
         _ app: AppEntry, searchQuery: String? = nil, arguments: [String: String] = [:]
     ) {
+        let extensionCommand = app.kind == .extensionCommand ? ExtensionCommandID(entryID: app.id) : nil
         // A category word is no search for the row: learning it would rank the row under "s".
         if !CommandCatalog.isQueryDriven(app) {
-            let term = searchQuery.flatMap {
-                AppEntry.Kind.matching(by: LauncherOrder.CategoryQuery($0)).contains(app.kind) ? nil : $0
+            let term = searchQuery.flatMap { query -> String? in
+                if let extensionCommand,
+                    core.extensionCoordinator.command(for: extensionCommand)?.mode == .view
+                {
+                    return nil
+                }
+                return AppEntry.Kind.matching(by: LauncherOrder.CategoryQuery(query)).contains(app.kind)
+                    ? nil : query
             }
             ranking.visit(itemKey: app.preferenceKey, query: term)
         }
@@ -124,11 +128,6 @@ final class LauncherCoordinator {
             windowLayoutCoordinator.runWindowLayout(id: id)
             return
         }
-        // Before the palette hides: a view command takes the palette over rather than closing it.
-        if app.kind == .extensionCommand {
-            extensionCoordinator.runExtensionCommand(app, arguments: arguments)
-            return
-        }
         if app.kind == .meeting {
             guard let id = MeetingEvent.id(fromEntryID: app.id) else { return }
             calendarCoordinator.activateMeeting(id: id)
@@ -143,6 +142,14 @@ final class LauncherCoordinator {
         if app.kind == .appleShortcut {
             guard let id = AppleShortcut.id(fromEntryID: app.id) else { return }
             core.appleShortcutCoordinator.run(id: id)
+            return
+        }
+        // Before the palette hides: a view command opens its screen over this one.
+        if app.kind == .extensionCommand {
+            guard let id = extensionCommand else { return }
+            let draft = core.palette.extensionDraft(for: app.id)
+            core.extensionCoordinator.run(
+                id, arguments: draft?.values ?? [:], launchContext: draft?.launchContext)
             return
         }
         let previous = windowController.previousTarget
@@ -309,28 +316,23 @@ final class LauncherCoordinator {
             guard let command = core.customCommands.command(entryID: entry.id) else { return [:] }
             return CustomCommandArgumentsAccessory.values(for: command, vm: palette)
         default:
-            var values: [String: String] = [:]
-            for argument in extensionCoordinator.commandArguments(for: entry) ?? [] {
-                let typed = palette.commandArguments[PaletteState.argumentKey(entry.id, argument.name)]
-                if let typed, !typed.isEmpty { values[argument.name] = typed }
-            }
-            return values
+            return [:]
         }
     }
 
     func deepLink(for app: AppEntry) -> URL? {
-        let values = argumentValues(for: app)
-        guard app.kind != .extensionCommand else {
-            return extensionCoordinator.deepLink(forEntryID: app.id, arguments: values)
+        if app.kind == .extensionCommand, let draft = core.palette.extensionDraft(for: app.id) {
+            guard let id = ExtensionCommandID(entryID: app.id),
+                let command = core.extensionCoordinator.command(for: id)
+            else { return nil }
+            return core.deepLinkCoordinator.url(
+                forEntryID: app.id, values: command.linkArguments(in: draft.values))
         }
-        return core.deepLinkCoordinator.url(forEntryID: app.id, values: values)
+        return core.deepLinkCoordinator.url(forEntryID: app.id, values: argumentValues(for: app))
     }
 
     func deepLink(for action: HotKeyAction) -> URL? {
-        if case .extensionCommand(let entryID) = action {
-            return extensionCoordinator.deepLink(forEntryID: entryID, arguments: [:])
-        }
-        return action.entryID.flatMap { core.deepLinkCoordinator.url(forEntryID: $0) }
+        action.entryID.flatMap { core.deepLinkCoordinator.url(forEntryID: $0) }
     }
 
     func copyDeepLink(_ url: URL) {

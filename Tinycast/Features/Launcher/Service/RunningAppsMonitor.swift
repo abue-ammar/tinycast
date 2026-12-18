@@ -5,6 +5,7 @@ import AppKit
 final class RunningAppsMonitor {
     private(set) var runningBundleIDs: Set<String> = []
     private var runningAppPaths: Set<String> = []
+    @ObservationIgnored var onBundleIDsChange: (() -> Void)?
     @ObservationIgnored private var observation: NSKeyValueObservation?
 
     init() {
@@ -24,7 +25,9 @@ final class RunningAppsMonitor {
         let apps = NSWorkspace.shared.runningApplications
         let bundleIDs = Set(apps.compactMap(\.bundleIdentifier))
         let paths = Set(apps.compactMap { $0.bundleURL?.resolvingSymlinksInPath().standardizedFileURL.path })
-        if bundleIDs != runningBundleIDs { runningBundleIDs = bundleIDs }
+        let bundleIDsChanged = bundleIDs != runningBundleIDs
+        if bundleIDsChanged { runningBundleIDs = bundleIDs }
         if paths != runningAppPaths { runningAppPaths = paths }
+        if bundleIDsChanged { onBundleIDsChange?() }
     }
 }

@@ -150,7 +150,8 @@ struct HotKeyDispatchTests {
         .command(.aiChat), .customCommand(id: UUID()), .windowCommand(id: .leftHalf),
         .windowLayout(id: UUID()), .windowRoom(id: UUID()), .customWindowSize(id: UUID()),
         .quicklink(id: UUID()), .quickAction(id: UUID()), .appleShortcut(id: UUID()),
-        .snippet(id: "sample"), .extensionCommand(entryID: "sample"), .dictation
+        .snippet(id: "sample"), .dictation,
+        .extensionCommand(ExtensionCommandID(extensionID: "sample", command: "run"))
     ]
 
     @Test func hidingEmojiKeepsTheBindingAndFeatureSwitchesOnlyPauseDispatch() throws {

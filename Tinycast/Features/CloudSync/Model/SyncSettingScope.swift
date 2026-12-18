@@ -22,7 +22,7 @@ enum SyncSettingScope {
             .quicklinksEnabled, .appleShortcutsEnabled, .aiEnabled, .dictationModel,
             .dictationMicrophone, .fileSearchEnabled, .fileSearchScopes, .notesEnabled,
             .notesFolder, .snippetsFolder, .navigationEnabled, .windowManagementEnabled,
-            .clipboardEnabled, .emojiEnabled, .widgetFlight:
+            .clipboardEnabled, .emojiEnabled, .widgetFlight, .extensionsEnabled:
             nil
         case .showInMenuBar: .showInMenuBar
         case .appearance, .animationsEnabled, .iconStyle: .appearance
@@ -59,7 +59,7 @@ enum SyncSettingScope {
             .emojiGridColumns, .calendarShowInLauncher, .calendarLauncherLimit, .calendarSpan,
             .joinWindowMinutes, .autoJoinConfirms, .autoJoinNamedProvidersOnly, .meetingBrowser,
             .calendarMenuBarDisplay, .menuBarEvents, .menuBarLinkedEventsOnly,
-            .calendarMenuBarHidesWhenEmpty, .hideCurrentEvent, .extensionsShowInLauncher:
+            .calendarMenuBarHidesWhenEmpty, .hideCurrentEvent:
             .otherSettings
         }
     }

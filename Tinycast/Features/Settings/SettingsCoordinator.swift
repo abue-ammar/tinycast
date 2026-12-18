@@ -12,8 +12,7 @@ final class SettingsCoordinator {
     private let surface: Surface
 
     init(core: AppCore) {
-        switch ProcessRole.current {
-        case .settings:
+        if ProcessRole.current == .settings {
             surface = .window(
                 SettingsWindowController(
                     core: core,
@@ -21,7 +20,7 @@ final class SettingsCoordinator {
                         core.mainApp?.beginClosing()
                         core.terminate()
                     }))
-        case .main:
+        } else {
             surface = .process(SettingsProcessController(core: core))
         }
     }

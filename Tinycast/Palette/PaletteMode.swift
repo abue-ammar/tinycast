@@ -26,6 +26,7 @@ enum PaletteMode: String, CaseIterable, Identifiable {
     case snippets
     case snippetEditor
     case dictionary
+    /// A running extension's view command.
     case extensionCommand
 
     var id: String { rawValue }
@@ -86,7 +87,7 @@ enum PaletteMode: String, CaseIterable, Identifiable {
         case .snippets: return String(localized: "Search snippets…")
         case .snippetEditor: return String(localized: "Snippet editor")
         case .dictionary: return String(localized: "Look up a word…")
-        // Replaced by the command's own `searchBarPlaceholder` whenever it declares one.
+        // The tree's own placeholder replaces this once it renders.
         case .extensionCommand: return String(localized: "Search…")
         }
     }

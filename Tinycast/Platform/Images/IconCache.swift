@@ -64,16 +64,17 @@ enum SystemSymbolName {
     }
 }
 
-/// A feature sets one rather than branching `AppEntry`; `artwork` carries its extent.
+/// A feature sets one rather than branching `AppEntry`.
 enum EntryIcon: Hashable, Sendable {
     /// The stamp is `FileIconStamp`'s: it moves when the file's icon does, retiring the old bitmap.
     case file(stamp: Int)
     case symbol(String)
     /// Drawn as a vector `IconTile`; the bitmap paths below fall back to the plain symbol tile.
     case tile(symbol: String, tint: IconTint)
-    case artwork(path: String, extent: CGFloat)
     /// A declared type's icon, for a bundle whose own file icon is a placeholder.
     case contentType(String)
+    /// A picture file drawn as the icon itself, such as an extension's PNG; the stamp as for `file`.
+    case image(path: String, stamp: Int)
 }
 
 struct IconSize: Hashable, Sendable {
@@ -85,9 +86,6 @@ struct IconSize: Hashable, Sendable {
 
 /// App icons by path, downsampled and byte-bounded, so rows don't re-hit `NSWorkspace`.
 enum IconCache {
-    /// `NSCache` is thread-safe but not `Sendable`, so assert the guarantee once here.
-    private final class Cache: NSCache<NSString, NSImage>, @unchecked Sendable {}
-
     /// Carries the size so a lookup can reject a bitmap the interface has since resized past.
     private final class RowImage {
         let size: IconSize
@@ -99,40 +97,33 @@ enum IconCache {
         }
     }
 
-    private final class RowCache: NSCache<NSString, RowImage>, @unchecked Sendable {}
+    /// `NSCache` is thread-safe but not `Sendable`, so assert the guarantee once here.
+    private final class Storage: @unchecked Sendable {
+        let icons = NSCache<NSString, NSImage>()
+        let rows = NSCache<NSString, RowImage>()
+        // One 200-row result set fits; unlike launcher icons, these are discarded with the list.
+        let fitted = NSCache<NSString, NSImage>()
 
-    // One entry per file, not per file and size: resizing must replace rows, never accumulate them.
-    private static let rowCache: RowCache = {
-        let cache = RowCache()
-        cache.totalCostLimit = 8 * 1024 * 1024
-        return cache
-    }()
+        init() {
+            icons.totalCostLimit = 32 * 1024 * 1024
+            rows.totalCostLimit = 8 * 1024 * 1024
+            fitted.totalCostLimit = 8 * 1024 * 1024
+        }
+    }
 
+    private static let storage = Storage()
     private static let displayPixel: CGFloat = 48
-
-    private static let cache: Cache = {
-        let cache = Cache()
-        cache.totalCostLimit = 32 * 1024 * 1024
-        return cache
-    }()
-
-    // One 200-row result set fits; unlike launcher icons, these are discarded with the list.
-    private static let fittedCache: Cache = {
-        let cache = Cache()
-        cache.totalCostLimit = 8 * 1024 * 1024
-        return cache
-    }()
     private static let fittedGeneration = Mutex(IconCacheGeneration())
 
     /// Cache-only lookups (never decode) so a row can paint an already-warm icon on the same frame.
     static func cached(forFile path: String, stamp: Int = 0, size: IconSize? = nil) -> NSImage? {
         let key = fileKey(path, stamp)
-        guard let size else { return cache.object(forKey: key) }
-        guard let entry = rowCache.object(forKey: key), entry.size == size else { return nil }
+        guard let size else { return storage.icons.object(forKey: key) }
+        guard let entry = storage.rows.object(forKey: key), entry.size == size else { return nil }
         return entry.image
     }
     static func cachedSymbol(named name: String) -> NSImage? {
-        cache.object(forKey: symbolKey(name))
+        storage.icons.object(forKey: symbolKey(name))
     }
 
     /// Tiles rasterize off-main, where a dynamic `NSColor` resolves wrong, so carry the surface.
@@ -159,8 +150,8 @@ enum IconCache {
     /// A surface or icon-style move stales every bitmap; the generation in each key fixes it.
     @MainActor static func invalidateStyled() {
         styleGeneration.withLock { $0 &+= 1 }
-        cache.removeAllObjects()
-        rowCache.removeAllObjects()
+        storage.icons.removeAllObjects()
+        storage.rows.removeAllObjects()
         purgeFitted()
         style.bump()
     }
@@ -225,19 +216,20 @@ enum IconCache {
     static func icon(forFile path: String, stamp: Int = 0, size: IconSize? = nil) -> NSImage {
         if let size { return rowIcon(forFile: path, stamp: stamp, size: size) }
         let key = fileKey(path, stamp)
-        if let cached = cache.object(forKey: key) { return cached }
+        if let cached = storage.icons.object(forKey: key) { return cached }
         let (icon, cost) = downsampled(NSWorkspace.shared.icon(forFile: path))
-        cache.setObject(icon, forKey: key, cost: cost)
+        storage.icons.setObject(icon, forKey: key, cost: cost)
         return icon
     }
 
+    // One entry per file, not per file and size: resizing must replace rows, never accumulate them.
     private static func rowIcon(forFile path: String, stamp: Int, size: IconSize) -> NSImage {
         if let warm = cached(forFile: path, stamp: stamp, size: size) { return warm }
         let (image, cost) = autoreleasepool { () -> (NSImage, Int) in
             let (source, sourceCost) = downsampled(NSWorkspace.shared.icon(forFile: path))
             return resized(source, to: size) ?? (source, sourceCost)
         }
-        rowCache.setObject(RowImage(size: size, image: image), forKey: fileKey(path, stamp), cost: cost)
+        storage.rows.setObject(RowImage(size: size, image: image), forKey: fileKey(path, stamp), cost: cost)
         return image
     }
 
@@ -264,7 +256,7 @@ enum IconCache {
 
     static func symbolIcon(named name: String) -> NSImage {
         let key = symbolKey(name)
-        if let cached = cache.object(forKey: key) { return cached }
+        if let cached = storage.icons.object(forKey: key) { return cached }
 
         let side = displayPixel
         let isDark = darkSurface.withLock { $0 }
@@ -288,7 +280,7 @@ enum IconCache {
             return true
         }
         let (icon, cost) = downsampled(image)
-        cache.setObject(icon, forKey: key, cost: cost)
+        storage.icons.setObject(icon, forKey: key, cost: cost)
         return icon
     }
 
@@ -333,39 +325,16 @@ enum IconCache {
         return rasterized(source, into: NSRect(x: inset, y: inset, width: side, height: side))
     }
 
-    /// Keyed by path and extent, so two features wanting different sizes never serve each other's.
-    static func artwork(atPath path: String, extent: CGFloat) -> NSImage {
-        let key = artworkKey(path, extent)
-        if let cached = cache.object(forKey: key) { return cached }
-        guard let source = NSImage(contentsOfFile: path) else {
-            return symbolIcon(named: "questionmark.square.dashed")
-        }
-        let (icon, cost) = fitted(source, to: extent)
-        cache.setObject(icon, forKey: key, cost: cost)
-        return icon
-    }
-
-    static func cachedArtwork(atPath path: String, extent: CGFloat) -> NSImage? {
-        cache.object(forKey: artworkKey(path, extent))
-    }
-
-    static func loadArtworkAsync(atPath path: String, extent: CGFloat) async -> NSImage? {
-        if let cached = cachedArtwork(atPath: path, extent: extent) { return cached }
-        return await Task.detached(priority: .userInitiated) {
-            Decoded(image: artwork(atPath: path, extent: extent))
-        }.value.image
-    }
-
     static func contentTypeIcon(_ identifier: String) -> NSImage {
         let key = contentTypeKey(identifier)
-        if let cached = cache.object(forKey: key) { return cached }
+        if let cached = storage.icons.object(forKey: key) { return cached }
         let (icon, cost) = downsampled(NSWorkspace.shared.icon(for: UTType(identifier) ?? .item))
-        cache.setObject(icon, forKey: key, cost: cost)
+        storage.icons.setObject(icon, forKey: key, cost: cost)
         return icon
     }
 
     static func cachedContentTypeIcon(_ identifier: String) -> NSImage? {
-        cache.object(forKey: contentTypeKey(identifier))
+        storage.icons.object(forKey: contentTypeKey(identifier))
     }
 
     static func loadContentTypeIconAsync(_ identifier: String) async -> NSImage? {
@@ -379,8 +348,31 @@ enum IconCache {
         key("type:\(identifier)")
     }
 
-    private static func artworkKey(_ path: String, _ extent: CGFloat) -> NSString {
-        key("artwork:\(extent):\(path)")
+    /// Fitted like an app icon, so a picture with its own margin sits the size its neighbours do.
+    static func image(atPath path: String, stamp: Int) -> NSImage {
+        let key = imageKey(path, stamp)
+        if let cached = storage.icons.object(forKey: key) { return cached }
+        guard let source = NSImage(contentsOfFile: path) else {
+            return symbolIcon(named: "questionmark.square.dashed")
+        }
+        let (icon, cost) = fittedToArtwork(source)
+        storage.icons.setObject(icon, forKey: key, cost: cost)
+        return icon
+    }
+
+    static func cachedImage(atPath path: String, stamp: Int) -> NSImage? {
+        storage.icons.object(forKey: imageKey(path, stamp))
+    }
+
+    static func loadImageAsync(atPath path: String, stamp: Int) async -> NSImage? {
+        if let cached = cachedImage(atPath: path, stamp: stamp) { return cached }
+        return await Task.detached(priority: .userInitiated) {
+            Decoded(image: image(atPath: path, stamp: stamp))
+        }.value.image
+    }
+
+    private static func imageKey(_ path: String, _ stamp: Int) -> NSString {
+        key("image:\(stamp):\(path)")
     }
 
     // MARK: - Drawing an `EntryIcon`
@@ -390,8 +382,8 @@ enum IconCache {
         switch source {
         case .file(let stamp): return icon(forFile: fileURL.path, stamp: stamp)
         case .symbol(let name), .tile(let name, _): return symbolIcon(named: name)
-        case .artwork(let path, let extent): return artwork(atPath: path, extent: extent)
         case .contentType(let identifier): return contentTypeIcon(identifier)
+        case .image(let path, let stamp): return image(atPath: path, stamp: stamp)
         }
     }
 
@@ -399,8 +391,8 @@ enum IconCache {
         switch source {
         case .file(let stamp): return cached(forFile: fileURL.path, stamp: stamp, size: size)
         case .symbol(let name), .tile(let name, _): return cachedSymbol(named: name)
-        case .artwork(let path, let extent): return cachedArtwork(atPath: path, extent: extent)
         case .contentType(let identifier): return cachedContentTypeIcon(identifier)
+        case .image(let path, let stamp): return cachedImage(atPath: path, stamp: stamp)
         }
     }
 
@@ -408,14 +400,13 @@ enum IconCache {
         switch source {
         case .file(let stamp): return await loadAsync(forFile: fileURL.path, stamp: stamp, size: size)
         case .symbol(let name), .tile(let name, _): return await loadSymbolAsync(named: name)
-        case .artwork(let path, let extent):
-            return await loadArtworkAsync(atPath: path, extent: extent)
         case .contentType(let identifier): return await loadContentTypeIconAsync(identifier)
+        case .image(let path, let stamp): return await loadImageAsync(atPath: path, stamp: stamp)
         }
     }
 
     static func cachedFitted(forFile path: String) -> NSImage? {
-        fittedCache.object(forKey: fittedKey(path))
+        storage.fitted.object(forKey: fittedKey(path))
     }
 
     /// Like `loadAsync`, normalized so every file type paints to the same visual size.
@@ -434,7 +425,7 @@ enum IconCache {
         guard let image = decoded.image, !Task.isCancelled else { return nil }
         return fittedGeneration.withLock { current in
             current.publish(image, capturedAt: generation) { image in
-                fittedCache.setObject(image, forKey: fittedKey(path), cost: decoded.cost)
+                storage.fitted.setObject(image, forKey: fittedKey(path), cost: decoded.cost)
             }
         }
     }
@@ -442,7 +433,7 @@ enum IconCache {
     static func purgeFitted() {
         fittedGeneration.withLock { generation in
             generation.invalidate()
-            fittedCache.removeAllObjects()
+            storage.fitted.removeAllObjects()
         }
     }
 

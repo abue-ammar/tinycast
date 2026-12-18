@@ -33,31 +33,33 @@ struct AppNameTests {
         #expect(AppDisplayName.inInfo(info) == expected)
     }
 
-    @Test(arguments: [
-        (
-            "RapidAPI.app",
-            [
-                "CFBundleDisplayName": "", "CFBundleName": "RapidAPI",
-                "CFBundleIdentifier": "com.luckymarmot.Paw"
-            ], "RapidAPI"
-        ),
-        ("Mystery.app", ["CFBundleIdentifier": "com.example.mystery"], "Mystery"),
-        (
-            "Ghost.app",
-            [
-                "CFBundleDisplayName": "  ", "CFBundleName": "",
-                "CFBundleIdentifier": "com.example.ghost"
-            ], "Ghost"
-        )
-    ])
-    func installedNamesFallBackThroughThePlistToTheFilename(
-        _ filename: String, _ info: [String: String], _ expected: String
+    @Test(
+        arguments: [
+            (
+                "RapidAPI.app",
+                [
+                    "CFBundleDisplayName": "", "CFBundleName": "RapidAPI",
+                    "CFBundleIdentifier": "com.luckymarmot.Paw"
+                ], "RapidAPI"
+            ),
+            ("Mystery.app", ["CFBundleIdentifier": "com.example.mystery"], nil),
+            (
+                "Ghost.app",
+                [
+                    "CFBundleDisplayName": "  ", "CFBundleName": "",
+                    "CFBundleIdentifier": "com.example.ghost"
+                ], nil
+            )
+        ] as [(String, [String: String], String?)])
+    func aBundleIsNamedByTheBestUsableNameInItsPlist(
+        _ filename: String, _ info: [String: String], _ expected: String?
     ) throws {
         let scratch = try ScratchDirectory("app-name")
         let url = scratch.url.appending(path: filename)
         try writePlist(info, to: url.appending(path: "Contents/Info.plist"))
         let bundle = try #require(Bundle(url: url))
-        #expect(bundle.installedAppName == expected)
+        let read = try #require(bundle.infoDictionary)
+        #expect(AppDisplayName.inInfo(read) == expected)
     }
 
     @Test(arguments: [

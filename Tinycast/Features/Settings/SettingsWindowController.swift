@@ -26,7 +26,7 @@ final class SettingsWindowController {
         switch request.handoff {
         case .backupReport(let report): navigation.importReport = report
         case .editWindowLayout(let edit): core.pendingWindowLayoutEdit = edit
-        case .installFromStore(let install): core.pendingExtensionStoreInstall = install
+        case .editExtension(let id): core.pendingExtensionEdit = id
         case nil: break
         }
         if let tab = request.tab { navigation.select(tab, revealing: request.target) }

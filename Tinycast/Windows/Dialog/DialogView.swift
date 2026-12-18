@@ -35,28 +35,29 @@ struct DialogView: View {
                     DialogSymbol(name: symbol, tone: request.tone)
                 }
 
-                if case .raycastBackup(let height) = request.accessory {
-                    RaycastBackupNotice(title: request.title, screenHeight: height)
-                } else {
-                    VStack(alignment: .leading, spacing: metrics.spacing.sm) {
-                        Text(request.title)
-                            .font(metrics.typography.panelTitle)
-                        if let message = request.message {
-                            Text(message)
-                                .font(metrics.typography.rowTitle)
-                                .foregroundStyle(Theme.Colors.textSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                VStack(alignment: .leading, spacing: metrics.spacing.sm) {
+                    Text(request.title)
+                        .font(metrics.typography.panelTitle)
+                    if let message = request.message {
+                        Text(message)
+                            .font(metrics.typography.rowTitle)
+                            .foregroundStyle(Theme.Colors.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
 
                 switch request.accessory {
                 case .volume(let volume): VolumeSlider(state: volume)
+                case .applications(let choice):
+                    DialogOptionList(
+                        options: choice.names, choice: choice.selection, defaultIndex: choice.defaultIndex,
+                        isFocused: true, onPick: { choice.selection = $0 },
+                        onSubmit: { onChoose(request.defaultIndex) })
                 case .snippetArguments(let arguments):
                     SnippetArgumentFields(
                         state: arguments, onSubmit: { onChoose(request.defaultIndex) })
                 case .clipboardText(let state): ClipboardEditField(state: state)
-                case nil, .raycastBackup: EmptyView()
+                case nil: EmptyView()
                 }
             }
             .padding(.horizontal, metrics.spacing.xs)
@@ -89,10 +90,7 @@ struct DialogView: View {
 
     /// AppKit gives first focus to the leading key view, but the ring must sit on ↵'s button.
     private func redirectFirstFocus(_ action: Int?) {
-        guard action != nil, !tookFirstFocus else { return }
-        if let accessory = request.accessory {
-            guard case .raycastBackup = accessory else { return }
-        }
+        guard request.accessory == nil, action != nil, !tookFirstFocus else { return }
         tookFirstFocus = true
         focusedAction = request.defaultIndex
     }
@@ -103,23 +101,14 @@ struct DialogView: View {
 
     private func actionButtons(singleLine: Bool) -> some View {
         ForEach(visualOrder, id: \.self) { index in
-            if case .raycastBackup = request.accessory,
-                index == RaycastBackupNotice.Choice.gotIt.rawValue
-            {
-                RaycastBackupNotice.GotItButton(
-                    title: request.actions[index].title, singleLine: singleLine
-                ) { onChoose(index) }
-                .focused($focusedAction, equals: index)
-            } else {
-                DialogButton(
-                    action: request.actions[index],
-                    isDefault: index == request.defaultIndex,
-                    shortcut: shortcut(for: index),
-                    singleLine: singleLine,
-                    onActivate: { onChoose(index) }
-                )
-                .focused($focusedAction, equals: index)
-            }
+            DialogButton(
+                action: request.actions[index],
+                isDefault: index == request.defaultIndex,
+                shortcut: shortcut(for: index),
+                singleLine: singleLine,
+                onActivate: { onChoose(index) }
+            )
+            .focused($focusedAction, equals: index)
         }
     }
 
@@ -189,5 +178,96 @@ private struct DialogButton: View {
         case .destructive: .destructive
         case .cancel: .cancel
         }
+    }
+}
+
+struct DialogOptionList: View {
+    @Environment(\.metrics) private var metrics
+    let options: [String]
+    let choice: Int
+    var defaultIndex: Int?
+    let isFocused: Bool
+    let onPick: (Int) -> Void
+    let onSubmit: () -> Void
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: metrics.spacing.xxs) {
+                    ForEach(options.indices, id: \.self) { option in
+                        DialogOptionRow(
+                            title: options[option], isChosen: option == choice,
+                            isDefault: option == defaultIndex, isFocused: isFocused,
+                            onPick: { onPick(option) },
+                            onSubmit: onSubmit
+                        )
+                        .id(option)
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: height)
+            .onChange(of: choice) { proxy.scrollTo(choice) }
+        }
+    }
+
+    private var height: CGFloat {
+        let rows = min(CGFloat(options.count), Theme.Size.menuVisibleRows)
+        let pitch = metrics.size.dialogButtonHeight + metrics.spacing.xxs
+        return (rows * pitch - metrics.spacing.xxs).rounded()
+    }
+}
+
+private struct DialogOptionRow: View {
+    @Environment(\.metrics) private var metrics
+    let title: String
+    let isChosen: Bool
+    let isDefault: Bool
+    let isFocused: Bool
+    let onPick: () -> Void
+    let onSubmit: () -> Void
+    @State private var hovered = false
+
+    private var fill: Color {
+        if isChosen, isFocused { return Theme.Colors.selection }
+        if hovered { return Theme.Colors.rowHover }
+        return .clear
+    }
+
+    var body: some View {
+        Button(action: onPick) {
+            HStack(spacing: metrics.spacing.md) {
+                Text(title)
+                    .font(metrics.typography.rowTitle)
+                    .foregroundStyle(Theme.Colors.textPrimary)
+                    .lineLimit(1)
+                Spacer(minLength: metrics.spacing.sm)
+                if isDefault {
+                    Text("Default")
+                        .font(metrics.typography.rowTrailing)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .fixedSize()
+                }
+                if isChosen {
+                    SymbolImage(name: "checkmark", size: metrics.scaled(Theme.Typography.menuSymbolSize))
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                }
+            }
+            .padding(.horizontal, metrics.spacing.lg)
+            .frame(height: metrics.size.dialogButtonHeight)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(
+                RoundedRectangle(cornerRadius: metrics.radius.row, style: .continuous).fill(fill))
+        }
+        .buttonStyle(.plain)
+        // Alongside the button, so the first click still picks without waiting out a double.
+        .simultaneousGesture(TapGesture(count: 2).onEnded(onSubmit))
+        .onHover { hovered = $0 }
+        .accessibilityLabel(title)
+        .accessibilityValue(isDefault ? String(localized: "Default") : "")
+        .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
     }
 }

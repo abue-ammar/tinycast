@@ -17,9 +17,8 @@ enum HotKeyAction: Codable, Hashable, Sendable {
     case quicklink(id: UUID)
     case quickAction(id: UUID)
     case appleShortcut(id: UUID)
+    case extensionCommand(ExtensionCommandID)
     case snippet(id: StoredSnippet.ID)
-    /// Keyed by `AppEntry.id`, which is what survives a reinstall of the extension.
-    case extensionCommand(entryID: String)
 
     /// The UserDefaults key, and the `HotKeyCenter` registration id: one per action.
     var defaultsKey: String {
@@ -39,8 +38,8 @@ enum HotKeyAction: Codable, Hashable, Sendable {
         case .quicklink(let id): "hotkey.quicklink." + id.uuidString.lowercased()
         case .quickAction(let id): "hotkey.quickAction." + id.uuidString.lowercased()
         case .appleShortcut(let id): "hotkey.appleShortcut." + id.uuidString.lowercased()
+        case .extensionCommand(let id): "hotkey.extensionCommand." + id.path
         case .snippet(let id): "hotkey.snippet." + id
-        case .extensionCommand(let entryID): "hotkey.extensionCommand." + entryID
         }
     }
 

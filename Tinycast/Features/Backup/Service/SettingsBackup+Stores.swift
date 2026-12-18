@@ -63,11 +63,11 @@ extension SettingsBackup {
             windowRoomsShowInLauncher: s.windowRoomsShowInLauncher,
             quicklinksEnabled: s.quicklinksEnabled,
             quicklinksShowInLauncher: s.quicklinksShowInLauncher,
-            extensionsShowInLauncher: s.extensionsShowInLauncher,
             quicklinkOpensNewWindow: s.quicklinkOpensNewWindow,
             quicklinkPassesSelectedText: s.quicklinkPassesSelectedText,
             quicklinkConfirmsBeforeDelete: s.quicklinkConfirmsBeforeDelete,
             appleShortcutsEnabled: s.appleShortcutsEnabled,
+            extensionsEnabled: s.extensionsEnabled,
             calendarShowInLauncher: s.calendarShowInLauncher,
             calendarLauncherLimit: s.calendarLauncherLimit.rawValue,
             calendarSpan: s.calendarSpan.rawValue,
@@ -415,16 +415,16 @@ extension SettingsBackup {
             settings.quicklinksEnabled = flag
             count += 1
         }
-        if let flag = s.extensionsShowInLauncher {
-            settings.extensionsShowInLauncher = flag
-            count += 1
-        }
         if let flag = s.quicklinksShowInLauncher {
             settings.quicklinksShowInLauncher = flag
             count += 1
         }
         if let flag = s.appleShortcutsEnabled {
             settings.appleShortcutsEnabled = flag
+            count += 1
+        }
+        if let flag = s.extensionsEnabled {
+            settings.extensionsEnabled = flag
             count += 1
         }
         if let flag = s.quicklinkOpensNewWindow {

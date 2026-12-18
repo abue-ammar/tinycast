@@ -23,7 +23,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     private let dropGuides = PaletteDropGuideController()
     let quickLook = PaletteQuickLookController()
     /// ⌘V: `Edit ▸ Paste` claims it before `sendEvent` whenever the board also carries text.
-    private var pasteMonitor: Any?
+    private var keyDownMonitor: Any?
     /// ⌘esc: the window server claims it, so no keystroke is left for the responder chain to see.
     private lazy var commandEscapeTap = CommandEscapeTap { [weak self] in
         guard let self, self.panel?.isKeyWindow == true else { return }
@@ -100,7 +100,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
 
     // Isolated so teardown may touch the main-actor monitor; the block is already weak.
     isolated deinit {
-        if let pasteMonitor { NSEvent.removeMonitor(pasteMonitor) }
+        if let keyDownMonitor { NSEvent.removeMonitor(keyDownMonitor) }
     }
 
     /// The character a bare-⌘ chord names, through the ASCII layout so an IME cannot move it.
@@ -126,13 +126,28 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     }
 
     /// A local monitor sees the key before menu dispatch; returning nil swallows it.
-    private func installPasteMonitor() {
-        pasteMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.panel?.isKeyWindow == true,
-                Self.commandCharacter(from: event) == "v"
-            else { return event }
+    private func installKeyDownMonitor() {
+        keyDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, let panel else { return event }
+            let menu = NSApp.keyWindow as? MenuPanel
+            if panel.isKeyWindow || menu?.parent === panel, performExtensionShortcut(event, in: panel) {
+                return nil
+            }
+            guard panel.isKeyWindow, Self.commandCharacter(from: event) == "v" else { return event }
             return self.attachPastedFile() ? nil : event
         }
+    }
+
+    private func performExtensionShortcut(_ event: NSEvent, in panel: PalettePanel) -> Bool {
+        guard core.palette.mode == .extensionCommand, !core.palette.isComposing,
+            !core.isDimmingPaletteForDialog, let session = core.extensionCoordinator.shown?.screen,
+            let target = session.target(for: ExtensionActionShortcut.candidates(for: event))
+        else { return false }
+        core.palette.disarmHoverHighlight(pointerAt: NSEvent.mouseLocation)
+        if event.modifierFlags.contains(.command) { core.palette.noteCommandChord() }
+        panel.onDismissMenu?()
+        session.perform(target)
+        return true
     }
 
     /// Read once here: ⌘V is a keystroke path, and both routes want the same answer.
@@ -156,6 +171,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         core.roomCoordinator.paletteDidHide()
         quickLook.close()
         core.palette.noteVisible(false)
+        core.extensionCoordinator.shown?.screen.paletteDidHide()
         core.clipboardStore.setTextSearchActive(false)
         // Drop the anchor, so the next summon re-resolves for the screen in use then.
         anchor = nil
@@ -166,7 +182,11 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         ImageThumbnail.purgePreviews()
         FilePreviewThumbnail.purgePreviews()
         IconCache.purgeFitted()
-        schedulePopToRoot()
+        if let screen = core.extensionCoordinator.shown?.screen, screen.usesNavigation || screen.form != nil {
+            popToRootNow()
+        } else {
+            schedulePopToRoot()
+        }
         guard restoreFocus else { return }
         // Our own window first: it is still open, and activating another app would bury it.
         if let own = previousOwnWindow, own.isVisible {
@@ -177,7 +197,6 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     }
 
     private func schedulePopToRoot() {
-        guard !core.extensions.isSigningIn else { return }
         popToRootTimer?.invalidate()
         let timeout = core.settings.popToRootTimeout
         guard timeout != .immediately else {
@@ -198,6 +217,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     /// The screen only: a conversation is not a typed query, and `Opens To` decides its lifetime.
     private func popToRoot() {
         core.fileSearch.cancel()
+        // The panel is ordered out, so this can't wait for the view's own mode change.
+        core.extensionCoordinator.closeScreen()
         core.palette.prepare(mode: .launcher)
     }
 
@@ -208,9 +229,9 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         popToRoot()
     }
 
-    /// True while a hidden palette keeps its screen: a reset is pending, or a sign-in holds it.
+    /// True while a hidden palette keeps its screen: a reset is still pending.
     func consumePreservedState() -> Bool {
-        guard let timer = popToRootTimer else { return core.extensions.isSigningIn }
+        guard let timer = popToRootTimer else { return false }
         timer.invalidate()
         popToRootTimer = nil
         queryWasPreserved = true
@@ -226,6 +247,10 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         if core.palette.menuOpen { return }
         if quickLook.isVisible {
             quickLook.noteKeyLost()
+            return
+        }
+        if core.extensionCoordinator.shown?.screen.hasForegroundInteraction == true {
+            panel?.level = .normal
             return
         }
         // A file panel sets its own level under ours, so sink rather than dismiss.
@@ -396,11 +421,10 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             guard let core = self?.core, core.palette.query.isEmpty else { return false }
             // A form field owns the key: the text it deletes is the field's, not a query's.
             if core.palette.isEditingField { return false }
-            if core.palette.mode == .extensionCommand {
-                core.extensionCoordinator.exitExtensionScreen()
+            if core.palette.mode == .ai, core.quickAICoordinator.removeLastAttachment() {
                 return true
             }
-            if core.palette.mode == .ai, core.quickAICoordinator.removeLastAttachment() {
+            if core.palette.mode == .extensionCommand, core.extensionCoordinator.shown?.screen.pop() == true {
                 return true
             }
             if core.palette.pop() { return true }
@@ -408,7 +432,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             core.palette.prepare(mode: .launcher)
             return true
         }
-        installPasteMonitor()
+        installKeyDownMonitor()
         panel.onEscape = { [weak self] in
             guard let self else { return false }
             if core.palette.mode == .customCommandEditor, !core.palette.isComposing {
@@ -427,12 +451,20 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                 core.snippetCoordinator.cancelSnippetEditing()
                 return true
             }
+            if core.palette.mode == .extensionCommand, !core.palette.menuOpen,
+                !core.palette.isComposing, !core.isDimmingPaletteForDialog
+            {
+                if core.extensionCoordinator.backOrCloseScreen() { return true }
+                guard core.palette.showsForm else { return false }
+                core.extensionCoordinator.leaveForm()
+                return true
+            }
             return false
         }
         // Handled at the panel: the field editor or a missing main menu eats these first.
         panel.onCommandShortcut = { [weak self] event in
             guard let self else { return false }
-            if core.palette.mode.isNativeEditor,
+            if core.palette.showsForm,
                 event.keyCode == kVK_Return || event.keyCode == kVK_ANSI_KeypadEnter,
                 event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
                 !core.palette.isComposing
@@ -446,6 +478,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
                     core.calendarCoordinator.saveEvent()
                 case .customCommandEditor:
                     core.customCommandCoordinator.saveCustomCommand()
+                case .extensionCommand:
+                    core.extensionCoordinator.shown?.screen.submitForm()
                 default: break
                 }
                 return true

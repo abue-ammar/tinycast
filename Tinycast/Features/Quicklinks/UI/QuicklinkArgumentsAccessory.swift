@@ -31,10 +31,7 @@ enum QuicklinkArgumentsAccessory {
                 !$0.isOptional && value($0.id).wrappedValue.isEmpty
             }?.id,
             optionsMenu: { id in
-                guard let argument = arguments.first(where: { $0.id == id }),
-                    !argument.options.isEmpty
-                else { return nil }
-                return menu(for: argument, value: value(id))
+                arguments.first { $0.id == id }?.optionsMenu(value: value(id))
             },
             placement: placement,
             // Identity per row, so which fields were left unanswered resets on the next one.
@@ -64,20 +61,5 @@ enum QuicklinkArgumentsAccessory {
     ) -> Binding<String> {
         let key = PaletteState.argumentKey(quicklink.entryID, name)
         return Binding(get: { vm.commandArguments[key] ?? "" }, set: { vm.commandArguments[key] = $0 })
-    }
-
-    private static func menu(
-        for argument: InlineArgument, value: Binding<String>
-    ) -> PopoverMenuContent {
-        PopoverMenuContent(
-            header: argument.title,
-            items: argument.options.map { option in
-                PopoverMenuItem(
-                    title: option,
-                    icon: value.wrappedValue == option ? .symbol("checkmark") : .blank
-                ) {
-                    value.wrappedValue = option
-                }
-            })
     }
 }

@@ -54,6 +54,15 @@ struct LanguageTests {
         ("Show in root search", "Afficher dans la recherche principale")
     ]
 
+    /// No view shows a bare "Installed" or "On", so the word these labels share is spelled out.
+    private static let installed = [
+        "de": "Installiert", "es": "Instalado", "ja": "インストール済み", "ko": "설치됨", "pt": "Instalado",
+        "ru": "Установлено", "zh-Hans": "已安装"
+    ]
+    private static let on = [
+        "de": "Ein", "es": "Activado", "ja": "オン", "ko": "켜짐", "pt": "Ativado", "ru": "Вкл.", "zh-Hans": "开启"
+    ]
+
     static let contextualLabels = [
         ContextualLabel(
             key: "applications-empty", source: "Nothing here yet.",
@@ -76,21 +85,21 @@ struct LanguageTests {
         ContextualLabel(
             key: "notes-use-default-folder", source: "Use Default",
             overrides: ["fr": "Utiliser le dossier par défaut"]),
-        ContextualLabel(key: "dictation-model-installed", source: "Installed", overrides: ["fr": "Installé"]),
+        ContextualLabel(
+            key: "dictation-model-installed", source: "Installed",
+            overrides: installed.merging(["fr": "Installé"]) { $1 }),
         ContextualLabel(
             key: "dictation-language-auto", source: "Auto", overrides: ["fr": "Détection automatique"]),
         ContextualLabel(
-            key: "ai-installed-tools", source: "Installed", overrides: ["fr": "Outils installés"]),
-        ContextualLabel(
-            key: "extensions-installed-section", source: "Installed",
-            overrides: ["fr": "Extensions installées"]),
-        ContextualLabel(
-            key: "extensions-install-section", source: "Install", overrides: ["fr": "Installation"]),
+            key: "ai-installed-tools", source: "Installed",
+            overrides: installed.merging(["fr": "Outils installés"]) { $1 }),
         ContextualLabel(key: "window-position-center", source: "Center", overrides: ["fr": "Centre"]),
         ContextualLabel(key: "ai-pinned-conversations", source: "Pinned", overrides: ["fr": "Épinglées"]),
-        ContextualLabel(key: "ai-system-prompt-on", source: "On", overrides: ["fr": "Activées"]),
+        ContextualLabel(
+            key: "ai-system-prompt-on", source: "On", overrides: on.merging(["fr": "Activées"]) { $1 }),
         ContextualLabel(key: "ai-system-prompt-off", source: "Off", overrides: ["fr": "Désactivées"]),
-        ContextualLabel(key: "ai-web-search-on", source: "On", overrides: ["fr": "Activée"]),
+        ContextualLabel(
+            key: "ai-web-search-on", source: "On", overrides: on.merging(["fr": "Activée"]) { $1 }),
         ContextualLabel(key: "ai-web-search-off", source: "Off", overrides: ["fr": "Désactivée"]),
         ContextualLabel(key: "reasoning-effort-low", source: "Low", overrides: ["es": "Bajo", "pt": "Baixo"]),
         ContextualLabel(
@@ -114,7 +123,7 @@ struct LanguageTests {
 
     static let frenchLabels = [
         ("Medium", "Moyenne"), ("High", "Élevée"), ("Light", "Clair"), ("Dark", "Sombre"), ("Time", "Heure"),
-        ("Center", "Centrer"), ("Pinned", "Épinglés"), ("On", "Activé"), ("Off", "Désactivé"),
+        ("Center", "Centrer"), ("Pinned", "Épinglés"), ("Off", "Désactivé"),
         ("Untitled", "Sans titre")
     ]
 
@@ -168,12 +177,12 @@ struct LanguageTests {
     @Test(arguments: AppLanguage.allCases)
     func mixedStringAndCountArgumentsSurviveTranslation(_ language: AppLanguage) throws {
         let bundle = try Self.strings(for: language)
-        let size = "5 MB"
+        let layout = "Desk"
         let count = 2
         let text = String(
-            localized: "Reclaims \(size) from \(count) items.", bundle: bundle,
+            localized: "Preview of \(layout), \(count) windows", bundle: bundle,
             locale: Locale(identifier: language.rawValue))
-        #expect(text.contains(size))
+        #expect(text.contains(layout))
         #expect(text.contains("2"))
         #expect(!text.contains("%@"))
     }

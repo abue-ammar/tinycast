@@ -10,14 +10,64 @@ enum AppLauncher {
     }
 
     @MainActor
+    static func openNewInstance(at url: URL) async throws -> NSRunningApplication {
+        try Task.checkCancellation()
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.allowsRunningApplicationSubstitution = false
+        configuration.createsNewApplicationInstance = true
+        configuration.promptsUserIfNeeded = false
+        configuration.activates = false
+        return try await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+    }
+
+    @MainActor
     static func open(_ url: URL) {
         NSWorkspace.shared.open(url)
+    }
+
+    @MainActor
+    static func open(_ url: URL, in application: URL) async throws {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.allowsRunningApplicationSubstitution = false
+        _ = try await NSWorkspace.shared.open(
+            [url], withApplicationAt: application, configuration: configuration)
     }
 
     @MainActor
     static func showInFinder(_ url: URL) {
         NSWorkspace.shared.activateFileViewerSelecting([url])
         bringFileViewerForwardIfRefused()
+    }
+
+    @concurrent static func finderSelection(limit: Int) async throws -> [URL?] {
+        try Task.checkCancellation()
+        let source = """
+            tell application id "com.apple.finder"
+                set selectedItems to selection
+                set paths to {}
+                repeat with selectedItem in selectedItems
+                    if (count of paths) >= \(limit) then exit repeat
+                    try
+                        set end of paths to POSIX path of (selectedItem as alias)
+                    on error number code
+                        if code is not -43 and code is not -1728 then error number code
+                        set end of paths to ""
+                    end try
+                end repeat
+                return paths
+            end tell
+            """
+        guard let script = NSAppleScript(source: source) else { throw CocoaError(.featureUnsupported) }
+        var error: NSDictionary?
+        let result = script.executeAndReturnError(&error)
+        if let error {
+            throw NSError(domain: NSOSStatusErrorDomain, code: error[NSAppleScript.errorNumber] as? Int ?? -1)
+        }
+        try Task.checkCancellation()
+        return (0..<result.numberOfItems).map { index in
+            guard let path = result.atIndex(index + 1)?.stringValue, !path.isEmpty else { return nil }
+            return URL(filePath: path)
+        }
     }
 
     /// While `.regular` and inactive, cooperative activation refuses the viewer's own activation.
@@ -119,7 +169,11 @@ enum AppLauncher {
     private static func quitAwaitingExit(_ apps: [NSRunningApplication]) async -> Bool {
         guard !Task.isCancelled else { return false }
         for app in apps { app.terminate() }
+        return await waitForExit(of: apps)
+    }
 
+    @MainActor
+    static func waitForExit(of apps: [NSRunningApplication]) async -> Bool {
         let deadline = ContinuousClock.now + exitGrace
         while apps.contains(where: { !$0.isTerminated }) {
             guard !Task.isCancelled, ContinuousClock.now < deadline else { return false }

@@ -13,7 +13,16 @@ struct FormRow<Content: View>: View {
         _ title: LocalizedStringResource? = nil, alignment: VerticalAlignment = .center,
         labelInset: CGFloat? = nil, @ViewBuilder content: () -> Content
     ) {
-        self.title = title?.resolved() ?? ""
+        self.init(
+            verbatim: title?.resolved() ?? "", alignment: alignment, labelInset: labelInset, content: content)
+    }
+
+    /// For a title Tinycast didn't write.
+    init(
+        verbatim title: String, alignment: VerticalAlignment = .center, labelInset: CGFloat? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
         self.alignment = alignment
         self.labelInset = labelInset
         self.content = content()

@@ -63,7 +63,7 @@ enum SettingsBackupCoverage {
         "quicklinkPassesSelectedText": .quicklinkPassesSelectedText,
         "quicklinkConfirmsBeforeDelete": .quicklinkConfirmsBeforeDelete,
         "appleShortcutsEnabled": .appleShortcutsEnabled,
-        "extensionsShowInLauncher": .extensionsShowInLauncher,
+        "extensionsEnabled": .extensionsEnabled,
         "calendarShowInLauncher": .calendarShowInLauncher,
         "calendarLauncherLimit": .calendarLauncherLimit,
         "calendarSpan": .calendarSpan,
@@ -84,7 +84,16 @@ enum SettingsBackupCoverage {
     ]
 
     /// Keys kept out of a backup on purpose, each with the reason it has to stay out.
-    static let deliberatelyExcluded: [String: String] = [
+    static var deliberatelyExcluded: [String: String] {
+        #if DEBUG
+            let reason = "Runs extensions without a signature check, so an import must not turn it on."
+            return shippedExclusions.merging([AppSettingsKey.extensionDeveloperMode.rawValue: reason]) { $1 }
+        #else
+            return shippedExclusions
+        #endif
+    }
+
+    private static let shippedExclusions: [String: String] = [
         AppSettingsKey.dictationEnabled.rawValue:
             "Microphone capture is an opt-in capability on this Mac; a backup must not enable it.",
         AppSettingsKey.dictationMode.rawValue: "Dictation preferences stay local until backup supports them.",
@@ -106,13 +115,6 @@ enum SettingsBackupCoverage {
             "Background OCR is an opt-in processing choice on this Mac; a backup must not enable it.",
         AppSettingsKey.snippetsEnabled.rawValue:
             "Doubles as keyword-expansion consent; an import must not enable keystroke listening.",
-        AppSettingsKey.extensionPackageManager.rawValue:
-            "Names a tool on this Mac; the machine a backup lands on may not have it.",
-        AppSettingsKey.extensionCustomSearchPaths.rawValue:
-            "Machine-local toolchain paths; the Mac a backup lands on may not have them, or may have "
-            + "something else there.",
-        AppSettingsKey.extensionsEnabled.rawValue:
-            "Doubles as consent to run third-party JavaScript; an import must not switch it on.",
         AppSettingsKey.allowedDeepLinks.rawValue:
             "Each entry lets a web page or app run a command unasked; an import must not grant that.",
         AppSettingsKey.palettePosition.rawValue:

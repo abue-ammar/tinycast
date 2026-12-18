@@ -130,7 +130,7 @@ struct RaycastTests {
 
     @Test func anUnknownContainerSchemaIsCorrupt() throws {
         #expect(try Zlib.gunzip(Export.gzippedHeader) == Export.header(schemaVersion: 3))
-        let file = try Export(gzippedHeader: Zlib.gzip(Export.header(schemaVersion: 4))).file
+        let file = try Export(gzippedHeader: Export.gzip(Export.header(schemaVersion: 4))).file
         #expect(throws: RaycastImportError.corrupt) {
             try RaycastDecoder.decrypt(file, passphrase: Export.passphrase)
         }
@@ -186,7 +186,7 @@ struct RaycastTests {
     /// Built at test time, never committed: 70 MB, past the 64 MB default cap.
     @Test func theImportCapInflatesWhatTheDefaultCapRefuses() throws {
         let length = 70 * 1024 * 1024
-        let gzipped = try Zlib.gzip(Data(repeating: 0x5a, count: length))
+        let gzipped = try Export.gzip(Data(repeating: 0x5a, count: length))
         #expect(throws: ZlibError.tooLarge) {
             try Zlib.gunzip(gzipped)
         }
@@ -234,6 +234,17 @@ private struct Export {
         return Data(
             #"{"appVersion":"2.0.5.0","encryption":{"iv":"\#(iv)","salt":"\#(salt)"},"#
                 .appending(#""schemaVersion":\#(schemaVersion)}"#).utf8)
+    }
+
+    /// `gunzip` reads the frame and the DEFLATE stream only, so the trailer's CRC is left zero.
+    static func gzip(_ data: Data) throws -> Data {
+        var out = Data([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xff])
+        out.append(try (data as NSData).compressed(using: .zlib) as Data)
+        out.append(Data(count: 4))
+        withUnsafeBytes(of: UInt32(truncatingIfNeeded: data.count).littleEndian) {
+            out.append(contentsOf: $0)
+        }
+        return out
     }
 
     let file: Data

@@ -69,6 +69,26 @@ struct PaletteSelectionTests {
         #expect(Array(list.rows.dropFirst(firstFavorite)) == [.file(file), .entry(app), .entry(result)])
     }
 
+    @Test func returningFromAPinnedCommandAccountsForTheWidgetRow() {
+        let id = ExtensionCommandID(extensionID: "hello", command: "greet").entryID
+        let command = entry(id, kind: .extensionCommand)
+        let list = LauncherScreen.makeRows(
+            hasWidgets: true, card: nil, favorites: [.entry(command)], results: [], files: [], fallbacks: [])
+        let state = PaletteState()
+        state.prepare(mode: .launcher)
+        state.noteVisible(true)
+        state.selection = list.entryStart
+        state.push(mode: .extensionCommand)
+        state.query = "private"
+        #expect(state.pop())
+
+        #expect(state.mode == .launcher)
+        #expect(state.query.isEmpty)
+        #expect(state.clampedSelection(rowCount: list.rows.count) == 1)
+        #expect(list.rows == [.widgets, .entry(command)])
+        #expect(state.clampedSelection(rowCount: 1) == 0)
+    }
+
     @Test func fileAndFallbackHitsStayDistinctFromTheirMatchingEntries() {
         let app = entry("Paint.app", kind: .application)
         let file = FileSearchResult(url: app.url, isDirectory: true, homeDirectory: home)

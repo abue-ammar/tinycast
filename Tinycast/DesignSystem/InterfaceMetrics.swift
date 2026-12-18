@@ -59,6 +59,9 @@ struct InterfaceMetrics: Equatable, Sendable {
         let scale: CGFloat
 
         var panelWidth: CGFloat { scaledPoints(Theme.Size.panelWidth, scale) }
+        var extensionPreviewPaneMinimumWidth: CGFloat {
+            scaledPoints(Theme.Size.extensionPreviewPaneMinimumWidth, scale)
+        }
         var panelHeight: CGFloat { scaledPoints(Theme.Size.panelHeight, scale) }
         var headerHeight: CGFloat { scaledPoints(Theme.Size.headerHeight, scale) }
         var headerIconSlot: CGFloat { scaledPoints(Theme.Size.headerIconSlot, scale) }
@@ -102,6 +105,7 @@ struct InterfaceMetrics: Equatable, Sendable {
         var clipboardMediaHeight: CGFloat { scaledPoints(Theme.Size.clipboardMediaHeight, scale) }
         var clipboardPreviewPixel: CGFloat { scaledPoints(Theme.Size.clipboardPreviewPixel, scale) }
         var emojiGridInset: CGFloat { scaledPoints(Theme.Size.emojiGridInset, scale) }
+        var extensionGridCellMaxHeight: CGFloat { scaledPoints(Theme.Size.extensionGridCellMaxHeight, scale) }
         var emojiCell: CGFloat { scaledPoints(Theme.Size.emojiCell, scale) }
 
         var markdownListMarker: CGFloat { scaledPoints(Theme.Size.markdownListMarker, scale) }
@@ -184,7 +188,6 @@ struct InterfaceMetrics: Equatable, Sendable {
         @MainActor var chipNSFont: NSFont { scale == 1 ? Theme.Typography.chipNSFont : nsFont(.callout) }
         var disclosure: Font { font(Theme.Typography.disclosure, .caption1, .semibold) }
         var menuRow: Font { font(Theme.Typography.menuRow, .body) }
-        var menuShortcut: Font { font(Theme.Typography.menuShortcut, .callout) }
         var menuIcon: Font { font(Theme.Typography.menuIcon, .body) }
 
         /// The AppKit twin of a text style, for text an `NSTextView` draws beside SwiftUI's own.

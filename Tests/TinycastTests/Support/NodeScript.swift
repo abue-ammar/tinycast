@@ -18,4 +18,9 @@ struct NodeScript {
         let found = try #require(await ExecutableLocator.locate("node"), "the stub needs Node")
         try FileManager.default.createSymbolicLink(at: node, withDestinationURL: found)
     }
+
+    func writeLauncher(to url: URL) throws {
+        try Data("#!/bin/sh\nexec '\(node.path)' '\(executable.path)'\n".utf8).write(to: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
+    }
 }

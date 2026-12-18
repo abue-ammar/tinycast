@@ -17,7 +17,8 @@ test suites and the purity check in `./Scripts/lint.sh` are what hold them apart
 │ SearchRelevance · LauncherMatch · EntryNaming · ScriptRomanization ·       │
 │ LauncherOrder · LauncherSuggestions · LauncherRankingStore · SearchScopes · │
 │ FileSearch{Query,Result,Scope} ·                                           │
-│ CalculatorEngine · EmojiCatalog · EmojiGridGeometry · SystemAction ·        │
+│ CalculatorEngine · EmojiCatalog · EmojiGridGeometry · PaletteGridGeometry · │
+│ SystemAction ·                                                             │
 │ VolumeLevel ·                                                              │
 │ WindowCommand · WindowPlacementEngine · WindowActionMemory · WindowLayout/* ·      │
 │ CustomWindowSize{,Store} · Room/* ·                                        │
@@ -156,9 +157,7 @@ only two `MenuBarExtra` scenes: Tinycast's own item and the
 calendar's, each inserted by one preference and independent of the other; everything else visible is
 driven imperatively from AppKit. Notes' item and the AI usage gauge are `NSStatusItem`s their
 coordinators add and remove (`NotesCoordinator`, `PlanUsageCoordinator`), since a gauge drawn per
-read and a menu of hosted rows are AppKit's to own. Extension menu extras are dynamic
-`NSStatusItem`s owned entirely by `Features/Extensions/`, through `ExtensionManager`, with no scene
-or lifecycle wiring in the core.
+read and a menu of hosted rows are AppKit's to own.
 
 - **Command palette**: a borderless floating `NSPanel` (`Palette/PalettePanel.swift`) hosting SwiftUI
   via `NSHostingView`, managed by `PaletteWindowController`. It toggles between a compact bar and the
@@ -222,30 +221,31 @@ Tinycast is the main app and the processes it starts, and each of those links to
 | --------------------- | ----------------------------------------------------------------- | -------------------------------------- |
 | Main app              | every engine and every long-lived store                           | launch to quit                         |
 | Settings              | this executable again, `--role=settings`                          | while its window is open               |
+| Color sampler         | this executable again, `--role=color-sampler`, with AppKit’s picker | one foreground color selection         |
 | `ClipboardTextHelper` | text recognition and the thumbnail for one clipboard item         | one item                               |
 | `FileIndexHelper`     | the File Search crawl                                             | one crawl                              |
 | Tinycast Dictation    | the dictation model adapters, as a helper app with its own bundle | until the idle delay or a model switch |
+| An extension          | one installed extension's commands, never a `ProcessRole`         | until `stop` or the idle delay         |
 
 Three rules decide where new work runs:
 
 - **A role is Tinycast.** A `ProcessRole` runs this executable, so it holds Tinycast's privacy grants,
   Keychain items, preferences and `AppPaths`, and only Tinycast's own code runs in one. Code from anyone
-  else, an extension's above all, never runs as a role, so it never holds Tinycast's identity. How
-  extensions run is not decided yet.
+  else never runs as a role, so it never holds Tinycast's identity.
 - **The main app is the hub.** Only it runs engines. Another process asks it for work and mirrors what it
-  knows, and never talks to a third: Settings sends extension changes to the main app rather than running
-  them.
+  knows, and never talks to a third: Settings sends a backup import to the main app rather than running
+  it.
 - **A process lives as long as its work.** On macOS 27 a long-lived process keeps the pages its freed
   memory used, so work with a large passing peak gets a process that exits when the work ends. A headless
   Swift process also costs about 4 MB before it does anything, so always-on work joins a process that is
   already running rather than starting one of its own.
 
-`ProcessLink.spawn` starts any executable with a typed link on its stdin and stdout, and
-`App/ProcessLink+Role.swift` starts this one as a role. A role speaks this build's `Codable` types, so
+`ProcessLink.spawn` starts any executable with a typed link on its stdin and stdout, its own frame
+limit and, when asked, a pipe for its stderr, and `App/ProcessLink+Role.swift` starts this one as a
+role. A role speaks this build's `Codable` types, so
 both ends must be one build: `Platform/Processes/LaunchedExecutable.swift` pins the executable's file identity at
 launch, and a role never starts once an update or a rebuild has replaced it; Settings then offers a
-relaunch. Code built apart from Tinycast, such as an extension, declares the Tinycast API version it
-supports instead.
+relaunch.
 
 ## The Settings process
 
@@ -287,19 +287,17 @@ and nothing is copied.
   is adopted.
 - **Work only the main app can do** goes as a `SettingsAction`: the palette editors, rooms, running a
   layout, iCloud Sync, the file index, dictation models, the settings file, updates and Support. MCP
-  edits, authentication, backup operations and extension changes use the same request and reply
-  lifecycle. Losing the connection finishes all pending requests. What only the main app
-  knows comes back as `MainAppStatus`, rebuilt under observation and sent when it changes. Panes reach
-  both through `MainAppLink` in the environment.
+  edits, authentication, backup operations and an extension's settings use the same request and reply
+  lifecycle. Losing the
+  connection finishes all pending requests. Status comes back as `MainAppStatus`, rebuilt under
+  observation and sent when it changes. While the log is visible, Developer Mode requests the
+  selected run's current standard error. Panes use `MainAppLink` for both.
 - **Shortcut recording** pauses the main app's engines through `HotKeyManager.isRecordingInSettings`; the
   child's own `HotKeyManager` is loaded but never activated, so it registers nothing.
-- **Extensions** never run in Settings. `ExtensionLibrary` reads the catalog from disk and mirrors the
-  rest. The main app answers extension library requests. Native extension execution can have its own
-  process and permission model without changing how Settings talks to the main app.
 
 ## Observation
 
-39 types are `@MainActor @Observable`. Nothing uses `ObservableObject` or `@Published`, and views read
+35 types are `@MainActor @Observable`. Nothing uses `ObservableObject` or `@Published`, and views read
 state through `@Environment` rather than `@EnvironmentObject`.
 
 Three things about this model are easy to get wrong:
@@ -348,7 +346,7 @@ Tinycast/
                     GlassEffectView, PopoverMenu, SettingsComponents, Scrolling/, Interaction/
   Platform/         system shims and shared utilities, including Files/, Images/, Input/,
                     Localization/, Permissions/, Processes/ and Compression/
-  Resources/        RaycastRuntime.generated.js, the embedded extension runtime
+  Resources/        the string catalogs, emoji keyword tables and NowPlaying.js
   Palette/          the palette shell: PalettePanel, PaletteWindowController, RootPaletteView,
                     the PaletteScreen protocol, PaletteCoordinator, PaletteState, PaletteMode
   Windows/          the non-palette AppKit surfaces: AppWindowController, Dialog/, HUD/, About/

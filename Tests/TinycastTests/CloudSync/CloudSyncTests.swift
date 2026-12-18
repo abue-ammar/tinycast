@@ -65,6 +65,21 @@ struct CloudSyncTests {
         #expect(edited.pending == .save)
     }
 
+    @Test func loadingDropsOnlyARetiredSourceAndCategory() throws {
+        let record = SyncSourceID.notes.recordName(for: "kept.md")
+        let stored = Data(
+            """
+            {"entries": {"\(record)": {"source": "notes", "key": "kept.md", "modifiedAt": 0},
+                         "retired.x": {"source": "retired", "key": "x", "modifiedAt": 0}},
+             "joined": ["notes", "retired"]}
+            """.utf8)
+        let ledger = try JSONDecoder().decode(SyncLedger.self, from: stored)
+        let kept = try #require(ledger.entry(named: record))
+        #expect(kept.key == "kept.md")
+        #expect(ledger.entry(named: "retired.x") == nil)
+        #expect(ledger.joined == [.notes])
+    }
+
     @Test func anEmptySnapshotDoesNotDeleteSettingsThisMacNeverHeld() {
         var ledger = SyncLedger()
         ledger.join([.otherSettings])
@@ -254,6 +269,40 @@ struct CloudSyncTests {
             SettingsSyncSource.setupFeatures(for: .windowAliases, value: windows) == [
                 .pane(.windowManagement)
             ])
+    }
+
+    @Test @MainActor func shortcutSyncLeavesUnrecognizedCommandsUntouched() async throws {
+        let scratch = try ScratchDefaults("command-shortcuts")
+        let hotKeys = HotKeyManager(defaults: scratch.defaults, center: FakeHotKeyCenter())
+        let aliases = AliasStore(defaults: scratch.defaults)
+        let keys = entryKeys(home: "/Users/a", snippets: "/Users/a/Snippets")
+        let command = ExtensionCommandID(extensionID: "hello", command: "greet")
+        let current = command.entryID
+        let unknown = "extension:hello/greet"
+        let source = EntryShortcutSyncSource(
+            aliases: aliases, hotKeys: hotKeys, rows: { [current] }, entryKeys: { keys })
+        aliases.setAlias("old", for: unknown)
+        aliases.setAlias("hello", for: current)
+        let snapshot = try #require(await source.snapshot())
+        #expect(Set(snapshot.keys) == [current])
+        #expect(SetupFeature.owner(of: .extensionCommand(command)) == .pane(.extensions))
+        #expect(SyncSourceID(recordName: "extensions.unknown") == nil)
+        #expect(SyncSettingScope.category(of: "extensions.showInLauncher") == nil)
+
+        var ledger = SyncLedger()
+        ledger.join([.hotkeysAndAliases])
+        let name = source.id.recordName(for: unknown)
+        _ = ledger.record([unknown: "v1"], of: source.id, now: start, includes: includesAll)
+        _ = ledger.willSend(name)
+        ledger.didSave(name, systemFields: fields, changeTag: tag)
+        let changes = ledger.record(snapshot, of: source.id, now: minute) {
+            source.id.category(of: $0) == .hotkeysAndAliases
+        }
+        #expect(changes == [source.id.recordName(for: current): .save])
+        #expect(ledger.entry(named: name)?.isSettled == true)
+        _ = await source.apply(SyncChanges(deletions: [unknown]))
+        #expect(aliases.alias(for: unknown) == "old")
+        #expect(aliases.alias(for: current) == "hello")
     }
 
     @Test @MainActor func syncedContentSuggestsAccessOnlyForSettledModifierShortcuts() async throws {

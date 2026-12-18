@@ -47,8 +47,8 @@ names. Launching, quitting and restarting a chosen copy is checked by hand, in t
   apply to applications and quietly skip snippets, and nothing is built per keystroke. `AppIndex.scan`
   names the app slice on its own, off-main: transliterating a CJK index is ICU work, and
   `publishEntries` runs on the main actor whenever any unrelated slice changes.
-- **Tinycast never translates a name it did not write.** Apps, panes, quicklinks, snippets and
-  extensions read the way their source names them. A built-in command shows its translated name and
+- **Tinycast never translates a name it did not write.** Apps, panes, quicklinks and snippets read
+  the way their source names them. A built-in command shows its translated name and
   keeps its English source as an alternate title, so `clipboard` finds it in every language.
 - **The fields stay separate.** Which field matched is half of what the comparator reads: an exact
   subtitle, an exact alternate title and a keyword hit are three different rules.
@@ -101,8 +101,8 @@ refreshes collapse into a single trailing scan.
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------- |
 | title            | the display name                                                                                                                          | the query read into Latin | yes                                |
 | alternate titles | the bundle's names in the user's other languages and English, a renamed bundle's file name, `CFBundleAlternateNames`, a snippet's keyword | the query as typed        | yes                                |
-| subtitle         | an extension's title, or a row's own subtitle in its place                                                                                | the query read into Latin | yes                                |
-| keywords         | the declared Info.plist name, an extension command's `keywords`, a meeting's calendar, and the title and subtitle joined both ways        | the query read into Latin | no: they only make an entry appear |
+| subtitle         | a row's own subtitle: a second copy's version, or what a command acts on                                                                                | the query read into Latin | yes                  |
+| keywords         | the declared Info.plist name, a meeting's calendar, and the title and subtitle joined both ways        | the query read into Latin | no: they only make an entry appear                                    |
 
 An entry appears when the user's alias is an exact or prefix hit, or when any field passes the
 sensitivity; an alias that is neither counts as one more alternate title. Bundle identifiers and
@@ -154,7 +154,7 @@ The first rule that separates two entries decides:
 2. A boosted term (`ai` and `chat` for AI Chat), unless the other entry is used more.
 3. Past three characters, an exact title or alternate title.
 4. An exact past search term.
-5. An exact subtitle, so typing an extension's title lists its commands.
+5. An exact subtitle.
 6. An alias prefix.
 7. A past search term that starts with the query.
 8. A past search term of three or more characters that the query runs at most three past.
@@ -169,8 +169,7 @@ The first rule that separates two entries decides:
 Two entries that both meet rule 3 go by search-term strength, then frecency; both meeting rule 4 go by
 frecency; both meeting rule 5 go by frecency, then the title's own score. The tiebreak settles the rest
 (what the empty list sorts by too) and is frecency, then having an alias, then kind priority, then the
-name. Rule 5 applies at any length, which is why `zed` lists the Zed extension's commands above
-the Zed app: rule 3 only protects an exact title past three characters.
+name. Rule 5 applies at any length, while rule 3 only protects an exact title past three characters.
 
 ### Kind priority and boosts
 
@@ -264,10 +263,9 @@ different installation.
 
 ### Subtitles
 
-An extension's title is the subtitle of every command it ships; a command's own manifest subtitle takes
-its place, and the title then rides as a keyword. A subtitle ranks like a title in rule 9, and an exact
-one is rule 5: `brew` lists Brew's commands above any title that merely starts with it, by usage, then
-by the title's own score, then by name. The subtitle does not name the entry, so a title scoring the same wins rule 11.
+A subtitle is the row's own: a second installed copy's version, or what a command acts on. It ranks
+like a title in rule 9, and an exact one is rule 5, by usage, then by the title's own score, then by
+name. The subtitle does not name the entry, so a title scoring the same wins rule 11.
 
 ### Category search
 
@@ -402,12 +400,11 @@ beside it; edits store as typed and trim when the field loses focus, and a blank
 list filters by **membership only**, keeping the index's name order; re-ranking it per keystroke
 would move the row being edited out from under its own field editor. A pane with a hand-written row
 hands `AliasField` the key itself: Settings ▸ Quicklinks passes `Quicklink.entryID`, Settings ▸
-Commands passes `CustomCommand.entryID`, Settings ▸ Extensions passes `extension:<name>/<command>`,
-Settings ▸ Window Management passes each command, custom size, layout and room's `AppEntry`, and each
+Commands passes `CustomCommand.entryID`, Settings ▸ Window Management passes each command, custom size, layout and room's `AppEntry`, and each
 dims the field when the entry is hidden from launcher search, whose entry the ranker never sees.
 
 Aliases ride along in a settings backup (`launcherAliases`), and deleting what an alias points at
-(uninstalling an app, deleting a quicklink or custom command, uninstalling an extension) removes it
+(uninstalling an app, deleting a quicklink or custom command) removes it
 with the entry's other per-entry preferences.
 
 ### Alternate names
@@ -458,12 +455,13 @@ scores 1, exactly like one never opened, and is pruned on load. Its search terms
 only while the score is above 1 and the entry was opened in the last 17 days, which is what lets a
 stale habit stop overriding the alignment.
 
-Every pick through `LauncherCoordinator.launch` is a visit, with the query as it was typed: a list
-click, a result, a favorite by ⌘-digit, the ⌘K Open row. A global shortcut
-is not a visit, and neither is a fallback or a query-driven row. A category listing records the visit
-and not the word. `rank` reads the store once per pass through `snapshot()` (one clock read, not one
-per candidate), and the memos key on the ranking, alias, visibility, favorites and shortcut revisions
-and the sensitivity, so a launch or a reset invalidates them.
+`LauncherCoordinator.launch` records a visit for a list click, a result, a favorite by ⌘-digit or
+the ⌘K Open row. Global shortcuts, fallbacks and query-driven rows are excluded. A category listing
+or an extension view command records the visit without saving the search term.
+
+`rank` reads the store and the clock once per pass through `snapshot()`. The memos key on the
+ranking, alias, visibility, favorites and shortcut revisions and the sensitivity, so a launch or
+a reset invalidates them.
 
 Learned data stays on device in `launcher-ranking.json`; a result that has learned ranking offers a
 per-item reset in its Actions menu, and users can clear all learned ranking in General Settings.
@@ -483,7 +481,7 @@ so the sectioned view stays 1:1 with the flat selection.
 meeting, an AI command or Tinycast itself. AI is the lowest priority, so Quick AI and AI Chat are
 never suggested, however often they are opened:
 
-1. up to two apps or extensions installed in the last five minutes and never opened:
+1. up to two apps installed in the last five minutes and never opened:
    `AppEntry.installedAt` is the bundle's added-to-directory date;
 2. entries with a score above 1 and no bound shortcut, in empty-list order: a shortcut is already the
    faster way in;
@@ -509,7 +507,7 @@ permission-aware failures. With the palette closed it targets the frontmost app,
 Quit All act on the same window a palette launch would have.
 
 System actions occupy their own launcher section and their own Settings pane. The empty-query publication
-order is applications, System Settings, quicklinks, snippets, system actions, window commands, custom
+order is applications, System Settings, extension commands, quicklinks, snippets, system actions, window commands, custom
 commands, then built-in commands; the sectioned view filters in that same order so the visible rows remain
 identical to the flat selection index.
 Search, favorites, visibility and learned ranking work through the normal `AppEntry` path, and every
@@ -619,6 +617,111 @@ off, so a toggle can't leave the section and its commands out of step. See
 it as its own slice right after Quicklinks, re-reading on every launcher open. Only the name is indexed,
 and the entry id is keyed on the shortcut's UUID, so an alias or binding survives a rename in
 Shortcuts. See [apple-shortcuts.md](apple-shortcuts.md).
+
+## Extension commands
+
+`ExtensionCoordinator` scans bundles off the main thread when extensions turn on, the launcher opens
+or the Extensions pane opens. It builds one `AppEntry.Kind.extensionCommand` row per command
+without launching the extension. These rows appear after System Settings.
+
+The row uses the command title. For the subtitle, Tinycast uses the saved live subtitle when available,
+then the command subtitle, then the extension name. A valid command PNG takes precedence over the
+bundle icon. Both use `EntryIcon.image`.
+
+The entry ID is `extension-command:<id>/<command>`, spelled and read only by `ExtensionCommandID`.
+Favorites, aliases, hiding and learned ranking key on it like every other row; the shortcut is
+`HotKeyAction.extensionCommand`, indexed in `boundExtensionCommandIDs`. Settings › Extensions lists
+the commands with the same alias field, recorder and checkbox as every launcher pane. Extensions carry
+their own switch, so `VisibilityStore` gates no category for them and `allowsHotKeyAction` follows
+`extensionsEnabled`: off removes the rows, unregisters the chords and stops every process.
+
+Each extension's page shows its permissions, preferences and Uninstall button. Menu bar commands
+have a visibility switch. Commands with a refresh interval have a background refresh switch. For a
+menu bar command, that switch is disabled while the item is hidden.
+
+Only the main app writes records to `installed-extensions.json` and secrets to the Keychain. Settings
+sends changes through `ExtensionCall`. A command with a missing required preference can't run.
+If the user starts it, Tinycast opens the extension's page so they can fill it in.
+
+The Extensions pane shows the Mac's current app control setting. A grant can cover only
+selected apps. The host checks the target app without prompting before pasting or reading
+selected text. It returns `permissionOff` for denied access or Secure Input. An empty selection
+returns no text. A file paste rechecks the target and permission after staging and before posting.
+
+`ExtensionCoordinator.run` is the one funnel for a row, a shortcut and a link. A view command opens the
+`.extensionCommand` palette screen; a second press of its shortcut closes it. A no-view command closes
+the palette first, and its HUD shows only because the user started it. It opens the screen only to
+say that a permission is off. A status item draws its latest snapshot. When the menu closes,
+the worker finishes the selected action, including any open picker or sign-in dialog, then exits.
+Leaving the extension screen sends `stop(closed)`. Hiding the palette closes a
+Form or a command that has navigated immediately. Other screens follow Pop to Root Search.
+
+[Extension links](deeplinks.md#input) and commands from the same extension can supply named
+text and choice values. A foreground launch prompts for missing required values. A sibling
+command can also pass private context, which stays in the draft until the user submits or
+dismisses it. Tinycast rejects a sibling launch from a screen the user has left.
+A background launch cannot prompt or open a view.
+
+The main app owns power assertions declared by an installed extension. It releases them on expiry,
+when the watched app's last instance quits, when Extensions is turned off, or on uninstall. Closing
+or hiding the extension menu leaves its assertions active without a worker. One-shot reasons are
+retired on disable. Recurring schedules are evaluated again when Extensions is enabled.
+
+### The extension screen
+
+`ExtensionScreenView` draws the last render's tree:
+
+| Tree   | Drawn by              | Keys                                                              |
+| ------ | --------------------- | ----------------------------------------------------------------- |
+| List   | `ExtensionListView`   | ↑/↓ by row                                                        |
+| Grid   | `ExtensionGridView`   | Arrows by cell, through `PaletteGridGeometry`; one to eight columns |
+| Detail | `ExtensionDetailView` | None; it scrolls, and its links open only when they are `https`   |
+| Form   | `ExtensionFormView`   | Tab between fields, ⌘↵ for the first action, Escape to leave      |
+
+- **The rows and the drawing come from one tree**, `ExtensionScreenSession.ui(matching:)`. Tinycast
+  filters regular collections locally and passes custom searches to the extension. A command can
+  request a new query or highlight a loaded row by ID.
+- **⌘P opens a collection's filter.** Options may have groups, subtitles and icons. Changing the
+  selected option keeps the query. Back restores the option by ID. An empty screen shows
+  **Loading…** in the center during its first load. Cached rows stay visible during a refresh.
+- **Paged Lists and Grids load their first page on entry and when the search or filter changes.**
+  Reaching the end requests the next cursor once. Tinycast appends rows by stable ID and discards
+  pages from older searches or screens. Rows that stay visible during a refresh keep their actions
+  until the replacement arrives. On failure, Retry in the list or in ⌘K requests the same cursor. A
+  failed later page keeps the loaded rows, and a failed first page clears the previous search's rows.
+  Back reloads the pages needed to restore the saved selection and scroll.
+- **A List can preview its selected row.** Tinycast requests the row's Markdown and labeled metadata
+  as selection changes, then places the preview below the List when space is tight. Its actions join
+  ⌘K after the row's actions and apply to the item and query that produced the preview.
+- **Deferred images load when visible** in List rows, Grid cells and the Actions menu. Each command
+  can load four images at a time across those surfaces. Scrolling an image out of view or closing its
+  surface cancels the load. Symbols scale to fit their slot. Remote artwork requires the extension's
+  `network` permission. Fresh, cacheable remote previews can be reused after scrolling or reopening a
+  command. Tinycast keeps them in a bounded memory cache.
+- **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
+  field's value. A collection's empty state can show its own icon and offer an action through the
+  same keys and footer.
+- **A Form sends one submit at a time.** A successful reply resets the form to the latest defaults
+  and keeps edits made during the submit. A rejected reply keeps the draft and focuses and announces
+  the first applicable field error. Dropdowns submit the selected value, and date and time fields
+  submit calendar components.
+- **The highlight moves as the render arrives.** It follows its row by ID. With search handled by the
+  extension and previews off, a highlight on the first result stays at the top.
+- **Push saves the current screen and replace uses its stack position.** Escape dismisses a presented
+  control, then returns one screen at a time in the same worker, then closes the palette at the command
+  root. Back restores the query, highlighted row and scroll against the latest tree. A removed row
+  falls back to the closest remaining index. An ordinary List or Grid refresh keeps the query on
+  the current screen even when every result changes. Switching between a List and Grid with shared
+  item IDs keeps the query and follows the highlighted item if it is still in the results.
+- **An action can clear its collection query on success** while the same screen and query are still
+  current. The extension hears the new search text for a List or Grid that handles search.
+- **An action can return to launcher search** from any depth, including the first screen. The
+  launcher stays open and focuses its search field. Tinycast restores the query from the launcher's
+  own frame unless the action requests an empty search. A direct launch has no query to restore.
+  The extension receives only the outcome. A new action, navigation, an edited query or form draft,
+  or hiding the palette invalidates a pending return.
+- **Closing a command with a back stack releases its screens and stops the worker.** A process that
+  ends while its screen is visible leaves a Detail drawn by Tinycast.
 
 ## Custom commands
 
@@ -792,8 +895,8 @@ Search** pauses the shortcut until the feature is turned back on.
 
 The row is offered only where Settings can undo it, and `KindDescriptor.canHideFromSearch` is that
 rule: per kind, and a new `Kind` case has to answer it to compile. Applications, System Settings,
-Commands, Quick Actions, System Actions, Window Commands, Window Layouts, Rooms and extension commands each
-draw a per-row checkbox in their pane, so they carry it. Snippets do not: their pane lists a record
+Commands, Quick Actions, System Actions, Window Commands, Window Layouts and Rooms each draw a per-row
+checkbox in their pane, so they carry it. Snippets do not: their pane lists a record
 with its own switches, not a launcher checkbox; a hide nothing in Settings can visibly undo is a
 trap, not a shortcut. Quicklinks and custom commands differ: each editor has its own **Show in root
 search** switch, so the row offers **Hide from Root Search** and `hideFromSearch(at:)` clears that

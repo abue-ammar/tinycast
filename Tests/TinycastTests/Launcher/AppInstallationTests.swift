@@ -235,7 +235,7 @@ struct AppInstallationTests {
         let interfaceLanguage = try #require(Bundle.main.preferredLocalizations.first)
         #expect(interfaceLanguage == "en")
         let bundle = try #require(Bundle(url: app.url))
-        #expect(bundle.installedAppName == "InterfaceOnlyFixture")
+        #expect(bundle.appDisplayName == "InterfaceOnlyFixture")
 
         await launcher.scan(scopes: [app.url])
         let indexed = try #require(launcher.index.apps.first { $0.bundleID == app.bundleID })

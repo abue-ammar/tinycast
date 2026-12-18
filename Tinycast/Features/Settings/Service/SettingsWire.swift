@@ -6,7 +6,6 @@ enum SettingsWire {
         case show(UUID, SettingsRequest)
         case changed(SharedChange)
         case status(MainAppStatus)
-        case extensionProgress(UUID, ExtensionCallEvent)
         case reply(UUID, Reply)
         case readyToClose
     }
@@ -26,16 +25,22 @@ enum SettingsWire {
     }
 
     enum Call: Codable, Sendable {
-        case extensions(ExtensionCall)
         case mcp(MCPSettingsCall)
         case backup(BackupSettingsCall)
+        case extensions(ExtensionCall)
+        #if DEBUG
+            case extensionLog(String)
+        #endif
     }
 
     enum Reply: Codable, Sendable {
-        case extensions(ExtensionCallResult)
         case mcp(MCPServerStatus?)
         case backupPreview(BackupPreview)
         case backupReport(BackupReport)
+        case extensions
+        #if DEBUG
+            case extensionLog(ExtensionDeveloperLog?)
+        #endif
         case failure(String)
         case cancelled
     }

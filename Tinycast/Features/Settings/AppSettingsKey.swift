@@ -72,10 +72,6 @@ enum AppSettingsKey: String, CaseIterable {
     case quicklinkPassesSelectedText = "quicklinkPassesSelectedText"
     case quicklinkConfirmsBeforeDelete = "quicklinkConfirmsBeforeDelete"
     case appleShortcutsEnabled = "appleShortcutsEnabled"
-    case extensionsEnabled = "extensionsEnabled"
-    case extensionsShowInLauncher = "extensionsShowInLauncher"
-    case extensionPackageManager = "extensionPackageManager"
-    case extensionCustomSearchPaths = "extensionCustomSearchPaths"
     case calendarEnabled = "calendarEnabled"
     case calendarShowInLauncher = "calendarShowInLauncher"
     case calendarLauncherLimit = "calendarLauncherLimit"
@@ -117,6 +113,10 @@ enum AppSettingsKey: String, CaseIterable {
     case quickActionPreviews = "quickActionPreviews"
     case quickActionInstructions = "quickActionInstructions"
     case quickActionLanguage = "quickActionLanguage"
+    case extensionsEnabled = "extensionsEnabled"
+    #if DEBUG
+        case extensionDeveloperMode = "extensionDeveloperMode"
+    #endif
     case dictationEnabled = "dictationEnabled"
     case dictationMode = "dictationMode"
     case dictationModel = "dictationModel"

@@ -2,13 +2,14 @@ import SwiftUI
 
 /// A scroll request; reset and follow need different ops, so the caller states which.
 struct ScrollIntent: Equatable {
-    enum Kind {
+    enum Kind: Equatable {
         /// Reset to the content origin; the anchor sits at offset 0, so nothing is guessed.
         case top
         /// Keyboard nav: minimal scroll-to-visible, leaving a visible row where it is.
         case follow
         /// Landing past the first row: centre it, so the rows above it stay in view.
         case center
+        case restoreRow(String)
     }
 
     var kind: Kind

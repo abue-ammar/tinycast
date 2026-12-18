@@ -12,7 +12,6 @@ struct PaletteEscapeTests {
         var menuQuery = ""
         var argumentFocused = false
         var query = ""
-        var mode: PaletteMode = .launcher
         var canGoBack = false
         var behavior: EscapeKeyBehavior = .navigateBackOrClose
         var compactRootExpanded = false
@@ -21,7 +20,7 @@ struct PaletteEscapeTests {
         var action: PaletteEscapeAction {
             PaletteEscapeAction.resolve(
                 menuOpen: menuOpen, menuQuery: menuQuery, argumentFocused: argumentFocused,
-                query: query, mode: mode, canGoBack: canGoBack, behavior: behavior,
+                query: query, canGoBack: canGoBack, behavior: behavior,
                 compactRootExpanded: compactRootExpanded)
         }
     }
@@ -70,38 +69,23 @@ struct PaletteEscapeTests {
         Press(
             testDescription: "a typed launcher query clears before the palette hides",
             query: "notes", expected: .clearQuery),
-        Press(
-            testDescription: "a typed extension query clears before the extension screen exits",
-            query: "notes", mode: .extensionCommand, expected: .clearQuery),
-        Press(
-            testDescription: "an empty extension query exits the screen, which owns its own stack",
-            mode: .extensionCommand, expected: .exitExtensionScreen),
-        Press(testDescription: "an empty launcher query hides the palette", expected: .hidePalette),
-        Press(
-            testDescription: "an unsent chat draft clears before chat itself is left",
-            query: "why is the sky", mode: .ai, expected: .clearQuery)
+        Press(testDescription: "an empty launcher query hides the palette", expected: .hidePalette)
     ])
     func eachPressUndoesTheInnermostStep(_ press: Press) {
         #expect(press.action == press.expected)
     }
 
-    /// Provenance, not the mode, decides whether there is anywhere to go back to.
+    /// Provenance decides whether there is anywhere to go back to.
     @Test(arguments: [
         Press(
-            testDescription: "a clipboard screen opened from the root search returns to it",
-            mode: .clipboard, canGoBack: true, expected: .goBack),
+            testDescription: "a screen opened from the root search returns to it",
+            canGoBack: true, expected: .goBack),
         Press(
             testDescription: "the same screen summoned by its own hotkey is a root, so it hides",
-            mode: .clipboard, expected: .hidePalette),
-        Press(
-            testDescription: "chat reached from the root goes back to it",
-            mode: .ai, canGoBack: true, expected: .goBack),
-        Press(
-            testDescription: "chat summoned by its own hotkey hides rather than falling back",
-            mode: .ai, expected: .hidePalette),
+            expected: .hidePalette),
         Press(
             testDescription: "a typed query still clears before the back step it would skip",
-            query: "notes", mode: .clipboard, canGoBack: true, expected: .clearQuery)
+            query: "notes", canGoBack: true, expected: .clearQuery)
     ])
     func provenanceDecidesWhetherEscapeGoesBack(_ press: Press) {
         #expect(press.action == press.expected)
@@ -110,11 +94,7 @@ struct PaletteEscapeTests {
     @Test(arguments: [
         Press(
             testDescription: "it hides even where a back step exists",
-            mode: .clipboard, canGoBack: true, behavior: .closeAndPopToRoot, expected: .hidePalette),
-        Press(
-            testDescription: "it outranks an extension's own stack too",
-            mode: .extensionCommand, canGoBack: true, behavior: .closeAndPopToRoot,
-            expected: .hidePalette),
+            canGoBack: true, behavior: .closeAndPopToRoot, expected: .hidePalette),
         Press(
             testDescription: "clearing the query is still the first press",
             query: "notes", behavior: .closeAndPopToRoot, expected: .clearQuery),
@@ -123,18 +103,6 @@ struct PaletteEscapeTests {
             menuOpen: true, canGoBack: true, behavior: .closeAndPopToRoot, expected: .closeMenu)
     ])
     func closeAndPopToRootEndsTheSessionInOnePress(_ press: Press) {
-        #expect(press.action == press.expected)
-    }
-
-    @Test(arguments: [
-        Press(
-            testDescription: "a menu outranks the chat screen it is drawn over",
-            menuOpen: true, mode: .ai, expected: .closeMenu),
-        Press(
-            testDescription: "a menu outranks the extension screen it is drawn over",
-            menuOpen: true, mode: .extensionCommand, expected: .closeMenu)
-    ])
-    func aMenuOutranksTheScreenItIsDrawnOver(_ press: Press) {
         #expect(press.action == press.expected)
     }
 

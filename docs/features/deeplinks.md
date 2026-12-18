@@ -41,15 +41,10 @@ Settings shortcut field; only the Settings window sets it.
 - **The index is never consulted.** A link works from the ID alone, so a command hidden from search,
   or a link opened at login before the first scan, still runs.
 - **A link that launches the app waits for `start`.** `AppCore.handleOpenURL` queues until every
-  handler is wired, then runs the queue in order.
+  handler is wired, then runs the queue in order. Extension commands also wait for the initial
+  manifest scan.
 - **The scheme is the channel's own.** Release answers `tinycast://`, Debug `tinycast-dev://`, set by
-  `TINYCAST_URL_SCHEME` in the Xcode project and read through `AppURLScheme`. `raycast://` and
-  `com.raycast:` never reach a built-in.
-- **The built-in router never touches extension types.** `DeepLinkCoordinator.handles(_:)` leaves
-  the `extensions` host and every Raycast scheme to the extension branch of
-  `AppCore.handleOpenURL`. Copy Deeplink asks `ExtensionCoordinator.deepLink(forEntryID:arguments:)`
-  for an extension row, which builds it in the channel's scheme. Moving extensions out of the app
-  means deleting that one branch.
+  `TINYCAST_URL_SCHEME` in the Xcode project and read through `AppURLScheme`.
 - **A link never runs shell text unasked.** Open in Browser, Run Shell Command and Quit have no link,
   and any link from outside that carries input asks first, so typed text is never one Return from
   a fallback row.
@@ -75,13 +70,13 @@ Settings shortcut field; only the Settings window sets it.
 | `tinycast://window-room/<uuid>`             | Enters a room                                                   |
 | `tinycast://quick-action/<uuid>`            | Runs a custom Quick Action                                      |
 | `tinycast://custom-command/<uuid>`          | Runs a custom command                                           |
+| `tinycast://extension-command/<id>/<name>`  | Runs a command declared by the installed extension               |
 | `tinycast://quicklink/<uuid>`               | Opens a quicklink                                               |
 | `tinycast://apple-shortcut/<uuid>`          | Runs an Apple Shortcut                                          |
 | `tinycast://snippet/<percent-encoded path>` | Expands a snippet                                               |
 | `tinycast://note/<file name>`               | Opens that note                                                 |
 | `tinycast://chat/<uuid>`                    | Opens that saved chat in the AI Chat window                     |
 | `tinycast://settings/<tab>`                 | Opens Settings on a tab (`SettingsTab.slug`)                    |
-| `tinycast://extensions/<owner>/<ext>/<cmd>` | Extension command, see [extensions.md](extensions.md#deeplinks) |
 
 A row's path is its `AppEntry.id` with the first `:` turned into `/`: `command:clipboard-history`
 becomes `tinycast://command/clipboard-history`. Built-in commands use their `CommandID` slug. Quick
@@ -102,8 +97,8 @@ The parameter names are case-insensitive:
 
 Values are coerced to the text a field would hold: numbers and booleans become their text, `null`
 becomes empty. **Malformed JSON, a nested value or a parameter over 64 KB (UTF-8 bytes) refuses the
-whole link** with a HUD; a link never runs without the input it asked for. Other parameters are
-ignored, because each built-in already knows whether it shows a screen.
+whole link** with a HUD. Built-ins ignore other parameters. Extension commands accept only the
+parameters described below.
 
 | Target                       | Input                                                                                        |
 | ---------------------------- | -------------------------------------------------------------------------------------------- |
@@ -116,6 +111,7 @@ ignored, because each built-in already knows whether it shows a screen.
 | `command/create-note`        | `context` `{text}` or `fallbackText` becomes the new note's text                             |
 | `quicklink/<uuid>`           | `arguments` by argument name; `fallbackText` fills the first required one                    |
 | `custom-command/<uuid>`      | `arguments` as `["a", "b"]`, or by argument name; `fallbackText` is `$1`                     |
+| `extension-command/<id>/<name>` | Named `arguments` for text and choice fields, or `fallbackText` for a single text field |
 | `system-action/set-volume`   | `arguments` `{volume}`, `["50"]` or `fallbackText`: `0`–`100`, `%` allowed; skips the picker |
 | `window-size`                | `arguments` `{width, height, anchor, x, y}`: `1200` is points, `60%` a share of the screen   |
 
@@ -123,6 +119,16 @@ The search screens are `clipboard-history`, `search-emoji`, `calculator-history`
 `search-quicklinks`, `search-files`, `define`, `search-snippets`, `search-custom-commands`,
 `search-menu-items` and `switch-windows`. A missing quicklink or custom-command argument opens the
 row's fields, as a hotkey with no selection does. Any other target ignores its input.
+
+For an extension command, use a single `arguments` object with the manifest's field names and
+exact choice values. An omitted field uses its declared default. If a required value is missing,
+the launcher keeps the supplied values and asks for the rest. A quicklink such as
+`tinycast://extension-command/example/search?fallbackText={argument}` can pass its search text
+to a command with exactly one text field.
+
+Unknown names, invalid choices, secure fields, positional values, context and extra parameters
+are rejected before consent. An outside link asks even with no input. Tinycast checks that the
+same extension is still available before saving an allowance or running the command.
 
 - A `create-*` list asks once, then adds every item it can, skipping duplicates as a file import
   does, and reports the count in a HUD. A quicklink list's question shows each name and link.
@@ -143,9 +149,9 @@ so a new command fails to build until it is classed:
 - **Never asks without input**: anything that only opens a Tinycast screen or editor: search
   screens, Settings, notes, chats, the create commands, Quick AI.
 - **Always asks**: window commands and sizes, layouts, rooms, system actions, quicklinks, snippets,
-  custom commands, Apple Shortcuts, custom Quick Actions, the AI text actions, Paste Sequentially,
-  Open Camera, the meeting commands, Capture Window Layout and the two commands that act on the
-  current room.
+  custom and extension commands, Apple Shortcuts, custom Quick Actions, the AI text actions,
+  Paste Sequentially, Open Camera, the meeting commands, Capture Window Layout and the two
+  commands that act on the current room.
 
 Input always asks because a page chose it: typed into the launcher it is one Return from a fallback
 row, and as arguments it reaches a script.
@@ -160,9 +166,10 @@ exact input, the row's ID percent-encoded so a `?` in a snippet path cannot fake
 never covers different input, so a Karabiner key with fixed text asks once and an attacker's text
 still asks. A search link's row is `search`. A size spelled out in a link is one target,
 `window-size`, whatever the size.
-Destructive system actions still ask their own question after it. One question shows at a time: a
-link that arrives meanwhile is logged and dropped. The gate is checked again after the answer, so a
-feature turned off during the question still wins.
+Destructive system actions still ask their own question after it. Tinycast shows one consent
+question at a time and drops a second link that needs a question while the first is open.
+Previously approved links can each verify their target without reserving the dialog.
+The gate is checked again after the answer, so a feature turned off during the question still wins.
 
 A link Tinycast opens itself (a quicklink whose link is the channel's own scheme) runs in-process
 with `source: .tinycast`. It never asks, because the reader chose it in Tinycast. It never goes
@@ -170,8 +177,10 @@ through LaunchServices either.
 
 ## Copy Deeplink
 
-- **Launcher rows**: ⇧⌘C, or ⌘K on the row. Values typed into the row's argument fields ride along:
-  by name for a quicklink or an extension, in order for a custom command. Empty fields are dropped.
+- **Launcher rows** support ⇧⌘C or ⌘K on the row. Values travel by name for quicklinks and
+  extension commands and in order for custom commands. Empty fields, secure fields and private
+  launch context stay out of the link. Copy Deeplink is unavailable when a serialized parameter
+  exceeds the 64 KiB input limit.
 - **Settings**: right-click any shortcut field. The link is the row's, with no fields typed.
 - **Notes**: the link button on a note switcher row.
 - **AI Chat**: the sidebar's menu on a saved chat, and the window's menu.

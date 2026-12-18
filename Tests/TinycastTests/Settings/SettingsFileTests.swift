@@ -26,13 +26,13 @@ struct SettingsFileTests {
             SettingsFileKey.sections == [
                 "general", "appearance", "hyperKey", "calculator", "search", "applications",
                 "systemSettings", "systemActions", "commands", "quicklinks", "appleShortcuts", "ai",
-                "quickActions", "dictation", "fileSearch", "notes", "snippets", "navigation",
-                "windowManagement", "clipboard", "emoji", "calendar", "extensions"
+                "quickActions", "extensions", "dictation", "fileSearch", "notes", "snippets", "navigation",
+                "windowManagement", "clipboard", "emoji", "calendar"
             ])
     }
 
     @Test(arguments: [
-        "snippets.enabled", "extensions.enabled", "calendar.enabled", "calendar.autoJoinMeetings",
+        "snippets.enabled", "calendar.enabled", "calendar.autoJoinMeetings",
         "calendar.cameraPreview", "quickActions.enabled", "ai.mcpEnabled", "mcp.enabled",
         "clipboard.textSearchEnabled", "dictation.enabled"
     ])

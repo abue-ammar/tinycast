@@ -82,6 +82,28 @@ Consequences worth knowing:
   enable Hyper in one build at a time so their keyboard owners do not compete. An identical mapping
   already installed by another build is left unowned.
 
+### Developer mode for extensions
+
+In Tinycast Dev (Debug), open **Settings › Extensions** and turn on **Enable Extensions** and
+**Run bundles from the developer folder**. Developer Mode skips signature checks, so only
+link bundles you trust.
+
+To set up Hello, run these commands once from the root of `tinycast-extensions`.
+
+```sh
+folder="$HOME/Library/Application Support/com.abueammar.tinycast.dev/DeveloperExtensions"
+swift run tinycast build hello && swift run tinycast pack hello &&
+  mkdir -p "$folder" &&
+  ln -s "$PWD/extensions/hello/.build/hello.tcext" "$folder/"
+```
+
+Open the launcher to find Hello. After editing the extension, rerun the build and pack commands.
+Repacking replaces the bundle at the same path, so the link keeps working.
+
+With Developer Mode on, pick a local extension under **Live Logs**. The pane shows the active
+command's most recent 16 KiB of standard error, including `print` output from TinycastKit.
+The log clears when the run ends or you turn Developer Mode off.
+
 ### Debugging Settings
 
 Settings runs as a second instance of the app, started with `--role=settings` and linked to the main app
@@ -162,15 +184,21 @@ PR.
 
 ## Generated data
 
-Three Swift files are emitted by scripts and must never be hand-edited. Each downloads its source, so
-run them online, then commit the result:
+Three Swift files and the extension protocol are emitted by scripts and must never be hand-edited.
+Each downloads its source, so run them online, then commit the result:
 
 ```sh
 node Scripts/gen-emoji.js            # -> Tinycast/Features/Emoji/Model/EmojiData.generated.swift
                                      #    + Tinycast/Resources/EmojiKeywords/<language>.txt
 node Scripts/gen-currencies.js       # -> Packages/CalculatorEngine/Sources/CalculatorEngine/Currency/CurrencyData.generated.swift
 node Scripts/gen-countries.js        # -> Packages/CalculatorEngine/Sources/CalculatorEngine/Dates/CountryZoneData.generated.swift
+./Scripts/sync-extension-protocol.sh v1.0.0
+                                     # -> Tinycast/Features/Extensions/Model/Protocol/*.generated.swift
 ```
+
+`sync-extension-protocol.sh` copies `Sources/TinycastProtocol/` from `tinycast-extensions` at the tag
+it is given, one `.generated.swift` per file with a header naming the tag. That repo is private, so
+the script clones it over SSH. Xcode picks up changes to the synchronized folder automatically.
 
 `gen-emoji.js` also writes one CLDR keyword pack per language in its `KEYWORD_LOCALES`; adding a
 language is one line there. Pass a directory to keep the downloads between runs:

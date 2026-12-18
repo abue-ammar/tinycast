@@ -1,5 +1,4 @@
 {
-  "swift.sourcekit-lsp.backgroundIndexing": "on",
   "swift.searchSubfoldersForPackages": true,
   // The extension normally skips Packages, which contains two of our test targets.
   "swift.ignoreSearchingForPackagesInSubfolders": [

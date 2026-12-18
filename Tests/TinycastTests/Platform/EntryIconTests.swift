@@ -23,8 +23,8 @@ struct EntryIconTests {
             .file(stamp: 0), .file(stamp: 1), .symbol("star"), .symbol("bolt"),
             .tile(symbol: "star", tint: .red),
             .tile(symbol: "star", tint: .blue), .tile(symbol: "bolt", tint: .red),
-            .artwork(path: "/tmp/a.png", extent: 0.76), .artwork(path: "/tmp/a.png", extent: 0.83),
-            .artwork(path: "/tmp/b.png", extent: 0.76)
+            .image(path: "/tmp/a.png", stamp: 0), .image(path: "/tmp/a.png", stamp: 1),
+            .image(path: "/tmp/b.png", stamp: 0)
         ]
         #expect(Set(icons.map { "\($0)" }).count == icons.count)
     }
@@ -34,7 +34,7 @@ struct EntryIconTests {
         (EntryIcon.symbol("star"), EntryIcon.symbol("bolt")),
         (.tile(symbol: "star", tint: .red), .tile(symbol: "star", tint: .blue)),
         (.symbol("star"), .tile(symbol: "star", tint: .red)),
-        (.artwork(path: "/tmp/a.png", extent: 0.76), .artwork(path: "/tmp/a.png", extent: 0.83)),
+        (.image(path: "/tmp/a.png", stamp: 0), .image(path: "/tmp/a.png", stamp: 1)),
         (.file(stamp: 0), .file(stamp: 1))
     ])
     func aReskinReadsAsADifferentValue(_ icon: EntryIcon, _ reskinned: EntryIcon) {
@@ -52,17 +52,6 @@ struct EntryIconTests {
     @Test(arguments: [EntryIcon.file(stamp: 0), .symbol("star"), .tile(symbol: "star", tint: .red)])
     func everyCaseDraws(_ icon: EntryIcon) {
         #expect(IconCache.icon(for: icon, fileURL: Self.calculator).size.width > 0)
-    }
-
-    /// The whole point of carrying `extent`: one file, two sizes, and neither serves the other.
-    @Test func oneFileAtTwoExtentsDrawsTwoSizes() throws {
-        let png = try redSquarePNG()
-        let small = IconCache.icon(for: .artwork(path: png.path, extent: 0.60), fileURL: png)
-        let large = IconCache.icon(for: .artwork(path: png.path, extent: 0.90), fileURL: png)
-        let smallInk = try #require(try inkExtent(of: small))
-        let largeInk = try #require(try inkExtent(of: large))
-        #expect(smallInk < largeInk)
-        #expect(small.tiffRepresentation != large.tiffRepresentation, "two extents share no cache entry")
     }
 
     /// A second ask must hit the cache, not redraw: that is what keeps a scrolled list cheap.
@@ -101,50 +90,5 @@ struct EntryIconTests {
         #expect(
             IconCache.cached(.file(stamp: warm), fileURL: bundle) == nil,
             "the moved stamp misses the old decode")
-    }
-
-    // MARK: Fixtures
-
-    /// A red square filling its canvas, so fitting it to an extent is visible in the result.
-    private func redSquarePNG() throws -> URL {
-        let side = 256
-        let rep = try #require(
-            NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
-                samplesPerPixel: 4,
-                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        let context = try #require(NSGraphicsContext(bitmapImageRep: rep))
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = context
-        NSColor.red.setFill()
-        NSRect(x: 0, y: 0, width: side, height: side).fill()
-        NSGraphicsContext.restoreGraphicsState()
-        let url = scratch.url.appending(path: "fixture.png")
-        try #require(rep.representation(using: .png, properties: [:])).write(to: url)
-        return url
-    }
-
-    private func inkExtent(of image: NSImage) throws -> CGFloat? {
-        let side = 96
-        let rep = try #require(
-            NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
-                samplesPerPixel: 4,
-                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
-        rep.size = NSSize(width: side, height: side)
-        let context = try #require(NSGraphicsContext(bitmapImageRep: rep))
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = context
-        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
-        NSGraphicsContext.restoreGraphicsState()
-
-        let inked = (0..<side).flatMap { y in
-            (0..<side).compactMap { x in (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.06 ? (x, y) : nil
-            }
-        }
-        guard let minX = inked.map(\.0).min(), let maxX = inked.map(\.0).max(),
-            let minY = inked.map(\.1).min(), let maxY = inked.map(\.1).max()
-        else { return nil }
-        return CGFloat(max(maxX - minX + 1, maxY - minY + 1)) / CGFloat(side)
     }
 }

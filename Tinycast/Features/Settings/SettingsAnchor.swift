@@ -64,6 +64,10 @@ extension SettingsAnchor {
     static let quickActionsModel = Self(tab: .quickActions, title: "Model")
     static let quickActionsTranslate = Self(tab: .quickActions, title: "Translate")
 
+    static let extensionsExtensions = Self(tab: .extensions, title: "Extensions")
+    static let extensionsInstalled = Self(tab: .extensions, title: "Installed")
+    static let extensionsCommands = Self(tab: .extensions, title: "Commands")
+
     static let dictationDictation = Self(tab: .dictation, title: "Dictation")
     static let dictationCommands = Self(tab: .dictation, title: "Commands")
     static let dictationModel = Self(tab: .dictation, title: "Model")
@@ -113,16 +117,6 @@ extension SettingsAnchor {
     static let calendarJoining = Self(tab: .calendar, title: "Joining")
     static let calendarMenuBar = Self(tab: .calendar, title: "Menu Bar")
     static let calendarCalendars = Self(tab: .calendar, title: "Calendars")
-
-    static let extensionsExtensions = Self(tab: .extensions, title: "Extensions")
-    static let extensionsCompatibility = Self(tab: .extensions, title: "Compatibility")
-    static let extensionsInstalled = Self(
-        tab: .extensions,
-        title: LocalizedStringResource("extensions-installed-section", defaultValue: "Installed"))
-    static let extensionsInstall = Self(
-        tab: .extensions,
-        title: LocalizedStringResource("extensions-install-section", defaultValue: "Install"))
-    static let extensionsStorage = Self(tab: .extensions, title: "Storage")
 
     static let permissionsAccessibility = Self(tab: .permissions, title: PrivacySettings.current.appControl)
     static let permissionsFullDiskAccess = Self(tab: .permissions, title: "Full Disk Access")

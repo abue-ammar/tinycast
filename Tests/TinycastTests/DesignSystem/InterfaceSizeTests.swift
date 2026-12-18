@@ -56,6 +56,9 @@ struct InterfaceSizeTests {
         Length("radius.codeBlock", \.radius.codeBlock, Theme.Radius.codeBlock),
         Length("radius.keyCap", \.radius.keyCap, Theme.Radius.keyCap),
         Length("size.panelWidth", \.size.panelWidth, Theme.Size.panelWidth),
+        Length(
+            "size.extensionPreviewPaneMinimumWidth",
+            \.size.extensionPreviewPaneMinimumWidth, Theme.Size.extensionPreviewPaneMinimumWidth),
         Length("size.panelHeight", \.size.panelHeight, Theme.Size.panelHeight),
         Length("size.headerHeight", \.size.headerHeight, Theme.Size.headerHeight),
         Length("size.headerIconSlot", \.size.headerIconSlot, Theme.Size.headerIconSlot),
@@ -102,6 +105,9 @@ struct InterfaceSizeTests {
         Length("size.clipboardPreviewPixel", \.size.clipboardPreviewPixel, Theme.Size.clipboardPreviewPixel),
         Length("size.emojiCell", \.size.emojiCell, Theme.Size.emojiCell),
         Length("size.emojiGridInset", \.size.emojiGridInset, Theme.Size.emojiGridInset),
+        Length(
+            "size.extensionGridCellMaxHeight", \.size.extensionGridCellMaxHeight,
+            Theme.Size.extensionGridCellMaxHeight),
         Length("size.markdownListMarker", \.size.markdownListMarker, Theme.Size.markdownListMarker),
         Length("size.markdownQuoteBar", \.size.markdownQuoteBar, Theme.Size.markdownQuoteBar),
         Length("size.chatMessageAction", \.size.chatMessageAction, Theme.Size.chatMessageAction),
@@ -158,33 +164,6 @@ struct InterfaceSizeTests {
         #expect(abs(typography.searchFieldSize - Theme.Typography.searchFieldSize) < 0.001)
         #expect(typography.searchFieldNSFont == Theme.Typography.searchFieldNSFont)
         #expect(typography.chipNSFont == Theme.Typography.chipNSFont)
-    }
-
-    // MARK: Extension forms
-
-    /// Extensions duplicate the mechanism rather than importing it, so it is checked here too.
-    @Test func theExtensionFormBaseIsUnscaled() {
-        #expect(abs(ExtensionFormMetrics.base.scale - 1) < 0.001)
-    }
-
-    @Test(arguments: InterfaceSize.allCases)
-    func extensionControlsMatchTheNativeForm(_ size: InterfaceSize) {
-        let metrics = size.metrics
-        let form = ExtensionFormMetrics(scale: metrics.scale)
-        let labelWidth = (metrics.size.panelWidth * 0.16).rounded()
-        let nativeWidth =
-            metrics.size.panelWidth - labelWidth * 2 - metrics.spacing.xxxl * 4 - metrics.spacing.xxl * 2
-        #expect(abs(form.controlWidth - nativeWidth) < 0.001)
-        #expect(abs(form.controlHeight - metrics.size.dialogButtonHeight) < 0.001)
-        #expect(abs(form.textInset - metrics.spacing.xl) < 0.001)
-        #expect(abs(form.verticalInset - metrics.spacing.md) < 0.001)
-    }
-
-    @Test(arguments: InterfaceSize.allCases)
-    func aFormPopoverCapsOnAWholeRow(_ size: InterfaceSize) {
-        let form = ExtensionFormMetrics(scale: size.scale)
-        let rows = form.popoverVisibleRows * (form.popoverRowHeight + form.popoverRowSpacing)
-        #expect(form.popoverRowsMaxHeight == rows.rounded())
     }
 
     // MARK: Fonts

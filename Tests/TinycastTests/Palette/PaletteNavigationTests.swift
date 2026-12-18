@@ -23,6 +23,58 @@ struct PaletteNavigationTests {
         #expect(!Self.searchingLauncher().canGoBack)
     }
 
+    @Test(arguments: ["", "C++ & café"], [false, true])
+    func returningToSearchUsesOnlyTheLauncherQuery(_ original: String, clear: Bool) {
+        let state = Self.searchingLauncher()
+        state.noteVisible(true)
+        state.query = original
+        state.push(mode: .clipboard)
+        state.query = "another screen"
+        state.push(mode: .extensionCommand)
+        state.query = "extension search"
+        state.extensionArgumentDraft = .init(
+            entryID: "fixture", values: ["token": "secret"], launchContext: "{}")
+        state.noteEditingField(true)
+        let focus = state.focusToken
+
+        state.returnToLauncher(clearQuery: clear)
+
+        #expect(state.isVisible)
+        #expect(state.mode == .launcher)
+        #expect(!state.canGoBack)
+        #expect(state.query == (clear ? "" : original))
+        #expect(state.extensionArgumentDraft == nil)
+        #expect(!state.isEditingField)
+        #expect(state.focusToken != focus)
+    }
+
+    @Test func aDirectlyOpenedCommandReturnsToAnEmptySearch() {
+        let state = Self.searchingLauncher()
+        state.prepare(mode: .extensionCommand)
+        state.query = "only in the command"
+        state.returnToLauncher(clearQuery: false)
+        #expect(state.mode == .launcher)
+        #expect(state.query.isEmpty)
+    }
+
+    @Test func closingTheLauncherDiscardsExtensionInputEvenWhenTheQueryIsPreserved() {
+        let state = Self.searchingLauncher()
+        let id = ExtensionCommandID(extensionID: "fixture", command: "search").entryID
+        state.noteVisible(true)
+        state.argumentEntryID = id
+        state.pendingArgumentEntryID = id
+        state.extensionArgumentDraft = .init(entryID: id, values: ["query": "private"], launchContext: "{}")
+
+        #expect(state.extensionDraft(for: id)?.values == ["query": "private"])
+        #expect(state.extensionDraft(for: "other-command") == nil)
+        state.noteVisible(false)
+
+        #expect(state.extensionArgumentDraft == nil)
+        #expect(state.argumentEntryID == nil)
+        #expect(state.pendingArgumentEntryID == nil)
+        #expect(state.query == "clipboard")
+    }
+
     @Test func aPushedScreenOpensAsFreshAsAPreparedOne() {
         let state = Self.searchingLauncher()
         state.push(mode: .clipboard)
@@ -205,6 +257,15 @@ struct PaletteNavigationTests {
     @Test(arguments: [PaletteMode.extensionCommand, .quicklinks])
     func nativeEditorKeyboardRoutingExcludesExtensionsAndBrowsers(_ mode: PaletteMode) {
         #expect(!mode.isNativeEditor)
+    }
+
+    @Test(arguments: PaletteMode.allCases)
+    func aFormIsShownByANativeEditorOrAnExtensionsForm(_ mode: PaletteMode) {
+        let state = PaletteState()
+        state.mode = mode
+        #expect(state.showsForm == mode.isNativeEditor)
+        state.showsExtensionForm = true
+        #expect(state.showsForm == (mode.isNativeEditor || mode == .extensionCommand))
     }
 
     @Test func leavingAnEventEditorRestoresTheLauncherQueryAndRow() {

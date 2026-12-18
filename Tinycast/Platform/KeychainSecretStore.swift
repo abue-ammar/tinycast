@@ -14,12 +14,19 @@ struct KeychainSecretStore: Sendable {
     static let aiRequestHeaders = KeychainSecretStore(scope: "ai-request-headers")
     static let mcpSecrets = KeychainSecretStore(scope: "mcp-secrets")
     static let installedAIEnvironment = KeychainSecretStore(scope: "installed-ai-environment")
+    static let extensionSecrets = KeychainSecretStore(scope: "extension-secrets")
 
     init(scope: String, bundleIdentifier: String? = Bundle.main.bundleIdentifier) {
         service = "\(bundleIdentifier ?? "com.abueammar.tinycast").\(scope)"
     }
 
-    func secret(for account: UUID) throws -> String? {
+    private init(service: String) { self.service = service }
+
+    func scoped(to suffix: String) -> KeychainSecretStore {
+        KeychainSecretStore(service: "\(service).\(suffix)")
+    }
+
+    func secret(for account: String) throws -> String? {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(
             query(for: account, returningData: true) as CFDictionary, &result)
@@ -32,7 +39,7 @@ struct KeychainSecretStore: Sendable {
     }
 
     /// Presence check without `kSecReturn*`, so no secret bytes are materialized.
-    func hasSecret(for account: UUID) throws -> Bool {
+    func hasSecret(for account: String) throws -> Bool {
         let status = SecItemCopyMatching(
             query(for: account, returningData: false) as CFDictionary, nil)
         if status == errSecItemNotFound { return false }
@@ -40,7 +47,7 @@ struct KeychainSecretStore: Sendable {
         return true
     }
 
-    func setSecret(_ secret: String, for account: UUID) throws {
+    func setSecret(_ secret: String, for account: String) throws {
         guard let data = secret.data(using: .utf8) else { throw StoreError.invalidEncoding }
         let lookup = query(for: account, returningData: false)
         let update = [kSecValueData as String: data]
@@ -55,20 +62,29 @@ struct KeychainSecretStore: Sendable {
         }
     }
 
-    func removeSecret(for account: UUID) throws {
+    func removeSecret(for account: String) throws {
         let status = SecItemDelete(query(for: account, returningData: false) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw StoreError.keychain(status)
         }
     }
 
+    func removeAllSecrets() throws {
+        var query = serviceQuery
+        query[kSecMatchLimit as String] = kSecMatchLimitAll
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw StoreError.keychain(status)
+        }
+    }
+
     /// One JSON item per account; a failed read throws, a garbled item reads as none.
-    func values(for account: UUID) throws -> [String: String] {
+    func values(for account: String) throws -> [String: String] {
         guard let stored = try secret(for: account) else { return [:] }
         return (try? JSONDecoder().decode([String: String].self, from: Data(stored.utf8))) ?? [:]
     }
 
-    func setValues(_ values: [String: String], for account: UUID) throws {
+    func setValues(_ values: [String: String], for account: String) throws {
         guard !values.isEmpty else { return try removeSecret(for: account) }
         guard let encoded = String(bytes: try JSONEncoder().encode(values), encoding: .utf8) else {
             throw StoreError.invalidEncoding
@@ -76,12 +92,16 @@ struct KeychainSecretStore: Sendable {
         try setSecret(encoded, for: account)
     }
 
-    private func query(for account: UUID, returningData: Bool) -> [String: Any] {
-        var query: [String: Any] = [
+    private var serviceQuery: [String: Any] {
+        [
             kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account.uuidString
+            kSecAttrService as String: service
         ]
+    }
+
+    private func query(for account: String, returningData: Bool) -> [String: Any] {
+        var query = serviceQuery
+        query[kSecAttrAccount as String] = account
         if returningData {
             query[kSecReturnData as String] = true
             query[kSecMatchLimit as String] = kSecMatchLimitOne

@@ -116,7 +116,7 @@ struct EmojiScreen: PaletteScreen {
         switch axis {
         case .vertical:
             guard count > 0 else { return selection }
-            let geometry = EmojiGridGeometry(
+            let geometry = PaletteGridGeometry(
                 counts: sections.map(\.entries.count), columns: columns.rawValue)
             return delta > 0 ? geometry.down(from: selection) : geometry.up(from: selection)
         case .horizontal:

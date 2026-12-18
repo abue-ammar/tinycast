@@ -68,6 +68,22 @@ struct DeepLinkInput: Equatable, Sendable {
 
     private static let summaryLength = 160
 
+    func arguments(for command: ExtensionManifest.Command) -> [String: String]? {
+        guard context == nil else { return nil }
+        switch (arguments, fallbackText) {
+        case (nil, nil):
+            return [:]
+        case (.named(let values), nil):
+            return command.acceptsLaunchArguments(values) ? values : nil
+        case (nil, let text?):
+            let fields = command.arguments?.filter { $0.kind == .text }
+            guard fields?.count == 1, let field = fields?.first else { return nil }
+            return [field.name: text]
+        default:
+            return nil
+        }
+    }
+
     /// The inverse of `init?(queryItems:)`, encoded strictly so the link reads back exactly.
     var percentEncodedQueryItems: [URLQueryItem] {
         let values: [(String, String?)] = [

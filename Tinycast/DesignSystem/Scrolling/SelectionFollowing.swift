@@ -16,9 +16,12 @@ extension View {
 
     /// Keeps the keyboard selection in the band between the bars; needs `selectionFrame` on rows.
     func scrollFollowsSelection(
-        _ scroll: ScrollIntent, row: String?, atOrigin: Bool, proxy: ScrollViewProxy
+        _ scroll: ScrollIntent, row: String?, atOrigin: Bool, proxy: ScrollViewProxy,
+        restoredRow: String? = nil
     ) -> some View {
-        modifier(SelectionFollowing(scroll: scroll, row: row, atOrigin: atOrigin, proxy: proxy))
+        modifier(
+            SelectionFollowing(
+                scroll: scroll, row: row, atOrigin: atOrigin, proxy: proxy, restoredRow: restoredRow))
     }
 }
 
@@ -35,6 +38,7 @@ private struct SelectionFollowing: ViewModifier {
     let row: String?
     let atOrigin: Bool
     let proxy: ScrollViewProxy
+    let restoredRow: String?
 
     @State private var band = Band(insetTop: 0, height: 0)
     @State private var selection: CGRect?
@@ -70,6 +74,9 @@ private struct SelectionFollowing: ViewModifier {
                 align()
             }
             .onChange(of: scroll) { _, scroll in begin(scroll.kind) }
+            .onAppear {
+                if case .restoreRow = scroll.kind { begin(scroll.kind) }
+            }
     }
 
     private func begin(_ kind: ScrollIntent.Kind) {
@@ -77,7 +84,10 @@ private struct SelectionFollowing: ViewModifier {
         case .top:
             target = nil
             proxy.scrollToOrigin()
-        case .follow:
+        case .restoreRow where restoredRow != nil:
+            target = nil
+            if let restoredRow { proxy.scrollTo(restoredRow, anchor: .top) }
+        case .follow, .restoreRow:
             target = .band
             align()
         case .center:
