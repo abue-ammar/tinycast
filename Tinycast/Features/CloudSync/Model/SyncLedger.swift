@@ -40,11 +40,13 @@ struct SyncLedger: Codable, Equatable, Sendable {
         case ignore
     }
 
+    // The retired source can no longer decode into an Entry.
+    private(set) var legacyExtensionDeletes: Set<String> = []
     private(set) var entries: [String: Entry] = [:]
     /// Categories whose full fetch finished here; only these upload what this Mac had first.
     private(set) var joined: Set<SyncCategory> = []
 
-    var isEmpty: Bool { entries.isEmpty && joined.isEmpty }
+    var isEmpty: Bool { entries.isEmpty && joined.isEmpty && legacyExtensionDeletes.isEmpty }
 
     func entry(named name: String) -> Entry? { entries[name] }
 
@@ -153,7 +155,18 @@ struct SyncLedger: Codable, Equatable, Sendable {
         entries[name] = entry
     }
 
+    mutating func deleteLegacyExtension(_ name: String) {
+        entries[name] = nil
+        legacyExtensionDeletes.insert(name)
+    }
+
+    mutating func republishFavorites(_ name: String) {
+        guard entries[name]?.version != nil else { return }
+        entries[name]?.pending = .save
+    }
+
     mutating func didDelete(_ name: String) {
+        legacyExtensionDeletes.remove(name)
         guard entries[name]?.pending == .delete else { return }
         entries[name] = nil
     }
@@ -176,7 +189,9 @@ struct SyncLedger: Codable, Equatable, Sendable {
     }
 
     var pendingChanges: [String: Pending] {
-        entries.compactMapValues(\.pending)
+        var changes = entries.compactMapValues(\.pending)
+        for name in legacyExtensionDeletes { changes[name] = .delete }
+        return changes
     }
 
     struct Counts: Codable, Equatable, Sendable {
@@ -215,8 +230,11 @@ struct SyncLedger: Codable, Equatable, Sendable {
 extension SyncLedger {
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        legacyExtensionDeletes =
+            try container.decodeIfPresent(Set<String>.self, forKey: .legacyExtensionDeletes) ?? []
         entries = try container.decode([String: Readable<Entry>].self, forKey: .entries)
             .compactMapValues(\.value)
+            .filter { !LegacyExtensionSync.isRecord($0.key, key: $0.value.key) }
         joined = Set(try container.decode([String].self, forKey: .joined).compactMap(SyncCategory.init))
     }
 

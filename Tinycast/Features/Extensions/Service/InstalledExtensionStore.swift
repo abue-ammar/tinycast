@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 
 /// What the user set for each extension: records in a file, secrets in the Keychain.
 @MainActor
@@ -19,9 +20,25 @@ final class InstalledExtensionStore {
             [String: [String: ExtensionFileBookmark]].self, from: Data(contentsOf: selectionsURL)))
         ?? [:]
 
+    static func recordsURL(in directory: URL) -> URL {
+        let current = directory.appending(path: "extensions.json", directoryHint: .notDirectory)
+        let previous = directory.appending(path: "installed-extensions.json", directoryHint: .notDirectory)
+        let files = FileManager.default
+        guard !files.fileExists(atPath: current.path),
+            (try? previous.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+        else { return current }
+        do {
+            try files.moveItem(at: previous, to: current)
+        } catch {
+            let logger = Logger(subsystem: "com.tinycast", category: "Extensions")
+            logger.error("Moving extension preferences failed: \(error.localizedDescription)")
+            return files.fileExists(atPath: current.path) ? current : previous
+        }
+        return current
+    }
+
     init(
-        fileURL: URL = AppPaths.applicationSupport()
-            .appending(path: "installed-extensions.json", directoryHint: .notDirectory),
+        fileURL: URL = InstalledExtensionStore.recordsURL(in: AppPaths.applicationSupport()),
         keychain: KeychainSecretStore = .extensionSecrets
     ) {
         self.fileURL = fileURL

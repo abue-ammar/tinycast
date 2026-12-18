@@ -620,6 +620,11 @@ Shortcuts. See [apple-shortcuts.md](apple-shortcuts.md).
 
 ## Extension commands
 
+The [Raycast extension cleanup](../migrations.md#legacy-extension-removal) preserves the current
+**Enable Extensions** setting on this Mac. If the user has never set it, it stays off.
+Release and public beta show only **Coming Soon** in Settings → Extensions. Settings search
+offers the pane itself. Tinycast Dev keeps the controls, search results and live logs described below.
+
 `ExtensionCoordinator` scans bundles off the main thread when extensions turn on, the launcher opens
 or the Extensions pane opens. It builds one `AppEntry.Kind.extensionCommand` row per command
 without launching the extension. These rows appear after System Settings.
@@ -639,7 +644,7 @@ Each extension's page shows its permissions, preferences and Uninstall button. M
 have a visibility switch. Commands with a refresh interval have a background refresh switch. For a
 menu bar command, that switch is disabled while the item is hidden.
 
-Only the main app writes records to `installed-extensions.json` and secrets to the Keychain. Settings
+Only the main app writes records to `extensions.json` and secrets to the Keychain. Settings
 sends changes through `ExtensionCall`. A command with a missing required preference can't run.
 If the user starts it, Tinycast opens the extension's page so they can fill it in.
 

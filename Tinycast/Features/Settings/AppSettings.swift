@@ -650,17 +650,17 @@ final class AppSettings {
         didSet { defaults.set(appleShortcutsEnabled, forKey: Key.appleShortcutsEnabled.rawValue) }
     }
 
-    /// Off means no extension process, schedule or index fetch.
-    var extensionsEnabled: Bool {
-        didSet { defaults.set(extensionsEnabled, forKey: Key.extensionsEnabled.rawValue) }
-    }
-
     #if DEBUG
         /// Runs the bundles in `ExtensionBundle.developerFolder` without the Store or a signature check.
         var extensionDeveloperMode: Bool {
             didSet { defaults.set(extensionDeveloperMode, forKey: Key.extensionDeveloperMode.rawValue) }
         }
     #endif
+
+    /// Off means no extension process, schedule or index fetch.
+    var extensionsEnabled: Bool {
+        didSet { defaults.set(extensionsEnabled, forKey: Key.extensionsEnabled.rawValue) }
+    }
 
     /// Ask for a new window rather than a tab; off is the macOS default.
     var quicklinkOpensNewWindow: Bool {

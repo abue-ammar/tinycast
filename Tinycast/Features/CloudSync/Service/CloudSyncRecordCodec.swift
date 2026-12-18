@@ -55,12 +55,16 @@ enum CloudSyncRecordCodec {
         return record
     }
 
+    static func key(of record: CKRecord) -> String? {
+        record.encryptedValues[Field.key] as? String
+    }
+
     /// Nil for a record this build can't read: a foreign type, a newer source or a missing key.
     static func item(from record: CKRecord) -> Item? {
         guard
             record.recordType == recordType,
             let source = SyncSourceID(recordName: record.recordID.recordName),
-            let key = record.encryptedValues[Field.key] as? String,
+            let key = key(of: record),
             let payload = payload(of: record)
         else { return nil }
         return Item(

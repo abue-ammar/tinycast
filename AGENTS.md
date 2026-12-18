@@ -20,14 +20,13 @@ Prefer current APIs and language features:
   synchronous callback returns and event ordering. When concurrency is needed, prefer structured
   concurrency with clear ownership and cancellation. Strict concurrency checking enforces safety;
   it does not require making operations asynchronous.
-- **Migrate, never wrap.** Adopt modern replacements directly and delete obsolete call sites. Do not
-  keep wrappers that only preserve an old spelling.
+- **Adopt modern APIs directly.** Delete obsolete call sites and wrappers that only preserve an old
+  spelling.
 - **A deprecated API is a defect**, not a warning to live with.
 - **Verify API and language-feature availability** against the SDK and compiler used by the build
   and CI. Use direct availability checks where macOS 27+ APIs require them to preserve macOS 26 support.
 - **No compatibility layers, legacy workarounds or obsolete patterns.** No support below macOS 26 or
-  speculative fallbacks. Keep the implementation direct. Migration code lives only in
-  `Tinycast/Migrations/` and is deleted after one stable release ([migrations.md](docs/migrations.md)).
+  speculative fallbacks. Keep the implementation direct.
 
 Carbon is a deliberate capability-gap dependency rather than inertia: nothing modern registers a
 system-wide chord, and HIToolbox's TIS APIs remain the public input-source mechanism. Full reasoning in
@@ -46,7 +45,6 @@ system-wide chord, and HIToolbox's TIS APIs remain the public input-source mecha
 | `Sources/`               | Swift libraries shared by the app and its helpers                                   |
 | `Helpers/`               | one folder per embedded helper executable                                           |
 | `Packages/`              | independent Swift packages with their own sources, resources and Swift Testing suites |
-| `Tinycast/Migrations/`   | one-shot repairs of state an older release left behind, each deleted after one release |
 | `Tests/TinycastTests/`   | app suites grouped by feature, shared test support and fixtures                        |
 | `Scripts/`               | data generators, packaging, linting and formatting tools                              |
 
@@ -58,7 +56,6 @@ system-wide chord, and HIToolbox's TIS APIs remain the public input-source mecha
 | build, run or regenerate data                              | [development.md](docs/development.md)                        |
 | add or restyle any view                                    | [ui.md](docs/ui.md)                                          |
 | touch one feature's internals                              | [features/](docs/features/) (each opens with its invariants) |
-| remove or rename anything persisted                        | [migrations.md](docs/migrations.md)                          |
 | package or ship a build                                    | [release.md](docs/release.md)                                |
 
 ## Non-negotiables
@@ -102,6 +99,8 @@ feature's doc, under its own `## Invariants`.
 - **`AppEntry.Kind` is the only thing that says what an entry is.** One case per launcher section and
   per `VisibilityStore` category; never re-derive a category by sniffing an entry ID. Which _pane_
   lists a command is a separate fact, and `SettingsTab.ownedCommands` is the only place that states it.
+- **Track every temporary migration in [migrations.md](docs/migrations.md).** Keep its removal
+  checklist current and verify that no migration-only code remains when you remove it.
 - **Generated files are never hand-edited.** `EmojiData.generated.swift` and
   `Resources/EmojiKeywords/` come from `node Scripts/gen-emoji.js`, `CurrencyData.generated.swift` from `node Scripts/gen-currencies.js`,
   `CountryZoneData.generated.swift` from `node Scripts/gen-countries.js`, and

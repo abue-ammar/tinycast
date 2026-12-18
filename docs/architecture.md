@@ -352,7 +352,6 @@ Tinycast/
   Windows/          the non-palette AppKit surfaces: AppWindowController, Dialog/, HUD/, About/
   tinycast.icon/    the app icon
   Assets.xcassets/  bundled image sets
-  Migrations/       one-shot repairs, each deleted after one stable release (migrations.md)
   Features/
     AI/             Chat/, Markdown/, PlanUsage/, Providers/, Settings/ and Tools/
     Calculator/     palette, history, preferences and exchange-rate fetching

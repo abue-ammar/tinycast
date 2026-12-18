@@ -63,7 +63,6 @@ enum SettingsBackupCoverage {
         "quicklinkPassesSelectedText": .quicklinkPassesSelectedText,
         "quicklinkConfirmsBeforeDelete": .quicklinkConfirmsBeforeDelete,
         "appleShortcutsEnabled": .appleShortcutsEnabled,
-        "extensionsEnabled": .extensionsEnabled,
         "calendarShowInLauncher": .calendarShowInLauncher,
         "calendarLauncherLimit": .calendarLauncherLimit,
         "calendarSpan": .calendarSpan,
@@ -94,6 +93,7 @@ enum SettingsBackupCoverage {
     }
 
     private static let shippedExclusions: [String: String] = [
+        AppSettingsKey.extensionsEnabled.rawValue: "Running extensions requires local consent.",
         AppSettingsKey.dictationEnabled.rawValue:
             "Microphone capture is an opt-in capability on this Mac; a backup must not enable it.",
         AppSettingsKey.dictationMode.rawValue: "Dictation preferences stay local until backup supports them.",

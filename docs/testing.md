@@ -17,7 +17,7 @@ the same commit. Choose manual checks from the sweep below based on the behavior
 
 For app work, use focused tests during iteration when they help. Run the full suite once when the
 edits settle. The test action builds the Debug app. Lint includes purity, test structure, settings
-search, translations and migrations.
+search and translations.
 
 Reuse passing results across follow-ups, commits and PRs when the files and environment each check
 used are unchanged. Include uncommitted files, generated resources, fixtures, dependencies and build
@@ -278,6 +278,9 @@ If a change touches anything in the right column, the suite on the left is manda
 | `DictationInferenceTests`   | Dictation byte BPE, Fourier/mel features and non-overlapping audio chunks; no downloaded models                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `DictationWorkerTests`      | Dictation's framed channel, worker reuse/switching, removal, cancellation and broken pipes against a Node stub worker; downloads through a URLProtocol fixture, with `lockf` as the competing process                                                                                                                                                                                                                                                                                                                                                                                        |
 | `PipeFramingTests`          | `Sources/ProcessIO/PipeFraming.swift`, `ProcessLink.swift`, `LaunchedExecutable.swift`: a frame round-trips, both size bounds hold, a clean end of stream reads nil, a link to a Node peer (`Fixtures/Platform/process-link-peer.js`) delivers large frames in order and closes once, an oversized message to a stalled peer closes it, a second child inherits no pipe of the first, a child's stderr reaches the pipe it was given, a link's own frame maximum holds, `terminate` ends a stopped child, and an executable rewritten or swapped is replaced                                                                                                                                                                                                            |
+| `LegacyExtensionFilesTests` | `Migrations/LegacyExtensionFiles.swift` checks old installs, invalid manifests, deletion retries, deferred files missing from the sync index, symlinks and native bundle protection. |
+| `LegacyExtensionMigrationTests` | `Migrations/LegacyExtensionMigration.swift`, settings import and launcher ranking. Cleanup preserves the local extension switch and unrelated settings across launches. |
+| `LegacyExtensionSyncTests` | `Migrations/LegacyExtensionSync.swift`, `CloudSyncSession` and `SyncLedger`. Covers retired records, pending deletes across restarts, deferred arrivals, mixed favorites and newer local edits. |
 | `ExtensionModelTests`       | `Extensions/Model/` and `Extensions/UI/Collections/ExtensionCollectionSession.swift` cover Store index decisions and precedence, Update All, unreadable entries and indices, API and numeric version checks, command entry IDs, screen rows, List and Grid search and ranking, empty sections, blank and extension-managed queries, screen changes and highlight restoration. Paging checks cover cumulative bytes, duplicate IDs, repeated cursors and stale retries. |
 | `ExtensionFormSessionTests` | `Extensions/UI/Forms/ExtensionFormSession.swift`: start values, what a render keeps and replaces, a reset, added and dropped fields, a dropdown's lost choice, focus order |
 | `MarkdownInlineTests`       | `Extensions/UI/Markdown/MarkdownInline.swift`: inline math shows its source |
@@ -419,8 +422,6 @@ marked by a `SettingsRowTitle`. Either gap compiles and reads fine, and fails on
 search result that navigates and then sits there.
 
 `Scripts/check-localizations.js` checks the app, privacy prompt and calculator catalogs for missing translations.
-`Scripts/check-migrations.sh` fails once a stable release has shipped a migration, which is the cue to
-delete it. See [migrations.md](migrations.md).
 
 ## Performance measurement
 

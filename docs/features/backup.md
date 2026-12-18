@@ -9,6 +9,10 @@ export and again on import: **Settings & Shortcuts**, **Clipboard History**, **S
 travels is listed below them under **Not Included**, each with its reason, so no feature looks
 forgotten.
 
+The extension enable switch stays on this Mac. During
+[legacy extension removal](../migrations.md#legacy-extension-removal), restoring an older
+backup discards retired extension entries in launcher lists, aliases and learning.
+
 ## Invariants
 
 - **`SettingsBackup`'s mirror is hand-written, and reflection is never the fix.** `AppSettingsKey` owns

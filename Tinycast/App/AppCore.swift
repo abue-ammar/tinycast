@@ -483,7 +483,7 @@ final class AppCore {
             }
             updateCoordinator.applyEnabled()
             calendarCoordinator.applyEnabled()
-            applyExtensions()
+            if settings.extensionsEnabled { extensionCoordinator.applySettings() }
             extensionClipboard.startCleanup()
             emojiCoordinator.applyEnabled()
             currencyRates.start()
@@ -1002,12 +1002,8 @@ final class AppCore {
             reproject: { _ = $0.applyInstalledAILifecycle() })
         track({ _ = $0.notesFolder }, reproject: { $0.applyNotesFolder() })
         track(
-            {
-                _ = $0.extensionsEnabled
-                #if DEBUG
-                    _ = $0.extensionDeveloperMode
-                #endif
-            }, reproject: { $0.applyExtensions() })
+            extensionCoordinator, { _ = $0.listingKey },
+            reproject: { $0.extensionCoordinator.applySettings() })
         track(
             installedExtensions, { _ = $0.records },
             reproject: { $0.extensionCoordinator.applyBackground() })
@@ -1020,16 +1016,6 @@ final class AppCore {
     private func openExtensionSettings(_ extensionID: String) {
         paletteCoordinator.hidePalette(restoreFocus: false)
         settingsCoordinator.showSettings(tab: .extensions, handoff: .editExtension(id: extensionID))
-    }
-
-    /// Processes first, so the screen the coordinator then leaves is already stopping.
-    private func applyExtensions() {
-        extensions.setEnabled(settings.extensionsEnabled)
-        #if DEBUG
-            extensions.setDeveloperMode(settings.extensionDeveloperMode)
-        #endif
-        extensionCoordinator.applyPresence()
-        extensionCoordinator.applyBackground()
     }
 
     /// `.system` resolves to `nil`, so AppKit follows macOS with nothing polling.

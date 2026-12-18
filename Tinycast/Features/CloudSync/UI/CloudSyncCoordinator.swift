@@ -68,6 +68,7 @@ final class CloudSyncCoordinator {
     func appIndexDidScan() {
         guard !isReady else { return }
         isReady = true
+        LegacyExtensionSync.clearDeferred(in: store)
         applyEnabled()
     }
 
@@ -165,7 +166,7 @@ final class CloudSyncCoordinator {
             Self.logger.notice("Sync is starting")
             CloudSyncAvailability.registerForPushes()
             let session = CloudSyncSession(
-                container: container, store: store, sources: sources,
+                store: store, sources: sources,
                 isEnabled: { [weak self] in self?.includes($0) ?? false },
                 onEvent: { [weak self] in self?.handle($0) })
             self.session = session
@@ -175,7 +176,7 @@ final class CloudSyncCoordinator {
             observeWake()
             startRefreshing()
             forgetRebuiltClipboard()
-            await session.start()
+            await session.start(database: container.privateCloudDatabase)
             refreshCounts()
         }
     }

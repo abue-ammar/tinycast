@@ -8,24 +8,22 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
 
 ## Invariants
 
-- **`UserDefaults` is the store; the file is a mirror.** Every value keeps its `AppSettingsKey` and its
-  `didSet`, and the file reads and writes through the same properties. Turning the file on or off,
-  deleting it, or updating the app never loses a setting, so there is nothing to migrate.
+- **`UserDefaults` owns the settings.** The mirror reads and writes the same properties
+  as the app. Turning the mirror off or deleting it keeps all current preferences intact.
 - **Off by default, and only the pane turns it on.** `settingsFileEnabled` has no key in the file and is
   excluded from backups: a file or an import must never switch on something that reads a file.
 - **A capability grant never has a key.** Snippets, Calendar access, Auto Join, Camera Preview,
-  Quick Actions, MCP and clipboard text recognition are switched on only in the app, which asks
-  first. `SettingsFileTests` checks those paths stay absent.
-- **Removing a key ships a migration that strips it.** The import reports a key it no longer knows on
-  every launch, until a change made in the app rewrites the file. See [migrations.md](../migrations.md).
+  Quick Actions, extensions, MCP and clipboard text recognition can only be enabled in the app.
+  `SettingsFileTests` checks those paths stay absent.
 - **`SettingsFileSchema`'s switch is exhaustive.** A new `SettingsFileKey` case fails to build until it
   is bound to a property.
 - **A bad edit never costs a setting.** A key the file leaves out keeps its value; a value Tinycast
   can't use keeps the current one and is reported; an unknown key is reported and ignored; invalid JSON
   applies nothing. An invalid record in a list is skipped and reported, and the rest still apply. A
   record's field left out or of the wrong type keeps its value, and `null` clears it.
-- **Applying the file never writes it.** Only a change made in the app rewrites the file, so hand
-  formatting stays until then.
+- **Ordinary imports preserve hand formatting.** The temporary exception is
+  [legacy extension removal](../migrations.md#legacy-extension-removal), which rewrites an
+  imported file containing either retired extension switch. A disabled mirror stays untouched.
 - **Content and machine state never enter it.** Notes, snippets, custom commands, quicklinks, MCP
   servers and AI connections stay where they are (the file can say which folder notes and snippets
   live in, never what is in them), as do the palette's position, the shortcuts and aliases of

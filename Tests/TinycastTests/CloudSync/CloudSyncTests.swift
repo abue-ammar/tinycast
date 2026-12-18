@@ -305,6 +305,28 @@ struct CloudSyncTests {
         #expect(aliases.alias(for: current) == "hello")
     }
 
+    @Test @MainActor func extensionShortcutWithoutAnAliasSurvivesSync() async throws {
+        let scratch = try ScratchDefaults("extension-shortcut")
+        let hotKeys = HotKeyManager(defaults: scratch.defaults, center: FakeHotKeyCenter())
+        let aliases = AliasStore(defaults: scratch.defaults)
+        let keys = entryKeys(home: "/Users/a", snippets: "/Users/a/Snippets")
+        let command = ExtensionCommandID(extensionID: "hello", command: "greet")
+        let action = HotKeyAction.extensionCommand(command)
+        let key = command.entryID
+        let source = EntryShortcutSyncSource(
+            aliases: aliases, hotKeys: hotKeys, rows: { [key] }, entryKeys: { keys })
+
+        hotKeys.setBinding(.doubleGlobe, for: action)
+        let snapshot = try #require(await source.snapshot())
+        #expect(Set(snapshot.keys) == [key])
+        let payload = try #require(await source.payload(for: key))
+        hotKeys.setBinding(nil, for: action)
+        let deferred = await source.apply(SyncChanges(upserts: [key: payload]))
+        #expect(deferred.isEmpty)
+        #expect(hotKeys.binding(for: action) == .doubleGlobe)
+        #expect(aliases.alias(for: key) == nil)
+    }
+
     @Test @MainActor func syncedContentSuggestsAccessOnlyForSettledModifierShortcuts() async throws {
         let scratch = try ScratchDefaults("synced-modifier-shortcuts")
         let hotKeys = HotKeyManager(defaults: scratch.defaults, center: FakeHotKeyCenter())

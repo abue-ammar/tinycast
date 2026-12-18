@@ -89,7 +89,7 @@ struct SettingsBackupTests {
 
     @Test(arguments: [
         AppSettingsKey.snippetsEnabled, .calendarEnabled, .autoJoinMeetings,
-        .cameraPreview, .quickActionsEnabled, .allowedDeepLinks, .extensionDeveloperMode
+        .cameraPreview, .quickActionsEnabled, .allowedDeepLinks, .extensionsEnabled, .extensionDeveloperMode
     ])
     func capabilityGrantsStayOutOfBackups(_ key: AppSettingsKey) {
         #expect(SettingsBackupCoverage.deliberatelyExcluded[key.rawValue] != nil)

@@ -62,12 +62,9 @@ Choose **Actions** → **Release** → **Run workflow** and set the channel and 
   `-beta.N` using the Actions run number. A retry keeps that number. Stable ships the version as-is.
 - **version**: base semver, e.g. `0.2.0`.
 
-Its first step is `Scripts/check-migrations.sh`: a migration that a stable release already shipped
-stops the run until it is deleted ([migrations.md](migrations.md)). The check reads tags and history,
-so the checkout fetches every commit without blobs.
-
-It requests GitHub's `xcode-27` runner first and selects a released Xcode 27. The workflow checks
-for an existing tag or release before signing. It publishes the DMG, zip and signature under
+The workflow requests GitHub's `xcode-27` runner first and selects a released Xcode 27. It checks
+the remote for an existing tag or release before signing and rechecks the tag before publication.
+It publishes the DMG, zip and signature under
 `v<full-version>` at the original commit. Beta is marked as a prerelease. On success
 it also announces the release on Discord. A stable run also dispatches the Website workflow, because
 the site reads the latest version and the [changelog](https://tinycast.dev/changelog/) from GitHub at

@@ -19,15 +19,18 @@ final class CloudSyncSession: CKSyncEngineDelegate {
     /// Everything this build syncs; when it grows, older builds' skipped records are fetched again.
     static let catalog = SyncVersion.of(
         Data(
-            (SyncSourceID.allCases.map(\.rawValue) + SyncSettingScope.syncedKeys).joined(separator: ",").utf8)
+            (SyncSourceID.allCases.map(\.rawValue) + SyncSettingScope.syncedKeys + [
+                LegacyExtensionSync.catalogKey
+            ]).joined(separator: ",").utf8)
     )
 
-    private let container: CKContainer
     private let store: CloudSyncStateStore
     private let sources: [SyncSourceID: any SyncSource]
     private let isEnabled: (SyncCategory) -> Bool
     private let onEvent: (Event) -> Void
-    private let assetDirectory = AppPaths.caches().appending(path: "CloudSync", directoryHint: .isDirectory)
+    private lazy var assetDirectory = AppPaths.caches().appending(
+        path: "CloudSync", directoryHint: .isDirectory)
+    private var database: CKDatabase?
     private var engine: CKSyncEngine?
     private var applying: [SyncSourceID: SyncChanges] = [:]
     private var isJoining = false
@@ -35,10 +38,9 @@ final class CloudSyncSession: CKSyncEngineDelegate {
     private var lastSynced: Date?
 
     init(
-        container: CKContainer, store: CloudSyncStateStore, sources: [any SyncSource],
+        store: CloudSyncStateStore, sources: [any SyncSource],
         isEnabled: @escaping (SyncCategory) -> Bool, onEvent: @escaping (Event) -> Void
     ) {
-        self.container = container
         self.store = store
         self.sources = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0) })
         self.isEnabled = isEnabled
@@ -47,11 +49,12 @@ final class CloudSyncSession: CKSyncEngineDelegate {
 
     // MARK: Lifecycle
 
-    func start() async {
+    func start(database: CKDatabase) async {
+        self.database = database
         if store.state.engine == nil || needsJoin {
             await join()
         } else {
-            makeEngine()
+            makeEngine(database: database)
             await syncAll()
         }
     }
@@ -59,16 +62,19 @@ final class CloudSyncSession: CKSyncEngineDelegate {
     func stop() async {
         let retiring = engine
         engine = nil
+        database = nil
         await retiring?.cancelOperations()
     }
 
     /// Fetches everything from the start, merging what this Mac has into what iCloud holds.
     func join() async {
+        guard let database else { return }
         isJoining = true
         report(.syncing(initial: true))
         await engine?.cancelOperations()
+        guard database === self.database else { return }
         store.update { $0.engine = nil }
-        makeEngine()
+        makeEngine(database: database)
         guard let fresh = self.engine else { return }
         do {
             try await fresh.fetchChanges()
@@ -197,17 +203,23 @@ final class CloudSyncSession: CKSyncEngineDelegate {
 
     // MARK: Receiving
 
-    private func receive(_ records: [CKRecord], deletions: [String]) async {
+    func receive(_ records: [CKRecord], deletions: [String]) async {
         var arrivals: [SyncSourceID: SyncChanges] = [:]
         var superseded: Set<String> = []
         for record in records {
             guard CloudSyncRecordCodec.schemaVersion(of: record) <= CloudSyncRecordCodec.schemaVersion else {
                 return await pauseForUpdate()
             }
+            let name = record.recordID.recordName
+            if LegacyExtensionSync.shouldDelete(record) {
+                store.update { $0.ledger.deleteLegacyExtension(name) }
+                if store.state.deferred[name] != nil { superseded.insert(name) }
+                queue(name, .delete)
+                continue
+            }
             guard let item = CloudSyncRecordCodec.item(from: record), accepts(item.source, item.key) else {
                 continue
             }
-            let name = record.recordID.recordName
             var outcome = SyncLedger.Incoming.apply
             store.update { state in
                 outcome = state.ledger.receive(
@@ -223,6 +235,10 @@ final class CloudSyncSession: CKSyncEngineDelegate {
             }
         }
         for name in deletions {
+            if store.state.ledger.legacyExtensionDeletes.contains(name) {
+                store.update { $0.ledger.didDelete(name) }
+                continue
+            }
             guard let source = SyncSourceID(recordName: name) else { continue }
             if name == SyncSourceID.device.recordName(for: store.state.deviceID) {
                 return onEvent(.stopped(.removedElsewhere))
@@ -266,6 +282,7 @@ final class CloudSyncSession: CKSyncEngineDelegate {
     ) async {
         let id = source.id
         var changes = arrivals
+        let cleanedFavorites = LegacyExtensionSync.cleanFavorites(in: &changes, source: id)
         let identical = Set(changes.upserts.filter { local[$0.key] == SyncVersion.of($0.value) }.keys)
         changes.upserts = changes.upserts.filter { !identical.contains($0.key) }
         let unrecorded = Set(
@@ -289,9 +306,13 @@ final class CloudSyncSession: CKSyncEngineDelegate {
                 if state.deferred[name] == nil { state.ledger.didApply(name, localVersion: reread?[key]) }
             }
         }
+        if let name = cleanedFavorites, store.state.deferred[name] == nil, deferred.isEmpty {
+            store.update { $0.ledger.republishFavorites(name) }
+            requeue(name)
+        }
         deferArrivals(
             SyncChanges(
-                upserts: changes.upserts.filter { deferred.contains($0.key) },
+                upserts: arrivals.upserts.filter { deferred.contains($0.key) },
                 deletions: arrivals.deletions.intersection(deferred)),
             of: id)
         onEvent(.ledgerChanged)
@@ -367,6 +388,10 @@ final class CloudSyncSession: CKSyncEngineDelegate {
                 state.ledger.didDelete(id.recordName)
             }
         }
+        for (id, error) in sent.failedRecordDeletes
+        where store.state.ledger.legacyExtensionDeletes.contains(id.recordName) {
+            fail(error)
+        }
         for record in sent.savedRecords {
             try? FileManager.default.removeItem(
                 at: assetDirectory.appending(path: record.recordID.recordName))
@@ -404,9 +429,9 @@ final class CloudSyncSession: CKSyncEngineDelegate {
             || SyncCategory.allCases.contains { isEnabled($0) && !store.state.ledger.joined.contains($0) }
     }
 
-    private func makeEngine() {
+    private func makeEngine(database: CKDatabase) {
         var configuration = CKSyncEngine.Configuration(
-            database: container.privateCloudDatabase, stateSerialization: store.state.engine, delegate: self)
+            database: database, stateSerialization: store.state.engine, delegate: self)
         configuration.automaticallySync = true
         let engine = CKSyncEngine(configuration)
         if store.state.engine == nil {

@@ -122,8 +122,9 @@ enum BackupApplier {
     private static func applyLearning(_ bundle: BackupBundle, to core: AppCore) -> Int {
         var applied = 0
         if let visits = bundle.decodeLearning(.ranking, as: [String: LauncherVisit].self) {
-            core.launcherRanking.replace(visits)
-            applied += visits.count
+            let current = LegacyExtensionMigration.keepingCurrent(visits)
+            core.launcherRanking.replace(current)
+            applied += current.count
         }
         if let records = bundle.decodeLearning(.emoji, as: [FrequentEmoji].self) {
             core.frequentEmoji.replace(records)
