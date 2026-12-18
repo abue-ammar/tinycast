@@ -89,15 +89,14 @@ extension SnippetsTests {
         let clock = ControlledWaits()
         let library = try WatchedLibrary(waitBeforeReload: clock.suspend)
         await library.store.start()
-        var waits = clock.waits.makeAsyncIterator()
-        let arm = try #require(await waits.next())
+        let arm = try await clock.next()
         let initial = try #require(library.store.reloadTask)
         arm.release()
         await initial.value
         let snapshotsBefore = library.snapshots.count
 
         _ = try library.write("burst-0.md", name: "Burst 0", text: "0")
-        let first = try #require(await waits.next())
+        let first = try await clock.next()
         let pending = try #require(library.store.reloadTask)
         #expect(first.duration == .milliseconds(150))
         #expect(library.snapshots.count == snapshotsBefore)
@@ -105,7 +104,7 @@ extension SnippetsTests {
             _ = try library.write("burst-\(index).md", name: "Burst \(index)", text: "\(index)")
         }
 
-        let second = try #require(await waits.next())
+        let second = try await clock.next()
         #expect(second.duration == .milliseconds(150))
         #expect(pending.isCancelled)
         await pending.value
@@ -157,8 +156,7 @@ extension SnippetsTests {
         let clock = ControlledWaits()
         let library = try WatchedLibrary(waitBeforeReload: clock.suspend)
         await library.store.start()
-        var waits = clock.waits.makeAsyncIterator()
-        let pending = try #require(await waits.next())
+        let pending = try await clock.next()
         let reload = try #require(library.store.reloadTask)
         let snapshots = library.snapshots
 
@@ -182,8 +180,8 @@ extension SnippetsTests {
         private(set) var snapshots: [SnippetRepository.Snapshot] = []
 
         init(
-            waitBeforeReload: @escaping @MainActor (Duration) async throws -> Void = {
-                try await Task.sleep(for: $0)
+            waitBeforeReload: @escaping @MainActor (Duration) async throws -> Void = { _ in
+                try Task.checkCancellation()
             }
         ) throws {
             scratch = try ScratchDirectory("snippet-watcher")

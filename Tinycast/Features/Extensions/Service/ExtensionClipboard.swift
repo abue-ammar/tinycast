@@ -16,11 +16,17 @@ final class ExtensionClipboard {
 
     private let pasteboard: NSPasteboard
     private let directory: URL
+    private let wait: @MainActor (Duration) async throws -> Void
     private let writeItem: (NSPasteboardItem) -> Bool
     private var isCopying = false
     private var cleanup: Task<Void, Never>?
 
-    init(pasteboard: NSPasteboard, directory: URL, writeItem: ((NSPasteboardItem) -> Bool)? = nil) {
+    init(
+        pasteboard: NSPasteboard, directory: URL,
+        wait: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        writeItem: ((NSPasteboardItem) -> Bool)? = nil
+    ) {
+        self.wait = wait
         self.pasteboard = pasteboard
         self.directory = directory
         self.writeItem = writeItem ?? { pasteboard.writeObjects([$0]) }
@@ -91,7 +97,7 @@ final class ExtensionClipboard {
 
     func startCleanup() {
         guard cleanup == nil else { return }
-        cleanup = Task { [weak self] in
+        cleanup = Task { [weak self, wait] in
             var lastSeenChange: Int?
             var lastSweep: Int?
             while !Task.isCancelled {
@@ -103,7 +109,7 @@ final class ExtensionClipboard {
                     lastSweep = change
                 }
                 lastSeenChange = change
-                do { try await Task.sleep(for: .seconds(2)) } catch { break }
+                do { try await wait(.seconds(2)) } catch { break }
             }
             self?.cleanup = nil
         }

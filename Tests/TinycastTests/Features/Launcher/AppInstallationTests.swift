@@ -305,7 +305,7 @@ extension LauncherSuite {
                 aliases = AliasStore(defaults: defaults)
                 visibility = VisibilityStore(defaults: defaults)
                 favorites = FavoritesStore(defaults: defaults)
-                hotKeys = HotKeyManager(defaults: defaults)
+                hotKeys = HotKeyManager(defaults: defaults, center: FakeHotKeyCenter())
                 if let systemLanguages {
                     index = AppIndex(ranking: ranking, aliases: aliases, systemLanguages: { systemLanguages })
                 } else {

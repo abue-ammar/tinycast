@@ -324,7 +324,8 @@ final class SnippetKeywordListener: HealthCheckable {
         flagsRaw: UInt64,
         text: String?,
         eventUserData: Int64,
-        secureEventInputEnabled: Bool
+        secureEventInputEnabled: Bool,
+        currentTarget: @MainActor () -> InjectionTarget? = InjectionTarget.current
     ) {
         guard isRequested, status == .active, !isPromptingForArguments else { return }
         let flags = CGEventFlags(rawValue: flagsRaw)
@@ -340,7 +341,7 @@ final class SnippetKeywordListener: HealthCheckable {
         if input != .ignored { userActivity() }
         guard let match = policy.process(input, at: now()) else { return }
         // Sampled here, with the keystroke: by delivery the reader may have moved on.
-        let target = InjectionTarget.current()
+        let target = currentTarget()
         // Return the triggering key to the app before a modal prompt can take focus.
         matchTask = Task { [weak self] in
             guard let self, !Task.isCancelled else { return }

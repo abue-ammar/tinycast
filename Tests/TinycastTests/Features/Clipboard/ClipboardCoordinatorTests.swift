@@ -81,7 +81,7 @@ extension ClipboardSuite {
             #expect(messages.isEmpty)
         }
 
-        @Test func aLockedDatabaseKeepsHistoryClipboardAndSelection() async throws {
+        @Test func aFailedUpdateKeepsHistoryClipboardAndSelection() async throws {
             let item = try history()
             palette.query = "draft"
             palette.clipboardFilter = .text
@@ -89,7 +89,11 @@ extension ClipboardSuite {
             let before = store.items
             let follow = palette.followToken
             let untouched = board.changeCount
-            let lock = try WriteLock(store.dbURL)
+            try execute(
+                """
+                CREATE TRIGGER reject_edit BEFORE UPDATE OF text ON items
+                BEGIN SELECT RAISE(ABORT, 'rejected'); END
+                """)
 
             await edit(item)
 
@@ -101,7 +105,7 @@ extension ClipboardSuite {
             #expect(palette.selection == 1)
             #expect(palette.followToken == follow)
 
-            try lock.release()
+            try execute("DROP TRIGGER reject_edit")
             store.load()
             #expect(store.items.map(\.id) == before.map(\.id))
             #expect(store.items.compactMap(\.text) == before.compactMap(\.text))
@@ -208,22 +212,12 @@ extension ClipboardSuite {
             await runner.edit(item)
         }
 
-        private final class WriteLock {
-            private let db: OpaquePointer
-
-            init(_ url: URL) throws {
-                var handle: OpaquePointer?
-                let opened = sqlite3_open(url.path, &handle)
-                db = try #require(handle)
-                try #require(opened == SQLITE_OK)
-                try #require(sqlite3_exec(db, "BEGIN IMMEDIATE", nil, nil, nil) == SQLITE_OK)
-            }
-
-            deinit { sqlite3_close(db) }
-
-            func release() throws {
-                try #require(sqlite3_exec(db, "ROLLBACK", nil, nil, nil) == SQLITE_OK)
-            }
+        private func execute(_ sql: String) throws {
+            var db: OpaquePointer?
+            let opened = sqlite3_open(store.dbURL.path, &db)
+            defer { sqlite3_close(db) }
+            try #require(opened == SQLITE_OK)
+            try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK)
         }
     }
 }

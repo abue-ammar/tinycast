@@ -12,14 +12,14 @@ extension ClipboardSuite.ClipboardTextTests {
         scenario.indexer.start()
         defer { scenario.indexer.stop() }
 
-        try await scenario.waits.next().resume()
+        try await scenario.waits.next().release()
         let idleWindow = try await scenario.waits.next()
         #expect(idleWindow.duration == .seconds(2))
         #expect(scenario.extractor.count == 0)
 
         scenario.idle.value = true
-        idleWindow.resume()
-        try await scenario.waits.next().resume()
+        idleWindow.release()
+        try await scenario.waits.next().release()
         #expect(try await scenario.extractor.nextStart() == item.id)
 
         scenario.indexer.stop()
@@ -135,12 +135,12 @@ extension ClipboardSuite.ClipboardTextTests {
         scenario.indexer.start()
         defer { scenario.indexer.stop() }
 
-        try await scenario.waits.next().resume()
+        try await scenario.waits.next().release()
         let retry = try await scenario.waits.next()
         #expect(retry.duration >= .seconds(Date.distantFuture.timeIntervalSinceNow))
 
         let fresh = try scenario.capture("/tmp/fresh.pdf")
-        try await scenario.waits.next().resume()
+        try await scenario.waits.next().release()
         #expect(try await scenario.extractor.nextStart() == fresh.id)
 
         scenario.indexer.stop()
@@ -192,7 +192,7 @@ private struct ExtractionFailure: Error {}
 private final class IndexerScenario {
     let store: ClipboardStore
     let extractor: ScriptedExtractor
-    let waits: Waits
+    let waits: ControlledWaits
     let idle: Flag
     let indexer: ClipboardTextIndexer
 
@@ -204,11 +204,12 @@ private final class IndexerScenario {
         let store = ClipboardStore(directory: scratch.url.appending(path: "indexer"))
         try #require(store.setTextSearchEnabled(true))
         let extractor = ScriptedExtractor(answer: answer)
-        let waits = Waits(holding: holdingWaits)
+        let waits = ControlledWaits()
+        if !holdingWaits { waits.releaseAll() }
         let flag = Flag(idle)
         let indexer = ClipboardTextIndexer(
             store: store, retryDelay: 0, canRun: { flag.value },
-            extract: { try await extractor.extract($0) }, wait: { try await waits.wait($0) })
+            extract: { try await extractor.extract($0) }, wait: waits.suspend)
         store.onItemsChanged = { [weak indexer] in indexer?.schedule() }
         self.store = store
         self.extractor = extractor
@@ -234,45 +235,6 @@ private final class Flag {
 
     init(_ value: Bool) {
         self.value = value
-    }
-}
-
-@MainActor
-private final class Waits {
-    struct Wait {
-        let duration: Duration
-        private let gate: AsyncStream<Void>.Continuation
-
-        init(duration: Duration, gate: AsyncStream<Void>.Continuation) {
-            self.duration = duration
-            self.gate = gate
-        }
-
-        func resume() {
-            gate.finish()
-        }
-    }
-
-    private let holding: Bool
-    private let requests = AsyncStream<Wait>.makeStream()
-
-    init(holding: Bool) {
-        self.holding = holding
-    }
-
-    func wait(_ duration: Duration) async throws {
-        try Task.checkCancellation()
-        guard holding else { return }
-        let gate = AsyncStream<Void>.makeStream()
-        requests.continuation.yield(Wait(duration: duration, gate: gate.continuation))
-        var events = gate.stream.makeAsyncIterator()
-        _ = await events.next()
-        try Task.checkCancellation()
-    }
-
-    func next() async throws -> Wait {
-        var waits = requests.stream.makeAsyncIterator()
-        return try #require(await waits.next())
     }
 }
 

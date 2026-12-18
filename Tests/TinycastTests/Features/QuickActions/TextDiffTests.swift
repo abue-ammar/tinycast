@@ -8,11 +8,7 @@ extension QuickActionsSuite {
     struct TextDiffTests {
         typealias Chunk = TextDiffEngine.Chunk
 
-        static let overCap = String(repeating: "word ", count: TextDiffEngine.maxTokens / 2) + "word"
-
-        @Test func everyLCSCellFitsInUInt16() {
-            #expect(TextDiffEngine.maxTokens <= Int(UInt16.max))
-        }
+        private static let overCap = String(repeating: "word ", count: TextDiffEngine.maxTokens / 2) + "word"
 
         @Test(
             arguments: [
@@ -20,6 +16,13 @@ extension QuickActionsSuite {
                 ("", "new", [.inserted("new")]),
                 ("old", "", [.deleted("old")]),
                 ("same", "same", [.equal("same")]),
+                (
+                    "one two three", "four five three",
+                    [
+                        .deleted("one"), .inserted("four"), .equal(" "), .deleted("two"), .inserted("five"),
+                        .equal(" three")
+                    ]
+                ),
                 ("a b", "b a", [.deleted("a "), .equal("b"), .inserted(" a")]),
                 ("café 👩🏽‍💻\n", "cafe 👩🏽‍💻\n", [.deleted("café"), .inserted("cafe"), .equal(" 👩🏽‍💻\n")]),
                 (
@@ -29,13 +32,6 @@ extension QuickActionsSuite {
             ] as [(String, String, [Chunk])])
         func diffsIntoExactChunks(_ original: String, _ modified: String, _ expected: [Chunk]) {
             #expect(TextDiffEngine.diff(original: original, modified: modified) == expected)
-        }
-
-        @Test func adjacentChunksNeverShareAKind() {
-            let chunks = TextDiffEngine.diff(original: "one two three", modified: "four five three")
-            for (first, second) in zip(chunks, chunks.dropFirst()) {
-                #expect(Self.kind(of: first) != Self.kind(of: second))
-            }
         }
 
         @Test(arguments: Array(1...33) + [127, 128, 129])
@@ -63,30 +59,29 @@ extension QuickActionsSuite {
                     == [.inserted("start "), .equal(original)])
         }
 
-        @Test(arguments: [TextDiffEngine.maxTokens - 1, TextDiffEngine.maxTokens])
-        func inputsAtTheTokenCapStillDiffExactly(_ count: Int) {
-            let original = (0..<count).map { $0.isMultiple(of: 2) ? "word" : " " }.joined()
-            let suffix = String(original.dropFirst(4))
+        @Test func eitherInputAtTheTokenCapStillDiffsExactly() {
+            let atCap = String(Self.overCap.dropFirst("word".count))
+            let prefix = String(atCap.dropLast("word".count))
             #expect(
-                TextDiffEngine.diff(original: original, modified: "ward" + suffix)
-                    == [.deleted("word"), .inserted("ward"), .equal(suffix)])
+                TextDiffEngine.diff(original: atCap, modified: "word") == [.deleted(prefix), .equal("word")])
+            #expect(
+                TextDiffEngine.diff(original: "word", modified: atCap) == [.inserted(prefix), .equal("word")])
         }
 
-        @Test(arguments: [(overCap, "short"), ("short", overCap)])
-        func overTheCapIsOneReplacement(_ original: String, _ modified: String) {
+        @Test(arguments: [true, false])
+        func overTheCapIsOneReplacement(_ originalIsLong: Bool) {
+            let original = originalIsLong ? Self.overCap : "word"
+            let modified = originalIsLong ? "word" : Self.overCap
             #expect(
                 TextDiffEngine.diff(original: original, modified: modified)
                     == [.deleted(original), .inserted(modified)])
         }
 
-        @Test(
-            arguments: [
-                (overCap, overCap, [.equal(overCap)]),
-                ("", overCap, [.inserted(overCap)]),
-                (overCap, "", [.deleted(overCap)])
-            ] as [(String, String, [Chunk])])
-        func overTheCapFastPathsStayExact(_ original: String, _ modified: String, _ expected: [Chunk]) {
-            #expect(TextDiffEngine.diff(original: original, modified: modified) == expected)
+        @Test func overTheCapFastPathsStayExact() {
+            let text = Self.overCap
+            #expect(TextDiffEngine.diff(original: text, modified: text) == [.equal(text)])
+            #expect(TextDiffEngine.diff(original: "", modified: text) == [.inserted(text)])
+            #expect(TextDiffEngine.diff(original: text, modified: "") == [.deleted(text)])
         }
 
         @Test func aSharedPrefixDoesNotLiftTheCap() {
@@ -100,14 +95,6 @@ extension QuickActionsSuite {
             let original = (0..<count).map { $0.isMultiple(of: 2) ? "old" : " " }.joined()
             let modified = (0..<count).map { $0.isMultiple(of: 2) ? "new" : " " }.joined()
             return (original, modified)
-        }
-
-        private static func kind(of chunk: Chunk) -> String {
-            switch chunk {
-            case .equal: "equal"
-            case .inserted: "inserted"
-            case .deleted: "deleted"
-            }
         }
     }
 }

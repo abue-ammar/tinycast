@@ -76,10 +76,7 @@ extension QuicklinksSuite {
             await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
 
             let targets = scenario.interactions.capturedTargets
-            #expect(
-                targets.map { $0?.externalApp?.processIdentifier } == [
-                    NSRunningApplication.current.processIdentifier, nil
-                ])
+            #expect(targets.map { $0?.externalApp?.processIdentifier } == [getpid(), nil])
             #expect(
                 targets.map { $0?.ownEditor.map(ObjectIdentifier.init) } == [
                     nil, ObjectIdentifier(previousEditor)
@@ -533,7 +530,7 @@ extension QuicklinksSuite {
         private final class Interactions {
             let palette = PaletteState()
             var shownModes: [PaletteMode] = []
-            var previousTarget = InjectionTarget.external(.current)
+            var previousTarget = InjectionTarget.external(Fixture.hostApplication)
             var capturedTargets: [InjectionTarget?] = []
             var selection = ""
             var refusal: AccessibilityText.Refusal?
@@ -582,7 +579,7 @@ extension QuicklinksSuite {
                     isPaletteVisible: { self.palette.isVisible },
                     showPalette: showPalette,
                     hidePalette: { _ in self.palette.noteVisible(false) },
-                    currentTarget: { .external(.current) },
+                    currentTarget: { .external(Fixture.hostApplication) },
                     previousTarget: { self.previousTarget },
                     captureContext: context,
                     copySelection: { _ in

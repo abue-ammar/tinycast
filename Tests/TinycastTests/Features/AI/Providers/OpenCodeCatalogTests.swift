@@ -17,11 +17,12 @@ extension AISuite {
             reportURL = scratch.url.appending(path: "report.txt")
         }
 
-        @Test func modelsAreReadOnceThePluginsHaveLoaded() async {
+        @Test func modelsAreReadOnceThePluginsHaveLoaded() async throws {
             let status = await check(mode: "ready")
             #expect(status.phase == .ready)
             #expect(status.models.map(\.id) == ["zai/glm-4.6"])
             #expect(status.version == "2.4.3")
+            try await expectReport("stopped")
         }
 
         @Test func noModelsAfterThePluginsHaveLoadedNeedsASignIn() async {
@@ -36,22 +37,18 @@ extension AISuite {
             }
         }
 
-        @Test func pluginsThatNeverLoadTimeOut() async {
+        @Test func anExpiredDeadlineStopsCatalogLoading() async {
             await #expect(throws: URLError(.timedOut)) {
-                try await models(mode: "stuck", timeout: .seconds(1))
+                try await models(mode: "stuck", timeout: .zero)
             }
         }
 
         @Test func cancellingTheReadStopsTheServer() async throws {
             let read = Task { try await models(mode: "stuck", timeout: .seconds(30)) }
+            defer { read.cancel() }
             try await expectReport("polled")
             read.cancel()
             await #expect(throws: (any Error).self) { try await read.value }
-            try await expectReport("stopped")
-        }
-
-        @Test func aFinishedReadStopsTheServer() async throws {
-            _ = try await models(mode: "ready", timeout: .seconds(30))
             try await expectReport("stopped")
         }
 
@@ -77,15 +74,12 @@ extension AISuite {
         }
 
         private func expectReport(_ state: String) async throws {
-            let deadline = ContinuousClock.now + .seconds(10)
-            while report != state, ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(20))
+            for await _ in try directoryChanges(at: scratch.url) {
+                try Task.checkCancellation()
+                guard FileManager.default.fileExists(atPath: reportURL.path) else { continue }
+                if try String(contentsOf: reportURL, encoding: .utf8) == state { return }
             }
-            #expect(report == state)
-        }
-
-        private var report: String? {
-            try? String(contentsOf: reportURL, encoding: .utf8)
+            Issue.record("OpenCode did not report \(state)")
         }
     }
 }

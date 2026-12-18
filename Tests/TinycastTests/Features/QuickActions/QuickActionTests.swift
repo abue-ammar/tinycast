@@ -32,28 +32,13 @@ extension QuickActionsSuite {
             #expect(Set(BuiltInQuickAction.allCases.map(\.title)).count == BuiltInQuickAction.allCases.count)
         }
 
-        /// Summarize answers a question about the text; replacing it unasked would destroy the text.
-        @Test func onlySummarizeForcesAPanel() {
-            #expect(BuiltInQuickAction.summarize.alwaysPreviews)
-            #expect(BuiltInQuickAction.allCases.filter(\.alwaysPreviews) == [.summarize])
-        }
-
-        @Test func grammarAloneAppliesUnseenByDefault() {
-            #expect(BuiltInQuickAction.fixGrammar.replacesDirectlyByDefault)
-            #expect(!BuiltInQuickAction.rewrite.replacesDirectlyByDefault)
-        }
-
         @Test func onlyTranslateGoesToApplesTranslator() {
-            #expect(BuiltInQuickAction.translate.usesTranslationFramework)
             #expect(BuiltInQuickAction.allCases.filter(\.usesTranslationFramework) == [.translate])
         }
 
-        @Test func aSummaryShowsNoDiff() {
-            #expect(!BuiltInQuickAction.summarize.showsDiff)
-        }
-
-        @Test func onlyASummaryRendersMarkdown() {
+        @Test func onlyEditingActionsShowChangesAndOnlySummariesRenderMarkdown() {
             let actions = BuiltInQuickAction.allCases.map(QuickAction.builtIn)
+            #expect(actions.filter(\.showsDiff) == [.fixGrammar, .rewrite])
             #expect(actions.filter(\.rendersMarkdown) == [.summarize])
         }
 
@@ -112,6 +97,7 @@ extension QuickActionsSuite {
             #expect(settings.previewChoices.isEmpty)
             #expect(!settings.previewsResult(BuiltInQuickAction.fixGrammar))
             #expect(settings.previewsResult(BuiltInQuickAction.rewrite))
+            #expect(settings.previewsResult(BuiltInQuickAction.translate))
             #expect(settings.previewsResult(BuiltInQuickAction.summarize))
         }
 

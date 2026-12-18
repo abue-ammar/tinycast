@@ -1169,22 +1169,14 @@ extension ExtensionsSuite.Runtime {
             #expect(calls.isEmpty)
         }
 
-        @Test func aShownRunHasNoTimeLimit() async throws {
-            let session = try await stub("idle", timeLimit: .milliseconds(200))
-            session.isShown = true
-            try session.launch()
-            try await Task.sleep(for: .milliseconds(500))
-            #expect(session.state == .running)
-            session.stop(.closed)
-            await ends(session)
-        }
-
         @Test func aRunShownThenHiddenStopsAtItsTimeLimit() async throws {
             var calls: [ExtensionWire.HostCall] = []
-            let session = try await stub("late", timeLimit: .milliseconds(200)) { calls.append($0) }
+            let session = try await stub("late", timeLimit: .zero) { calls.append($0) }
             session.isShown = true
             try session.launch()
             await renders(1, in: session)
+            #expect(session.state == .running)
+            #expect(calls.isEmpty)
             session.isShown = false
             await ends(session)
             #expect(calls == [.copy(text: "time-limit")])
@@ -1192,30 +1184,34 @@ extension ExtensionsSuite.Runtime {
 
         @Test func aRunStopsAtItsTimeLimit() async throws {
             var calls: [ExtensionWire.HostCall] = []
-            let session = try await stub("late", timeLimit: .milliseconds(200)) { calls.append($0) }
+            let session = try await stub("late", timeLimit: .zero) { calls.append($0) }
             try session.launch()
             await ends(session)
             #expect(calls == [.copy(text: "time-limit")])
         }
 
-        @Test(arguments: [
-            ExtensionWire.Input.search(text: "pa"), .select(item: "paris"), .select(item: nil),
-            .action("open"),
-            .submit(action: "save", values: ["name": .text("Ada"), "isPublic": .bool(true)])
-        ])
-        func anInputArrivesWithTheRevisionTheUserSaw(_ input: ExtensionWire.Input) async throws {
+        @Test func inputsArriveWithTheRevisionTheUserSaw() async throws {
+            let inputs: [ExtensionWire.Input] = [
+                .search(text: "pa"), .select(item: "paris"), .select(item: nil), .action("open"),
+                .submit(action: "save", values: ["name": .text("Ada"), "isPublic": .bool(true)])
+            ]
             let (calls, call) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
             let session = try await stub("echo") { call.yield($0) }
             try session.launch()
+            defer { session.invalidate() }
             await renders(1, in: session)
-            session.send(input)
             var iterator = calls.makeAsyncIterator()
-            guard case .copy(let text)? = await iterator.next() else {
-                Issue.record("the stub copied nothing")
-                return
+            for input in inputs {
+                session.send(input)
+                guard case .copy(let text)? = await iterator.next() else {
+                    Issue.record("Missing echo for \(input)")
+                    return
+                }
+                let event = try JSONDecoder().decode(ExtensionWire.Event.self, from: Data(text.utf8))
+                #expect(event == ExtensionWire.Event(revision: 1, input: input))
             }
-            let event = try JSONDecoder().decode(ExtensionWire.Event.self, from: Data(text.utf8))
-            #expect(event == ExtensionWire.Event(revision: 1, input: input))
+            session.stop(.closed)
+            await ends(session)
         }
 
         @Test func aSessionsEndIsItsLastUIChange() async throws {
@@ -1238,23 +1234,17 @@ extension ExtensionsSuite.Runtime {
             #expect(session.state == .gone)
         }
 
-        @Test func aShownSessionNeverIdles() async throws {
-            let session = try await stub("idle", idleDelay: .milliseconds(200))
+        @Test func aShownSessionOnlyIdlesAfterItIsHidden() async throws {
+            var calls: [ExtensionWire.HostCall] = []
+            let session = try await stub("late", idleDelay: .milliseconds(10)) { calls.append($0) }
             session.isShown = true
             try session.launch()
             await renders(1, in: session)
-            try await Task.sleep(for: .milliseconds(600))
             #expect(session.state == .running)
-        }
-
-        @Test func aSessionNoLongerShownStopsAfterTheIdleDelay() async throws {
-            let session = try await stub("idle", idleDelay: .milliseconds(200))
-            session.isShown = true
-            try session.launch()
-            await renders(1, in: session)
+            #expect(calls.isEmpty)
             session.isShown = false
             await ends(session)
-            #expect(session.state == .gone)
+            #expect(calls == [.copy(text: "idle")])
         }
 
         // MARK: Against the packed hello

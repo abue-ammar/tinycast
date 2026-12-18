@@ -213,7 +213,7 @@ private final class Launcher {
 
     init() throws {
         scratch = try ScratchDefaults("launcher-settings-file")
-        hotKeys = HotKeyManager(defaults: scratch.defaults)
+        hotKeys = HotKeyManager(defaults: scratch.defaults, center: FakeHotKeyCenter())
         aliases = AliasStore(defaults: scratch.defaults)
         visibility = VisibilityStore(defaults: scratch.defaults)
         shortcuts = HotKeySettingsFile(hotKeys: hotKeys)

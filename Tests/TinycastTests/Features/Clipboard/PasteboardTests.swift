@@ -30,7 +30,7 @@ extension ClipboardSuite {
             let editor = PasteEditor()
             window.contentView = editor
             try #require(window.makeFirstResponder(editor))
-            let target = InjectionTarget.behindPalette(ownWindow: window, app: .current)
+            let target = InjectionTarget.behindPalette(ownWindow: window, app: Fixture.hostApplication)
             var results: [Bool] = []
             func paste() {
                 Paster.pasteContents(
@@ -60,14 +60,14 @@ extension ClipboardSuite {
             let board = boards.make()
             try #require(Paster.copyPlainText("staged", to: board))
             let count = board.changeCount
-            let target = NSRunningApplication.current
+            let target = Fixture.hostApplication
             var attempts = 0
             let result: (posted: Bool, count: Int) = await withCheckedContinuation { continuation in
                 Paster.pasteContents(
                     into: InjectionTarget.behindPalette(ownWindow: nil, app: target),
                     delivery: .inPlace, on: board, canPost: { _, _ in true },
                     post: { pid in
-                        #expect(pid == target.processIdentifier)
+                        #expect(pid == getpid())
                         attempts += 1
                         return permitted
                     },
@@ -86,7 +86,7 @@ extension ClipboardSuite {
             let count = board.changeCount
             let result: (posted: Bool, count: Int) = await withCheckedContinuation { continuation in
                 Paster.pasteContents(
-                    into: hasTarget ? .external(.current) : nil, delivery: .inPlace, on: board,
+                    into: hasTarget ? .external(Fixture.hostApplication) : nil, delivery: .inPlace, on: board,
                     canPost: { _, _ in true },
                     post: { _ in
                         Issue.record("A cancelled paste must never send a keystroke")
@@ -105,11 +105,12 @@ extension ClipboardSuite {
             let board = boards.text("staged")
             let count = board.changeCount
             var allowed = true
+            var prompts: [Bool] = []
             let posted = await withCheckedContinuation { continuation in
                 Paster.pasteContents(
-                    into: .external(.current), delivery: .inPlace, on: board,
+                    into: .external(Fixture.hostApplication), delivery: .inPlace, on: board,
                     canPost: { _, prompt in
-                        #expect(prompt == allowed)
+                        prompts.append(prompt)
                         return allowed
                     },
                     post: { _ in
@@ -119,6 +120,7 @@ extension ClipboardSuite {
                     completion: { sent, _ in continuation.resume(returning: sent) })
                 allowed = false
             }
+            #expect(prompts == [true, false])
             #expect(!posted)
             #expect(board.changeCount == count)
             #expect(board.string(forType: .string) == "staged")

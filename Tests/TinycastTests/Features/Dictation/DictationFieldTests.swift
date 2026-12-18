@@ -148,17 +148,16 @@ extension DictationSuite {
             recording.settings.dictationDestination = .paste
             recording.settings.dictationLiveInsertion = true
             recording.capture.stageLiveChunk()
-            var waits = recording.clock.waits.makeAsyncIterator()
 
             recording.coordinator.pressed()
             let start = try #require(recording.coordinator.startTask)
             await start.value
             #expect(recording.capture.isRecording)
-            let poll = try #require(await waits.next())
+            let poll = try await recording.clock.next()
             #expect(poll.duration == .seconds(2))
             poll.release()
             try await recording.nextTranscript().finish("Spoken words")
-            _ = try #require(await waits.next())
+            _ = try await recording.clock.next()
 
             #expect(recording.output.messages.isEmpty)
             recording.coordinator.accept()
@@ -179,14 +178,13 @@ extension DictationSuite {
             let editor = ComposerTextView()
             let gate = recording.holdDeliveries()
             defer { gate.finish() }
-            var waits = recording.clock.waits.makeAsyncIterator()
 
             try await recording.start(editor)
             recording.capture.stageLiveChunk()
-            let poll = try #require(await waits.next())
+            let poll = try await recording.clock.next()
             poll.release()
             try await recording.nextTranscript().finish("Spoken words")
-            _ = try #require(await waits.next())
+            _ = try await recording.clock.next()
 
             switch action {
             case .accept:
@@ -276,11 +274,10 @@ extension DictationSuite {
             let editor = ComposerTextView()
             try await recording.start(editor)
             recording.capture.isBluetooth = true
-            var waits = recording.clock.waits.makeAsyncIterator()
 
             recording.capture.onLevels?([])
             let cue = try #require(recording.coordinator.cueTask)
-            let settle = try #require(await waits.next())
+            let settle = try await recording.clock.next()
             defer { settle.release() }
             #expect(settle.duration == .milliseconds(500))
             #expect(recording.output.audio.isEmpty)
@@ -344,7 +341,9 @@ extension DictationSuite {
                 let transcriber = Transcriber(requests: transcripts.continuation)
                 self.transcriber = transcriber
                 coordinator = DictationCoordinator(
-                    settings: settings, hotKeys: HotKeyManager(defaults: prefs.defaults), models: models,
+                    settings: settings,
+                    hotKeys: HotKeyManager(defaults: prefs.defaults, center: FakeHotKeyCenter()),
+                    models: models,
                     injector: injector, audioDucker: output, capture: capture, cues: sounds, panel: panel,
                     transcribe: { _, _, _ in await transcriber.request() },
                     currentTarget: { nil }, copyText: { output.copies.append($0) }, wait: clock.suspend,

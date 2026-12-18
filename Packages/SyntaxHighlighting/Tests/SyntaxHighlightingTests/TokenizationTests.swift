@@ -39,7 +39,7 @@ struct TokenizationTests {
                 ("scaled", .function), ("Double", .type), ("\"a\\(x)\"", .string), ("#if", .attribute)
             ], excluding: [("x", .keyword)]),
         Example("swift", "let a = foo.init(); b.self", [("init", .function)]),
-        Example("swift", "view.default", [], excluding: [("default", .keyword)]),
+        Example("swift", "let value = view.default", [("let", .keyword)], excluding: [("default", .keyword)]),
         Example(
             "python",
             """
@@ -61,7 +61,7 @@ struct TokenizationTests {
                 ("f\"v={x}\"", .string), ("# note", .comment), ("None", .constant), ("match", .keyword),
                 ("case", .keyword), ("MAX_SIZE", .constant), ("\"\"\"two\nlines\"\"\"", .string)
             ]),
-        Example("python", "match = re.match(p, s)", [], excluding: [("match", .keyword)]),
+        Example("python", "match = re.match(p, s)", [("match", .function)], excluding: [("match", .keyword)]),
         Example("python", "x = '#not a comment'", [("'#not a comment'", .string)]),
         Example(
             "js",
@@ -214,8 +214,8 @@ struct TokenizationTests {
     }
 
     @Test func shellHashesInsideWordsDoNotStartComments() {
-        let tokens = SyntaxHighlighter.tokens(in: "echo $# and a#b", language: "sh")
-        #expect(tokens.allSatisfy { $0.kind != .comment })
+        let tokens = spans(in: "echo $# and a#b # note", language: "sh")
+        #expect(tokens.filter { $0.kind == .comment }.map(\.text) == ["# note"])
     }
 
     @Test func angleBracketsInAComparisonDoNotOpenATag() {
@@ -224,7 +224,8 @@ struct TokenizationTests {
 
     @Test func aDiffContextLineHasNoToken() {
         let source = "--- a/x\n+++ b/x\n@@ -1,2 +1,2 @@\n-old\n+new\n same"
-        #expect(!spans(in: source, language: "diff").contains { $0.text.contains("same") })
+        let tokens = spans(in: source, language: "diff")
+        #expect(tokens.map(\.text) == ["--- a/x", "+++ b/x", "@@ -1,2 +1,2 @@", "-old", "+new"])
     }
 
     @Test func tokenRangesAddressUTF16AfterAnEmoji() throws {

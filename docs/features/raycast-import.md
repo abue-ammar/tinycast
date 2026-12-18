@@ -13,9 +13,9 @@ between them are both gone, deleted rather than carried, as of **v0.10.5**.
   passphrase, so the Backup pane runs it the moment a file is chosen and a wrong passphrase reports a
   wrong passphrase instead of "not a Raycast export".
 - **Never commit a real `.rayconfig` as a fixture.** `RaycastTests` seals its own in-process.
-- **Every scrypt derive costs about 11 s in the unoptimized Debug suite.** `RaycastTests`' fixture
-  carries its key, derived offline, so only the decrypt and wrong-passphrase cases pay it, in parallel;
-  anything testing the container's framing is written to fail before it.
+- **Test the container and key derivation separately.** The container tests check the decoded salt
+  and use the fixture’s precomputed key for authenticated decryption. A wrong key must report an
+  incorrect passphrase. The RFC 7914 vector checks scrypt independently.
 - **The payload gunzip cap is a memory bound, not a zip-bomb guard.** AES-GCM has already authenticated
   those bytes. The unauthenticated header stays at 1 MB. A clipboard-heavy export decompresses past
   64 MB, so the payload cap is 512 MB.

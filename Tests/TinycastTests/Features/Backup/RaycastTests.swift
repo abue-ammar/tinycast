@@ -113,16 +113,18 @@ extension BackupSuite {
 
         @Test(arguments: [0, 7])
         func theContainerDecryptsToItsPayloadFromAnySlice(_ leadingBytes: Int) throws {
-            let raw = Data(repeating: 0x00, count: leadingBytes) + (try Export().file)
-            let payload = try RaycastDecoder.decrypt(
-                raw.dropFirst(leadingBytes), passphrase: Export.passphrase)
+            let raw = Data(count: leadingBytes) + (try Export().file)
+            let payload = try RaycastDecoder.decrypt(raw.dropFirst(leadingBytes)) { salt in
+                #expect(salt == Data(repeating: 0x22, count: 16))
+                return Export.key
+            }
             #expect(payload == Export.payload)
         }
 
-        @Test func aWrongPassphraseIsReportedAsIncorrect() throws {
+        @Test func aWrongKeyIsReportedAsAnIncorrectPassphrase() throws {
             let file = try Export().file
             #expect(throws: RaycastImportError.incorrectPassphrase) {
-                try RaycastDecoder.decrypt(file, passphrase: "wrong-passphrase")
+                try RaycastDecoder.decrypt(file) { _ in SymmetricKey(data: Data(count: 32)) }
             }
         }
 
@@ -188,14 +190,12 @@ extension BackupSuite {
             }
         }
 
-        /// Built at test time, never committed: 70 MB, past the 64 MB default cap.
-        @Test func theImportCapInflatesWhatTheDefaultCapRefuses() throws {
-            let length = 70 * 1024 * 1024
-            let gzipped = try Export.gzip(Data(repeating: 0x5a, count: length))
+        @Test func gunzipAcceptsTheExactOutputLimitAndRejectsOneByteMore() throws {
+            let limit = Export.payload.count
+            #expect(try Zlib.gunzip(Export.gzippedPayload, maxOutput: limit) == Export.payload)
             #expect(throws: ZlibError.tooLarge) {
-                try Zlib.gunzip(gzipped)
+                try Zlib.gunzip(Export.gzippedPayload, maxOutput: limit - 1)
             }
-            #expect(try Zlib.gunzip(gzipped, maxOutput: 512 * 1024 * 1024).count == length)
         }
     }
 }
@@ -228,7 +228,7 @@ private struct Export {
 
     static let payloadStart = 12 + gzippedHeader.count
 
-    /// scrypt of `passphrase` over the header's salt, derived once offline: only the decoder pays.
+    /// Precomputed for this fixture's passphrase and salt. The RFC vector tests scrypt separately.
     static let key = SymmetricKey(data: [
         0x6b, 0xde, 0x99, 0x5d, 0x01, 0x08, 0xcc, 0x30, 0x60, 0x25, 0xfb, 0x76, 0xb7, 0x72, 0xbf, 0x5b,
         0xbf, 0x54, 0xdd, 0x40, 0xcc, 0xc5, 0x82, 0x8e, 0x82, 0x33, 0xb5, 0xdb, 0x6f, 0xbc, 0x72, 0xeb

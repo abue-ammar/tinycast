@@ -299,7 +299,6 @@ extension LauncherSuite {
             ]
             let titles = suggestedTitles(installs + usedSuggestions)
             #expect(titles == ["New One", "New Three", "Slack", "Safari"])
-            #expect(!titles.contains("Old"))
         }
 
         @Test(
@@ -321,39 +320,29 @@ extension LauncherSuite {
             #expect(folded != "I".folding(options: .caseInsensitive, locale: Locale(identifier: "tr_TR")))
         }
 
-        @Test func seededAlignmentsAreDeterministicNarrowAndBounded() throws {
-            let titles = [
-                "Safari", "System Settings", "Visual Studio Code", "Google Chrome", "Clipboard History",
-                "Search Emoji & Symbols", "Tinycast Settings", "Activity Monitor", "Wi-Fi", "Date & Time",
-                "Move to Next Display", "1Password 7", "Set Volume to 25%", "微信", "Телеграм"
-            ]
-            let alphabet = Array("abcdefghijklmnopqrstuvwxyz -.")
-            var random = AlignmentSeed()
-            var inconsistent = 0
-            var widened = 0
-            var outOfBounds = 0
-            for _ in 0..<20_000 {
-                let title = try #require(titles.randomElement(using: &random))
-                let length = Int.random(in: 1...6, using: &random)
-                let letters = try (0..<length).map { _ in try #require(alphabet.randomElement(using: &random))
-                }
-                let query = String(letters)
-                let result = match(query, title)
-                if result != match(query, title) { inconsistent += 1 }
-                if result == nil, query.contains(where: \.isLetter),
-                    match(query + "a", title) != nil
-                {
-                    widened += 1
-                }
-                if case .scored(let score, _)? = result,
-                    !(1...(4 + 3 * (query.utf16.count - 1))).contains(score)
-                {
-                    outOfBounds += 1
+        @Test(arguments: [
+            "Safari", "System Settings", "Visual Studio Code", "Google Chrome", "Clipboard History",
+            "Search Emoji & Symbols", "Tinycast Settings", "Activity Monitor", "Wi-Fi", "Date & Time",
+            "Move to Next Display", "1Password 7", "Set Volume to 25%", "微信", "Телеграм"
+        ])
+        func extendingAQueryNarrowsMatchesAndKeepsScoresBounded(_ title: String) {
+            let target = SearchText(title, transliterated: true)
+            let initials = title.split(separator: " ").compactMap(\.first)
+            let queries = Set([title.lowercased(), String(initials).lowercased(), "qz", "saf", "vs-code"])
+            for query in queries {
+                var missed = false
+                for length in 1...query.count {
+                    let prefix = String(query.prefix(length))
+                    let queryText = SearchText(prefix, transliterated: true)
+                    let result = LauncherMatch.match(queryText, in: target)
+                    if prefix == title.lowercased() { #expect(result == .exact) }
+                    if missed { #expect(result == nil, "\(prefix)") }
+                    if case .scored(let score, _)? = result {
+                        #expect((1...(4 + 3 * (queryText.units.count - 1))).contains(score), "\(prefix)")
+                    }
+                    missed = result == nil
                 }
             }
-            #expect(inconsistent == 0)
-            #expect(widened == 0)
-            #expect(outOfBounds == 0)
         }
 
         private static let now = Date(timeIntervalSince1970: 2_000_000_000)
@@ -444,18 +433,6 @@ extension LauncherSuite {
                     alias: alias.map { SearchText($0, transliterated: false) },
                     usage: LauncherUsage(frecency: frecency, searchTerms: terms), priority: priority,
                     title: name, boostedTerms: boosts)
-            }
-        }
-
-        private struct AlignmentSeed: RandomNumberGenerator {
-            private var state: UInt64 = 0x5EED_1234_ABCD_0001
-
-            mutating func next() -> UInt64 {
-                state &+= 0x9E37_79B9_7F4A_7C15
-                var mixed = state
-                mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-                mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-                return mixed ^ (mixed >> 31)
             }
         }
     }

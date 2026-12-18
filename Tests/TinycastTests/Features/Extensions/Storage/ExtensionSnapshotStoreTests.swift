@@ -25,16 +25,15 @@ extension ExtensionsSuite.Storage {
 
         @Test func aPublicSnapshotAndItsLastSuccessAreReadBackByTheNextStore() async throws {
             let store = ExtensionSnapshotStore(fileURL: fileURL)
-            let refreshed = Date(timeIntervalSinceReferenceDate: 800_000_000)
             store.setMenuBar(Self.menu, for: Self.clock)
             store.setSubtitle("Runs: 2", for: Self.logRun)
-            store.setLastRefresh(refreshed, of: Self.logRun)
+            store.setLastRefresh(Self.lastSuccess, of: Self.logRun)
             try await until { ExtensionSnapshotStore(fileURL: fileURL).lastRefresh(of: Self.logRun) != nil }
             let next = ExtensionSnapshotStore(fileURL: fileURL)
             #expect(next.menuBar(for: Self.clock) == Self.menu)
             #expect(next.menuBar(for: Self.clock)?.lastSuccess == Self.lastSuccess)
             #expect(next.subtitle(for: Self.logRun) == "Runs: 2")
-            #expect(next.lastRefresh(of: Self.logRun) == refreshed)
+            #expect(next.lastRefresh(of: Self.logRun) == Self.lastSuccess)
         }
 
         @Test(arguments: [nil, .memoryOnly] as [ExtensionUI.MenuBar.Persistence?])
@@ -123,9 +122,9 @@ extension ExtensionsSuite.Storage {
         }
 
         private func until(_ condition: () throws -> Bool) async throws {
-            let deadline = ContinuousClock.now + .seconds(3)
-            while try !condition(), ContinuousClock.now < deadline {
-                try await Task.sleep(for: .milliseconds(5))
+            for await _ in try directoryChanges(at: scratch.url) {
+                try Task.checkCancellation()
+                if try condition() { return }
             }
             try #require(try condition())
         }

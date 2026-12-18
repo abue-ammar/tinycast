@@ -74,7 +74,7 @@ extension DictationSuite {
             let speakers = speakers
             let fileURL = fileURL ?? self.fileURL
             return DictationAudioDucker(
-                fileURL: fileURL,
+                fileURL: fileURL, fadeStepDuration: .zero,
                 defaultOutput: { speakers.output(recordedAt: fileURL) },
                 resolveOutput: { uid in uid == speakers.uid ? speakers.output(recordedAt: fileURL) : nil })
         }

@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 
 @MainActor
 final class ControlledWaits {
@@ -13,7 +14,10 @@ final class ControlledWaits {
     private var pending: [UUID: AsyncStream<Void>.Continuation] = [:]
     private var passesThrough = false
 
-    var waits: AsyncStream<Wait> { requests.stream }
+    func next(sourceLocation: SourceLocation = #_sourceLocation) async throws -> Wait {
+        var iterator = requests.stream.makeAsyncIterator()
+        return try #require(await iterator.next(), sourceLocation: sourceLocation)
+    }
 
     func suspend(for duration: Duration) async throws {
         try Task.checkCancellation()

@@ -237,7 +237,7 @@ final class PalettePanel: NSPanel, AnimatedPanel {
         super.sendEvent(event)
     }
 
-    private func consumeMenuDismissal(_ event: NSEvent) -> Bool {
+    func consumeMenuDismissal(_ event: NSEvent) -> Bool {
         switch event.type {
         case .leftMouseDown, .rightMouseDown:
             dismissingMouseButton = nil

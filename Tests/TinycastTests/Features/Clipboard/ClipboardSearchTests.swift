@@ -12,38 +12,39 @@ extension ClipboardSuite {
             "COMMON", "café", "日本語", "say \"yes\"", "  common  ", "pdf"
         ]
 
-        @Test(.timeLimit(.minutes(2)), arguments: queries, ClipboardFilter.allCases)
-        func searchKeepsOrdinaryAndRecognizedRowsInOrderAcrossHistoryChanges(
-            _ query: String, _ filter: ClipboardFilter
-        ) async throws {
+        @Test(.timeLimit(.minutes(1)), arguments: queries)
+        func searchKeepsOrdinaryAndRecognizedRowsInOrderAcrossHistoryChanges(_ query: String) async throws {
             let history = try SearchHistory()
             let store = history.store
             let term = query.trimmingCharacters(in: .whitespaces)
-
             for stage in SearchHistory.Stage.allCases {
                 try history.advance(to: stage)
-                let expected = history.results(for: term, filter: filter)
-                _ = store.search("", filter: .all)
-                let immediate = store.search(query, filter: filter)
-                #expect(immediate.map(ResultRow.init) == expected.immediate, "\(stage)")
+                for expected in history.results(for: term) {
+                    let filter = expected.filter
+                    let context: Comment = "\(stage), \(filter)"
+                    _ = store.search("", filter: .all)
+                    let immediate = store.search(query, filter: filter)
+                    #expect(immediate.map(ResultRow.init) == expected.immediate, context)
 
-                if expected.recognized != nil {
-                    let task = try #require(store.textSearchTask, "\(stage)")
-                    await confirmation("OCR published \(stage)") { published in
-                        store.onSearchResultsChanged = { _, _, _ in published() }
-                        await task.value
-                        store.onSearchResultsChanged = nil
+                    if expected.recognized != nil {
+                        let task = try #require(store.textSearchTask, context)
+                        await confirmation(context) { published in
+                            store.onSearchResultsChanged = { _, _, _ in published() }
+                            await task.value
+                            store.onSearchResultsChanged = nil
+                        }
                     }
-
-                    if !history.metadata.isEmpty, term == "common", filter == .image {
-                        #expect(!store.search(query, filter: filter).isEmpty, "\(stage)")
+                    let settled = expected.recognized ?? expected.immediate
+                    let actual = store.search(query, filter: filter)
+                    #expect(actual.map(ResultRow.init) == settled, context)
+                    if query == "common", filter == .image, stage == .enabled {
+                        #expect(!actual.isEmpty)
                     }
+                    #expect(
+                        store.search(query, filter: filter).map(ResultRow.init) == settled,
+                        "Cached \(stage), \(filter)")
+                    #expect(Set(actual.map(\.id)).count == actual.count, context)
                 }
-                let settled = expected.recognized ?? expected.immediate
-                let actual = store.search(query, filter: filter)
-                #expect(actual.map(ResultRow.init) == settled, "\(stage)")
-                #expect(store.search(query, filter: filter).map(ResultRow.init) == settled, "\(stage) memo")
-                #expect(Set(actual.map(\.id)).count == actual.count, "\(stage)")
             }
         }
 
@@ -56,6 +57,7 @@ extension ClipboardSuite {
                 store.onSearchResultsChanged = { query, _, rows in
                     published()
                     #expect(query == "common")
+                    #expect(!rows.isEmpty)
                     #expect(rows.allSatisfy { $0.kind == .file })
                 }
                 defer { store.onSearchResultsChanged = nil }
@@ -94,11 +96,15 @@ extension ClipboardSuite {
             }
         }
 
-        @Test(arguments: queries)
-        func closedHistoryReturnsNoResults(_ query: String) throws {
-            let history = try SearchHistory(through: .cleared)
-            history.store.close()
-            #expect(history.store.search(query, filter: .all).isEmpty)
+        @Test func closedHistoryReturnsNoResults() throws {
+            let scratch = try ScratchDirectory("closed-history")
+            let store = ClipboardStore(directory: scratch.url)
+            store.addText("Common invoice", sourceBundleID: nil)
+            try #require(store.search("invoice", filter: .all).count == 1)
+            store.close()
+            for query in Self.queries {
+                #expect(store.search(query, filter: .all).isEmpty, "\(query)")
+            }
         }
 
         private struct ResultRow: Equatable {
@@ -121,14 +127,15 @@ extension ClipboardSuite {
             private let scratch: ScratchDirectory
             private let entries: [ClipboardItem]
             let store: ClipboardStore
-            private(set) var metadata: [UUID: String] = [:]
+            private var metadata: [UUID: String] = [:]
 
             init() throws {
                 scratch = try ScratchDirectory("clipboard-search")
                 store = ClipboardStore(directory: scratch.url)
                 store.maxAge = ClipboardRetention.forever.maxAge
                 let now = Date()
-                entries = (0..<2500).map { index in
+                // The rare hit at index 1604 must be fetched beyond the in-memory window.
+                entries = (0..<1650).map { index in
                     let kind: ClipboardItem.Kind =
                         switch index % 3 {
                         case 0: .text
@@ -200,46 +207,59 @@ extension ClipboardSuite {
                 }
             }
 
-            func results(
-                for term: String, filter: ClipboardFilter
-            ) -> (
-                immediate: [ResultRow], recognized: [ResultRow]?
-            ) {
+            private func candidates(for term: String) -> [ClipboardItem] {
+                guard term.count >= 3 else { return store.items }
+                var stored: [ClipboardItem] = []
+                ClipboardStore.forEachStoredItem(inDatabaseAt: store.dbURL) { stored.append($0) }
+                return stored.reversed()
+            }
+
+            struct Expected {
+                let filter: ClipboardFilter
+                let immediate: [ResultRow]
+                let recognized: [ResultRow]?
+            }
+
+            func results(for term: String) -> [Expected] {
                 let pins = store.items.filter(\.isPinned).sorted {
                     ($0.pinnedAt ?? .distantFuture) < ($1.pinnedAt ?? .distantFuture)
                 }
                 guard !term.isEmpty else {
-                    return (
-                        filter.apply(to: pins + store.items.filter { !$0.isPinned }).map(ResultRow.init), nil
-                    )
+                    let ordered = pins + store.items.filter { !$0.isPinned }
+                    return ClipboardFilter.allCases.map {
+                        Expected(
+                            filter: $0, immediate: $0.apply(to: ordered).map(ResultRow.init), recognized: nil)
+                    }
                 }
 
-                var candidates = store.items
-                if term.count >= 3 {
-                    var stored: [ClipboardItem] = []
-                    ClipboardStore.forEachStoredItem(inDatabaseAt: store.dbURL) { stored.append($0) }
-                    candidates = Array(stored.reversed())
-                }
-                let ordinary = candidates.filter { $0.matches(term) }
+                let candidates = candidates(for: term)
+                let ordinary = candidates.lazy.filter { $0.matches(term) }
                     .prefix(term.count < 3 ? Int.max : 200).filter { !$0.isPinned }
-                let matchingPins = pins.filter { $0.matches(term) }
-                let immediate = filter.apply(to: matchingPins + ordinary).map(ResultRow.init)
-                guard store.textSearchEnabled, filter == .all || filter == .image || filter == .file else {
-                    return (immediate, nil)
-                }
-
-                let recognized = filter.apply(to: candidates).filter {
-                    metadata[$0.id]?.localizedCaseInsensitiveContains(term) == true
-                }
+                let unpinned = Array(ordinary)
+                let ordinaryIDs = Set(unpinned.map(\.id))
+                let matches = pins.filter { $0.matches(term) } + unpinned
+                let recognized =
+                    store.textSearchEnabled
+                    ? candidates.filter {
+                        metadata[$0.id]?.localizedCaseInsensitiveContains(term) == true
+                    } : []
                 let recognizedIDs = Set(recognized.map(\.id))
                 let visiblePins = pins.filter { $0.matches(term) || recognizedIDs.contains($0.id) }
-                let ordinaryIDs = Set(ordinary.map(\.id))
-                let extra = recognized.filter { !$0.isPinned }.prefix(200).filter {
-                    !ordinaryIDs.contains($0.id)
+
+                return ClipboardFilter.allCases.map { filter in
+                    let immediate = filter.apply(to: matches).map(ResultRow.init)
+                    guard store.textSearchEnabled, filter == .all || filter == .image || filter == .file
+                    else {
+                        return Expected(filter: filter, immediate: immediate, recognized: nil)
+                    }
+                    let extra = filter.apply(to: recognized).filter { !$0.isPinned }.prefix(200).filter {
+                        !ordinaryIDs.contains($0.id)
+                    }
+                    let remaining = max(0, 200 - filter.apply(to: unpinned).count)
+                    let settled = filter.apply(to: visiblePins + unpinned + Array(extra.prefix(remaining)))
+                    return Expected(
+                        filter: filter, immediate: immediate, recognized: settled.map(ResultRow.init))
                 }
-                let remaining = max(0, 200 - filter.apply(to: ordinary).count)
-                let settled = filter.apply(to: visiblePins + ordinary + Array(extra.prefix(remaining)))
-                return (immediate, settled.map(ResultRow.init))
             }
 
             private func recognize(_ text: String, for entry: ClipboardItem) throws {

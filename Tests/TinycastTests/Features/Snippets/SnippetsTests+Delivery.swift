@@ -266,7 +266,7 @@ extension SnippetsTests {
         let original = copyLands ? "Original" : "Something the reader copied earlier"
         try board.seedText(original)
 
-        let selection = await injector.borrowSelection(on: board) {
+        let selection = await injector.borrowSelection(on: board, pollInterval: .zero) {
             #expect(history.pauses == 1)
             if copyLands {
                 board.clearContents()
@@ -339,6 +339,7 @@ extension SnippetsTests {
                 copyRequested()
                 return true
             }
+            first.cancel()
             #expect(await first.value == nil)
             #expect(second == nil)
         }

@@ -152,15 +152,14 @@ extension ExtensionsSuite {
                 #expect(usesCurrentRefresh)
                 #expect(fields["grant_type"] == "refresh_token")
                 #expect(fields["client_secret"] == nil)
-                try await Task.sleep(for: .milliseconds(30))
                 return try fixture.response(renewed)
             }
 
-            async let first = manager.accessToken(for: configured, of: fixture.id)
-            async let second = manager.accessToken(for: configured, of: fixture.id)
-            let tokens = try await (first, second)
-            let bothRenewed = tokens.0 == renewed.accessToken && tokens.1 == renewed.accessToken
-            #expect(bothRenewed)
+            // Both callers join the refresh before its main-actor task can run.
+            let first = Task.immediate { try await manager.accessToken(for: configured, of: fixture.id) }
+            let second = Task.immediate { try await manager.accessToken(for: configured, of: fixture.id) }
+            #expect(try await first.value == renewed.accessToken)
+            #expect(try await second.value == renewed.accessToken)
             #expect(requests == 1)
             let rotated =
                 try fixture.installed.authorization(for: fixture.account(configured))?.token == renewed

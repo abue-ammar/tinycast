@@ -289,12 +289,11 @@ private final class RunningBridge {
             case .oversized:
                 return .failure(call.id, String(repeating: "x", count: 100_000))
             case .held(let signal):
+                let (held, keeper) = AsyncStream.makeStream(of: Void.self)
                 signal.yield(.started)
-                do {
-                    try await Task.sleep(for: .seconds(3600))
-                } catch {
-                    signal.yield(.cancelled)
-                }
+                for await _ in held {}
+                keeper.finish()
+                signal.yield(.cancelled)
                 return .failure(call.id, "Cancelled")
             }
         }

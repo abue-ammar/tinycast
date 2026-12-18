@@ -251,7 +251,7 @@ private final class OAuthStub {
     private var servers: [UUID] = []
 
     init() async throws {
-        let node = try #require(await ExecutableLocator.locate("node"), "the stub needs Node")
+        let node = try #require(await NodeScript.runtime.value, "the stub needs Node")
         let output = Pipe()
         process.executableURL = node
         process.arguments = [try Fixture.url("MCP/mcp-oauth-stub.js").path]

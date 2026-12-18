@@ -321,8 +321,6 @@ extension SnippetsTests {
         init(trusted: Bool = true) { self.trusted = trusted }
 
         func loadKeyword() {
-            // A match reads NSApp.keyWindow even when SwiftPM runs this test without an app host.
-            _ = NSApplication.shared
             listener.update([
                 SnippetsTests.record(
                     "/tmp/argument-listener.md", "{argument}", name: "Test", keyword: "#test")
@@ -339,7 +337,7 @@ extension SnippetsTests {
             for character in text {
                 listener.processEvent(
                     typeRaw: CGEventType.keyDown.rawValue, keyCode: 0, flagsRaw: 0, text: String(character),
-                    eventUserData: tag, secureEventInputEnabled: false)
+                    eventUserData: tag, secureEventInputEnabled: false, currentTarget: { nil })
             }
         }
     }

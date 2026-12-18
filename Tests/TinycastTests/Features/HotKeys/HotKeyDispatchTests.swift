@@ -488,7 +488,9 @@ extension HotKeysSuite {
 
         static func manager(on defaults: UserDefaults) -> (HotKeyManager, FakeHotKeyCenter) {
             let center = FakeHotKeyCenter()
-            return (HotKeyManager(defaults: defaults, center: center), center)
+            let monitor = ModifierTapMonitor(
+                installer: .init(create: { _, _, _ in nil }, enable: { _, _ in }))
+            return (HotKeyManager(defaults: defaults, center: center, modifierTapMonitor: monitor), center)
         }
 
         static func hyper(_ keyCode: Int, includesShift: Bool) -> KeyShortcut {

@@ -111,9 +111,17 @@ extension CustomCommandsSuite.CustomCommandTests {
         #expect(log == "\u{1B}[1;31mred\u{1B}[0m plain\r\n")
     }
 
-    @Test func progressFramesArriveInOrderNoneLostOrDoubled() async {
-        let log = await Self.transcript(
-            ShellCommandRunner.stream(#"for i in 1 2 3; do printf '\r%d%%' $i; sleep 0.1; done; echo"#))
+    @Test func progressFramesArriveInOrderNoneLostOrDoubled() async throws {
+        let gate = try Gate(in: scratch.url)
+        let session = ShellCommandRunner.stream(
+            "for i in 1 2 3; do printf '\\r%d%%' $i; \(gate.wait); done; echo")
+        defer { session.stop() }
+        var log = ""
+        for await event in session.events {
+            guard case .output(let text) = event else { continue }
+            log += text
+            if log.hasSuffix("%") { try gate.release() }
+        }
         #expect(log == "\r1%\r2%\r3%\r\n")
     }
 
@@ -166,21 +174,28 @@ extension CustomCommandsSuite.CustomCommandTests {
         #expect(!run.log.contains("\u{FFFD}"))
     }
 
-    /// Stop must reach the whole chain, not just the shell in front of it.
-    @Test func stoppingKillsTheWholeCommandTreeAndSaysItStopped() async {
-        let session = ShellCommandRunner.stream("sleep 43 & sleep 44 & print started; wait")
+    @Test func stoppingKillsTheWholeCommandTreeAndSaysItStopped() async throws {
+        let gate = try Gate(in: scratch.url)
+        defer { withExtendedLifetime(gate) {} }
+        let reader = "/bin/cat '\(gate.path)'"
+        let session = ShellCommandRunner.stream("\(reader) & first=$!; \(reader) & print $first $!; wait")
+        var output = ""
         var result: ShellCommandResult?
+        defer { if result == nil { session.stop() } }
         for await event in session.events {
             switch event {
-            case .output(let text) where text.contains("started"): session.stop()
-            case .output: continue
+            case .output(let text):
+                output += text
+                if text.contains(where: \.isNewline) { session.stop() }
             case .finished(let finished): result = finished
             }
         }
         #expect(result?.termination == .stopped)
-        let survivors = await ShellCommandRunner.run("pgrep -f 'sleep 4[34]'")
-        #expect(survivors.termination == .exited(status: 1))
-        #expect(survivors.standardOutput == nil)
+        let children = output.split(whereSeparator: \.isWhitespace).compactMap { pid_t($0) }
+        try #require(children.count == 2)
+        for pid in children {
+            #expect(kill(pid, 0) == -1 && errno == ESRCH)
+        }
     }
 
     // MARK: - Working directory

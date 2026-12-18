@@ -99,7 +99,7 @@ extension ExtensionsSuite.Runtime {
                 power: power,
                 authorization: authorization,
                 files: files,
-                pasteTarget: { .external(.current) },
+                pasteTarget: { .external(Fixture.hostApplication) },
                 paste: { [effects] text, target in
                     #expect(target.externalApp == .current)
                     effects.pasted.append(text)
@@ -282,7 +282,8 @@ extension ExtensionsSuite.Runtime {
             #expect(ExtensionColorSampler.hex(wide) == "#893BC6")
         }
 
-        @Test func stoppingASampleReleasesItsProcessAndAllowsAnotherSample() async throws {
+        @Test(.timeLimit(.minutes(1)))
+        func stoppingASampleReleasesItsProcessAndAllowsAnotherSample() async throws {
             var child: pid_t?
             let sampler = ExtensionColorSampler {
                 let link = try ExtensionColorSampler.Link.spawn(
@@ -292,10 +293,8 @@ extension ExtensionsSuite.Runtime {
             }
             for _ in 0..<2 {
                 child = nil
-                let pending = Task { try await sampler.sample() }
+                let pending = Task.immediate { try await sampler.sample() }
                 defer { pending.cancel() }
-                let deadline = ContinuousClock.now + .seconds(3)
-                while child == nil, ContinuousClock.now < deadline { await Task.yield() }
                 let pid = try #require(child)
                 await #expect(
                     throws: ExtensionWire.HostCallError.failure(
@@ -303,12 +302,15 @@ extension ExtensionsSuite.Runtime {
                 ) {
                     try await sampler.sample()
                 }
-                pending.cancel()
+                let (exits, exit) = AsyncStream<Void>.makeStream()
+                let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
+                defer { source.cancel() }
+                source.setEventHandler { exit.yield() }
+                source.setRegistrationHandler { pending.cancel() }
+                source.activate()
                 await #expect(throws: CancellationError.self) { try await pending.value }
-                while kill(pid, 0) == 0, ContinuousClock.now < deadline {
-                    try await Task.sleep(for: .milliseconds(10))
-                }
-                #expect(kill(pid, 0) == -1 && errno == ESRCH)
+                var iterator = exits.makeAsyncIterator()
+                try #require(await iterator.next() != nil)
             }
         }
 
@@ -713,14 +715,16 @@ extension ExtensionsSuite.Runtime {
             await #expect(throws: CancellationError.self) { try await request.value }
         }
 
-        @Test func aForegroundCopyOwnsTheStagedFileAndPNG() async throws {
+        @Test(.timeLimit(.minutes(1)))
+        func aForegroundCopyOwnsTheStagedFileAndPNG() async throws {
             let board = NSPasteboard.withUniqueName()
             defer { board.releaseGlobally() }
             let cache = scratch.url.appending(path: "clipboard", directoryHint: .isDirectory)
             let alias = scratch.url.appending(path: "clipboard-alias", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: false)
             try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: cache)
-            let clipboard = ExtensionClipboard(pasteboard: board, directory: alias)
+            let waits = ControlledWaits()
+            let clipboard = ExtensionClipboard(pasteboard: board, directory: alias, wait: waits.suspend)
             var runner = runner(trusted: false)
             runner.clipboard = clipboard
             let stagedFile = scratch.url.appending(path: "original.gif")
@@ -753,12 +757,15 @@ extension ExtensionsSuite.Runtime {
             try FileManager.default.removeItem(at: stagedFile)
             #expect(try Data(contentsOf: published) == original)
 
+            let initial = try await waits.next()
             PasteboardFiles.write(published.resolvingSymlinksInPath(), to: board)
             let retired = cache.appending(path: UUID().uuidString, directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: retired, withIntermediateDirectories: false)
-            for _ in 0..<60 where FileManager.default.fileExists(atPath: retired.path) {
-                try await Task.sleep(for: .milliseconds(100))
-            }
+            initial.release()
+            let changed = try await waits.next()
+            #expect(FileManager.default.fileExists(atPath: retired.path))
+            changed.release()
+            let stable = try await waits.next()
             #expect(!FileManager.default.fileExists(atPath: retired.path))
             #expect(try Data(contentsOf: published) == original)
 
@@ -766,8 +773,13 @@ extension ExtensionsSuite.Runtime {
             try FileManager.default.removeItem(at: stagedPNG)
             #expect(board.data(forType: .png) == png)
             #expect(NSImage(pasteboard: board)?.size == NSSize(width: 1, height: 1))
-            for _ in 0..<60 where FileManager.default.fileExists(atPath: published.path) {
-                try await Task.sleep(for: .milliseconds(100))
+            stable.release()
+            let pendingSweep = try await waits.next()
+            #expect(FileManager.default.fileExists(atPath: published.path))
+            pendingSweep.release()
+            for await _ in try directoryChanges(at: cache)
+            where !FileManager.default.fileExists(atPath: published.path) {
+                break
             }
             #expect(!FileManager.default.fileExists(atPath: published.path))
         }
@@ -778,7 +790,7 @@ extension ExtensionsSuite.Runtime {
             var calls = runner(trusted: true)
             calls.clipboard = ExtensionClipboard(
                 pasteboard: board, directory: scratch.url.appending(path: "snapshots"), writeItem: write)
-            calls.filePasteTarget = { $0 == Self.caller && $1 == action ? .current : nil }
+            calls.filePasteTarget = { $0 == Self.caller && $1 == action ? Fixture.hostApplication : nil }
             calls.postPaste = { [effects] pid in
                 effects.filePastes.append(pid)
                 return true
@@ -822,7 +834,7 @@ extension ExtensionsSuite.Runtime {
             }
             let permissions: [ExtensionPermission] = selected ? [.paste, .fileAccess] : [.paste]
             try #require(await pasteResult(call, using: calls, permissions: permissions) == .success(nil))
-            #expect(effects.filePastes == [NSRunningApplication.current.processIdentifier])
+            #expect(effects.filePastes == [getpid()])
             let snapshot = try #require(PasteboardFiles.urls(on: board).first)
             #expect(snapshot.lastPathComponent == name)
             #expect(board.data(forType: ClipboardManager.internalType) != nil)
@@ -928,7 +940,7 @@ extension ExtensionsSuite.Runtime {
                 if failure == .permission { trusted = false }
                 return written
             }
-            calls.filePasteTarget = { _, _ in available ? .current : nil }
+            calls.filePasteTarget = { _, _ in available ? Fixture.hostApplication : nil }
             calls.canPaste = { $0 == .current && trusted }
             try Data([1]).write(to: scratch.url.appending(path: "file"))
             let call = ExtensionWire.HostCall.pasteFile(stagedName: "file", byteCount: 1, action: action)

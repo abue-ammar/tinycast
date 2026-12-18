@@ -30,11 +30,6 @@ extension DictationSuite {
                 }
             }
             await worker.stop()
-        }
-
-        @Test func aStoppedWorkerStopsAgainQuietly() async throws {
-            let worker = try await stubWorker()
-            await worker.stop()
             await worker.stop()
         }
 

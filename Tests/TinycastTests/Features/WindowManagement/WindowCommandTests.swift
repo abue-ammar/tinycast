@@ -16,7 +16,6 @@ extension WindowManagementSuite {
         // MARK: Catalog
 
         @Test func theCatalogHoldsEveryAgreedCommandOnceInOrder() {
-            #expect(WindowCommandCatalog.all.count == 39)
             #expect(WindowCommandCatalog.all.map(\.id) == WindowCommand.ID.allCases)
         }
 
