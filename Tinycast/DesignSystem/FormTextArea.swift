@@ -10,6 +10,7 @@ struct FormTextArea: NSViewRepresentable {
     var isCode = false
     /// False for a value that wraps on screen but must stay one line, such as a link.
     var allowsLineBreaks = true
+    var allowsSmartQuotes = true
     var moveFocus: (Bool) -> Void
 
     @Environment(\.metrics) private var metrics
@@ -25,8 +26,10 @@ struct FormTextArea: NSViewRepresentable {
         view.isRichText = false
         view.importsGraphics = false
         view.allowsUndo = true
-        if isCode {
+        if isCode || !allowsSmartQuotes {
             view.isAutomaticQuoteSubstitutionEnabled = false
+        }
+        if isCode {
             view.isAutomaticDashSubstitutionEnabled = false
             view.isAutomaticTextReplacementEnabled = false
             view.isAutomaticSpellingCorrectionEnabled = false

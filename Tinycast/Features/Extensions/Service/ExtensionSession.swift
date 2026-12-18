@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ProcessIO
 import os
 
 /// One extension process, from spawn to exit: its link, its latest render and the calls it makes.

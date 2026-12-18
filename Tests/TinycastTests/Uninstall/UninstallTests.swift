@@ -344,14 +344,6 @@ struct UninstallTests {
         #expect(Self.plan.removableIDs == ["/a", "/c"])
     }
 
-    @Test func theLockedCountCountsExactlyTheLockedRows() {
-        #expect(Self.plan.lockedCount == 1)
-    }
-
-    @Test func totalBytesCoversEveryCandidate() {
-        #expect(Self.plan.totalBytes == 70)
-    }
-
     @Test func aLockedOrOutOfPlanIDNeverEntersTheCheckedSet() {
         #expect(
             UninstallSelection(plan: Self.plan, checked: ["/a", "/b", "/c", "/nope"]).checked == ["/a", "/c"])
@@ -401,10 +393,6 @@ struct UninstallTests {
 
     // MARK: - Streamed sizes
 
-    @Test func anUnmeasuredRowCountsAsZeroRatherThanBlockingATotal() {
-        #expect(Self.pendingPlan.totalBytes == 20)
-    }
-
     @Test func selectionSettlesBeforeAnyWalkLandsAndStartsAtZeroBytes() {
         let selection = Self.pendingPlan.defaultSelection
         #expect(selection.checked == ["/a", "/c"])
@@ -416,17 +404,16 @@ struct UninstallTests {
         let selection = plan.defaultSelection
         plan.setSize(MeasuredSize(bytes: 500), forPath: "/c")
         #expect(plan.candidates.map(\.path) == ["/a", "/b", "/c"])
-        #expect(plan.candidates[2].size?.bytes == 500)
-        #expect(plan.candidates[0].size == nil)
-        #expect(plan.totalBytes == 520)
+        #expect(plan.candidates.map { $0.size?.bytes } == [nil, 20, 500])
         #expect(selection.bytes(in: plan) == 500)
     }
 
     @Test func aSizeForAPathOutsideThePlanIsANoOp() {
         var plan = Self.pendingPlan
         plan.setSize(MeasuredSize(bytes: 500), forPath: "/c")
+        let before = plan
         plan.setSize(MeasuredSize(bytes: 9), forPath: "/nowhere")
-        #expect(plan.totalBytes == 520)
+        #expect(plan == before)
     }
 
     @Test func aBudgetCappedWalkKeepsItsLowerBoundAndTheLockedSetHolds() {
@@ -584,6 +571,19 @@ struct UninstallTests {
     ) -> UninstallIdentity? {
         UninstallIdentity.make(
             target: target, otherAppNames: [], ownBundleID: ownBundleID, ownBundleURL: ownBundleURL)
+    }
+
+    @Test func revokingFullDiskAccessAfterDiscoverySkipsProtectedLeftovers() {
+        let protected = Self.candidate(Self.home + "/Library/Containers/com.example.app", bytes: 42)
+        let ordinary = Self.candidate(Self.home + "/Library/Caches/com.example.app", bytes: 7)
+        let environment = UninstallEnvironment(home: Self.home, hasFullDiskAccess: false)
+        var attempts: [URL] = []
+        let report = UninstallRunner.moveToTrash([protected, ordinary], environment: environment) {
+            attempts.append($0)
+        }
+        #expect(attempts == [ordinary.url])
+        #expect(report.trashed == [ordinary])
+        #expect(report.failed.map(\.name) == [protected.name])
     }
 
     /// A nil `bytes` is the unmeasured row a directory shows until its walk lands.

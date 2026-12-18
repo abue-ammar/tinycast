@@ -6,6 +6,10 @@ import UniformTypeIdentifiers
 
 @testable import Tinycast
 
+#if SWIFT_PACKAGE
+    @testable import ClipboardTextHelper
+#endif
+
 @MainActor
 struct ClipboardTextTests {
     let scratch: ScratchDirectory

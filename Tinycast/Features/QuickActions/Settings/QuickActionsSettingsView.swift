@@ -8,7 +8,6 @@ struct QuickActionsSettingsView: View {
     @Environment(QuickActionSettingsStore.self) private var store
     @Environment(CustomQuickActionStore.self) private var customActions
     @Environment(AISettingsStore.self) private var aiSettings
-    @Environment(VisibilityStore.self) private var visibility
 
     /// Polled like the Permissions pane: the grant lands in System Settings, which sends nothing.
     @State private var isTrusted = Permissions.isAccessibilityTrusted()
@@ -31,7 +30,7 @@ struct QuickActionsSettingsView: View {
                             .foregroundStyle(.orange)
                             .frame(width: Theme.Size.settingsRowIcon)
                         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                            Text("Accessibility permission required")
+                            Text(Permissions.appControlRequired)
                                 .foregroundStyle(.orange)
                             Text("Needed to read your selection.")
                                 .font(.caption)
@@ -101,7 +100,7 @@ struct QuickActionsSettingsView: View {
                     AliasField(key: action.entryID, name: action.name)
                     ShortcutRecorder(action: .quickAction(id: action.id), isQuiet: true)
                     resultPicker(title: action.name, selection: previewBinding(action))
-                    launcherToggle(title: action.name, entry: AppEntry(action))
+                    LauncherVisibilityToggle(entry: AppEntry(action))
                 }
             }
             Button {
@@ -130,7 +129,7 @@ struct QuickActionsSettingsView: View {
             ShortcutRecorder(action: .command(CommandID(action)), isQuiet: true)
             resultPicker(title: action.title, selection: previewBinding(action))
                 .disabled(action.alwaysPreviews)
-            if let entry { launcherToggle(title: action.title, entry: entry) }
+            if let entry { LauncherVisibilityToggle(entry: entry) }
         }
     }
 
@@ -151,14 +150,6 @@ struct QuickActionsSettingsView: View {
         .labelsHidden()
         .fixedSize()
         .accessibilityLabel("What \(title) does with its result")
-    }
-
-    private func launcherToggle(title: String, entry: AppEntry) -> some View {
-        Toggle("", isOn: launcherBinding(entry))
-            .labelsHidden()
-            .toggleStyle(.checkbox)
-            .launcherVisibilityHelp()
-            .accessibilityLabel("Show \(title) in launcher")
     }
 
     private var modelSection: some View {
@@ -232,12 +223,6 @@ struct QuickActionsSettingsView: View {
         Binding(
             get: { action.previewsResult },
             set: { core.quickActionCoordinator.setPreviewsResult($0, id: action.id) })
-    }
-
-    private func launcherBinding(_ entry: AppEntry) -> Binding<Bool> {
-        Binding(
-            get: { visibility.isItemVisible(entry) },
-            set: { visibility.setItemVisible($0, for: entry) })
     }
 
     private var languageBinding: Binding<String> {

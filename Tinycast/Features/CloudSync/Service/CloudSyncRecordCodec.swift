@@ -73,10 +73,6 @@ enum CloudSyncRecordCodec {
         record[Field.schemaVersion] as? Int ?? 0
     }
 
-    static func modifiedAt(of record: CKRecord) -> Date {
-        record[Field.modifiedAt] as? Date ?? .distantPast
-    }
-
     static func systemFields(of record: CKRecord) -> Data {
         let archiver = NSKeyedArchiver(requiringSecureCoding: true)
         record.encodeSystemFields(with: archiver)

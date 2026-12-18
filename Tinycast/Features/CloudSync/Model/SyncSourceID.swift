@@ -6,12 +6,12 @@ enum SyncSourceID: String, CaseIterable, Codable, Sendable {
     case device, settings, launcherShortcuts, launcherLists, snippets, notes, quicklinks, chats
     case chatPresets, quickActions, mcpServers, clipboardText, clipboardImages
 
-    /// The category a key belongs to; nil for a device, which every Mac always shares.
+    /// A device is always shared. Unknown settings and shortcut types stay untouched.
     func category(of key: String) -> SyncCategory? {
         switch self {
         case .device: nil
         case .settings: SyncSettingScope.category(of: key)
-        case .launcherShortcuts: .hotkeysAndAliases
+        case .launcherShortcuts: SyncEntryKey.isContentShortcut(key) ? .hotkeysAndAliases : nil
         case .launcherLists: .favoritesAndFallbacks
         case .snippets: .snippets
         case .notes: .notes

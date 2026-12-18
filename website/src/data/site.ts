@@ -5,7 +5,7 @@
 // description near 160 characters, so `summary` is written to land under it rather than be cut.
 export const pageTitle = "Tinycast: a native, open source launcher for macOS";
 export const summary =
-  "A lightweight, open source macOS launcher with app search, clipboard history, snippets, window management and your own AI keys.";
+  "A lightweight, open source macOS launcher with app search, clipboard history, snippets, window management, your own AI keys and Raycast extensions.";
 
 // A page that sets its own `openGraph` replaces the layout's whole object, so it names this too.
 export const ogImage = {
@@ -18,7 +18,7 @@ export const ogImage = {
 export const site = {
   name: "Tinycast",
   repo: "https://github.com/abue-ammar/tinycast",
-  intelTap: "https://github.com/abue-ammar/homebrew-tinycast",
+  intelRelease: "https://github.com/abue-ammar/tinycast/releases/tag/v0.19.1",
   url: "https://tinycast.dev",
   // The R2 bucket behind cdn.tinycast.dev. Anything over Workers' 25 MiB
   // per-asset cap lives here instead of `public/` — see website/README.md.

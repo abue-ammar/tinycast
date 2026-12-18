@@ -26,16 +26,7 @@ const twMerge = extendTailwindMerge({
       ],
       shadow: [
         {
-          shadow: [
-            "key",
-            "key-hover",
-            "highlight",
-            "raised",
-            "keycap",
-            "cap",
-            "palette",
-            "window",
-          ],
+          shadow: ["key", "key-hover", "highlight", "raised"],
         },
       ],
     },

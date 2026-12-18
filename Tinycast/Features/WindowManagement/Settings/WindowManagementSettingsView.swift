@@ -15,7 +15,8 @@ struct WindowManagementSettingsView: View {
             FeatureSwitchSection(
                 anchor: .windowManagementWindowManagement,
                 enableTitle: "Enable window management",
-                enableSubtitle: "Moves the last window you used. Needs Accessibility.",
+                enableSubtitle:
+                    "Moves the last window you used. Requires “\(Permissions.appControlName)”.",
                 isEnabled: $settings.windowManagementEnabled,
                 showsInLauncher: $settings.windowManagementShowInLauncher,
                 showsIcon: true,
@@ -158,13 +159,7 @@ private struct WindowCommandSettingsRow: View {
 
             ShortcutRecorder(action: .windowCommand(id: command.id))
 
-            Toggle(
-                "", isOn: Binding(get: { isVisible }, set: { visibility.setItemVisible($0, for: entry) })
-            )
-            .labelsHidden()
-            .toggleStyle(.checkbox)
-            .launcherVisibilityHelp()
-            .accessibilityLabel("Show \(command.name) in launcher")
+            LauncherVisibilityToggle(entry: entry)
         }
     }
 }

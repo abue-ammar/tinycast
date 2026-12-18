@@ -242,7 +242,7 @@ private enum ThumbnailSource {
         switch self {
         case .image(let derived):
             return await ImageThumbnail.loadAsync(
-                url, maxPixel: maxPixel, copyingWith: derived ? ClipboardTextWorker.executable : nil)
+                url, maxPixel: maxPixel, copyingWith: derived ? HelperExecutable.clipboard : nil)
         case .file: return await FilePreviewThumbnail.loadAsync(url, maxPixel: maxPixel)
         }
     }

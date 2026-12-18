@@ -27,10 +27,11 @@ struct HyperKeyDiagnosticsSection: View {
                         tone: diagnostics.secureInputCompatibilityActive ? .valid : .invalid)
                 }
             }
-            if diagnostics.isActive {
+            if diagnostics.isActive, let keyboards = diagnostics.remappedKeyboards {
                 SettingsRow(title: String(localized: "Remapped Keyboards"), alignment: .top) {
                     DiagnosticList(
-                        items: remappedItems, empty: (String(localized: "None"), DiagnosticTone.neutral))
+                        items: keyboards.map { ($0, .valid) },
+                        empty: (String(localized: "Unavailable"), .invalid))
                 }
             }
             SettingsRow(
@@ -101,10 +102,6 @@ struct HyperKeyDiagnosticsSection: View {
         return keyboards.isEmpty
             ? String(localized: "No Karabiner keyboard found.")
             : String(localized: "Karabiner keyboards: \(keyboards.joined(separator: ", "))")
-    }
-
-    private var remappedItems: [(String, DiagnosticTone)] {
-        diagnostics.remappedKeyboards.map { ($0, DiagnosticTone.valid) }
     }
 
     private var conflictItems: [(String, DiagnosticTone)] {

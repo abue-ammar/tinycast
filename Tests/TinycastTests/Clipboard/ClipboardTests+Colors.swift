@@ -21,7 +21,20 @@ extension ClipboardTests {
     }
 
     @Test(arguments: [
+        ("FF5733", "#FF5733"), ("abcdef", "#ABCDEF"), ("123456", "#123456"), (" \t0aBcD0\n", "#0ABCD0")
+    ])
+    func bareHexShowsASwatchAndPreservesTheCopiedText(_ text: String, _ hex: String) throws {
+        let item = ClipboardItem(text: text, sourceBundleID: nil)
+        let color = try #require(item.colorValue)
+        #expect(color == ColorValue.parse(hex))
+        #expect(ClipboardFilter.color.matches(item))
+        #expect(!ClipboardFilter.text.matches(item))
+        #expect(item.plainText == text)
+    }
+
+    @Test(arguments: [
         "#FF5733 and more", "rgb(255, 87, 51) plus", "(255, 87, 51)", "#", "rgb",
+        "abc", "abcd", "abcde", "abcdef0", "FF573380", "FF5G33", "FF 733", "FF5733 and more",
         "#GGGGGG", "#12345", "report.pdf", "rgb(1, 2)", "rgb(1, 2, 3", "hsl(1, 2, 3, 4, 5)",
         "cmyk(0, 1, 1, 0)", "255, 87, 51", "#" + String(repeating: "f", count: 96),
         "rgb(nan, 0, 0)", "hsl(inf, 100%, 50%)", "rgb(1e400, 0, 0)", "rgba(0, 0, 0, nan)",

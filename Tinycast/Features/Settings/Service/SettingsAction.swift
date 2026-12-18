@@ -1,3 +1,4 @@
+import DictationCore
 import Foundation
 
 /// Work a pane asks of the main app, because the engine or surface it needs runs only there.

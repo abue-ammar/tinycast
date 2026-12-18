@@ -10,8 +10,6 @@ the menu bar icon. It's a regular, resizable window.
 `ocr` finds **Search text in images and PDFs**, and `caps lock` finds **Hyper Key**. Choosing a
 result takes you straight to that setting.
 
-There are 24 panes in four groups.
-
 ## General
 
 ### General
@@ -57,8 +55,9 @@ is on, **Macs** lists your Macs and **Delete iCloud Data** removes Tinycast's da
 
 ### Permissions
 
-Shows whether **Accessibility**, **Full Disk Access**, **Calendars** and **Microphone** access is
-granted, and opens the right System Settings pane. See [Permissions](/docs/permissions).
+Check which apps Tinycast can control in System Settings and review **Full Disk Access**,
+**Calendars** and **Microphone**. The [control permission name](/docs/permissions#accessibility)
+depends on your macOS version.
 
 ## Launcher
 
@@ -71,6 +70,7 @@ granted, and opens the right System Settings pane. See [Permissions](/docs/permi
 | Quicklinks      | [Quicklinks](/docs/launcher/quicklinks) switch, its commands, behavior, import and export                                             |
 | Apple Shortcuts | [Apple Shortcuts](/docs/features/apple-shortcuts) switch (**Off**), a row per shortcut from the Shortcuts app, and **Open Shortcuts** |
 | Fallbacks       | Which [fallbacks](/docs/launcher/fallbacks) show under a search, and their order                                                      |
+| Widgets         | [Widget Gallery](/docs/launcher/widgets), order and width, weather city, flight number, world clocks and **Hide note and chat titles** |
 
 Most rows have a launcher checkbox, a shortcut recorder and an [alias](/docs/launcher/aliases)
 field. Long lists have a filter field.
@@ -95,6 +95,7 @@ Everything here is **off** by default, except Clipboard and Emoji & Symbols.
 | [Dictation](/docs/features/dictation)                 | Enable Dictation                  | Shortcut behavior (**Press to start or stop**), Shortcut, Play sounds (**On**), Engine (**Parakeet**), Model (**Redux**) with Download and Remove, Language (Qwen only, **Auto**), Release model from memory (**1 minute**), Microphone (**System default**), When finished (**Paste in active app**), Insert while recording (**Off**), Adapt capitalization (**On**) |
 | [AI](/docs/ai)                                        | Enable AI                         | Providers, AI commands, Default model, Reasoning effort, Web search, Suggested replies, Expand thinking, Tool call rounds, Opens to, Start a new conversation after, Keep conversations, System prompt, [MCP servers](/docs/ai/mcp)                                                                                                                                    |
 | [Quick Actions](/docs/ai/quick-actions)               | Enable Quick Actions              | Actions (Replace or Preview, shortcut, prompt, model), Add Quick Action, Model, Reasoning effort, Translate to                                                                                                                                                                                                                                                         |
+| [Extensions](/docs/extensions)                        | Enable extensions                 | Show in launcher, Search extensions, Install from GitHub, Import from Raycast, Add from folder, installed extensions, Compatibility, Leftover files                                                                                                                                                                                                                    |
 
 ## Advanced
 

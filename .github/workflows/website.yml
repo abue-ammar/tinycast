@@ -11,9 +11,9 @@ on:
     paths:
       - "website/**"
       - ".github/workflows/website.yml"
-  # The star count and version are baked in at build time, so a quiet week leaves them stale.
+  # Refresh the star count every Monday at 03:17 UTC, even in weeks without a release.
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -55,11 +55,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          POLAR_ACCESS_TOKEN: ${{ secrets.POLAR_ACCESS_TOKEN }}
-        run: |
-          secrets="$RUNNER_TEMP/worker-secrets.json"
-          jq -n '{POLAR_ACCESS_TOKEN: env.POLAR_ACCESS_TOKEN}' > "$secrets"
-          npm run deploy -- --secrets-file "$secrets"
+        run: npm run deploy
 
   # Publishes nothing but a CNAME, which is what makes GitHub 301 abue-ammar.github.io/tinycast/*
   # to tinycast.dev/* at its own edge — no HTML, no meta refresh. Independent of the Cloudflare

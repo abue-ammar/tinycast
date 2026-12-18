@@ -9,7 +9,7 @@ extension HyperKeyTests {
     @Test func enablingKeepsUnrelatedMappingsAndJournalsRecovery() throws {
         let remapping = try Remapping()
         remapping.hardware.mappings[1] = [Self.otherTool]
-        #expect(remapping.remapper.apply(Self.toF18))
+        #expect(remapping.remapper.apply(Self.toF18) == .changed)
         #expect(remapping.hardware.mappings[1] == [Self.otherTool, Self.toF18])
         #expect(remapping.journal != nil)
     }
@@ -18,7 +18,7 @@ extension HyperKeyTests {
         let remapping = try Remapping()
         remapping.remapper.apply(Self.toF18)
         let writes = remapping.hardware.writeCount
-        #expect(remapping.remapper.apply(Self.toF18))
+        #expect(remapping.remapper.apply(Self.toF18) == .unchanged)
         #expect(remapping.hardware.writeCount == writes)
     }
 
@@ -47,14 +47,14 @@ extension HyperKeyTests {
     @Test func repairRestoresALostMappingThenWritesNothing() throws {
         let remapping = try Remapping.onTwoKeyboards()
         remapping.hardware.mappings[2] = []
-        #expect(remapping.remapper.repair().changed)
+        #expect(remapping.remapper.repair() == .changed)
         #expect(remapping.hardware.mappings[2] == [Self.toF18])
-        #expect(!remapping.remapper.repair().changed)
+        #expect(remapping.remapper.repair() == .unchanged)
     }
 
     @Test func switchingRoutesReachesEveryKeyboard() throws {
         let remapping = try Remapping.onTwoKeyboards()
-        #expect(remapping.remapper.apply(Self.toRightControl))
+        #expect(remapping.remapper.apply(Self.toRightControl) == .changed)
         #expect(remapping.hardware.mappings.count == 2)
         #expect(
             remapping.hardware.mappings.values.allSatisfy {
@@ -64,7 +64,7 @@ extension HyperKeyTests {
 
     @Test func cleanupKeepsUnrelatedMappingsAndDropsTheJournal() throws {
         let remapping = try Remapping.onTwoKeyboards()
-        #expect(remapping.remapper.apply(nil))
+        #expect(remapping.remapper.apply(nil) == .changed)
         #expect(remapping.hardware.mappings[1] == [Self.otherTool])
         #expect(remapping.hardware.mappings[2] == [])
         #expect(remapping.journal == nil)
@@ -77,37 +77,168 @@ extension HyperKeyTests {
         remapping.remapper.apply(Self.toF18)
         remapping.hardware.mappings[1] = []
         remapping.hardware.rejected = [1]
-        #expect(!remapping.remapper.repair().succeeded)
+        #expect(remapping.remapper.repair() == .failed)
         remapping.hardware.rejected = []
-        #expect(remapping.remapper.repair().succeeded)
+        #expect(remapping.remapper.repair() == .changed)
         #expect(remapping.hardware.mappings[1] == [Self.toF18])
     }
 
     @Test func aRejectedWriteFailsAndTheSameRouteRetries() throws {
         let remapping = try Remapping()
         remapping.hardware.rejected = [1]
-        #expect(!remapping.remapper.apply(Self.toF18))
+        #expect(remapping.remapper.apply(Self.toF18) == .failed)
         remapping.hardware.rejected = []
-        #expect(remapping.remapper.apply(Self.toF18))
+        #expect(remapping.remapper.apply(Self.toF18) == .changed)
+    }
+
+    @Test func anUnconfirmedInstallKeepsTheRouteAndCanBeRepaired() throws {
+        let remapping = try Remapping()
+        remapping.hardware.mappings[1] = [Self.otherCapsLock]
+        remapping.hardware.ignored = [1]
+        #expect(remapping.remapper.apply(Self.toF18) == .unconfirmed)
+        #expect(remapping.remapper.remappedKeyboardNames == [])
+        #expect(remapping.hardware.mappings[1] == [Self.otherCapsLock])
+        #expect(remapping.remapper.repair() == .unconfirmed)
+        #expect(remapping.journal != nil)
+
+        remapping.hardware.ignored = []
+        remapping.remapper.retryUnconfirmed()
+        #expect(remapping.hardware.mappings[1] == [Self.toF18])
+        #expect(remapping.remapper.apply(nil) == .changed)
+        #expect(remapping.hardware.mappings[1] == [Self.otherCapsLock])
+        #expect(remapping.journal == nil)
+    }
+
+    @Test(arguments: [toF18, toRightControl], [false, true])
+    func aLateInstallRestoresTheOriginalOnDisable(_ route: HIDKeyMapping, _ hasOriginal: Bool) throws {
+        let setup = try TwoProcesses()
+        let original = hasOriginal ? [Self.otherTool, Self.otherCapsLock] : [Self.otherTool]
+        setup.hardware.mappings[1] = original
+        setup.hardware.ignored = [1]
+        try #require(setup.ownerLock.acquire())
+        #expect(setup.owner.apply(route) == .unconfirmed)
+        #expect(setup.journal != nil)
+        #expect(setup.owner.remappedKeyboardNames == [])
+
+        setup.hardware.ignored = []
+        setup.hardware.mappings[1] = [Self.otherTool, route]
+        #expect(setup.owner.remappedKeyboardNames == ["Built-in"])
+        setup.owner.retryUnconfirmed()
+        #expect(setup.hardware.writeCount == 1)
+        #expect(setup.owner.apply(nil) == .changed)
+        #expect(setup.hardware.mappings[1] == original)
+        #expect(setup.journal == nil)
+    }
+
+    @Test func aLateInstallIsRecoverableAfterRelaunch() throws {
+        let setup = try TwoProcesses()
+        setup.hardware.mappings[1] = [Self.otherCapsLock]
+        setup.hardware.ignored = [1]
+        try #require(setup.ownerLock.acquire())
+        #expect(setup.owner.apply(Self.toF18) == .unconfirmed)
+        setup.ownerLock.release()
+
+        setup.hardware.ignored = []
+        setup.hardware.mappings[1] = [Self.toF18]
+        setup.makeWaitingRemapper().clearLeftovers()
+        #expect(setup.hardware.mappings[1] == [Self.otherCapsLock])
+        #expect(setup.journal == nil)
+    }
+
+    @Test func aDelayedRetryLeavesAnotherAppsReplacementAlone() throws {
+        let remapping = try Remapping()
+        remapping.hardware.ignored = [1]
+        #expect(remapping.remapper.apply(Self.toF18) == .unconfirmed)
+        remapping.hardware.ignored = []
+        remapping.hardware.mappings[1] = [Self.otherCapsLock]
+        remapping.remapper.retryUnconfirmed()
+        #expect(remapping.hardware.writeCount == 1)
+        #expect(remapping.remapper.overriddenKeyboardNames == ["Built-in"])
+        remapping.remapper.apply(nil)
+        #expect(remapping.hardware.mappings[1] == [Self.otherCapsLock])
+    }
+
+    @Test(arguments: [toF18, toRightControl])
+    func anUnconfirmedRouteChangeCanRecoverEitherRoute(_ eventual: HIDKeyMapping) throws {
+        let remapping = try Remapping()
+        remapping.hardware.mappings[1] = [Self.otherCapsLock, Self.otherTool]
+        #expect(remapping.remapper.apply(Self.toF18) == .changed)
+        remapping.hardware.ignored = [1]
+        #expect(remapping.remapper.apply(Self.toRightControl) == .unconfirmed)
+        #expect(remapping.hardware.mappings[1] == [Self.otherTool, Self.toF18])
+        #expect(remapping.remapper.overriddenKeyboardNames.isEmpty)
+
+        remapping.hardware.ignored = []
+        remapping.hardware.mappings[1] = [Self.otherTool, eventual]
+        remapping.relaunch().clearLeftovers()
+        #expect(remapping.hardware.mappings[1] == [Self.otherTool, Self.otherCapsLock])
+        #expect(remapping.journal == nil)
+    }
+
+    @Test func anAcknowledgedCleanupThatDidNothingKeepsRecovery() throws {
+        let remapping = try Remapping()
+        remapping.hardware.mappings[1] = [Self.otherCapsLock]
+        #expect(remapping.remapper.apply(Self.toF18) == .changed)
+        remapping.hardware.ignored = [1]
+        #expect(remapping.remapper.apply(nil) == .failed)
+        #expect(remapping.hardware.mappings[1] == [Self.toF18])
+        #expect(remapping.journal != nil)
+
+        remapping.hardware.ignored = []
+        remapping.relaunch().clearLeftovers()
+        #expect(remapping.hardware.mappings[1] == [Self.otherCapsLock])
+        #expect(remapping.journal == nil)
+    }
+
+    @Test func onlyAConnectedKeyboardNeedingARemapCanReportAMissingMapping() throws {
+        let remapping = try Remapping()
+        #expect(remapping.remapper.remappedKeyboardNames == nil)
+        remapping.hardware.devices = []
+        #expect(remapping.remapper.apply(Self.toF18) == .unchanged)
+        #expect(remapping.remapper.remappedKeyboardNames == nil)
+
+        remapping.hardware.ignored = [2]
+        remapping.hardware.connect(2)
+        #expect(remapping.remapper.remappedKeyboardNames == [])
+        remapping.hardware.ignored = []
+        #expect(remapping.remapper.repair() == .changed)
+        #expect(remapping.remapper.remappedKeyboardNames == ["External"])
     }
 
     @Test func aKeyboardThatRefusesIsSkippedAndPartialSuccessCleansUp() throws {
         let remapping = try Remapping()
         remapping.hardware.connect(2)
         remapping.hardware.rejected = [2]
-        #expect(remapping.remapper.apply(Self.toF18))
+        #expect(remapping.remapper.apply(Self.toF18) == .changed)
         #expect(remapping.hardware.mappings[1] == [Self.toF18])
         #expect(remapping.hardware.mappings[2] == nil)
-        #expect(remapping.remapper.apply(nil))
+        #expect(remapping.remapper.apply(nil) == .changed)
         #expect(remapping.hardware.mappings[1] == [])
         #expect(remapping.journal == nil)
+    }
+
+    @Test func aRefusalDoesNotCancelAnUnconfirmedWriteOnAnotherKeyboard() throws {
+        let remapping = try Remapping()
+        remapping.hardware.connect(2)
+        remapping.hardware.ignored = [1]
+        remapping.hardware.rejected = [2]
+        #expect(remapping.remapper.apply(Self.toF18) == .unconfirmed)
+        #expect(remapping.remapper.remappedKeyboardNames == [])
+
+        remapping.hardware.rejected = []
+        remapping.remapper.retryUnconfirmed()
+        #expect(remapping.hardware.writeCount == 3)
+        #expect(remapping.hardware.mappings[2] == nil)
+        #expect(remapping.remapper.repair() == .changed)
+        #expect(remapping.remapper.repair() == .unchanged)
+        #expect(remapping.remapper.remappedKeyboardNames == ["External"])
     }
 
     @Test func aRejectedCleanupKeepsRecoveryForTheNextLaunch() throws {
         let remapping = try Remapping()
         remapping.remapper.apply(Self.toF18)
         remapping.hardware.rejected = [1]
-        #expect(!remapping.remapper.apply(nil))
+        #expect(remapping.remapper.apply(nil) == .failed)
         #expect(remapping.journal != nil)
         remapping.hardware.rejected = []
         remapping.relaunch().clearLeftovers()
@@ -118,13 +249,13 @@ extension HyperKeyTests {
     @Test func aMissingHIDInterfaceReportsFailure() throws {
         let remapping = try Remapping()
         remapping.hardware.isAvailable = false
-        #expect(!remapping.remapper.apply(Self.toF18))
+        #expect(remapping.remapper.apply(Self.toF18) == .failed)
     }
 
     @Test func withNoKeyboardYetTheFirstToConnectGetsTheRemap() throws {
         let remapping = try Remapping()
         remapping.hardware.devices = []
-        #expect(remapping.remapper.apply(Self.toF18))
+        #expect(remapping.remapper.apply(Self.toF18) == .unchanged)
         remapping.hardware.connect(1)
         #expect(remapping.hardware.mappings[1] == [Self.toF18])
     }
@@ -146,7 +277,7 @@ extension HyperKeyTests {
         remapping.hardware.mappings[1] = [Self.otherCapsLock, Self.otherTool]
         remapping.remapper.apply(Self.toF18)
         remapping.remapper.apply(Self.toRightControl)
-        #expect(remapping.remapper.apply(nil))
+        #expect(remapping.remapper.apply(nil) == .changed)
         #expect(Set(remapping.hardware.mappings[1] ?? []) == [Self.otherCapsLock, Self.otherTool])
     }
 
@@ -201,7 +332,7 @@ extension HyperKeyTests {
         let remapping = try Remapping()
         remapping.remapper.apply(Self.toF18)
         remapping.hardware.devices = []
-        #expect(!remapping.remapper.apply(nil))
+        #expect(remapping.remapper.apply(nil) == .failed)
         #expect(remapping.journal != nil)
         remapping.hardware.connect(1)
         #expect(remapping.hardware.mappings[1] == [])
@@ -225,14 +356,14 @@ extension HyperKeyTests {
     @Test func aWaitingProcessLeavesALiveOwnersMappingAlone() throws {
         let processes = try TwoProcesses()
         #expect(processes.ownerLock.acquire())
-        #expect(processes.owner.apply(Self.toF18))
+        #expect(processes.owner.apply(Self.toF18) == .changed)
         let waiting = processes.makeWaitingRemapper()
         let journal = processes.journal
         let writes = processes.hardware.writeCount
         waiting.clearLeftovers()
         #expect(processes.hardware.mappings[1] == [Self.toF18])
         #expect(!processes.waitingLock.acquire())
-        #expect(!waiting.apply(nil))
+        #expect(waiting.apply(nil) == .failed)
         #expect(processes.hardware.writeCount == writes)
         #expect(processes.journal == journal)
         #expect(processes.ownerLock.isHeld)
@@ -260,7 +391,7 @@ extension HyperKeyTests {
         processes.ownerLock.acquire()
         processes.owner.apply(Self.toF18)
         processes.hardware.devices = []
-        #expect(!processes.owner.apply(nil))
+        #expect(processes.owner.apply(nil) == .failed)
         processes.ownerLock.release()
         #expect(processes.waitingLock.acquire())
         let journal = processes.journal
@@ -286,7 +417,7 @@ extension HyperKeyTests {
         processes.owner.apply(nil)
         processes.ownerLock.release()
         #expect(processes.waitingLock.acquire())
-        #expect(waiting.apply(Self.toRightControl))
+        #expect(waiting.apply(Self.toRightControl) == .changed)
         #expect(processes.hardware.mappings[1] == [Self.toRightControl])
         #expect(processes.waitingLock.isHeld)
         #expect(!processes.ownerLock.acquire())
@@ -296,7 +427,7 @@ extension HyperKeyTests {
         let processes = try TwoProcesses()
         let idle = processes.makeWaitingRemapper()
         processes.ownerLock.acquire()
-        #expect(idle.apply(nil))
+        #expect(idle.apply(nil) == .unchanged)
         #expect(!processes.waitingLock.isHeld)
     }
 }
@@ -389,6 +520,7 @@ final class FakeKeyboardHardware {
     var devices = [Keyboard(registryID: 1, name: "Built-in")]
     var mappings: [UInt64: [HIDKeyMapping]] = [:]
     var rejected: Set<UInt64> = []
+    var ignored: Set<UInt64> = []
     var beforeWrite: (() -> Void)?
     private(set) var writeCount = 0
     private var watchers: [() -> Client?] = []
@@ -409,6 +541,7 @@ final class FakeKeyboardHardware {
         beforeWrite?()
         writeCount += 1
         guard !rejected.contains(keyboard.registryID) else { return false }
+        if ignored.contains(keyboard.registryID) { return true }
         self.mappings[keyboard.registryID] = mappings
         return true
     }

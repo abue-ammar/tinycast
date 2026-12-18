@@ -6,7 +6,17 @@ struct EmojiSettingsView: View {
     var body: some View {
         @Bindable var settings = settings
         return Form {
+            Section {
+                Toggle(isOn: $settings.emojiEnabled) {
+                    SettingsFeatureToggleLabel(
+                        anchor: .emojiSearch, title: "Enable Emoji Search",
+                        subtitle: "Find and insert emoji and symbols.")
+                }
+            }
+            .settingsAnchor(.emojiSearch)
+
             FeatureCommandsSection(owner: .emoji, anchor: .emojiCommands)
+                .settingsEnabled(settings.emojiEnabled)
 
             Section {
                 EmojiColumnCountPicker(selection: $settings.emojiGridColumns)
@@ -31,6 +41,7 @@ struct EmojiSettingsView: View {
             } header: {
                 SettingsSectionHeader(.emojiAppearance)
             }
+            .settingsEnabled(settings.emojiEnabled)
         }
         .formStyle(.grouped)
         .settingsScrollTarget(.emoji)

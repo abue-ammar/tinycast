@@ -86,11 +86,6 @@ enum FuzzyMatch {
             candidateLength: length, spread: spread)
     }
 
-    /// Score-only form, for callers that rank one field and don't band by match strength.
-    static func score(query: String, candidate: String) -> Int? {
-        match(query: query, candidate: candidate).map(rawScore)
-    }
-
     /// The folded form, for a caller sweeping many candidates against one query.
     static func score(_ query: Query, candidate: String) -> Int? {
         match(query, candidate: candidate).map(rawScore)
@@ -197,12 +192,10 @@ struct SearchAlias: Sendable, Hashable {
 
 /// Never flatten these into one string — which alias matched is half of what picks the cell.
 struct SearchFields: Sendable, Hashable, ExpressibleByArrayLiteral {
-    var aliases: [SearchAlias]
+    let aliases: [SearchAlias]
 
     init(_ aliases: [SearchAlias] = []) { self.aliases = aliases }
     init(arrayLiteral elements: SearchAlias...) { aliases = elements }
-
-    mutating func append(_ alias: SearchAlias) { aliases.append(alias) }
 }
 
 /// How well a query fits a menu item or a window: the strongest field's cell, ordered by shape.
@@ -239,11 +232,6 @@ enum SearchRelevance {
     }
 
     /// Base relevance from the strongest matching alias, or nil when none matches.
-    static func quality(query: String, fields: SearchFields) -> Int? {
-        quality(FuzzyMatch.Query(query), fields: fields)
-    }
-
-    /// The folded form: an index folds one query once, not once per entry.
     static func quality(_ query: FuzzyMatch.Query, fields: SearchFields) -> Int? {
         // Every entry is equally relevant to an empty query, so no alias claims a cell.
         guard !query.isEmpty else { return 0 }

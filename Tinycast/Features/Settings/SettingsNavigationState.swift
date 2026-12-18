@@ -6,6 +6,13 @@ import Observation
 final class SettingsNavigationState {
     private var history: SettingsHistory
     private var requests = 0
+    var importReport: BackupReport?
+
+    func finishedImport(_ report: BackupReport) {
+        importReport = report
+        guard tab == .backup else { return }
+        select(.backup, revealing: .section(.backupReport))
+    }
 
     init(tab: SettingsTab) {
         history = SettingsHistory(current: tab)

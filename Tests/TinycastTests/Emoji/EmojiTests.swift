@@ -70,7 +70,7 @@ struct EmojiTests {
     private static let languages = ["de", "es", "fr", "ja", "ko", "pt", "ru", "zh-Hans"]
 
     private func keywordPacks() throws -> [URL] {
-        let resources = try #require(Bundle.main.resourceURL)
+        let resources = try #require(Bundle.tinycast.resourceURL)
         return try FileManager.default.contentsOfDirectory(
             at: resources.appending(path: "EmojiKeywords", directoryHint: .isDirectory),
             includingPropertiesForKeys: nil)
@@ -86,7 +86,7 @@ struct EmojiTests {
         let packs = try keywordPacks()
         let available = packs.map { $0.deletingPathExtension().lastPathComponent }
         let pack = try #require(
-            Bundle.main.url(forResource: language, withExtension: "txt", subdirectory: "EmojiKeywords"))
+            Bundle.tinycast.url(forResource: language, withExtension: "txt", subdirectory: "EmojiKeywords"))
         let lines = try String(contentsOf: pack, encoding: .utf8).split(separator: "\n")
         let glyphs = Set(catalog.map(\.glyph))
         #expect(lines.count > 1500)

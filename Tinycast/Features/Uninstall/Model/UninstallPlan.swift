@@ -43,10 +43,6 @@ struct UninstallPlan: Equatable, Sendable {
         Set(candidates.lazy.filter { !$0.isLocked }.map(\.id))
     }
 
-    var lockedCount: Int { candidates.count { $0.isLocked } }
-
-    var totalBytes: Int64 { candidates.reduce(0) { $0 + ($1.size?.bytes ?? 0) } }
-
     /// Everything removable, name matches included: exact, confined, and undoable.
     var defaultSelection: UninstallSelection {
         UninstallSelection(plan: self, checked: removableIDs)

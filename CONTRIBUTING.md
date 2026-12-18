@@ -9,13 +9,11 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) too. It covers notifications, spa
 
 > **Don't hurry your code. Make sure it works well and is well designed. Don't worry about timing.**
 
-Aim for about 100 MB of RAM or less with Extensions off. With Extensions on, usage varies by
-workload. For 30–40 installed extensions, the rough target is under 350 MB total. Keep memory as
-low as possible after the palette closes, ideally back at baseline.
-
 ## Non-negotiables
 
-- **No leaks.** Leak-test before you submit. Zero leaks, no retain cycles.
+- **RAM.** Under 100 MB, always. No feature is worth going over.
+- **No leaks.** Leak-test before you submit. Zero leaks, no retain cycles, memory back to baseline
+  after the palette closes.
 - **Design.** New UI must look like it shipped with the app: spacing, type, radii and motion from the
   existing tokens ([`docs/ui.md`](docs/ui.md)). If you genuinely need a new one, justify it in the PR.
 - **No bloat.** Tinycast stays minimal on purpose: quality over quantity. A clean patch still gets
@@ -24,10 +22,11 @@ low as possible after the palette closes, ideally back at baseline.
 
 ## Setup
 
-- macOS 26+, Xcode 26. Do the one-time signing setup
+- An Apple silicon Mac with macOS 26 or later and Xcode 27. Do the one-time signing setup
   ([`docs/signing.md`](docs/signing.md) §1).
 - `open Tinycast.xcodeproj` → ⌘R. Debug builds are their own channel (`Tinycast Dev.app`).
-- After editing `project.yml`: `xcodegen generate`, commit the result. No SwiftPM.
+- Open the repository root in VS Code with the Swift extension for automatic indexing and the
+  Testing view. Xcode and SwiftPM include files added to the target's folder automatically.
 - Details: [`docs/development.md`](docs/development.md). Architecture:
   [`docs/architecture.md`](docs/architecture.md). Start at [`docs/`](docs/README.md).
 
@@ -39,8 +38,8 @@ low as possible after the palette closes, ideally back at baseline.
 - **A linked issue marked `approved`.** Put `Closes #<number>` in the PR description. Anyone may
   open the PR, not only the issue's author. Docs-only changes (`*.md`, `docs/`, `website/`) need no
   approved issue.
-- Complete the [definition of done](docs/testing.md#definition-of-done) for the change. Run the
-  tests, lint, purity checks and a clean build locally. Add cases for engine changes.
+- Complete the [local checks](docs/testing.md#definition-of-done) for your change. The test action
+  builds the Debug app. Engine changes come with new cases.
 - Leak-tested and memory-measured when the change can hold memory. Numbers in the PR.
 - You actually used the app, on your path and the ones next to it.
 - Rebased on `main`, squashed into logical commits.
@@ -55,9 +54,8 @@ low as possible after the palette closes, ideally back at baseline.
 
 ## Pull requests
 
-- Run the applicable formatter and `git diff --check` on the final PR diff. Reuse passing validation
-  when the code and test inputs match the tested revision. Rerun the checks affected by any changes
-  since validation.
+- Run `git diff --check` against the PR base. Reuse passing checks whose inputs still match.
+  Rerun the checks affected by any edits or rebase.
 - Fill in the [PR template](.github/PULL_REQUEST_TEMPLATE.md): every section, or say why it doesn't
   apply.
 - **Visual change → side-by-side before/after video. Mandatory.** Same window size, same actions.

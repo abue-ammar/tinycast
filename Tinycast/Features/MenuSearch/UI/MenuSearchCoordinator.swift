@@ -33,9 +33,19 @@ final class MenuSearchCoordinator {
         if palette.mode == .menuSearch { palette.prepare(mode: .launcher) }
     }
 
+    private func target(for app: NSRunningApplication?) -> MenuSearchTarget {
+        MenuSearchTarget.classify(
+            appName: app?.localizedName,
+            isSelf: app?.bundleIdentifier == Bundle.main.bundleIdentifier,
+            hasMenuBar: app?.activationPolicy == .regular,
+            isExcluded: app?.bundleIdentifier
+                .map(settings.menuSearchDisabledApps.contains) ?? false)
+    }
+
     func show(query: String = "") {
         guard settings.navigationEnabled else { return }
-        guard Permissions.ensureAccessibility() else {
+        let app = paletteCoordinator.targetApp
+        if case .searchable = target(for: app), let app, !Permissions.canControl(app, prompt: true) {
             Task { await self.reportPermissionFailure() }
             return
         }
@@ -44,10 +54,6 @@ final class MenuSearchCoordinator {
 
     /// Every open walks anew, a restore included: hiding dropped the last snapshot.
     func load() {
-        guard Permissions.ensureAccessibility() else {
-            Task { await self.reportPermissionFailure() }
-            return
-        }
         let app = paletteCoordinator.targetApp
         frozenApp = app
         if let url = app?.bundleURL {
@@ -57,18 +63,18 @@ final class MenuSearchCoordinator {
             frozenIconURL = nil
             frozenIconStamp = 0
         }
-        let target = MenuSearchTarget.classify(
-            appName: app?.localizedName,
-            isSelf: app?.bundleIdentifier == Bundle.main.bundleIdentifier,
-            hasMenuBar: app?.activationPolicy == .regular,
-            isExcluded: app?.bundleIdentifier
-                .map(settings.menuSearchDisabledApps.contains) ?? false)
+        let target = target(for: app)
         switch target {
         case .searchable:
             if let app {
+                guard Permissions.canControl(app) else {
+                    session.present(target: target, snapshot: [])
+                    return
+                }
                 session.startWalk(
                     target: target, pid: app.processIdentifier,
-                    showsAppleMenu: settings.menuSearchShowsAppleMenu)
+                    showsAppleMenu: settings.menuSearchShowsAppleMenu
+                ) { Permissions.canControl(app) }
             } else {
                 session.present(target: .noApplication, snapshot: [])
             }
@@ -78,12 +84,13 @@ final class MenuSearchCoordinator {
     }
 
     func activate(_ item: MenuSearchItem) {
-        guard Permissions.ensureAccessibility() else {
-            Task { await self.reportPermissionFailure() }
-            return
-        }
         guard let app = frozenApp, !app.isTerminated else {
             Task { await self.reportGone(targetName: session.targetName) }
+            return
+        }
+        guard case .searchable = target(for: app) else { return }
+        guard Permissions.canControl(app) else {
+            Task { await self.reportPermissionFailure() }
             return
         }
         paletteCoordinator.hidePalette(restoreFocus: false)
@@ -93,7 +100,7 @@ final class MenuSearchCoordinator {
             let leaf = AXMenuAccess.resolveLeaf(
                 in: application, path: item.parentComponents, title: item.title),
             AXMenuAccess.isActionable(leaf),
-            AXMenuAccess.press(leaf)
+            Permissions.canControl(app), AXMenuAccess.press(leaf)
         else {
             Task { await self.reportPressFailure(item: item) }
             return
@@ -104,7 +111,7 @@ final class MenuSearchCoordinator {
 
     private func reportPermissionFailure() async {
         let openSettings = await core.reportFailure(
-            title: String(localized: "Tinycast Needs Accessibility Access"),
+            title: Permissions.appControlRequired,
             message: String(localized: "Searching menus reads the front app's menu bar."),
             symbol: "menubar.rectangle", recovery: String(localized: "Open Settings"))
         if openSettings { Permissions.openAccessibilitySettings() }

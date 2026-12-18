@@ -93,12 +93,17 @@ struct ExtensionHostCallTests {
             power: power,
             authorization: authorization,
             files: files,
-            paste: { [effects] in effects.pasted.append($0) },
-            selectedText: { [effects] in
-                effects.selectionReads += 1
-                return selection
+            pasteTarget: { .external(.current) },
+            paste: { [effects] text, target in
+                #expect(target.externalApp == .current)
+                effects.pasted.append(text)
             },
-            isAccessibilityTrusted: { trusted }, authorizeDeadlineNotifications: { false })
+            selectedText: { [effects] in
+                guard trusted else { return .denied }
+                effects.selectionReads += 1
+                return selection.map(AccessibilityText.Selection.text) ?? .empty
+            },
+            canPaste: { $0 == .current && trusted }, authorizeDeadlineNotifications: { false })
     }
 
     #if DEBUG
@@ -657,10 +662,11 @@ struct ExtensionHostCallTests {
     }
 
     @Test func automationRejectsTinycastAsACompanion() async throws {
-        let identifier = try #require(Bundle.main.bundleIdentifier)
+        let identifier = "com.example.host"
         for bundleID in [identifier, identifier.uppercased()] {
             await #expect(throws: ExtensionWire.HostCallError.applicationUnavailable) {
-                try await ExtensionAutomationAccess.target(bundleID, requestPermission: false)
+                try await ExtensionAutomationAccess.target(
+                    bundleID, requestPermission: false, hostBundleID: identifier)
             }
         }
     }
@@ -809,9 +815,9 @@ struct ExtensionHostCallTests {
             Issue.record("Missing file access disclosure was accepted")
             return
         }
-        calls.isAccessibilityTrusted = { false }
+        calls.canPaste = { _ in false }
         #expect(await pasteResult(staged, using: calls) == .failure(.permissionOff))
-        calls.isAccessibilityTrusted = { true }
+        calls.canPaste = { $0 == .current }
         calls.filePasteTarget = { _, _ in nil }
         #expect(await pasteResult(staged, using: calls) == .failure(.applicationUnavailable))
         #expect(board.changeCount == change)
@@ -887,10 +893,12 @@ struct ExtensionHostCallTests {
             return written
         }
         calls.filePasteTarget = { _, _ in available ? .current : nil }
-        calls.isAccessibilityTrusted = { trusted }
+        calls.canPaste = { $0 == .current && trusted }
         try Data([1]).write(to: scratch.url.appending(path: "file"))
         let call = ExtensionWire.HostCall.pasteFile(stagedName: "file", byteCount: 1, action: action)
-        guard case .failure = await pasteResult(call, using: calls) else {
+        let result = await pasteResult(call, using: calls)
+        if failure == .permission { #expect(result == .failure(.permissionOff)) }
+        guard case .failure = result else {
             Issue.record("Expected a failed handoff")
             return
         }
@@ -977,6 +985,67 @@ struct ExtensionHostCallTests {
         #expect(result == .failure(.permissionOff))
         #expect(effects.pasted.isEmpty)
         #expect(effects.selectionReads == 0)
+    }
+
+    @Test(
+        .enabled(if: HelloBundle.isAvailable, HelloBundle.requirement), .timeLimit(.minutes(1)),
+        arguments: ["selected-text", "paste-greeting"], [false, true])
+    func packedCommandsRespectTheTargetGrant(_ command: String, allowed: Bool) async throws {
+        let bundle = try ExtensionBundle.load(at: HelloBundle.url(), origin: .store)
+        let id = ExtensionCommandID(extensionID: bundle.id, command: command)
+        let calls = runner(trusted: allowed, selection: "Sample selection")
+        let start = ExtensionWire.Start(
+            api: .current, command: command, reason: .user, preferences: ["name": .text("Ada")],
+            dataFolder: scratch.url, locale: "en-US", appearance: .dark)
+        let run = ExtensionSession(
+            extensionID: bundle.id, executable: bundle.executableURL, start: start
+        ) { call in
+            calls.perform(call, from: id, showsUI: true, permissions: bundle.manifest.permissions)
+        }
+        try run.launch()
+        defer { run.stop(.closed) }
+        for await ready in Observations({
+            if case .detail(let detail) = run.ui, !detail.isLoading { return true }
+            return run.state == .gone
+        }) where ready { break }
+
+        if !allowed {
+            guard case .detail(let detail) = run.ui else {
+                Issue.record("Expected a permission request")
+                return
+            }
+            #expect(detail.actions.first?.id == "open-permission-settings")
+            #expect(effects.selectionReads == 0)
+            #expect(effects.pasted.isEmpty)
+        } else if command == "selected-text" {
+            guard case .detail(let detail) = run.ui else {
+                Issue.record("Expected the selection")
+                return
+            }
+            #expect(detail.markdown.contains("Sample selection"))
+            #expect(effects.selectionReads == 1)
+        } else {
+            #expect(effects.pasted == ["Hello, Ada."])
+        }
+        run.stop(.closed)
+        for await state in Observations({ run.state }) where state == .gone { break }
+        #expect(run.state == .gone)
+    }
+
+    @Test func aMissingPasteTargetNeverChangesTheClipboard() async {
+        var calls = runner(trusted: true)
+        calls.pasteTarget = { nil }
+        #expect(await pasteResult(.paste(text: "hi"), using: calls) == .failure(.applicationUnavailable))
+        #expect(effects.pasted.isEmpty)
+    }
+
+    @Test func selectionRefusalSurvivesAValidAppGrant() async {
+        var calls = runner(trusted: true)
+        for refusal in [AccessibilityText.Selection.secure, .denied] {
+            calls.selectedText = { refusal }
+            let result = await pasteResult(.selectedText, using: calls, permissions: [.accessibility])
+            #expect(result == .failure(.permissionOff))
+        }
     }
 
     @Test func theSameCallWorksOnceThePermissionIsOn() {

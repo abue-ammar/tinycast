@@ -57,6 +57,7 @@ final class AppCore {
     let pinnedEmoji = PinnedEmojiStore()
     let runningApps = RunningAppsMonitor()
     let palette = PaletteState()
+    @ObservationIgnored private(set) lazy var widgets = WidgetCoordinator(core: self)
     let fileIndexer = FileIndexer()
     @ObservationIgnored private(set) lazy var fileSearch = FileSearchSession(index: fileIndexer.index)
     let dictionary = DictionarySession()
@@ -103,8 +104,8 @@ final class AppCore {
                 title: String(localized: "Enable Dictation?"),
                 message: String(
                     localized: """
-                        Tinycast needs microphone access for dictation and Accessibility to paste into \
-                        other apps. Audio is processed on this Mac.
+                        Dictation needs microphone access. To paste into other apps, allow Tinycast \
+                        under “\(Permissions.appControlName)”. Audio is processed on this Mac.
                         """),
                 symbol: "waveform", confirmTitle: String(localized: "Continue"), tone: .neutral,
                 confirmRole: .standard)
@@ -239,8 +240,8 @@ final class AppCore {
         appIndex: appIndex, palette: palette, windowController: windowController,
         paletteCoordinator: paletteCoordinator, core: self)
     @ObservationIgnored private(set) lazy var emojiCoordinator = EmojiCoordinator(
-        frequentEmoji: frequentEmoji, settings: settings, windowController: windowController,
-        paletteCoordinator: paletteCoordinator)
+        index: emojiIndex, frequentEmoji: frequentEmoji, settings: settings, appIndex: appIndex,
+        palette: palette, paletteCoordinator: paletteCoordinator)
     @ObservationIgnored private(set) lazy var calculatorCoordinator = CalculatorCoordinator(
         calcHistory: calcHistory, paletteCoordinator: paletteCoordinator, core: self)
     @ObservationIgnored private(set) lazy var calendarCoordinator = CalendarCoordinator(
@@ -340,7 +341,8 @@ final class AppCore {
             power: extensionPower,
             authorization: extensionAuthorization,
             files: extensionFiles,
-            paste: { [unowned self] in extensionCoordinator.paste($0) },
+            pasteTarget: { [unowned self] in paletteCoordinator.pasteTarget },
+            paste: { [unowned self] in extensionCoordinator.paste($0, into: $1) },
             selectedText: { [unowned self] in extensionCoordinator.selectedText },
             clipboard: extensionClipboard,
             filePasteTarget: { [unowned self] in extensionCoordinator.filePasteTarget(for: $0, action: $1) },
@@ -427,18 +429,6 @@ final class AppCore {
             NSApp.setActivationPolicy(.accessory)
             dictationAudioDucker.recover()
             load()
-            RaycastExtensionsMigration.run(
-                defaults: .standard, supportDirectory: AppPaths.applicationSupport(),
-                settingsFile: settings.settingsFileEnabled ? AppPaths.settingsFile() : nil)
-            let retired = RaycastExtensionsMigration.retiredEntries(
-                in: favorites.keys, Array(aliases.aliases.keys), Array(visibility.hiddenItemKeys),
-                Array(launcherRanking.visits.keys))
-            if !retired.isEmpty {
-                favorites.remove(keys: retired)
-                aliases.removeKeys(retired)
-                visibility.removeItemKeys(retired)
-                retired.forEach(launcherRanking.reset(itemKey:))
-            }
             loadHotKeys()
             pinnedEmoji.onPersistenceFailure = { [weak self] in
                 self?.showMessage(String(localized: "Couldn't save Emoji & Symbols pins"), tone: .danger)
@@ -495,7 +485,7 @@ final class AppCore {
             calendarCoordinator.applyEnabled()
             applyExtensions()
             extensionClipboard.startCleanup()
-            Task { await emojiIndex.load(languages: SystemLanguages.preferred) }
+            emojiCoordinator.applyEnabled()
             currencyRates.start()
             updateChecker.onUpdateAvailable = { [weak self] in self?.updateCoordinator.offer($0) }
             updateCoordinator.applyAutomaticChecking()
@@ -796,6 +786,7 @@ final class AppCore {
         settingsFile?.flush()
         cloudSyncCoordinator.flush()
         clipboardTextIndexer?.stop()
+        emojiIndex.stop()
         // Caps Lock first: its remap is the one teardown that outlives the process.
         hyperKey.prepareForTermination()
         extensionPower.stop()
@@ -925,6 +916,7 @@ final class AppCore {
             { _ = $0.clipboardEnabled }, reproject: { $0.clipboardCoordinator.applyEnabled() })
         track(
             { _ = $0.clipboardTextSearchEnabled }, reproject: { $0.applyClipboardTextSearch() })
+        track({ _ = $0.emojiEnabled }, reproject: { $0.emojiCoordinator.applyEnabled() })
         track({ _ = $0.fileSearchEnabled }, reproject: { $0.fileSearchCoordinator.applyEnabled() })
         track(
             { _ = $0.fileSearchShowInLauncher },
@@ -941,6 +933,10 @@ final class AppCore {
             { _ = $0.notesShowsInMenuBar }, reproject: { $0.notesCoordinator.applyMenuBarItem() })
         track({ _ = $0.aiEnabled }, reproject: { $0.aiChatCoordinator.applyEnabled() })
         track({ _ = $0.aiEnabled }, reproject: { $0.planUsageCoordinator.applyEnabled() })
+        track({ _ = $0.widgetLayout }) { core in
+            core.widgets.layoutChanged()
+            core.planUsageCoordinator.applyEnabled()
+        }
         track(
             aiSettings, { _ = $0.usageMenuBarEnabled },
             reproject: { $0.planUsageCoordinator.applyEnabled() })

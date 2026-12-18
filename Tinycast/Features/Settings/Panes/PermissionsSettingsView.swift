@@ -5,7 +5,7 @@ import SwiftUI
 struct PermissionsSettingsView: View {
     @Environment(AppCore.self) private var core
     @Environment(MainAppLink.self) private var mainApp
-    @State private var accessibilityTrusted = Permissions.isAccessibilityTrusted()
+    @State private var appControl = Permissions.appControlAccess()
     @State private var fullDiskAccess = Permissions.hasFullDiskAccess()
     @State private var calendarAccess = Permissions.calendarAccess()
     @State private var microphoneAccess = Permissions.microphoneAccess()
@@ -17,24 +17,33 @@ struct PermissionsSettingsView: View {
                 LabeledContent {
                     HStack(spacing: Theme.Spacing.lg) {
                         HStack(spacing: Theme.Spacing.xs) {
-                            Image(systemName: accessibilityStatus.symbol)
-                                .accessibilityHidden(true)
-                            Text(accessibilityStatus.title)
+                            Image(
+                                systemName: appControl == .granted
+                                    ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
+                            )
+                            .accessibilityHidden(true)
+                            Text(appControl.title)
                         }
-                        .foregroundStyle(accessibilityStatus.tint)
-                        Button(accessibilityTrusted ? "Open…" : "Grant Access…") {
+                        .foregroundStyle(appControl == .granted ? Color.green : .orange)
+                        Button(appControl == .notGranted ? "Grant Access…" : "Open…") {
                             Permissions.openAccessibilitySettings()
                         }
-                        .help("Opens Privacy & Security › Accessibility.")
+                        .help("Opens Privacy & Security › \(Permissions.appControlName).")
                     }
                 } label: {
                     HStack(spacing: Theme.Spacing.lg) {
                         SettingsSymbolTile(
                             symbol: "accessibility.fill", tint: SettingsTab.permissions.tint, scale: .feature)
                         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                            SettingsRowTitle(.permissionsAccessibility, "Accessibility")
-                            Text("Allows pasting and window management.")
-                                .foregroundStyle(.secondary)
+                            SettingsRowTitle(.permissionsAccessibility, PrivacySettings.current.appControl)
+                            Group {
+                                if appControl == .limited {
+                                    Text("Tinycast can control only the apps you choose.")
+                                } else {
+                                    Text("Allows pasting and window management.")
+                                }
+                            }
+                            .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -51,10 +60,10 @@ struct PermissionsSettingsView: View {
                             Text(fullDiskAccessStatus.title)
                         }
                         .foregroundStyle(fullDiskAccessStatus.tint)
-                        Button(fullDiskAccess ? "Open…" : "Grant Access…") {
+                        Button(fullDiskAccess ? "Open…" : "Open Privacy Settings…") {
                             Permissions.openFullDiskAccessSettings()
                         }
-                        .help("Opens Privacy & Security › Full Disk Access.")
+                        .help("Open Privacy & Security and select Full Disk Access.")
                     }
                 } label: {
                     HStack(spacing: Theme.Spacing.lg) {
@@ -68,6 +77,10 @@ struct PermissionsSettingsView: View {
                 }
             } header: {
                 SettingsSectionHeader(.permissionsFullDiskAccess)
+            } footer: {
+                if #available(macOS 27.3, *) {
+                    Text("Open Privacy & Security and select Full Disk Access.")
+                }
             }
 
             Section {
@@ -160,16 +173,8 @@ struct PermissionsSettingsView: View {
 
     private var calendarNeedsPrompt: Bool { calendarAccess == .notDetermined }
 
-    private var accessibilityStatus: (title: String, symbol: String, tint: Color) {
-        grantStatus(accessibilityTrusted)
-    }
-
     private var fullDiskAccessStatus: (title: String, symbol: String, tint: Color) {
-        grantStatus(fullDiskAccess)
-    }
-
-    private func grantStatus(_ granted: Bool) -> (title: String, symbol: String, tint: Color) {
-        granted
+        fullDiskAccess
             ? (String(localized: "Granted"), "checkmark.circle.fill", .green)
             : (String(localized: "Not granted"), "exclamationmark.triangle.fill", .orange)
     }
@@ -193,15 +198,15 @@ struct PermissionsSettingsView: View {
     }
 
     private func refresh() {
-        let trusted = Permissions.isAccessibilityTrusted()
-        if trusted != accessibilityTrusted { accessibilityTrusted = trusted }
+        let access = Permissions.appControlAccess()
+        if access != appControl { appControl = access }
         let diskAccess = Permissions.hasFullDiskAccess()
         if diskAccess != fullDiskAccess {
             fullDiskAccess = diskAccess
             mainApp.send(.refreshFileAccess)
         }
-        let access = Permissions.calendarAccess()
-        if access != calendarAccess { calendarAccess = access }
+        let calendar = Permissions.calendarAccess()
+        if calendar != calendarAccess { calendarAccess = calendar }
         let microphone = Permissions.microphoneAccess()
         if microphone != microphoneAccess { microphoneAccess = microphone }
     }

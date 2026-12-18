@@ -93,10 +93,9 @@ final class ClipboardCoordinator {
     }
 
     func paste(_ item: ClipboardItem) {
-        let previous = windowController.previousApp
-        paletteCoordinator.hidePalette(restoreFocus: false)
+        let target = paletteCoordinator.dismissForPaste()
         // A paste promotes the item, so follow it and keep the moved row highlighted.
-        if Paster.paste(item, store: clipboardStore, previousApp: previous) {
+        if Paster.paste(item, store: clipboardStore, into: target) {
             palette.selectClip(item, in: clipboardStore)
         } else {
             reportUnavailable(item)
@@ -105,17 +104,15 @@ final class ClipboardCoordinator {
 
     /// A file's path stays valid text after the file goes, so this never reports it missing.
     func pasteAsPlainText(_ item: ClipboardItem) {
-        let previous = windowController.previousApp
-        paletteCoordinator.hidePalette(restoreFocus: false)
-        if Paster.pastePlainText(item, store: clipboardStore, previousApp: previous) {
+        let target = paletteCoordinator.dismissForPaste()
+        if Paster.pastePlainText(item, store: clipboardStore, into: target) {
             palette.selectClip(item, in: clipboardStore)
         }
     }
 
     func pasteKeepingWindowOpen(_ item: ClipboardItem) {
-        if !windowController.pasteKeepingWindowOpen(item, store: clipboardStore) {
-            reportUnavailable(item)
-        }
+        guard Paster.write(item, store: clipboardStore) else { return reportUnavailable(item) }
+        Paster.pasteContents(into: paletteCoordinator.pasteTarget, delivery: .inPlace)
     }
 
     /// Each press pastes the next older entry into the app in front, never promoting it.
@@ -123,16 +120,24 @@ final class ClipboardCoordinator {
         let now = Date()
         // Dropped rather than queued, so a held shortcut cannot paste a burst of entries.
         if let pasteSequence, pasteSequence.isSettling(at: now) { return }
-        guard let target = paletteCoordinator.targetApp else { return }
+        guard let target = paletteCoordinator.pasteTarget else { return }
         // A copy made just before the press must reach history, or the walk starts one entry late.
         clipboardManager.prepareForTinycastPasteboardMutation()
         var sequence = continuingPasteSequence(at: now)
         while let item = sequence.next(in: clipboardStore.items) {
             if paletteCoordinator.isVisible { paletteCoordinator.hidePalette() }
             // An image or file gone from disk writes nothing, so the press moves on to the next.
-            guard Paster.pasteInPlace(item, store: clipboardStore, into: target) else { continue }
+            guard Paster.write(item, store: clipboardStore) else { continue }
             sequence.recordPaste(changeCount: NSPasteboard.general.changeCount, at: now)
             pasteSequence = sequence
+            Paster.pasteContents(
+                into: target, delivery: .inPlace,
+                completion: { [weak self] delivered, count in
+                    guard let self, !delivered, NSPasteboard.general.changeCount == count else { return }
+                    pasteSequence?.retryLastPaste(changeCount: count)
+                    core.showMessage(
+                        String(localized: "Couldn’t paste. The item is on the clipboard."), tone: .danger)
+                })
             return
         }
         core.showMessage(String(localized: "Nothing left to paste"), tone: .neutral)

@@ -5,7 +5,7 @@ struct InstalledExtensionsSection: View {
     @Environment(AppCore.self) private var core
     @Environment(ExtensionCoordinator.self) private var coordinator
     @Environment(MainAppLink.self) private var mainApp
-    @State private var accessibilityTrusted = Permissions.isAccessibilityTrusted()
+    @State private var appControl = Permissions.appControlAccess()
     @State private var page: ExtensionPage?
     @State private var pendingUninstall: ExtensionLibrary.Item?
     @State private var uninstalling: ExtensionLibrary.Item?
@@ -27,7 +27,7 @@ struct InstalledExtensionsSection: View {
             }
             ForEach(items) { item in
                 InstalledExtensionRow(
-                    item: item, lacksAccessibility: item.needsAccessibility && !accessibilityTrusted,
+                    item: item, notice: item.appControlNotice(appControl),
                     onOpen: { open(item) })
             }
             if let failure {
@@ -39,7 +39,8 @@ struct InstalledExtensionsSection: View {
         }
         .settingsEditorPanel(item: $page) { page in
             ExtensionPageView(
-                page: page, library: library, onUninstall: { pendingUninstall = page.item })
+                page: page, library: library, appControl: $appControl,
+                onUninstall: { pendingUninstall = page.item })
         }
         .confirmationDialog(
             pendingUninstall.map { String(localized: "Uninstall \($0.manifest.name)?") } ?? "",
@@ -65,7 +66,7 @@ struct InstalledExtensionsSection: View {
         // macOS doesn't announce the change, so it is read while the pane is open.
         .task {
             while !Task.isCancelled {
-                accessibilityTrusted = Permissions.isAccessibilityTrusted()
+                appControl = Permissions.appControlAccess()
                 try? await Task.sleep(for: .seconds(1))
             }
         }
@@ -99,7 +100,7 @@ struct InstalledExtensionsSection: View {
 
 private struct InstalledExtensionRow: View {
     let item: ExtensionLibrary.Item
-    let lacksAccessibility: Bool
+    let notice: String?
     let onOpen: () -> Void
 
     var body: some View {
@@ -109,8 +110,8 @@ private struct InstalledExtensionRow: View {
             EntryIconView(source: item.bundle.icon)
                 .frame(width: SettingsListMetrics.iconSize, height: SettingsListMetrics.iconSize)
         } trailing: {
-            if lacksAccessibility {
-                Label("Needs Accessibility", systemImage: "exclamationmark.triangle.fill")
+            if let notice {
+                Label(notice, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             }
             Button(action: onOpen) { Image(systemName: "gearshape") }

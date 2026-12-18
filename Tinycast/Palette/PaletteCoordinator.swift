@@ -47,6 +47,18 @@ final class PaletteCoordinator {
         windowController.isVisible ? windowController.previousApp : FrontmostApp.current
     }
 
+    var pasteTarget: InjectionTarget? {
+        if isVisible { return windowController.previousTarget }
+        if NSApp.keyWindow != nil { return InjectionTarget.current() }
+        return FrontmostApp.current.map(InjectionTarget.external)
+    }
+
+    func dismissForPaste(to destination: InjectionTarget? = nil) -> InjectionTarget? {
+        let target = destination ?? pasteTarget
+        if isVisible { hidePalette(restoreFocus: target?.ownEditor != nil) }
+        return target
+    }
+
     /// The own window the palette covered, for anything acting on it after the palette hides.
     var previousOwnWindow: NSWindow? { windowController.previousOwnWindow }
 
@@ -80,14 +92,14 @@ final class PaletteCoordinator {
         }
     }
 
-    /// Shows the palette, honoring Pop to Root Search. See docs/features/palette.md#state-flow.
+    /// Shows the palette, honoring Pop to Root Search. See docs/features/palette.md#screens.
     func showPalette(
         mode: PaletteMode, restoreAnyMode: Bool = false, seeding query: String? = nil
     ) {
         let preserved = windowController.consumePreservedState()
         let restoring = preserved && (restoreAnyMode || palette.mode == mode)
         // Resetting a screen the pop to root already reset would only re-render the whole palette.
-        let alreadyFresh = windowController.isPoppedToRoot && palette.mode == mode
+        let alreadyFresh = palette.isPoppedToRoot && palette.mode == mode
         // A carried query always opens the screen fresh: restoring the previous one would drop it.
         if query != nil || !(restoring || alreadyFresh) {
             navigate(to: mode)

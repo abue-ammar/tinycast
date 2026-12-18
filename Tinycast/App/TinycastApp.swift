@@ -1,6 +1,9 @@
 import SwiftUI
 
-@main
+#if !SWIFT_PACKAGE
+    @main
+#endif
+@MainActor
 enum TinycastLaunch {
     static func main() {
         if ProcessRole.current == .colorSampler { return ExtensionColorSampler.run() }

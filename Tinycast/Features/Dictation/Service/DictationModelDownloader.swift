@@ -1,5 +1,6 @@
 import CryptoKit
 import Darwin
+import DictationCore
 import Foundation
 import Synchronization
 

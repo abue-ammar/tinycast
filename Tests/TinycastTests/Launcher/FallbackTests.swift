@@ -6,19 +6,15 @@ import Testing
 @MainActor
 struct FallbackTests {
     @Test(arguments: Fallback.Builtin.allCases)
-    func builtinIdentityUsesTheCommandID(_ builtin: Fallback.Builtin) throws {
+    func builtinIdentityUsesTheCommandID(_ builtin: Fallback.Builtin) {
         let fallback = Fallback.builtin(builtin)
         #expect(fallback.id == builtin.command.rawValue)
-        let restored = try #require(Fallback(id: fallback.id))
-        #expect(restored == fallback)
     }
 
-    @Test func quicklinkIdentityUsesTheEntryID() throws {
+    @Test func quicklinkIdentityUsesTheEntryID() {
         let id = UUID()
         let fallback = Fallback.quicklink(id)
         #expect(fallback.id == Quicklink.entryIDPrefix + id.uuidString.lowercased())
-        let restored = try #require(Fallback(id: fallback.id))
-        #expect(restored == fallback)
     }
 
     @Test func builtinIDsAreDistinct() {
@@ -26,13 +22,13 @@ struct FallbackTests {
         #expect(Set(ids).count == Fallback.Builtin.allCases.count)
     }
 
-    @Test(arguments: [CommandID.about.rawValue, "banana"])
-    func unrelatedIDsCannotRestoreAFallback(_ id: String) {
-        #expect(Fallback(id: id) == nil)
-    }
-
-    @Test func aBareUUIDCannotRestoreAFallback() {
-        #expect(Fallback(id: UUID().uuidString) == nil)
+    @Test func storedOrderIgnoresUnrelatedIDsAndRequiresTheFullQuicklinkID() {
+        let id = UUID()
+        let link = Fallback.quicklink(id)
+        let files = Fallback.builtin(.searchFiles)
+        let unknown = [CommandID.about.rawValue, "banana", id.uuidString.lowercased()]
+        #expect(Fallback.ordered([files, link], by: unknown) == [files, link])
+        #expect(Fallback.ordered([files, link], by: unknown + [link.id]) == [link, files])
     }
 
     @Test func offeredOrderIsTheDefaultAndStoredOrderOverridesIt() {

@@ -2,8 +2,17 @@ import Foundation
 
 /// Launcher keys that name a place on this Mac, spelled so the same item matches on another one.
 struct SyncEntryKey: Sendable {
-    private static let snippetPrefix = "snippet:"
+    private static let snippetPrefix = StoredSnippet.entryIDPrefix
     private static let portableHome = "file:~/"
+
+    private static let shortcutPrefixes = [
+        Quicklink.entryIDPrefix, CustomQuickAction.entryIDPrefix, snippetPrefix,
+        AppleShortcut.entryIDPrefix, ExtensionCommandID.entryIDPrefix
+    ]
+
+    static func isContentShortcut(_ key: String) -> Bool {
+        shortcutPrefixes.contains { key.hasPrefix($0) }
+    }
 
     let snippetFolder: URL
     let homeDirectory: URL

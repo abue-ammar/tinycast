@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 
+@testable import FileIndexing
 @testable import Tinycast
 
 @Suite(.timeLimit(.minutes(1)))
@@ -17,6 +18,21 @@ struct FileSearchSessionTests {
 
         #expect(session.state == .ready)
         #expect(session.results.map(\.id) == ["/"])
+    }
+
+    @Test func anAccessChangeWithdrawsVisibleAndCachedRowsBeforeTheRefresh() async throws {
+        let log = SearchLog()
+        let session = FileSearchSession(searchOperation: log.search)
+        await session.search("")?.value
+        try #require(!session.results.isEmpty)
+        let refresh = session.refresh(clearResults: true)
+        #expect(session.results.isEmpty)
+        session.cancel()
+        let recent = session.search("")
+        #expect(session.results.isEmpty)
+        await recent?.value
+        await refresh.value
+        #expect(session.results.first?.name == "recent 2")
     }
 
     @Test func aRunningSearchKeepsOnlyTheNewestPendingQuery() async throws {

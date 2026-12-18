@@ -99,10 +99,7 @@ private struct QuicklinkRow: View {
 
     var body: some View {
         HStack(spacing: metrics.spacing.lg) {
-            IconTile(
-                symbol: quicklink.symbol, tint: SettingsTab.quicklinks.tint, extent: IconCache.appIconBody
-            )
-            .frame(width: metrics.size.resultRowIcon, height: metrics.size.resultRowIcon)
+            ResultRowSymbol(name: quicklink.symbol)
             VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
                 Text(quicklink.name)
                     .font(metrics.typography.rowTitle)

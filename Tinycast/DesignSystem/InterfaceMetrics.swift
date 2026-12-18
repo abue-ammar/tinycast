@@ -53,7 +53,6 @@ struct InterfaceMetrics: Equatable, Sendable {
         var card: CGFloat { scaledPoints(Theme.Radius.card, scale) }
         var codeBlock: CGFloat { scaledPoints(Theme.Radius.codeBlock, scale) }
         var keyCap: CGFloat { scaledPoints(Theme.Radius.keyCap, scale) }
-        var tooltip: CGFloat { scaledPoints(Theme.Radius.tooltip, scale) }
     }
 
     struct Size: Equatable, Sendable {

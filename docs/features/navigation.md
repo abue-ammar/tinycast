@@ -25,9 +25,8 @@ launcher and a still-recorded shortcut for any does nothing.
 - **The order is total.** `(isMinimized, appRank, appName, handle)`, so a sweep that enumerated apps
   in a different order sorts identically, and minimized windows are always one run at the end rather
   than interleaved.
-- **Accessibility is gated twice**, on open and again on activate: a grant revoked while the palette
-  is open must not reach `AXUIElementPerformAction`. The open gate sits in both `show()` and
-  `load()`, because a restore reaches `load()` alone.
+- **Window enumeration checks each app silently.** Only an explicit open can request access.
+  Row actions recheck the same running app before minimizing, hiding, quitting or switching to it.
 - **Activation hides with `restoreFocus: false`.** Restoring focus reactivates the displaced app,
   which races the raise and can land on the wrong window (the same reason a Space command does it).
 - **`AXWindowAccess` stays the one AX window layer.** `minimize`, `unminimize` and `focus` live

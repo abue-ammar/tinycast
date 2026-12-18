@@ -65,13 +65,7 @@ private struct CustomWindowSizeRow: View {
             .help("Delete")
             .accessibilityLabel("Delete \(size.name)")
 
-            Toggle(
-                "", isOn: Binding(get: { isVisible }, set: { visibility.setItemVisible($0, for: entry) })
-            )
-            .labelsHidden()
-            .toggleStyle(.checkbox)
-            .launcherVisibilityHelp()
-            .accessibilityLabel("Show \(size.name) in launcher")
+            LauncherVisibilityToggle(entry: entry)
         }
     }
 }

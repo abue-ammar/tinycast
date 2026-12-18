@@ -10,18 +10,16 @@ The command palette is a borderless floating `NSPanel` hosting SwiftUI; see
   panel to fit content and the top edge drifts on the compact↔expanded swap. A user drag is the one
   frame change that starts elsewhere, and `windowDidMove` folds it back into the anchor so the
   controller stays the authority.
-- **The flat `selection` index must match the visible row order exactly**, including the inline
-  calculator card at index 0 when present. Selection is the single source of truth for highlight and
-  activation. `Features/PaletteRowIndex.swift` is that mapping and stays **Foundation-only and pure**
-  (no SwiftUI, no AppKit), so `PaletteSelectionTests` drives the shipped type rather than a copy.
-  Section headers are not selectable and never consume an index.
+- **The flat `selection` index must match the visible row order exactly.** Highlight and activation
+  read the same index in `LauncherScreen.rows`. A widget row consumes one index, as does each
+  calculator, color or meeting card. Section headers never consume an index.
 - **A menu owns native text input while it is open.** Its panel becomes key so the menu field gets an
   AppKit field editor; the palette field stays mounted and inert beneath it.
 - **The search field is never mounted conditionally.** A screen that owns the keyboard itself hides it
   through `PaletteScreen.hidesSearchField` (opacity and hit testing, never an `if`), because
   flipping a branch around it tears its field editor down. The header is simply left empty.
-- **Focus restoration is load-bearing.** Paste targets the recorded `previousApp` and requires the
-  Accessibility permission (`Permissions.ensureAccessibility()`).
+- **Focus restoration is load-bearing.** Paste goes to the Tinycast editor that held the caret
+  or to the recorded external app. Only the external keystroke needs Accessibility permission.
 - **Input-source switching is a palette session.** The source active at summon time is captured before
   the panel becomes key, the configured source is applied through `PalettePanel.fieldEditorContext`, and
   the captured source is restored on hide and on termination, but only when the palette is still on the
@@ -36,7 +34,7 @@ The command palette is a borderless floating `NSPanel` hosting SwiftUI; see
                                           PaletteCoordinator.togglePalette()
                                                               ↓
                                           PaletteWindowController.show()
-                                            · records previousApp (the paste / focus target)
+                                            · records previousApp and previousOwnWindow
                                             · resolves PasteTarget once per summon
                                             · resolves the screen anchor once per summon
                                             · captures the input source to restore, once per summon
@@ -83,10 +81,10 @@ answers through `perform(_:at:)`, so a new chord never adds a cast to the shell.
 Where a reset leaves the highlight is the screen's to say too. Every reset (an open, a new query, a
 new filter) goes through `RootPaletteView.land()`, which reads `landingSelection`, so handlers that
 fire in one update agree whatever order they run in. `onAppear` lands as well: the first show builds
-the view after `prepare` has run, so no change handler ever sees that reset. The landing is row 0 on
-every screen but two: the clipboard lands past its pins
-([clipboard.md](clipboard.md#pinned-entries)), and Search Quicklinks lands on the row a prompt names
-([quicklinks.md](quicklinks.md)).
+the view after `prepare` has run, so no change handler ever sees that reset. Most screens land on
+row 0. The launcher lands on the first result after the [widgets](widgets.md), including a meeting
+that became due while the launcher was closed. [Clipboard](clipboard.md#pinned-entries) lands past
+its pins and [Search Quicklinks](quicklinks.md) lands on the row a prompt names.
 
 | Mode                   | Screen                      | Inner list                                                                                               |
 | ---------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------- |
@@ -100,6 +98,7 @@ every screen but two: the clipboard lands past its pins
 | `.customCommandEditor` | `CustomCommandEditorScreen` | `CustomCommandEditorView` (see [custom-commands.md](custom-commands.md#launcher-editor))                 |
 | `.customCommands`      | `CustomCommandListScreen`   | `CustomCommandList` + script preview (see [custom-commands.md](custom-commands.md#launcher-integration)) |
 | `.meetingDetails`      | `MeetingDetailsScreen`      | `MeetingDetailsView` (see [calendar.md](calendar.md#the-details-page))                                   |
+| `.flightDetails`       | `FlightDetailsScreen`       | `FlightDetailsView` (see [widgets.md](widgets.md#flight-tracker))                                        |
 | `.uninstall`           | `UninstallScreen`           | `UninstallList` (see [uninstall.md](uninstall.md))                                                       |
 | `.quicklinks`          | `QuicklinkListScreen`       | `QuicklinkList` + preview (see [quicklinks.md](quicklinks.md#search-quicklinks))                         |
 | `.quicklinkEditor`     | `QuicklinkEditorScreen`     | `QuicklinkEditorView` (see [quicklinks.md](quicklinks.md#launcher-editor))                               |
@@ -248,9 +247,9 @@ Submitting it, changing the query or closing the palette clears the draft.
 shows its own screen. Custom and extension commands set `argumentEntryID` to put the command
 alone in root search. Both writes follow `showPalette` because `prepare` clears them.
 
-The flat `selection` index is the single source of truth for highlight / activation and **must always
-match the visible row order**, including the card at index 0 when present: the calculator's (see
-[calculator.md](calculator.md)) or the meeting join card (see [calendar.md](calendar.md)), never both.
+With an empty query, the optional [widget row](widgets.md) precedes the
+[meeting join card](calendar.md). A typed query can instead lead with a
+[calculator](calculator.md) or color card. The first ordinary row keeps the scroll origin in view.
 
 ## The compact bar
 
@@ -267,7 +266,8 @@ list, so a slot can be ready before its feature is.
 The ordered command identifiers persist in preferences, backups and `appearance.compactBarCommands`
 in settings.json. Invalid lists are rejected whole, and an empty array deliberately removes all slots.
 
-Search starts selected on every presentation. Left/Right traverses Search and the visible buttons,
+Search starts selected on every presentation. With widgets configured and visible, a fresh Up
+from Search expands directly onto the first card. Left/Right traverses Search and the visible buttons,
 stopping at either end; Down expands Search or opens the selected button, and Return opens only a
 selected button. Typing, pasting or clicking Search resets the selection. The AppKit field editor's
 boundary-arrow hook handles navigation without moving input focus away from Search; marked IME text
@@ -701,14 +701,11 @@ claims focus is private and several levels down; there is nothing to override on
 
 ## Focus restoration (load-bearing)
 
-`PaletteWindowController` records `previousApp` (the frontmost app) on show. Paste then targets that
-app:
-
-- `Paster.paste` activates it and posts a synthetic ⌘V via `CGEvent`.
-- `Paster.pasteInPlace` posts ⌘V straight to the app's PID _without_ activating it, so the palette can
-  stay open and frontmost (used by "paste keeping window open").
-
-Both require the Accessibility permission (`Permissions.ensureAccessibility()`).
+`PaletteWindowController` records the app, key window and `InjectionTarget` on summon.
+Mode switches preserve that target. `PaletteCoordinator.dismissForPaste()` takes it before
+hiding the palette releases the reference. An `InjectableTextView` receives Paste directly.
+For external apps, `Paster` uses Accessibility permission to send ⌘V to the original process.
+Regular paste activates that app and checks focus. Paste and Keep Window Open skips activation.
 
 Ordering the palette out makes AppKit pass key to the next of our panels that accepts it, and a
 non-activating panel holds the keyboard even while another app is active. So `hide` sets
@@ -716,7 +713,6 @@ non-activating panel holds the keyboard even while another app is active. So `hi
 over another app the keyboard returns to that app, and a paste or the next keystroke cannot land in an
 open note. Summoned from a note, the note takes key back, so a paste lands there.
 
-The same show also mirrors that app into `PaletteState.pasteTarget` (a `PasteTarget`: localized
-name + bundle path), so Clipboard and Emoji can name it: the footer pill reads "Paste to Notes" and
-the ⌘K paste rows carry the app's icon. Resolved once per summon, never per render, and deliberately
-not cleared by `prepare` (pop-to-root resets the screen, not the target).
+On each summon, `PaletteState.pasteTarget` holds the external app's localized name and bundle
+path for the footer and ⌘K menu. A local editor gets the generic Paste label. The target
+survives `prepare` when the palette returns to root.

@@ -1,3 +1,4 @@
+import FileIndexing
 import Foundation
 
 /// A screen to return to, held with enough state that going back looks like never having left.
@@ -36,6 +37,7 @@ final class PaletteState {
     private(set) var queryGeneration: UInt64 = 0
     @ObservationIgnored private(set) var restoredSelection: Int?
     var selection: Int = 0
+    var selectedWidget: LauncherWidget?
     /// True while an IME holds marked text, which leaves `query` empty. The panel publishes it.
     var isComposing = false
     var clipboardFilter: ClipboardFilter = .all {
@@ -47,6 +49,8 @@ final class PaletteState {
     var emojiGridColumnsOverride: EmojiGridColumns?
     /// Ordering out leaves the SwiftUI tree mounted, so a media preview needs this to stop playing.
     private(set) var isVisible = false
+    /// A launcher reset while hidden has no selection to preserve on the next show.
+    private(set) var isPoppedToRoot = false
     /// Changes every time the palette is shown so the search field can re-focus.
     var focusToken = UUID()
     /// Bumped when a screen opens fresh, so its list lands again even when nothing else changed.
@@ -105,7 +109,11 @@ final class PaletteState {
 
     func noteVisible(_ visible: Bool) {
         isVisible = visible
-        if !visible { clearExtensionArguments() }
+        if visible {
+            isPoppedToRoot = false
+        } else {
+            clearExtensionArguments()
+        }
     }
 
     func extensionDraft(for entryID: String) -> ExtensionArgumentDraft? {
@@ -124,7 +132,13 @@ final class PaletteState {
 
     var canGoBack: Bool { !backStack.isEmpty }
 
+    func clampedSelection(rowCount: Int) -> Int {
+        rowCount == 0 ? 0 : min(max(selection, 0), rowCount - 1)
+    }
+
     func prepare(mode: PaletteMode) {
+        isPoppedToRoot = !isVisible && mode == .launcher
+        selectedWidget = nil
         backStack.removeAll()
         replace(mode: mode)
     }
@@ -133,6 +147,15 @@ final class PaletteState {
         let original = clearQuery ? nil : backStack.last(where: { $0.mode == .launcher })?.query
         prepare(mode: .launcher)
         if let original, !original.isEmpty { rewriteQuery(original) }
+    }
+
+    /// A disabled screen can also be underneath a second command opened by shortcut.
+    func removeScreen(_ mode: PaletteMode) {
+        if self.mode == mode {
+            prepare(mode: .launcher)
+        } else {
+            backStack.removeAll { $0.mode == mode }
+        }
     }
 
     /// Swap the screen in place, leaving whatever it was opened over still behind it.

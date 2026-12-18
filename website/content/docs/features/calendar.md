@@ -15,8 +15,9 @@ Events are read on your Mac and **never leave it**.
 
 ## Four ways to join
 
-- **The join card.** When a meeting is about to start, a card with a live countdown appears at the
-  top of the launcher. Press <kbd>return</kbd> to join.
+- **The join card.** When a meeting is about to start, a countdown appears above your favorites.
+  If you use the [Agenda widget](/docs/launcher/widgets), the meeting moves from Agenda to the
+  card. Press <kbd>return</kbd> to join.
 - **Join Next Meeting.** A command you can assign a global shortcut. It joins the meeting shown on
   the card, a meeting that's already running, or the next meeting with a link.
 - **The menu bar.** An optional calendar item shows your next event, and its menu lists upcoming

@@ -93,7 +93,6 @@ struct LanguageTests {
         ContextualLabel(
             key: "ai-installed-tools", source: "Installed",
             overrides: installed.merging(["fr": "Outils installés"]) { $1 }),
-        ContextualLabel(key: "unit-category-time", source: "Time", overrides: ["fr": "Durée"]),
         ContextualLabel(key: "window-position-center", source: "Center", overrides: ["fr": "Centre"]),
         ContextualLabel(key: "ai-pinned-conversations", source: "Pinned", overrides: ["fr": "Épinglées"]),
         ContextualLabel(
@@ -245,6 +244,11 @@ struct LanguageTests {
                 == secondSingular)
     }
 
+    @Test func fullDiskAccessMatchesRussianSystemSettings() throws {
+        let bundle = try Self.strings(for: .russian)
+        #expect(String(localized: "Full Disk Access", bundle: bundle) == "Полный доступ к\u{00A0}диску")
+    }
+
     @Test(arguments: [(5, "5 окон"), (21, "21 окно")])
     func russianSelectsManyAndOneByItsOwnRules(_ count: Int, _ expected: String) throws {
         let text = String(
@@ -253,9 +257,8 @@ struct LanguageTests {
         #expect(text == expected)
     }
 
-    /// The app's own compiled tables for one language, which stand in for a launch into it.
     private static func strings(for language: AppLanguage) throws -> Bundle {
-        let table = try #require(Bundle.main.url(forResource: language.rawValue, withExtension: "lproj"))
+        let table = try #require(Bundle.tinycast.url(forResource: language.rawValue, withExtension: "lproj"))
         return try #require(Bundle(url: table))
     }
 }

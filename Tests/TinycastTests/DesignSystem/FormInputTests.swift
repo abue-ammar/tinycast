@@ -6,6 +6,22 @@ import Testing
 
 @MainActor
 struct FormInputTests {
+    @Test func nonactivatingPanelsAllowNativeHelpWhileAnotherAppIsActive() {
+        let frame = NSRect(x: 0, y: 0, width: 300, height: 100)
+        let panels: [NSPanel] = [
+            PalettePanel(rootView: Color.clear),
+            NotesPanel(
+                content: NSView(frame: frame), size: frame.size, styleMask: .borderless, acceptsMain: true),
+            DialogPanel(content: NSView(frame: frame), cornerRadius: Theme.Radius.dialog),
+            CameraPanel(content: NSView(frame: frame))
+        ]
+        for panel in panels {
+            defer { panel.close() }
+            #expect(panel.styleMask.contains(.nonactivatingPanel))
+            #expect(panel.allowsToolTipsWhenApplicationIsInactive)
+        }
+    }
+
     // MARK: Single-line input
 
     @Test func singleLineInputIsANativeField() throws {

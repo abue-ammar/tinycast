@@ -27,4 +27,4 @@ for source in "$scratch/repo/Sources/TinycastProtocol"/*.swift; do
     } > "$destination/$name.generated.swift"
 done
 
-echo "Vendored TinycastProtocol $tag into $destination. Run xcodegen generate if files were added."
+echo "Vendored TinycastProtocol $tag into $destination."

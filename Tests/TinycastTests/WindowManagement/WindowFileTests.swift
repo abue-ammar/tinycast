@@ -81,6 +81,19 @@ struct WindowFileTests {
         #expect(decoded.aliases == [Self.reading.id: "rd"])
     }
 
+    @Test func aCustomSizeKeepsFractionalPercentagesOnBothAxes() throws {
+        let json: SettingsFileJSON = .array([
+            .object(["name": "Third", "width": "33.3333%", "height": "66.6667%"])
+        ])
+        let decoded = try #require(WindowManagementFileFormat.customSizes(from: json))
+        let size = try #require(decoded.records.first)
+        let visible = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        #expect(size.frame(in: visible, gap: 0) == CGRect(x: 480, y: 150, width: 480, height: 600))
+        let written = WindowManagementFileFormat.json(size, shortcut: nil, alias: nil)
+        #expect(written["width"] == "33.3333%")
+        #expect(written["height"] == "66.6667%")
+    }
+
     @Test func aSizeWrittenWithoutAnIDGetsTheSameOneOnEveryRead() throws {
         let first = try #require(WindowManagementFileFormat.customSizes(from: Self.handWrittenSizes))
         let second = try #require(WindowManagementFileFormat.customSizes(from: Self.handWrittenSizes))

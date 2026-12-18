@@ -1,5 +1,4 @@
 {
-  // The official Swift extension is the only one this setup needs — it drives SourceKit-LSP for code
-  // intelligence.
+  // The Swift extension provides SourceKit-LSP and test discovery and installs LLDB DAP.
   "recommendations": ["swiftlang.swift-vscode"]
 }

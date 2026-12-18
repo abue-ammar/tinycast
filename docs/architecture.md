@@ -17,12 +17,11 @@ test suites and the purity check in `./Scripts/lint.sh` are what hold them apart
 │ SearchRelevance · LauncherMatch · EntryNaming · ScriptRomanization ·       │
 │ LauncherOrder · LauncherSuggestions · LauncherRankingStore · SearchScopes · │
 │ FileSearch{Query,Result,Scope} ·                                           │
-│ Calculator/* · EmojiCatalog · EmojiGridGeometry · PaletteGridGeometry ·     │
+│ CalculatorEngine · EmojiCatalog · EmojiGridGeometry · PaletteGridGeometry · │
 │ SystemAction ·                                                             │
 │ VolumeLevel ·                                                              │
 │ WindowCommand · WindowPlacementEngine · WindowActionMemory · WindowLayout/* ·      │
 │ CustomWindowSize{,Store} · Room/* ·                                        │
-│ PaletteRowIndex ·                                                          │
 │ Uninstall{Target,SearchRoot,Rules,Protection,Plan} ·                       │
 │ Quicklink{,Destination,Store,Archive} · AppleShortcut · Notes/Model/* ·    │
 │ Snippets/Model/* ·                                                         │
@@ -53,7 +52,7 @@ test suites and the purity check in `./Scripts/lint.sh` are what hold them apart
 └──────────────────────────────────┬─────────────────────────────────────────┘
                                    │ published through
 ┌─ OBSERVABLE STATE ───────────────▼─────────────────────────────────────────┐
-│ 35 @MainActor @Observable stores, sessions, indices and State types        │
+│ @MainActor @Observable stores, sessions, indices and state types           │
 └──────────────────────────────────┬─────────────────────────────────────────┘
                                    │ rendered by
 ┌─ VIEW ───────────────────────────▼─────────────────────────────────────────┐
@@ -61,8 +60,7 @@ test suites and the purity check in `./Scripts/lint.sh` are what hold them apart
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
-In the folder tree those become `Model/`, `Service/`, and `UI/` plus `Settings/`; observable state lives
-in whichever of the two owns it.
+Larger features group related work together and use the following directories where useful.
 
 - **`Model/`: pure.** Foundation only, plus SQLite3 or CoreGraphics where the data demands it.
   Everything from the environment is **injected**: `CalcEngine` takes `now` / `calendar` / `rates`,
@@ -83,9 +81,26 @@ The boundary keeps effects out of decisions: `CalcEngine.evaluate` is handed a f
 Confirmation gates live in the coordinator, never in the runner, which is why `ShellCommandRunner`
 and `SystemActionRunner` stay testable without a UI while the "are you sure?" step still cannot be bypassed.
 
-Two things sit deliberately outside a feature folder: `Features/PaletteRowIndex.swift`, because the
-palette rather than any one feature owns the flat selection index, and `DesignSystem/` + `Platform/`,
-the shared primitives and system shims every feature draws on. Neither may depend on a feature.
+Each `PaletteScreen` supplies its selectable rows in visible order. `PaletteState` clamps the
+selection to that row count. The shared primitives in `DesignSystem/` and system shims in
+`Platform/` may not depend on a feature.
+
+## Local packages
+
+The [root package](../Package.swift) compiles the app sources as a library for indexing and tests.
+Only Xcode builds the app entry point, which requires the signed bundle's identity and Info.plist.
+Both build systems compile the three helper executables and link the same shared libraries.
+`FileIndexing` owns the index format, crawler and queries. `DictationCore` defines the models,
+audio segmentation and worker messages. `ProcessIO` handles length-prefixed messages for the
+dictation helper and the app's other processes.
+
+Two independent packages have their own Swift Testing targets in the shared scheme.
+
+- [CalculatorEngine](../Packages/CalculatorEngine/Package.swift) owns evaluation, number formatting,
+  clock formatting, the generated tables and localized answers. The app supplies the clock, calendar,
+  regional preferences and rate snapshot. It also owns history and network access.
+- [SyntaxHighlighting](../Packages/SyntaxHighlighting/Package.swift) returns token kinds and UTF-16
+  ranges for a code block. Chat chooses the colours and renders the text.
 
 ## Single-owner core
 
@@ -228,7 +243,7 @@ Three rules decide where new work runs:
 `ProcessLink.spawn` starts any executable with a typed link on its stdin and stdout, its own frame
 limit and, when asked, a pipe for its stderr, and `App/ProcessLink+Role.swift` starts this one as a
 role. A role speaks this build's `Codable` types, so
-both ends must be one build: `Platform/LaunchedExecutable.swift` pins the executable's file identity at
+both ends must be one build: `Platform/Processes/LaunchedExecutable.swift` pins the executable's file identity at
 launch, and a role never starts once an update or a rebuild has replaced it; Settings then offers a
 relaunch.
 
@@ -237,7 +252,7 @@ relaunch.
 Opening Settings starts a second instance of this same executable, `--role=settings`
 (`App/ProcessRole.swift`), and closing the window ends it. Process lists show it as Tinycast (Settings)
 for as long as the window is open; LaunchServices has no public way to name one process apart from its
-bundle, so `Platform/ProcessDisplayName.swift` sets that name through its SPI, and a macOS without it
+bundle, so `Platform/Processes/ProcessDisplayName.swift` sets that name through its SPI, and a macOS without it
 keeps plain Tinycast. On macOS 27, malloc keeps freed small blocks dirty, so a view tree
 torn down in the main app would never return its pages; a process that exits returns all of them. The
 same binary means one identity: preferences, Keychain items, privacy grants and `AppPaths` are shared,
@@ -245,7 +260,7 @@ and nothing is copied.
 
 - **Lifecycle.** `SettingsCoordinator` keeps its API. In the main app it fronts a
   `SettingsProcessController`, which spawns the child with `ProcessLink.spawn` (stdin and stdout pipes,
-  `Platform/ProcessLink.swift`, framed by `Platform/PipeFraming.swift`) and serves it. In the child it
+  `Platform/Processes/ProcessLink.swift`, framed by `Sources/ProcessIO/PipeFraming.swift`) and serves it. In the child it
   fronts the `SettingsWindowController`. The child's `SettingsApp` carries the menus, sets `.regular`
   before any window exists, and ends on the window's close or on the main app's end of stream. On
   close, Settings sends pending edits and waits asynchronously for the main app to acknowledge them.
@@ -320,52 +335,52 @@ House idioms for the sharp edges:
 
 ## The tree
 
-The folder layout is the layering above, made navigable: one folder per feature, each holding
-everything that feature owns.
+Start with the feature in `Tinycast/Features/`. Small features such as Apple Shortcuts stay flat.
+Chat, plan usage, layouts and rooms each keep their own models and UI together.
 
 ```
 Tinycast/
   App/              @main, AppDelegate, AppCore (the composition root), ProcessRole, SettingsApp,
                     SharedStateMirror
-  DesignSystem/     Theme (the token source), KeyCapChip, Tooltip, SymbolImage,
+  DesignSystem/     Theme (the token source), KeyCapChip, SymbolImage,
                     GlassEffectView, PopoverMenu, SettingsComponents, Scrolling/, Interaction/
-  Platform/         system shims: Permissions, LaunchAtLogin, InputSourceSwitcher, ScreenTarget,
-                    AppDisplayName,
-                    NotificationToken, AppPaths, Signposts, HealthTicker, Memo, ActivationPolicy,
-                    PipeFraming, ProcessLink, ProcessDisplayName, LaunchedExecutable, QuickLookPolicy,
-                    Images/, Compression/
-  Resources/        the string catalogs and the emoji keyword tables
+  Platform/         system shims and shared utilities, including Files/, Images/, Input/,
+                    Localization/, Permissions/, Processes/ and Compression/
+  Resources/        the string catalogs, emoji keyword tables and NowPlaying.js
   Palette/          the palette shell: PalettePanel, PaletteWindowController, RootPaletteView,
                     the PaletteScreen protocol, PaletteCoordinator, PaletteState, PaletteMode
   Windows/          the non-palette AppKit surfaces: AppWindowController, Dialog/, HUD/, About/
-  Assets.xcassets/  the app icon and the bundled image sets some catalog symbols resolve to
+  tinycast.icon/    the app icon
+  Assets.xcassets/  bundled image sets
   Migrations/       one-shot repairs, each deleted after one stable release (migrations.md)
   Features/
-    PaletteRowIndex.swift   the flat selection index, palette-owned, so it sits at the top
-    Launcher/ Clipboard/ Calculator/ Calendar/ Emoji/ FileSearch/ MenuSearch/ Notes/
-    Quicklinks/ Uninstall/ SystemActions/ CustomCommands/ HotKeys/ Backup/
-    WindowManagement/ Onboarding/ Updates/ Support/ AI/ Settings/
-    Snippets/
-        Model/      pure: what the suites pin hardest
-        Service/    effects: stores, monitors, runners, AppKit glue
-        UI/         screens, views, and the feature's coordinator
-        Settings/   the feature's own panes
+    AI/             Chat/, Markdown/, PlanUsage/, Providers/, Settings/ and Tools/
+    Calculator/     palette, history, preferences and exchange-rate fetching
+    Clipboard/      Model/, Service/, UI/ and Settings/
+    Extensions/     Model/, Service/, UI/ and Settings/
+    WindowManagement/
+                    shared placement and window access, Layouts/ and Rooms/
+    …               one directory per feature
     Settings/       the Settings shell only: SettingsCoordinator, its window and process controllers,
                     the main app link, the root/sidebar/detail views, the chrome,
                     navigation types, SettingsTab, AppSettings, AppSettingsKey, the settings file
-                    (Model/, Service/, SettingsFileSchema), and Panes/ for the two panes no feature
-                    owns
+                    (Model/, Service/, SettingsFileSchema), and Panes/ for cross-feature settings
+Helpers/            ClipboardTextHelper/, DictationHelper/ and FileIndexHelper/
+Sources/            DictationCore/, FileIndexing/ and ProcessIO/
+Packages/
+  CalculatorEngine/    Package.swift, Sources/CalculatorEngine/, Tests/CalculatorEngineTests/
+  SyntaxHighlighting/  Package.swift, Sources/SyntaxHighlighting/, Tests/SyntaxHighlightingTests/
 Tests/
-  TinycastTests/    the Swift Testing suites, one per file, in folders mirroring Tinycast/
-Scripts/            the data generators, packaging, linting, formatting, editor setup
+  TinycastTests/    suites grouped by feature or shared area
+Scripts/            data generation, packaging, linting and formatting
 ```
 
-A larger feature splits into all four sub-folders; a small one stays flat, as `Onboarding/` does. `HotKeys/` has no `Settings/` because its Shortcuts pane is part of the Settings
-shell rather than the feature.
+Each helper has its own executable target. A new file under `Helpers/DictationHelper/`, for example,
+goes into the dictation helper alone. Put code shared by the app and helper in the relevant library.
 
 Every `SettingsTab` maps to one `…SettingsView`, and each is a stock `Form` with
 `.formStyle(.grouped)` (see [ui.md](ui.md#settings)). A pane lives with its feature; only a pane no
-feature owns (General, Permissions) lives in `Settings/Panes/`. The four launcher-category panes
+feature owns (General, Navigation, Permissions) lives in `Settings/Panes/`. The four launcher-category panes
 (Applications, System Settings, System Actions, Commands) are thin wrappers over the shared
 `LauncherItemsSection`; Apple Shortcuts pairs its feature switch with the same `LauncherItemsList`.
 

@@ -26,6 +26,7 @@ extension WindowLayoutTests {
 
     @Test(arguments: [
         (customSize(height: .init(60, .percent)), "1200 pt × 60% · Center"),
+        (customSize(width: .init(33.3333, .percent)), "33.3333% × 800 pt · Center"),
         (customSize(offset: .init(x: 20, y: -10)), "1200 pt × 800 pt · Center · Offset 20, -10 pt")
     ])
     func theSummaryNamesBothLengthsThePositionAndAnyOffset(_ size: CustomWindowSize, _ expected: String) {
@@ -52,11 +53,23 @@ extension WindowLayoutTests {
 
     // MARK: Dimensions
 
+    @Test(arguments: ["33.3333", "33,3333"])
+    func onlyPercentagesAcceptDecimalInput(_ text: String) {
+        #expect(Dimension.Unit.percent.inputValue(text) == 33.3333)
+        #expect(Dimension.Unit.points.inputValue(text) == nil)
+    }
+
+    @Test(arguments: ["33.3.3", "33,3.3", "NaN", "inf", "1e2", "33%"])
+    func malformedPercentagesAreRefused(_ text: String) {
+        #expect(Dimension.Unit.percent.inputValue(text) == nil)
+    }
+
     @Test(arguments: [
         (Dimension(0, .percent), 1), (Dimension(250, .percent), 100), (Dimension(99_999, .points), 16_000),
-        (Dimension(-5, .points), 1)
+        (Dimension(-5, .points), 1), (Dimension(500.5, .points), 501),
+        (Dimension(100.1, .percent), 100), (Dimension(0.9, .percent), 1)
     ])
-    func aDimensionClampsIntoItsUnitsRange(_ dimension: Dimension, _ expected: Int) {
+    func aDimensionClampsIntoItsUnitsRange(_ dimension: Dimension, _ expected: Double) {
         #expect(dimension.value == expected)
     }
 
@@ -73,6 +86,8 @@ extension WindowLayoutTests {
     @Test(arguments: [
         (Dimension(50, .percent), Dimension.Unit.points, 1440.0, Dimension(720, .points)),
         (Dimension(720, .points), .percent, 1440, Dimension(50, .percent)),
+        (Dimension(480, .points), .percent, 1440, Dimension(33.3333, .percent)),
+        (Dimension(33.3333, .percent), .points, 1440, Dimension(480, .points)),
         (Dimension(3000, .points), .percent, 1440, Dimension(100, .percent)),
         (Dimension(40, .percent), .percent, 1440, Dimension(40, .percent)),
         (Dimension(40, .percent), .points, 0, Dimension(40, .points))
@@ -84,6 +99,23 @@ extension WindowLayoutTests {
     }
 
     // MARK: Frames
+
+    @Test(
+        arguments: [
+            (WindowLayoutAnchor.left, WindowCommand.ID.firstThird),
+            (.center, .centerThird), (.right, .lastThird)
+        ], screens)
+    func aFractionalCustomWidthMatchesTheBuiltInThird(
+        _ tile: (WindowLayoutAnchor, WindowCommand.ID), _ screen: Screen
+    ) throws {
+        let (anchor, command) = tile
+        let size = Self.customSize(
+            width: .init(33.3333, .percent), height: .init(100, .percent), anchor: anchor)
+        let input = WindowPlacementEngine.Input(
+            command: command, windowFrame: screen.visibleFrame, screens: [screen])
+        let third = try #require(WindowPlacementEngine.placement(for: input))
+        #expect(size.frame(in: screen.visibleFrame, gap: 0) == third.frame)
+    }
 
     @Test(
         arguments: [

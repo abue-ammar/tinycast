@@ -105,8 +105,8 @@ If the file already exists when you turn sync on, Tinycast asks whether to **Imp
 **Replace** it with your current settings. A value Tinycast can't use keeps the current one, and a
 message tells you what was wrong. Turning sync off leaves the file where it is.
 
-Like a backup, the file can't turn on Snippets, Calendar, Auto Join Meetings, Camera Preview, Quick
-Actions, MCP servers, Dictation, text recognition or iCloud Sync.
+Like a backup, the file can't turn on Snippets, Extensions, Calendar, Auto Join Meetings, Camera
+Preview, Quick Actions, MCP servers, Dictation, text recognition or iCloud Sync.
 
 ## Where your data is stored
 

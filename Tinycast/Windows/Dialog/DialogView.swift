@@ -104,7 +104,7 @@ struct DialogView: View {
             DialogButton(
                 action: request.actions[index],
                 isDefault: index == request.defaultIndex,
-                keyCaps: keyCaps(for: index),
+                shortcut: shortcut(for: index),
                 singleLine: singleLine,
                 onActivate: { onChoose(index) }
             )
@@ -123,12 +123,11 @@ struct DialogView: View {
     }
 
     /// Only the keys the panel handles are advertised, so a tooltip can't drift.
-    private func keyCaps(for index: Int) -> [String] {
+    private func shortcut(for index: Int) -> String {
         if index == request.defaultIndex {
-            return request.accessory?.acceptsLineBreaks == true ? ["⌘", "↵"] : ["↵"]
+            return request.accessory?.acceptsLineBreaks == true ? "⌘↵" : "↵"
         }
-        if index == request.cancelIndex { return ["esc"] }
-        return []
+        return index == request.cancelIndex ? "esc" : ""
     }
 }
 
@@ -158,7 +157,7 @@ private struct DialogSymbol: View {
 private struct DialogButton: View {
     let action: DialogAction
     let isDefault: Bool
-    let keyCaps: [String]
+    let shortcut: String
     var singleLine = false
     let onActivate: () -> Void
 
@@ -169,7 +168,7 @@ private struct DialogButton: View {
                 .multilineTextAlignment(.center)
         }
         .buttonStyle(.modalAction(role))
-        .tooltip(keyCaps: keyCaps)
+        .help(shortcut)
     }
 
     private var role: ModalActionButtonStyle.Role {

@@ -18,11 +18,13 @@ nonisolated extension ExtensionUI {
     ) -> [Item] {
         items.enumerated()
             .compactMap { position, item -> (item: Item, quality: Int, position: Int)? in
-                var fields = SearchFields(
-                    [title(item).map(SearchAlias.name), subtitle(item).map(SearchAlias.owner)]
-                        .compactMap(\.self))
-                for keyword in keywords(item) ?? [] { fields.append(.owner(keyword)) }
-                guard let quality = SearchRelevance.quality(query, fields: fields) else { return nil }
+                var aliases: [SearchAlias] = []
+                if let title = title(item) { aliases.append(.name(title)) }
+                if let subtitle = subtitle(item) { aliases.append(.owner(subtitle)) }
+                for keyword in keywords(item) ?? [] { aliases.append(.owner(keyword)) }
+                guard let quality = SearchRelevance.quality(query, fields: SearchFields(aliases)) else {
+                    return nil
+                }
                 return (item, quality, position)
             }
             .sorted { $0.quality != $1.quality ? $0.quality > $1.quality : $0.position < $1.position }

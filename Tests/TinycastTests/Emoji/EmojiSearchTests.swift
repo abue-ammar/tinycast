@@ -13,6 +13,41 @@ struct EmojiSearchTests {
         frequent = FrequentEmojiStore(fileURL: scratch.url.appending(path: "frequency.json"))
     }
 
+    @Test func emojiSearchDefaultsOnAndRemembersAnExplicitOptOut() throws {
+        let preferences = try ScratchDefaults("emoji-enabled")
+        let settings = AppSettings(defaults: preferences.defaults, domain: preferences.name)
+        #expect(settings.emojiEnabled)
+        settings.emojiEnabled = false
+        let restored = AppSettings(defaults: preferences.defaults, domain: preferences.name)
+        #expect(!restored.emojiEnabled)
+        #expect(restored.clipboardEnabled)
+    }
+
+    @Test func stoppingReleasesTheCatalogAndItsSearchResults() async {
+        let index = EmojiIndex()
+        await index.load("A|alpha|ob|0|red")
+        #expect(index.search("red", frequent: frequent).first?.glyph == "A")
+        index.stop()
+        #expect(!index.isLoaded)
+        #expect(index.categorySections.isEmpty)
+        #expect(index.entry(for: "A") == nil)
+        #expect(index.search("red", frequent: frequent).isEmpty)
+        await index.load("B|beta|ob|0|red")
+        #expect(index.search("red", frequent: frequent).first?.glyph == "B")
+    }
+
+    @Test func gridSectionsIndexOnlyVisibleCells() async {
+        let index = EmojiIndex()
+        await index.load("A|alpha|sp|0|red\nB|beta|sp|0|blue\nC|gamma|ob|0|green")
+        let pins = PinnedEmojiStore(fileURL: scratch.url.appending(path: "pins.json"))
+        pins.replace(["missing", "C"])
+        frequent.record("A")
+        let sections = EmojiGrid.sections(
+            query: "", index: index, frequent: frequent, pinned: pins, filter: .all, columns: .eight)
+        #expect(sections.map(\.start) == [0, 1, 2, 4])
+        #expect(sections.flatMap(\.entries).map(\.glyph) == ["C", "A", "A", "B", "C"])
+    }
+
     @Test func pinsKeepTheirAuthoredOrderThroughEditsAndReload() throws {
         let file = scratch.url.appending(path: "pinned.json")
         try JSONEncoder().encode(["A", "", "A", "B"]).write(to: file)

@@ -12,9 +12,9 @@ another app.
   Across Macs, [iCloud Sync](icloud-sync.md) knows a snippet by its file name alone, since each Mac's
   folder differs; one deleted on another Mac goes to the Trash.
 - **The feature ships off, and its enable switch doubles as keyword-expansion consent.**
-  `snippetsEnabled` is excluded from settings backups, and Accessibility (the only permission it needs,
-  since the listen-only tap needs nothing more) may be requested **only** from that explicit Settings
-  gesture, never from startup, callbacks, watchers or health checks.
+  `snippetsEnabled` is excluded from settings backups. Only an explicit Settings gesture may
+  request permission for the keyword listener. Startup, callbacks, watchers and health checks
+  never prompt.
 - **Snippet models stay Foundation-only.** The model, Markdown codec, template engine, repository
   and keyword policies take their environment as input. `SnippetsTests` exercises them through the
   hosted app module.
@@ -49,12 +49,13 @@ frontmatter keeps the same identity. Renaming a file outside Tinycast appears as
 record plus creation of a new one. Saving always updates the existing path; creating snippets with
 the same name uses distinct filename suffixes.
 
-The first load creates the folder and nothing else: a new channel starts with an empty library, and
-snippets only ever arrive from the editor or a Raycast import. Malformed Markdown is reported per file
-while valid files stay available.
+The first load creates an empty folder. Malformed Markdown is reported per file while valid
+files stay available. A batch import reads existing files and checks name, body and keyword
+under the same directory lock as the writes. This also covers a library whose store is stopped.
+The editor can still create separate snippets with identical content.
 
-The store runs only while the feature is enabled: launch starts it for an enabled feature, and a
-user who never enables snippets pays for no load, no directory watcher and no event tap.
+The live store runs only while the feature is enabled. Import can write the files with the
+feature off. Directory watchers and the keyword listener stay off until the user enables it.
 
 **Settings → Snippets** carries the feature switch and its launcher-visibility companion. The switch
 is the whole feature, keyword expansion included (there is no separate expansion toggle), so
@@ -163,7 +164,8 @@ options list's choice, ↵ expands and Esc cancels; double-clicking an option pi
 Inserted clipboard, selection, and argument values are literal: token-shaped text inside a value is
 not expanded again.
 
-`{selection}` is read through Accessibility. When that reads nothing, a snippet you insert yourself
+`{selection}` is read through Accessibility. Only an allowed, nonsecure target can use a second attempt.
+When that reads nothing, a snippet you insert yourself
 (from the launcher, Search Snippets or its shortcut) falls back to a ⌘C, as described in
 [quick-actions.md](quick-actions.md#reading-the-selection). Keyword expansion never sends one: a typed
 keyword leaves nothing selected.
@@ -192,18 +194,15 @@ Automatic keyword expansion comes with the feature switch: enabling snippets in
 it is missing. The flag is intentionally excluded from settings backups, so importing a backup cannot
 enable keystroke listening.
 
-**Accessibility is the only permission snippets need.** The keyword listener installs a listen-only
-`CGEventTap`, which the Accessibility grant already authorizes, the same grant `HyperKeyTap` uses for
-its _modifying_ tap, and the same one clipboard pasting needs. Input Monitoring is deliberately not
-used: `CGPreflightListenEventAccess()` reports success whenever Accessibility is granted, so a second
-permission would show as permanently granted while never appearing in System Settings, which cannot be
-managed or revoked. It is managed where it always was, in **Settings → Permissions**.
+The keyword listener currently checks `AXIsProcessTrusted()` before installing its listen-only
+`CGEventTap`. It does not request Input Monitoring separately. A running listener alone cannot
+tell whether Tinycast can insert text into the app at the caret.
 
 Runtime status is explicit:
 
 - **Off**: the feature is disabled and no keyword tap is retained.
 - **Needs Accessibility**: the feature is enabled, but the grant, an active session, or a live event tap is missing.
-- **Active**: both grants are present and the listen-only event tap is running.
+- **Active**: the session is active, the trust check passes and the listen-only tap is running.
 
 The listener never prompts from startup, a callback, or its health check. It preflights grants,
 installs or repairs the tap when they become available, and tears it down after revocation, logout, or
@@ -214,7 +213,9 @@ duplicates resolve by file identity. Tinycast-tagged synthetic events are ignore
 
 A match is delivered on a later main-actor turn, never inside the tap callback, so the triggering
 keystroke reaches the target before the argument dialog can take focus. The target is still
-sampled with the keystroke. Further real input or `stop()` cancels a match that has not run yet.
+sampled with the keystroke. Further input, a tap interruption, loss of permission, Secure Input
+or `stop()` cancels a queued match. Losing access also cancels an automatic expansion waiting
+behind a manual insertion. A new grant starts with the next keyword.
 
 Immediately before deleting a matched keyword and before inserting its expansion, automatic delivery
 re-checks consent, both permissions, Secure Event Input, the captured target, and cancellation
@@ -340,6 +341,9 @@ keyword has landed after a single 5 ms pass.
 
 `InjectionTarget.external` is another application, and it takes the contract below, in this order,
 where every clause is a rule in it.
+
+An AX refusal at any step stops delivery, including the fallback that deletes the typed keyword.
+The listener never prompts for control of a target.
 
 1. The focused element exposes `AXSelectedTextMarkerRange` → a renderer surface. Skip Accessibility.
 2. The keyword is not at the caret yet → wait, up to 40 ms. Never arrives → events. Wrong → refuse.

@@ -33,6 +33,31 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
 
 ## Layout
 
+`appearance.widgets` holds the [launcher widget row](widgets.md). The example places Agenda
+between Weather and World Clocks. A valid object includes all four fields. Cards have unique
+identifiers and widths in twelfths. Use an empty array to clear the row or set `hidden` to keep
+the placement. One to twelve distinct time zone identifiers are required. Choose the weather
+city locally in Settings.
+
+```json
+{
+  "cards": [
+    { "id": "weather", "span": 3 },
+    { "id": "agenda", "span": 6 },
+    { "id": "worldClocks", "span": 3 }
+  ],
+  "hidden": false,
+  "hideTitles": false,
+  "zones": ["Europe/London", "Asia/Tokyo", "America/New_York"]
+}
+```
+
+The other identifiers are `flightTracker`, `notes`, `aiUsage`, `chatSessions`, `nowPlaying`, `network`, `memory` and
+`cpu`. Invalid or incomplete arrangements leave the existing layout intact.
+
+`appearance.widgetFlight` holds a flight number such as `"BA282"`. Use `null` to clear it.
+The number stays out of backups and iCloud Sync. Only a visible Flight Tracker requests data.
+
 `appearance.compactBarCommands` is an ordered array of zero to four unique command identifiers.
 For example, `["command:clipboard-history", "command:search-emoji", "command:ai-chat"]` shows
 Clipboard History, Emoji & Symbols and Quick AI in that order. Only the eight commands offered by
@@ -186,8 +211,9 @@ in `commands.builtIn`) by their ID after `command:`. App Launcher and Dictation 
 - **`customSizes`, `layouts` and `rooms`** each carry their record's `shortcut` and `alias`. A record
   keeps its `id`, because favorites, aliases, ranking and visibility key on it; one written without an
   `id` gets a stable one derived from its name.
-- A custom size's `width` and `height` are `"60%"` or `"900pt"`, a bare number read as points. A layout
-  app's `width` and `height` are fractions of its display, in full precision.
+- A custom size's `width` and `height` accept percentages such as `"33.3333%"` or points such as
+  `"900pt"`. A bare number means points. A layout app's `width` and `height` are fractions of its
+  display, in full precision.
 - A room's window numbers and when it was last entered stay out of the file, and survive an edit to
   the room: `Room.keepingRuntime(of:)` returns a number only to a window of the same app.
 

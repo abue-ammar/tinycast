@@ -14,6 +14,7 @@ struct ExtensionPageView: View {
     @Environment(\.settingsEditorDismiss) private var dismiss
     let page: ExtensionPage
     let library: ExtensionLibrary
+    @Binding var appControl: Permissions.AppControlAccess
     let onUninstall: () -> Void
 
     @State private var record: ExtensionRecord
@@ -21,9 +22,13 @@ struct ExtensionPageView: View {
     @State private var saving = false
     @State private var failure: String?
 
-    init(page: ExtensionPage, library: ExtensionLibrary, onUninstall: @escaping () -> Void) {
+    init(
+        page: ExtensionPage, library: ExtensionLibrary, appControl: Binding<Permissions.AppControlAccess>,
+        onUninstall: @escaping () -> Void
+    ) {
         self.page = page
         self.library = library
+        _appControl = appControl
         self.onUninstall = onUninstall
         _record = State(initialValue: page.item.record)
         _secrets = State(initialValue: page.secrets)
@@ -35,7 +40,7 @@ struct ExtensionPageView: View {
         VStack(spacing: 0) {
             header
             Form {
-                ExtensionAboutSection(manifest: manifest)
+                ExtensionAboutSection(manifest: manifest, notice: page.item.appControlNotice(appControl))
                 if !manifest.preferences.isEmpty {
                     ExtensionPreferencesSection(
                         preferences: manifest.preferences, record: $record, secrets: $secrets)
@@ -117,6 +122,7 @@ private struct ExtensionAboutSection: View {
     @Environment(\.settingsEditorDismiss) private var dismiss
     @Environment(SettingsNavigationState.self) private var navigation
     let manifest: ExtensionManifest
+    let notice: String?
 
     var body: some View {
         Section("About") {
@@ -132,16 +138,14 @@ private struct ExtensionAboutSection: View {
                     }
                 }
             }
-            if manifest.permissions.contains(where: \.needsAccessibility),
-                !Permissions.isAccessibilityTrusted()
-            {
+            if let notice {
                 LabeledContent {
                     Button("Open Permissions Settings") {
                         dismiss()
                         navigation.select(.permissions)
                     }
                 } label: {
-                    Label("Needs Accessibility", systemImage: "exclamationmark.triangle.fill")
+                    Label(notice, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.orange)
                 }
             }

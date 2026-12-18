@@ -9,6 +9,7 @@ final class SettingsSyncSource: SyncSource {
     private let bindings: [String: SettingsFileBinding]
     private let commit: () -> [SettingsFileIssue]
     private let settings: AppSettings
+    private(set) var setup: [String: [SetupFeature]] = [:]
 
     init(bindings: [SettingsFileBinding], commit: @escaping () -> [SettingsFileIssue], settings: AppSettings)
     {
@@ -26,9 +27,16 @@ final class SettingsSyncSource: SyncSource {
 
     func snapshot() async -> [String: String]? {
         var versions: [String: String] = [:]
-        for key in bindings.keys + [SyncSettingScope.launchAtLoginKey] {
-            versions[key] = payload(key).map(SyncVersion.of)
+        var features: [String: [SetupFeature]] = [:]
+        for (key, binding) in bindings {
+            let value = binding.read()
+            versions[key] = SyncVersion.of(SettingsFileFormat.render([binding.key: value]))
+            let candidates = Self.setupFeatures(for: binding.key, value: value)
+            if !candidates.isEmpty { features[key] = candidates }
         }
+        let login = SyncSettingScope.launchAtLoginKey
+        versions[login] = payload(login).map(SyncVersion.of)
+        setup = features
         return versions
     }
 
@@ -58,6 +66,66 @@ final class SettingsSyncSource: SyncSource {
             Self.logger.notice("Synced settings kept this Mac's value: \(summary, privacy: .public)")
         }
         return []
+    }
+
+    static func setupFeatures(for key: SettingsFileKey, value: SettingsFileJSON) -> [SetupFeature] {
+        func isModifier(_ shortcut: SettingsFileJSON?) -> Bool {
+            shortcut?.string.flatMap(HotKeySpelling.modifierBinding(from:)) != nil
+        }
+
+        let feature: SetupFeature
+        let usesModifier: Bool
+        switch key {
+        case .hyperKey:
+            guard let raw = value.string, let key = HyperKeyPhysicalKey(rawValue: raw), key != .none
+            else { return [] }
+            return [.hyperKey]
+        case .launcherShortcut:
+            return isModifier(value) ? [.modifierShortcuts] : []
+        case .dictationShortcut:
+            guard value.string != nil else { return [] }
+            feature = .pane(.dictation)
+            usesModifier = isModifier(value)
+        case .windowLayouts, .windowRooms, .customWindowSizes:
+            guard let items = value.items, !items.isEmpty else { return [] }
+            feature = .pane(.windowManagement)
+            usesModifier = items.contains { isModifier($0["shortcut"]) }
+        case .windowShortcuts, .windowAliases:
+            guard let members = value.members, members.contains(where: { $0.value.string != nil })
+            else { return [] }
+            feature = .pane(.windowManagement)
+            usesModifier = key == .windowShortcuts && members.contains { isModifier($0.value) }
+        default:
+            guard let owner = launcherFeature(for: key), let members = value.members,
+                members.contains(where: {
+                    $0.value["shortcut"]?.string != nil || $0.value["alias"]?.string != nil
+                })
+            else { return [] }
+            feature = owner
+            usesModifier = members.contains { isModifier($0.value["shortcut"]) }
+        }
+        return usesModifier ? [feature, .modifierShortcuts] : [feature]
+    }
+
+    private static func launcherFeature(for key: SettingsFileKey) -> SetupFeature? {
+        switch key {
+        case .applications: return .pane(.applications)
+        case .systemActions: return .pane(.systemActions)
+        case .systemSettings: return .pane(.systemSettings)
+        case .builtInCommands: return .pane(.commands)
+        case .quicklinkCommands: return .pane(.quicklinks)
+        case .aiCommands: return .pane(.ai)
+        case .quickActionCommands: return .pane(.quickActions)
+        case .fileSearchCommands: return .pane(.fileSearch)
+        case .notesCommands: return .pane(.notes)
+        case .snippetsCommands: return .pane(.snippets)
+        case .navigationCommands: return .pane(.navigation)
+        case .windowManagementCommands: return .pane(.windowManagement)
+        case .clipboardCommands: return .pane(.clipboard)
+        case .emojiCommands: return .pane(.emoji)
+        case .calendarCommands: return .pane(.calendar)
+        default: return nil
+        }
     }
 
     private func payload(_ key: String) -> Data? {

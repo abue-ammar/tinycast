@@ -1,4 +1,5 @@
 import Combine
+import FileIndexing
 import SwiftUI
 
 struct FileSearchSettingsView: View {
@@ -6,6 +7,7 @@ struct FileSearchSettingsView: View {
 
     var body: some View {
         @Bindable var settings = settings
+        let results = SettingsRowTitle(.fileSearchFileSearch, "Include file results in the launcher")
         return Form {
             FeatureSwitchSection(
                 anchor: .fileSearchFileSearch,
@@ -13,6 +15,7 @@ struct FileSearchSettingsView: View {
                 enableSubtitle: "Indexes your disk for instant results. Needs Full Disk Access.",
                 isEnabled: $settings.fileSearchEnabled,
                 showsInLauncher: $settings.fileSearchShowInLauncher,
+                launcherTitle: results,
                 showsIcon: true,
                 showsHeader: false)
 
@@ -50,7 +53,7 @@ private struct FileSearchAccessSection: View {
                     Button(granted ? "Open…" : "Open Privacy Settings…") {
                         Permissions.openFullDiskAccessSettings()
                     }
-                    .help("Opens Privacy & Security › Full Disk Access.")
+                    .help("Open Privacy & Security and select Full Disk Access.")
                 }
             } label: {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
@@ -65,10 +68,9 @@ private struct FileSearchAccessSection: View {
             if !granted {
                 Text(
                     """
-                    File Search reads your disk directly to build a private index on this Mac. \
-                    In System Settings › Privacy & Security › Full Disk Access, turn on \
-                    Tinycast. If it isn’t listed, click + and choose Tinycast from \
-                    Applications. If access still shows as required, quit and reopen Tinycast.
+                    File Search builds a private index on this Mac. In System Settings, open \
+                    Privacy & Security › Full Disk Access and select Tinycast. If Tinycast isn’t \
+                    listed, click + and choose it from Applications.
                     """
                 )
                 .font(.caption)
@@ -150,7 +152,9 @@ private struct FileSearchIndexSection: View {
 }
 
 private struct FileSearchScopesSection: View {
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(AppSettings.self) private var settings
+    @Environment(MainAppLink.self) private var mainApp
     /// Recomputed only on change: a `fileExists` per row is too much per body render.
     @State private var missing: Set<String> = []
 
@@ -198,6 +202,11 @@ private struct FileSearchScopesSection: View {
             .foregroundStyle(.secondary)
         }
         .onAppear(perform: refreshMissing)
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            refreshMissing()
+            mainApp.send(.refreshFileAccess)
+        }
         .onChange(of: settings.fileSearchScopes) { _, _ in refreshMissing() }
     }
 
@@ -219,8 +228,14 @@ private struct FileSearchScopesSection: View {
     private func addScopes() {
         guard let urls = chooseFolders(message: String(localized: "Choose folders to index and search."))
         else { return }
-        settings.fileSearchScopes = FileSearchScope.normalize(
+        let scopes = FileSearchScope.normalize(
             settings.fileSearchScopes + urls.map(\.path), homeDirectory: home)
+        if scopes == settings.fileSearchScopes {
+            refreshMissing()
+            mainApp.send(.rebuildFileIndex)
+        } else {
+            settings.fileSearchScopes = scopes
+        }
     }
 }
 

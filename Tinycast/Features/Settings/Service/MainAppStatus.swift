@@ -1,3 +1,4 @@
+import DictationCore
 import Foundation
 
 /// What only the main app knows, mirrored into Settings' process for its panes to show.
@@ -13,7 +14,9 @@ struct MainAppStatus: Codable, Equatable, Sendable {
     struct CloudSync: Codable, Equatable, Sendable {
         var status: CloudSyncStatus = .off
         var stopReason: CloudSyncStopReason?
-        var counts: [SyncCategory: CloudSyncCoordinator.Counts] = [:]
+        var counts: [SyncCategory: SyncLedger.Counts] = [:]
+        var waiting: Set<SyncCategory> = []
+        var setup: Set<SetupFeature> = []
         var thisMac = ""
         var otherDevices: [SyncDevice] = []
     }

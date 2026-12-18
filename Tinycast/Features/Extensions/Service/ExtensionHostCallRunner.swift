@@ -43,16 +43,17 @@ struct ExtensionHostCallRunner {
     let power: ExtensionPowerScheduler
     let authorization: ExtensionAuthorizationManager
     let files: ExtensionFileAccess
-    let paste: (String) -> Void
-    let selectedText: () -> String?
+    var pasteTarget: () -> InjectionTarget?
+    let paste: (String, InjectionTarget) -> Void
+    var selectedText: () -> AccessibilityText.Selection
     var clipboard: ExtensionClipboard?
     var filePasteTarget: (ExtensionCommandID, UUID) -> NSRunningApplication? = { _, _ in nil }
     var postPaste: (pid_t) -> Bool = { Paster.postCommandV(toPid: $0) }
     var colorSampler = ExtensionColorSampler()
     var processes = ExtensionProcessController()
     var automationTarget: @MainActor (String, Bool) async throws -> ExtensionWire.AutomationTarget =
-        ExtensionAutomationAccess.target
-    var isAccessibilityTrusted: () -> Bool = Permissions.isAccessibilityTrusted
+        { try await ExtensionAutomationAccess.target($0, requestPermission: $1) }
+    var canPaste: (NSRunningApplication) -> Bool = { Paster.canSendCommand(to: $0, prompt: false) }
     var authorizeDeadlineNotifications: @MainActor () async -> Bool = {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]))
             == true
@@ -340,8 +341,12 @@ struct ExtensionHostCallRunner {
             guard permissions.contains(.paste) else {
                 return failure("Declare paste in the extension manifest to paste text.")
             }
-            guard isAccessibilityTrusted() else { return .reply(.failure(.permissionOff)) }
-            paste(text)
+            guard let target = pasteTarget() else { return .reply(.failure(.applicationUnavailable)) }
+            if let app = target.externalApp {
+                guard !app.isTerminated else { return .reply(.failure(.applicationUnavailable)) }
+                guard canPaste(app) else { return .reply(.failure(.permissionOff)) }
+            }
+            paste(text, target)
             return .reply(.success(nil))
         case .pasteFile(let name, let byteCount, let action):
             guard let dataFolder, ExtensionFileBookmark.isFilename(name), name.utf8.count <= 255 else {
@@ -359,8 +364,11 @@ struct ExtensionHostCallRunner {
             guard permissions.contains(.accessibility) else {
                 return failure("Declare accessibility in the extension manifest to read selected text.")
             }
-            guard isAccessibilityTrusted() else { return .reply(.failure(.permissionOff)) }
-            return .reply(.success(selectedText().map(ExtensionWire.Value.text)))
+            switch selectedText() {
+            case .denied, .secure: return .reply(.failure(.permissionOff))
+            case .text(let text): return .reply(.success(.text(text)))
+            case .empty, .noFocusedElement: return .reply(.success(nil))
+            }
         }
     }
 
@@ -392,17 +400,17 @@ struct ExtensionHostCallRunner {
         guard permissions.contains(.paste) else {
             return failure("Declare paste in the extension manifest to paste a file.")
         }
-        guard isAccessibilityTrusted() else { return .reply(.failure(.permissionOff)) }
         guard let clipboard, let target = filePasteTarget(command, action), !target.isTerminated else {
             return .reply(.failure(.applicationUnavailable))
         }
+        guard canPaste(target) else { return .reply(.failure(.permissionOff)) }
         let pid = target.processIdentifier
         func validateDestination() throws {
             try Task.checkCancellation()
-            guard isAccessibilityTrusted() else { throw ExtensionWire.HostCallError.permissionOff }
             guard !target.isTerminated, filePasteTarget(command, action) == target,
                 NSRunningApplication(processIdentifier: pid) == target
             else { throw ExtensionWire.HostCallError.applicationUnavailable }
+            guard canPaste(target) else { throw ExtensionWire.HostCallError.permissionOff }
         }
         return fileReply(cancellation: .failure(.foregroundRequired)) {
             try Task.checkCancellation()

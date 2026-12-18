@@ -87,7 +87,7 @@ nonisolated enum ExtensionImageOperations {
         let file = folder.appending(path: "image")
         try bytes.write(to: file)
         return try await ClipboardTextWorker.extract(
-            at: file, isPDF: false, executable: ClipboardTextWorker.executable)
+            at: file, isPDF: false, executable: HelperExecutable.clipboard)
     }
 
     @concurrent static func recognizeRegion(

@@ -5,10 +5,9 @@ verifying a change is [testing.md](testing.md).
 
 ## Requirements
 
-- macOS 26 or later (Liquid Glass).
+- An Apple silicon Mac running macOS 26 or later.
 - Xcode 27: it provides the SwiftUI macro plugin and the SDK.
-- [XcodeGen](https://github.com/yonaskolb/XcodeGen), and for linting:
-  `brew install swiftlint`.
+- SwiftLint for linting (`brew install swiftlint`).
 - Node, for the generators and the local stub servers some test suites start. It is the only
   scripting runtime here; building the app still needs none of it.
 
@@ -33,16 +32,20 @@ open Tinycast.xcodeproj    # then ⌘R
 Or from the command line:
 
 ```sh
-xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug build
+xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
+    -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath build/DerivedData build
 ```
 
 `xcodebuild` uses whatever `xcode-select` points at; if that's the Command Line Tools rather than
 Xcode, prefix with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (the SwiftUI
 `@State`/`@FocusState` macros need Xcode's macOS platform).
 
-`Tinycast.xcodeproj` is committed and generated from `project.yml` via XcodeGen. After changing
-project settings in `project.yml`, run `xcodegen generate` and commit the result. There is no
-`Package.swift`, and `Bundle.module` must never be used.
+The native Xcode project owns the app bundle, entitlements, signing and helper embedding.
+[Package.swift](../Package.swift) gives SwiftPM the app sources as a library for indexing and tests.
+Launch the app through Xcode or VS Code's F5 so it has a bundle identity. Xcode uses the package's
+`FileIndexing`, `DictationCore` and `ProcessIO` libraries and the two packages under `Packages/`.
+Both Xcode and SwiftPM discover files in their target folders automatically. Add new app sources in
+`Tinycast/`, helper code in `Helpers/<target>/` and shared library code in `Sources/<module>/`.
 
 The app target builds and embeds `ClipboardTextHelper` under `Contents/Helpers`, signing it on copy.
 Build the app scheme to include it; copying only the main executable omits OCR support. The helper's
@@ -107,43 +110,23 @@ role). See [architecture.md](architecture.md#the-settings-process).
 
 ## Editor
 
-Xcode works out of the box and needs nothing here. Everything below is optional, and which editor you
-use is your business; the repo prescribes none of it.
+Open the repository root in VS Code with the [Swift extension](https://marketplace.visualstudio.com/items?itemName=swiftlang.swift-vscode).
+Choose Xcode under **Swift: Select Toolchain** if the extension is using Command Line Tools.
+SourceKit-LSP reads the root manifest and indexes the workspace in the background. The first
+index takes a few minutes. Saving a new Swift file in a target folder is enough to include it.
 
-VS Code gets code intelligence from SourceKit-LSP, which needs a `buildServer.json` because there is no
-`Package.swift`. Build once, then hand the log to the sync script; that writes both `buildServer.json`
-and the flag database:
+**F5** builds the signed Debug app with Xcode and starts the debugger. **⌘⇧B** builds and
+relaunches the same app. Indexing and test discovery work before either command.
 
-```sh
-brew install xcode-build-server
-xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
-    -derivedDataPath build/DerivedData build 2>&1 | tee /tmp/tinycast-build.log
-./Scripts/sync-lsp.sh /tmp/tinycast-build.log
-```
-
-Both files are git-ignored because they embed absolute paths, and `sourcekit-lsp` looks for
-`buildServer.json` at the workspace root by name, so it cannot live in a subfolder. After this the
-**Build Tinycast.app (debug)** task (⌘⇧B) and **F5** re-run the script on every build, so new and
-renamed files keep resolving.
-
-**Do not run `xcode-build-server config`.** It writes `kind: xcode`, and in that mode the server ignores
-`.compile` entirely: it serves flags from a cache it scrapes out of `.xcactivitylog` instead. That
-cache is only refreshed when `LogStoreManifest.plist` advances, and when the manifest stops updating
-(it does) the editor silently pins itself to the source list from some older build: every reference to a
-file added since reads _cannot find type X in scope_, in every file, until you restart the server. It
-also mixes Release entries in with Debug and lets them win. `Scripts/sync-lsp.sh` keeps the mode
-`manual`, where `.compile` is the single source of truth.
+If you used the old setup, move the generated `buildServer.json` and `.compile` out of the root
+and run **Developer: Reload Window** once. An old build server can take precedence over SwiftPM.
 
 ### Tests in the editor
 
-`TinycastTests` is an ordinary target of the project, so `.compile` covers the suites once a build has
-compiled them: the **Build Tinycast.app (debug)** task builds with `build-for-testing` for that reason.
-Re-run it after adding a suite, then **Swift: Restart LSP Server** from the Command Palette; an
-already-running server does not re-read `.compile`.
-
-Xcode's test navigator lists and runs the suites with no setup. VS Code's Swift extension discovers
-tests only in SwiftPM packages, so there run a suite with
-`xcodebuild test … -only-testing:TinycastTests/<Suite>` ([testing.md](testing.md#the-test-suite)).
+Open **Testing** in the activity bar to run or debug a test. The extension discovers the root
+`TinycastTests` target and searches `Packages/` for the engine and highlighter tests. In Xcode,
+use the **Tinycast** scheme for [the full suite](testing.md#the-test-suite) inside the signed
+app and the package runners.
 
 ## Linting
 
@@ -152,7 +135,7 @@ tests only in SwiftPM packages, so there run a suite with
 ./Scripts/lint.sh --fix    # auto-correct the mechanical subset first
 ```
 
-[SwiftLint](https://github.com/realm/SwiftLint) is the only code-quality tool here. `.swiftlint.yml` at
+[SwiftLint](https://github.com/realm/SwiftLint) checks the Swift sources. `.swiftlint.yml` at
 the repo root excludes the generated files and the two off-limits files in `DesignSystem/Scrolling/`.
 The comment policy in [standards.md](standards.md#comments) is deliberately not among its rules.
 
@@ -161,14 +144,15 @@ missing plural form, a stale entry, or a translation whose format specifiers dif
 
 ## Localization
 
-```sh
-./Scripts/sync-strings.sh   # build, merge new UI strings into Localizable.xcstrings, then check it
-```
+After batching UI source text changes, run `./Scripts/sync-strings.sh` once. It shares the signed
+Debug build directory with tests. Without a signing identity, use `./Scripts/sync-strings.sh --unsigned`
+to build in `build/strings`.
 
-`xcodebuild` extracts strings but never writes them back to the catalog (only a build in Xcode's IDE
-does), so run this after changing UI text, then translate what it added (Xcode's catalog editor, or
-the JSON directly). A string whose source changed leaves its old entry stale; delete it. The rules for
-writing localizable code are in [standards.md](standards.md#localization).
+The script builds, updates the app and calculator catalogs separately and checks translations. If the check
+reports missing or stale entries, translate or remove them and run `./Scripts/lint.sh`. It checks
+the catalogs without rebuilding. Run the [test suite](testing.md#the-test-suite) with `xcodebuild test`
+after catalog changes so the host picks up the updated resources.
+See [standards.md](standards.md#localization) for the localization rules.
 
 To see a language without changing the setting, launch the Debug build with
 `-AppleLanguages '(de)'`; add `-NSDoubleLocalizedStrings YES` to find labels that truncate.
@@ -176,32 +160,21 @@ To see a language without changing the setting, launch the Debug build with
 ## Formatting
 
 ```sh
-./Scripts/format.sh            # format Tinycast/ and Tests/ in place
+./Scripts/format.sh            # format Swift sources, tests and package manifests in place
 ./Scripts/format.sh --check    # report what would change, write nothing (exit 1 if any)
 ```
 
-`swift-format` from the Xcode toolchain: the same binary sourcekit-lsp formats with, so ⌘S in VS Code
-and this script cannot disagree. `.swift-format` at the repo root tunes it to this tree; without it the
-stock config defaults to 2-space indent and rewrites all 200 files.
+The script uses the Xcode toolchain's `swift-format` and the repo's `.swift-format`. It skips
+generated Swift files, SwiftPM build directories and the two protected scrolling primitives,
+`EdgeDissolve.swift` and `ThinScrollbar.swift`. Review the diff after formatting because the tool
+can also rewrite code.
 
-Every `*.generated.swift` file is excluded: formatting one is hand-editing it, and the next
-`node Scripts/gen-emoji.js` would revert it. swift-format also refuses any file that does not parse, so
-a failure from either command is a syntax error rather than a tooling problem, and it is why ⌘S looks
-like it does nothing while a file is mid-edit with unbalanced braces.
-The two protected scrolling primitives, `EdgeDissolve.swift` and `ThinScrollbar.swift`, are also excluded.
+Two SwiftLint settings matter when reviewing a formatting change.
 
-**Think twice before leaning on this.** A formatter was rejected here on measured evidence, and that
-stands: running it over the tree touched 68 files, and 67 of those changed more than whitespace.
-
-The config sticks to rules that catch defects and stays quiet about style, because **there is no
-formatter**, on measured evidence. Formatting is
-Xcode's re-indent (⌃I), as it always has been. Two consequences worth knowing:
-
-- `empty_count` is **disabled**, and `isEmpty`-style rewrites are unsafe here generally:
-  `LauncherRankingRecord` and `PaletteRowIndex` have a `count` that is a hit count, not a collection
-  count. A rule that rewrites `count > 0` to `!isEmpty` on them does not compile.
-- `force_try` is an error; `force_cast` only warns, because the AX and AppKit bridges have four
-  legitimate ones.
+- `empty_count` is **disabled**. `LauncherRankingRecord.count` tracks hits, so replacing
+  `count > 0` with `!isEmpty` would fail to compile.
+- `force_try` is an error. `force_cast` warns because the Accessibility bridges check Core Foundation
+  type IDs before casting.
 
 Errors block, warnings do not. No CI runs this script, so run it locally before you open a
 PR.
@@ -214,15 +187,15 @@ Each downloads its source, so run them online, then commit the result:
 ```sh
 node Scripts/gen-emoji.js            # -> Tinycast/Features/Emoji/Model/EmojiData.generated.swift
                                      #    + Tinycast/Resources/EmojiKeywords/<language>.txt
-node Scripts/gen-currencies.js       # -> Tinycast/Features/Calculator/Model/CurrencyData.generated.swift
-node Scripts/gen-countries.js        # -> Tinycast/Features/Calculator/Model/CountryZoneData.generated.swift
+node Scripts/gen-currencies.js       # -> Packages/CalculatorEngine/Sources/CalculatorEngine/Currency/CurrencyData.generated.swift
+node Scripts/gen-countries.js        # -> Packages/CalculatorEngine/Sources/CalculatorEngine/Dates/CountryZoneData.generated.swift
 ./Scripts/sync-extension-protocol.sh v1.0.0
                                      # -> Tinycast/Features/Extensions/Model/Protocol/*.generated.swift
 ```
 
 `sync-extension-protocol.sh` copies `Sources/TinycastProtocol/` from `tinycast-extensions` at the tag
 it is given, one `.generated.swift` per file with a header naming the tag. That repo is private, so
-the script clones it over SSH. Run `xcodegen generate` after it when the set of files changed.
+the script clones it over SSH. Xcode picks up changes to the synchronized folder automatically.
 
 `gen-emoji.js` also writes one CLDR keyword pack per language in its `KEYWORD_LOCALES`; adding a
 language is one line there. Pass a directory to keep the downloads between runs:

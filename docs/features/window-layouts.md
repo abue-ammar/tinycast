@@ -37,6 +37,9 @@ resolution-independent by construction.
 
 ## Layout
 
+Layout files live under `Tinycast/Features/WindowManagement/Layouts/`. The three shared
+window services use paths relative to `WindowManagement/`.
+
 | File                               | Imports                      | Role                                                   |
 | ---------------------------------- | ---------------------------- | ------------------------------------------------------ |
 | `Model/WindowLayout.swift`         | Foundation + CoreGraphics    | **Pure.** The record, its entry, and their sanitising  |
@@ -99,6 +102,10 @@ pulls a different app forward mid-pass.
    multi-window layout lands in one visible step.
 5. Opens what is missing, then waits for each window and places it.
 6. Focuses the frontmost entry's window, if the layout names one and the plan placed it.
+
+A failed window listing or denied target skips that app, including entries with arguments. An
+authorized app reporting an empty list still follows the normal launch path. Only successful opens
+enter the wait. Placement and focus recheck the running app.
 
 **Binding windows to entries** is greedy nearest-centre: among the app's unclaimed windows, the one
 whose centre is closest to the entry's target wins. An already-correct desktop is then a no-op and

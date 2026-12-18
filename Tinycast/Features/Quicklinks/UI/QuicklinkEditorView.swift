@@ -78,7 +78,7 @@ struct QuicklinkEditorView: View {
                         - metrics.spacing.md * 2 - metrics.spacing.xs
                         - metrics.typography.textNSFont(.body).boundingRectForFont.height,
                     label: String(localized: "Quicklink link"), allowsLineBreaks: false,
-                    moveFocus: editor.advanceFocus
+                    allowsSmartQuotes: false, moveFocus: editor.advanceFocus
                 )
                 HStack {
                     Spacer()
@@ -168,7 +168,14 @@ struct QuicklinkEditorView: View {
         "envelope", "message", "calendar", "clock", "checklist", "chart.bar", "hammer", "wrench",
         "ladybug", "terminal", "chevron.left.forwardslash.chevron.right", "cloud", "server.rack",
         "lock", "person.2", "building.2", "graduationcap", "book", "music.note", "play.rectangle",
-        "photo", "paintbrush", "creditcard", "map"
+        "photo", "paintbrush", "creditcard", "map",
+        "newspaper.fill", "note.text", "tablecells.fill", "square.grid.2x2.fill",
+        "archivebox.fill", "arrow.down.to.line", "externaldrive.fill", "key.fill",
+        "briefcase.fill", "person.circle.fill", "phone.fill", "paperplane.fill",
+        "bell.fill", "sparkles", "arrow.branch", "gearshape.fill",
+        "building.columns.fill", "banknote.fill", "tag.fill", "shippingbox.fill",
+        "gift.fill", "ticket.fill", "house.fill", "car.fill", "airplane", "fork.knife",
+        "heart.fill", "headphones", "film.fill", "camera.fill", "gamecontroller.fill", "flag.fill"
     ]
 
     private var iconMenu: some View {
@@ -195,7 +202,7 @@ struct QuicklinkEditorView: View {
         } action: {
             iconMenuFrame = $0
         }
-        .tooltip(String(localized: "Choose an icon"), alignment: .trailing, dismissOnPress: true)
+        .help("Choose an icon")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Quicklink icon")
         .accessibilityAddTraits(.isButton)
