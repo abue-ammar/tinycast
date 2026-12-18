@@ -20,7 +20,21 @@ using the squash commit if the change was squashed.
 
 ## Active migrations
 
-None.
+### Developer extension preferences
+
+- **Added** on 2026-12-19, commit pending.
+- **Purpose** — When the Debug store opens, move a regular `installed-extensions.json` in the
+  current channel's Application Support folder to `extensions.json`. An existing destination
+  wins and both files stay intact. A failed move retries on the next open.
+- **Safe to remove when** active developers have opened this build. A developer who skips it
+  can move the old file manually with Tinycast closed if the destination is absent.
+- **Remove** the Debug move and its logging from `InstalledExtensionStore.recordsURL(in:)` in
+  `Tinycast/Features/Extensions/Service/InstalledExtensionStore.swift` and the tests
+  `movesExistingDeveloperRecordsOnFirstOpen` and `existingDestinationWinsWithoutOverwritingEitherFile`
+  in `Tests/TinycastTests/Extensions/InstalledExtensionStoreTests.swift`.
+- **Keep** the new filename, record format, file selections, Keychain and normal store tests.
+- **Verify** by searching for `installed-extensions.json`, reviewing protection fixtures separately,
+  and running `InstalledExtensionStoreTests` including a fresh save and reopen.
 
 ## Removed migrations
 
