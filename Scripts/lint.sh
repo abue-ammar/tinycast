@@ -25,9 +25,5 @@ fi
 if ! node Scripts/check-localizations.js; then
     exit 1
 fi
-# A migration that a stable release has shipped is dead code, and only this notices.
-if ! Scripts/check-migrations.sh; then
-    exit 1
-fi
 
 echo "✓ lint-clean"

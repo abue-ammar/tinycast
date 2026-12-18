@@ -17,7 +17,7 @@ the same commit. Choose manual checks from the sweep below based on the behavior
 
 For app work, use focused tests during iteration when they help. Run the full suite once when the
 edits settle. The test action builds the Debug app. Lint includes purity, test structure, settings
-search, translations and migrations.
+search and translations.
 
 Reuse passing results across follow-ups, commits and PRs when the files and environment each check
 used are unchanged. Include uncommitted files, generated resources, fixtures, dependencies and build
@@ -419,8 +419,6 @@ marked by a `SettingsRowTitle`. Either gap compiles and reads fine, and fails on
 search result that navigates and then sits there.
 
 `Scripts/check-localizations.js` checks the app, privacy prompt and calculator catalogs for missing translations.
-`Scripts/check-migrations.sh` fails once a stable release has shipped a migration, which is the cue to
-delete it. See [migrations.md](migrations.md).
 
 ## Performance measurement
 

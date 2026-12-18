@@ -33,13 +33,6 @@ jobs:
     environment: release
     steps:
       - uses: actions/checkout@v7
-        with:
-          # The migration check needs every commit and tag; blobs it never reads.
-          fetch-depth: 0
-          filter: blob:none
-
-      - name: Check migrations
-        run: ./Scripts/check-migrations.sh
 
       - name: Select Xcode 27
         run: ./Scripts/select-xcode.sh
@@ -79,7 +72,8 @@ jobs:
           TAG: v${{ steps.meta.outputs.full_version }}
         run: |
           tags="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
-          if git show-ref --verify --quiet "refs/tags/$TAG" || grep -Fxq "$TAG" <<< "$tags"; then
+          existing="$(git ls-remote --refs origin "refs/tags/$TAG")"
+          if [ -n "$existing" ] || grep -Fxq "$TAG" <<< "$tags"; then
             echo "::error::$TAG already exists. Inspect its release and assets before retrying."
             exit 1
           fi

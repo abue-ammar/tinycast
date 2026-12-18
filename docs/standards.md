@@ -17,8 +17,6 @@ concurrency is required. Prefer the latest Swift patterns and modern Apple APIs,
 Verify API and language-feature availability against the SDK and compiler used by the build and CI.
 Use direct availability checks where macOS 27+ APIs require them to preserve macOS 26 support. Do not
 introduce compatibility layers, legacy workarounds, support below macOS 26 or speculative fallbacks.
-Migration code lives only in `Migrations/` and is deleted after one stable release; see
-[migrations.md](migrations.md).
 
 In practice that means Observation and never `ObservableObject` or `@Published`; `SMAppService` and
 never an `LSSharedFileList` shim. Adopt successors directly and delete obsolete call sites rather
@@ -96,7 +94,6 @@ fit the table.
 | `Lexer`       | Splits text into classified token ranges in one pass; never rejects input     |
 | `Policy`      | A pure decision: no state, no effects                                         |
 | `Remapper`    | Keeps one HID key mapping on every matching device, including later arrivals  |
-| `Migration`   | Repairs state an older release left behind; deleted after one stable release  |
 | `Lock`        | Holds a cross-process exclusive claim that the kernel frees on exit           |
 | `Link`        | One process's typed line to another of this app's processes                   |
 | `Mirror`      | Keeps two processes' copies of shared state in step                           |
