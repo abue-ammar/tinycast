@@ -11,8 +11,6 @@ final class MeetingClock {
 
     @ObservationIgnored private var tick: Task<Void, Never>?
 
-    var isRunning: Bool { tick != nil }
-
     /// Idempotent: `applyClock` calls this per watcher, and a restart would lose alignment.
     func start() {
         guard tick == nil else { return }

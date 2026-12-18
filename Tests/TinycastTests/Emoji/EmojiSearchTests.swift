@@ -36,6 +36,18 @@ struct EmojiSearchTests {
         #expect(index.search("red", frequent: frequent).first?.glyph == "B")
     }
 
+    @Test func gridSectionsIndexOnlyVisibleCells() async {
+        let index = EmojiIndex()
+        await index.load("A|alpha|sp|0|red\nB|beta|sp|0|blue\nC|gamma|ob|0|green")
+        let pins = PinnedEmojiStore(fileURL: scratch.url.appending(path: "pins.json"))
+        pins.replace(["missing", "C"])
+        frequent.record("A")
+        let sections = EmojiGrid.sections(
+            query: "", index: index, frequent: frequent, pinned: pins, filter: .all, columns: .eight)
+        #expect(sections.map(\.start) == [0, 1, 2, 4])
+        #expect(sections.flatMap(\.entries).map(\.glyph) == ["C", "A", "A", "B", "C"])
+    }
+
     @Test func pinsKeepTheirAuthoredOrderThroughEditsAndReload() throws {
         let file = scratch.url.appending(path: "pinned.json")
         try JSONEncoder().encode(["A", "", "A", "B"]).write(to: file)

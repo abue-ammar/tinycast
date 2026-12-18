@@ -34,10 +34,6 @@ final class WindowLayoutStore {
         layouts.first { $0.id == id }
     }
 
-    func layout(entryID: String) -> WindowLayout? {
-        WindowLayout.id(fromEntryID: entryID).flatMap(layout)
-    }
-
     // Takes a whole draft, so adding a field doesn't churn every call site.
     @discardableResult
     func add(_ draft: WindowLayout) throws(WindowLayoutValidationError) -> WindowLayout {

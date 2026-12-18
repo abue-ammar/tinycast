@@ -6,7 +6,7 @@ import Testing
 struct CalendarTests {
     static let locale = Locale(identifier: "en_US")
     static let epoch = Date(timeIntervalSinceReferenceDate: 0)
-    static let bareLink = MeetingLink.detect(in: "https://example.com/x")
+    static let bareLink = MeetingLink.detect(fields: ["https://example.com/x"])
 
     static let automatic = MenuBarSummary(
         leadMinutes: 5, hideAfterMinutes: nil, linkedOnly: false, hideCurrentAtStart: true)
@@ -34,7 +34,7 @@ struct CalendarTests {
         ("https://example.com/rooms/standup", .generic)
     ])
     func aLinkIsAttributedToItsProvider(_ text: String, _ provider: MeetingLink.Provider) {
-        #expect(MeetingLink.detect(in: text)?.provider == provider)
+        #expect(MeetingLink.detect(fields: [text])?.provider == provider)
     }
 
     @Test(arguments: [
@@ -43,11 +43,11 @@ struct CalendarTests {
         "https://teams.microsoft.com/downloads", "https://telemost.yandex.com/support"
     ])
     func proseAnAddressOrAProvidersOtherPagesAreNoJoinLink(_ text: String) {
-        #expect(MeetingLink.detect(in: text) == nil)
+        #expect(MeetingLink.detect(fields: [text]) == nil)
     }
 
     @Test func aRejectedPageDoesNotStopTheRealLinkBeingFound() {
-        let link = MeetingLink.detect(in: "Join: https://zoom.us/download or https://zoom.us/j/42")
+        let link = MeetingLink.detect(fields: ["Join: https://zoom.us/download or https://zoom.us/j/42"])
         #expect(link?.provider == .zoom)
     }
 
@@ -84,11 +84,11 @@ struct CalendarTests {
         "line one\r\nhttps://whereby.com/acme\r\nline three"
     ])
     func punctuationQuotesAndLineBreaksEndTheURL(_ text: String) {
-        #expect(MeetingLink.detect(in: text)?.url.absoluteString == "https://whereby.com/acme")
+        #expect(MeetingLink.detect(fields: [text])?.url.absoluteString == "https://whereby.com/acme")
     }
 
     @Test func theSchemeAndHostMatchCaseInsensitively() {
-        #expect(MeetingLink.detect(in: "HTTPS://WHEREBY.COM/Acme")?.provider == .whereby)
+        #expect(MeetingLink.detect(fields: ["HTTPS://WHEREBY.COM/Acme"])?.provider == .whereby)
     }
 
     // MARK: Opening the link
@@ -102,13 +102,13 @@ struct CalendarTests {
         )
     ])
     func aProviderWithAnAppSchemeOpensInItsApp(_ text: String, _ appURL: String) throws {
-        let link = try #require(MeetingLink.detect(in: text))
+        let link = try #require(MeetingLink.detect(fields: [text]))
         #expect(link.appURL?.absoluteString == appURL)
     }
 
     @Test(arguments: ["https://meet.google.com/abc-defg-hij", "https://example.com/room"])
     func aLinkWithNoUnambiguousSchemeOpensOnTheWeb(_ text: String) throws {
-        let link = try #require(MeetingLink.detect(in: text))
+        let link = try #require(MeetingLink.detect(fields: [text]))
         #expect(link.appURL == nil)
     }
 
@@ -428,7 +428,8 @@ struct CalendarTests {
     @Test func namedProvidersOnlyLeavesABareLinkToTheCard() {
         let window = UpcomingWindow(leadMinutes: 5)
         let placeholder = Self.event("placeholder", start: 60)
-        let call = Self.event("call", start: 60, link: MeetingLink.detect(in: "https://zoom.us/j/8901234567"))
+        let call = Self.event(
+            "call", start: 60, link: MeetingLink.detect(fields: ["https://zoom.us/j/8901234567"]))
         let anyLink = AutoJoinPolicy(armedAt: Self.at(0), namedProvidersOnly: false)
         let namedOnly = AutoJoinPolicy(armedAt: Self.at(0), namedProvidersOnly: true)
 

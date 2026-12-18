@@ -12,7 +12,7 @@ enum ExtensionDateExpression {
         var id: String { title }
     }
 
-    static func presets(now: Date, calendar: Calendar, includesTime: Bool) -> [Suggestion] {
+    private static func presets(now: Date, calendar: Calendar) -> [Suggestion] {
         var rows: [Suggestion] = [Suggestion(title: String(localized: "No Date"), date: nil, detail: nil)]
         let today = calendar.startOfDay(for: now)
         let offsets: [(String, Int)] = [
@@ -31,7 +31,6 @@ enum ExtensionDateExpression {
             rows.append(
                 Suggestion(title: name, date: date, detail: detail(for: date, calendar: calendar)))
         }
-        _ = includesTime
         return rows
     }
 
@@ -39,7 +38,7 @@ enum ExtensionDateExpression {
         query: String, now: Date, calendar: Calendar, includesTime: Bool
     ) -> [Suggestion] {
         let trimmed = query.trimmingCharacters(in: .whitespaces)
-        let presets = presets(now: now, calendar: calendar, includesTime: includesTime)
+        let presets = presets(now: now, calendar: calendar)
         guard !trimmed.isEmpty else { return presets }
 
         var rows: [Suggestion] = []
@@ -62,7 +61,7 @@ enum ExtensionDateExpression {
         let lowered = expression.lowercased().trimmingCharacters(in: .whitespaces)
         guard !lowered.isEmpty else { return nil }
 
-        let (dayPhrase, time) = splitTime(lowered, calendar: calendar)
+        let (dayPhrase, time) = splitTime(lowered)
         guard let day = parseDay(dayPhrase, now: now, calendar: calendar) else { return nil }
         guard let time else { return day }
         return calendar.date(
@@ -156,7 +155,7 @@ enum ExtensionDateExpression {
     }
 
     /// Splits "<day phrase> at <time>" and also catches a trailing bare "10am".
-    private static func splitTime(_ phrase: String, calendar: Calendar) -> (String, Time?) {
+    private static func splitTime(_ phrase: String) -> (String, Time?) {
         if let range = phrase.range(of: " at ") {
             let day = String(phrase[phrase.startIndex..<range.lowerBound])
             let rest = String(phrase[range.upperBound...])

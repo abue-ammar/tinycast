@@ -34,9 +34,7 @@ enum ExtensionImage {
         guard let value else { return nil }
         switch value {
         case .string(let text):
-            guard let source = source(from: text, assetsPath: assetsPath, isDark: isDark) else {
-                return nil
-            }
+            guard let source = source(from: text, assetsPath: assetsPath) else { return nil }
             return Resolved(source: source)
         case .object(let fields):
             // Raycast's icon-with-tooltip form; unwrap only when it looks like one.
@@ -89,7 +87,7 @@ enum ExtensionImage {
     ) -> Source? {
         switch value {
         case .string(let text):
-            return source(from: text, assetsPath: assetsPath, isDark: isDark)
+            return source(from: text, assetsPath: assetsPath)
         case .object(let fields):
             if let path = fields["fileIcon"]?.stringValue, !path.isEmpty {
                 return .fileIcon((path as NSString).expandingTildeInPath)
@@ -101,7 +99,7 @@ enum ExtensionImage {
         }
     }
 
-    private static func source(from text: String, assetsPath: String?, isDark: Bool) -> Source? {
+    private static func source(from text: String, assetsPath: String?) -> Source? {
         guard !text.isEmpty else { return nil }
         // Icon enum values all carry the `-16` suffix Raycast's generated enum uses.
         if text.hasSuffix("-16") {

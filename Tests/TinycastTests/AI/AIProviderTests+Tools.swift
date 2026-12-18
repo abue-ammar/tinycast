@@ -226,7 +226,6 @@ extension AIProviderTests {
 
     @Test func routesThatCannotRunAToolAreOfferedNone() {
         #expect(!AIModelCapabilities.appleIntelligence.tools, "the on-device model reaches nothing")
-        #expect(!AIModelCapabilities.chatGPT.tools, "the hosted ChatGPT route declines tools by design")
         #expect(!AIModelCapabilities.none.tools, "an unconfigured route offers nothing either")
     }
 

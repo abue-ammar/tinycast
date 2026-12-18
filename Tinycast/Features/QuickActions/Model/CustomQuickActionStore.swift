@@ -39,10 +39,6 @@ final class CustomQuickActionStore {
         actions.first { $0.id == id }
     }
 
-    func action(entryID: String) -> CustomQuickAction? {
-        CustomQuickAction.id(fromEntryID: entryID).flatMap(action)
-    }
-
     @discardableResult
     func add(_ draft: CustomQuickAction) throws(CustomQuickActionError) -> CustomQuickAction {
         let value = try validated(draft)

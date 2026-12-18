@@ -42,10 +42,6 @@ final class FavoritesStore {
         revision &+= 1
     }
 
-    func key(for app: AppEntry) -> String { app.preferenceKey }
-
-    func isFavorite(_ app: AppEntry) -> Bool { keys.contains(key(for: app)) }
-
     func isFavorite(_ file: FileSearchResult) -> Bool { keys.contains(file.favoriteKey) }
 
     func files(homeDirectory: URL) -> [FileSearchResult] {
@@ -73,7 +69,7 @@ final class FavoritesStore {
     }
 
     func toggle(_ app: AppEntry) {
-        toggle(key: key(for: app))
+        toggle(key: app.preferenceKey)
     }
 
     func toggle(_ file: FileSearchResult) {
@@ -107,10 +103,10 @@ final class FavoritesStore {
     func ordered(_ apps: [AppEntry]) -> (favorites: [AppEntry], rest: [AppEntry]) {
         guard !keys.isEmpty else { return ([], apps) }
         let byKey = Dictionary(
-            apps.map { (key(for: $0), $0) }, uniquingKeysWith: { first, _ in first })
+            apps.map { ($0.preferenceKey, $0) }, uniquingKeysWith: { first, _ in first })
         let favorites = keys.compactMap { byKey[$0] }
         let favoriteKeys = Set(keys)
-        let rest = apps.filter { !favoriteKeys.contains(key(for: $0)) }
+        let rest = apps.filter { !favoriteKeys.contains($0.preferenceKey) }
         return (favorites, rest)
     }
 }

@@ -23,8 +23,7 @@ disabled_rules:
   - optional_data_string_conversion           # its strict form drops text one bad byte spoils
   - opening_brace                             # ─┐ a formatter's job, and there is no formatter
   - trailing_comma                            # ─┘ here, so these would just be standing noise
-  # `count` is a hit count on LauncherRankingRecord and PaletteRowIndex, not a collection count.
-  # This rule rewrites `count == 0` to `isEmpty` on both, which does not compile.
+  # LauncherRankingRecord.count tracks hits. Rewriting it to isEmpty would not compile.
   - empty_count
 
 opt_in_rules:
@@ -64,7 +63,7 @@ line_length:
 custom_rules:
   model_purity:
     name: Model purity
-    included: 'Tinycast/Features/(PaletteRowIndex\.swift|[^/]+/Model/.*\.swift)$'
+    included: 'Tinycast/Features/[^/]+/Model/.*\.swift$'
     regex: '^\s*((@\w+(\([^)]*\))?|public|package|internal|fileprivate|private)\s+)*import\s+(\w+\s+)?(AppKit|SwiftUI|Cocoa)\b'
     excluded_match_kinds: [comment, doccomment, string]
     message: 'A Model/ file stays Foundation-only; take the fact it needs as a parameter.'

@@ -85,7 +85,6 @@ extension AIChatTests {
 
     @Test func theLatestRunningCallOwnsTheLiveLineWhileFailuresAreCounted() {
         let uses = Self.runningRun()
-        #expect(uses.isLive)
         #expect(uses.runningCall == uses[1])
         #expect(uses.failedCount == 1)
     }
@@ -93,10 +92,8 @@ extension AIChatTests {
     @Test func finishingOneCallCannotSettleAnotherStillRunning() {
         var uses = Self.runningRun()
         uses[1].state = .completed
-        #expect(uses.isLive)
         #expect(uses.runningCall == uses[0])
         uses[0].state = .completed
-        #expect(!uses.isLive)
         #expect(uses.runningCall == nil)
     }
 

@@ -9,12 +9,10 @@ import { transformSync } from "esbuild";
 import { runModuleFixtures } from "./modules-fixtures.mjs";
 import { runOAuthFixtures } from "./oauth-fixtures.mjs";
 
-let passes = 0;
 let failures = 0;
 
 function check(label, condition, extra = "") {
   if (condition) {
-    passes++;
     console.log(`  ✓ ${label}`);
   } else {
     failures++;

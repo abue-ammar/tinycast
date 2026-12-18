@@ -431,3 +431,9 @@ struct FileSearchTests {
         FileSearchResult(url: home.appending(path: path), isDirectory: directory, homeDirectory: home)
     }
 }
+
+private extension FileSearchIgnoreList {
+    func excludes(name: String, path: String) -> Bool {
+        name.withCString { excludes(name: $0, length: name.utf8.count, path: { path }) }
+    }
+}

@@ -210,7 +210,7 @@ struct MCPTests {
 
         let reloaded = MCPSettingsStore(defaults: scratch.defaults)
         #expect(reloaded.servers.map(\.slug) == store.servers.map(\.slug))
-        #expect(reloaded.server(slug: "github") != nil)
+        #expect(reloaded.server(id: edited.id)?.slug == "github")
     }
 
     @Test func removalTakesExactlyOne() throws {

@@ -20,9 +20,8 @@ struct BackupArchiveTests {
         try bundle.prepare(BackupCategory.all)
         let png = Data((0..<200_000).map { UInt8($0 % 251) })
         try bundle.write(png, to: bundle.clipboardImagesDirectory.appending(path: "a.png"))
-        _ = try bundle.writeDocument(
-            title: "Café — notes/with:separators", extension: "md",
-            contents: "héllo\nwörld", in: bundle.notesDirectory)
+        let noteName = "Café — notes.md"
+        try bundle.write(Data("héllo\nwörld".utf8), to: bundle.notesDirectory.appending(path: noteName))
         try bundle.write(Data(), to: bundle.snippetsDirectory.appending(path: "empty.md"))
         let manifest = BackupManifest(
             appVersion: "1.2.3", createdAt: date, counts: ["clipboard": 1, "notes": 1])
@@ -37,7 +36,7 @@ struct BackupArchiveTests {
         #expect(try Data(contentsOf: image) == png)
         let note = try #require(reopened.documents(in: reopened.notesDirectory, extension: "md").first)
         #expect(note.contents == "héllo\nwörld")
-        #expect(!note.name.contains("/"))
+        #expect(note.name == noteName)
         let snippet = try #require(reopened.documents(in: reopened.snippetsDirectory, extension: "md").first)
         #expect(snippet.contents.isEmpty)
 
@@ -50,6 +49,13 @@ struct BackupArchiveTests {
         let attributes = try FileManager.default.attributesOfItem(atPath: image.path)
         let owner = try #require(attributes[.ownerAccountID] as? NSNumber)
         #expect(owner.uint32Value == getuid())
+    }
+
+    @Test(arguments: [
+        "", ".", "..", "../outside.md", "notes/inside.md", "notes:inside.md", "notes\\inside.md", "a\0b"
+    ])
+    func unsafeNamesAreRejected(_ name: String) {
+        #expect(!BackupBundle.isSafeName(name))
     }
 
     @Test func clipboardJSONLinesPreserveNewlinesAndTimestampsWithoutSplittingItems() throws {

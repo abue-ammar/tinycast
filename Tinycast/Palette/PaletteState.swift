@@ -90,6 +90,10 @@ final class PaletteState {
 
     var canGoBack: Bool { !backStack.isEmpty }
 
+    func clampedSelection(rowCount: Int) -> Int {
+        rowCount == 0 ? 0 : min(max(selection, 0), rowCount - 1)
+    }
+
     func prepare(mode: PaletteMode) {
         isPoppedToRoot = !isVisible && mode == .launcher
         selectedWidget = nil

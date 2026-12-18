@@ -25,8 +25,6 @@ final class ExtensionMenuBarManager: ExtensionRuntimeDelegate {
         var enableInteraction: () -> Void = {}
     }
 
-    var isRunning: Bool { active != nil }
-
     private struct Request {
         let reference: ExtensionCommandRef
         var type: ExtensionLaunchType = .background

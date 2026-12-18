@@ -26,10 +26,6 @@ struct MeetingLink: Hashable, Sendable {
         return fallback
     }
 
-    static func detect(in text: String) -> MeetingLink? {
-        detect(fields: [text])
-    }
-
     static func accountAddress(of participantURL: URL, isCurrentUser: Bool) -> String? {
         isCurrentUser ? address(of: participantURL) : nil
     }

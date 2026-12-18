@@ -2,14 +2,14 @@ import Testing
 
 @testable import Tinycast
 
-extension PaletteSelectionTests {
+extension EmojiTests {
     struct Grid: CustomTestStringConvertible, Sendable {
         let testDescription: String
         let counts: [Int]
         var columns = 8
 
         var geometry: EmojiGridGeometry { EmojiGridGeometry(counts: counts, columns: columns) }
-        var index: PaletteRowIndex { PaletteRowIndex(sectionCounts: counts) }
+        var indices: Range<Int> { 0..<counts.reduce(0, +) }
         var lastRow: Int { counts.reduce(0) { $0 + rows(in: $1) } - 1 }
 
         func cell(_ flat: Int) -> (row: Int, column: Int) {
@@ -57,33 +57,32 @@ extension PaletteSelectionTests {
     }
 
     @Test(arguments: grids)
-    func aGridIndexesEveryCell(_ grid: Grid) {
-        #expect(grid.index.count == grid.counts.reduce(0, +))
-    }
-
-    @Test(arguments: grids)
     func aVerticalMoveStaysOnARow(_ grid: Grid) {
-        for flat in 0..<grid.index.count {
-            #expect(grid.index.row(at: grid.geometry.down(from: flat)) != nil, "down from \(flat)")
-            #expect(grid.index.row(at: grid.geometry.up(from: flat)) != nil, "up from \(flat)")
+        let geometry = grid.geometry
+        let indices = grid.indices
+        for flat in indices {
+            #expect(indices.contains(geometry.down(from: flat)), "down from \(flat)")
+            #expect(indices.contains(geometry.up(from: flat)), "up from \(flat)")
         }
     }
 
     @Test(arguments: grids)
     func aVerticalMoveNeverReversesTheFlatOrder(_ grid: Grid) {
-        for flat in 0..<grid.index.count {
-            #expect(grid.geometry.down(from: flat) >= flat, "down from \(flat)")
-            #expect(grid.geometry.up(from: flat) <= flat, "up from \(flat)")
+        let geometry = grid.geometry
+        for flat in grid.indices {
+            #expect(geometry.down(from: flat) >= flat, "down from \(flat)")
+            #expect(geometry.up(from: flat) <= flat, "up from \(flat)")
         }
     }
 
     /// The column is kept, except onto a shorter row, which clamps to its last cell.
     @Test(arguments: grids)
     func aVerticalMoveKeepsItsColumn(_ grid: Grid) {
-        for flat in 0..<grid.index.count {
+        let geometry = grid.geometry
+        for flat in grid.indices {
             let here = grid.cell(flat)
-            let down = grid.geometry.down(from: flat)
-            let up = grid.geometry.up(from: flat)
+            let down = geometry.down(from: flat)
+            let up = geometry.up(from: flat)
             let lastBelow = grid.length(ofRow: here.row + 1) - 1
             let lastAbove = grid.length(ofRow: here.row - 1) - 1
             #expect(
@@ -94,10 +93,11 @@ extension PaletteSelectionTests {
 
     @Test(arguments: grids)
     func aVerticalMoveStepsExactlyOneVisualRowOrStopsAtTheEnd(_ grid: Grid) {
-        for flat in 0..<grid.index.count {
+        let geometry = grid.geometry
+        for flat in grid.indices {
             let here = grid.cell(flat)
-            let down = grid.geometry.down(from: flat)
-            let up = grid.geometry.up(from: flat)
+            let down = geometry.down(from: flat)
+            let up = geometry.up(from: flat)
             #expect(
                 down == flat ? here.row == grid.lastRow : grid.cell(down).row == here.row + 1,
                 "down from \(flat)")
@@ -105,13 +105,20 @@ extension PaletteSelectionTests {
         }
     }
 
-    /// ←/→ are a plain step through the same flat order, clamped at both ends.
-    @Test(arguments: grids)
+    @Test(arguments: [0, 1])
+    func horizontalArrowsStayWithTheCaretWhenThereIsNoOtherCell(_ count: Int) {
+        #expect(EmojiGridGeometry.horizontalMove(from: 0, by: 1, count: count) == nil)
+        #expect(EmojiGridGeometry.horizontalMove(from: 0, by: -1, count: count) == nil)
+    }
+
+    @Test(arguments: grids.filter { $0.indices.count > 1 })
     func aHorizontalMoveStepsOneCell(_ grid: Grid) {
-        let index = grid.index
-        for flat in 0..<index.count {
-            #expect(index.clamped(flat + 1) == min(flat + 1, index.count - 1), "→ from \(flat)")
-            #expect(index.clamped(flat - 1) == max(flat - 1, 0), "← from \(flat)")
+        let count = grid.indices.count
+        for flat in grid.indices {
+            let right = EmojiGridGeometry.horizontalMove(from: flat, by: 1, count: count)
+            let left = EmojiGridGeometry.horizontalMove(from: flat, by: -1, count: count)
+            #expect(right == min(flat + 1, count - 1), "→ from \(flat)")
+            #expect(left == max(flat - 1, 0), "← from \(flat)")
         }
     }
 }

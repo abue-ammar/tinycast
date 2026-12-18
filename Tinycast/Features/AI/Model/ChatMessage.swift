@@ -60,10 +60,6 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     /// The next search or call's place among the reply's: with no text between, offsets tie.
     var nextSequence: Int { searches.count + toolUses.count }
 
-    var reasoningText: String {
-        reasoning.map(\.text).joined(separator: "\n\n")
-    }
-
     /// The reply split around what it did: thinking, search or tool, text… each where it happened.
     var segments: [ChatSegment] {
         // At one offset, thinking came first: a model thinks, then searches or calls.
@@ -132,7 +128,6 @@ struct ChatToolUse: Codable, Equatable, Hashable, Sendable {
 
 extension Array where Element == ChatToolUse {
     var runningCall: ChatToolUse? { last { $0.state == .running } }
-    var isLive: Bool { runningCall != nil }
     var failedCount: Int { count { $0.state == .failed } }
 
     var completedLabel: String {

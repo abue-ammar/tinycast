@@ -180,9 +180,8 @@ The config sticks to rules that catch defects and stays quiet about style, becau
 formatter**, on measured evidence. Formatting is
 Xcode's re-indent (⌃I), as it always has been. Two consequences worth knowing:
 
-- `empty_count` is **disabled**, and `isEmpty`-style rewrites are unsafe here generally:
-  `LauncherRankingRecord` and `PaletteRowIndex` have a `count` that is a hit count, not a collection
-  count. A rule that rewrites `count > 0` to `!isEmpty` on them does not compile.
+- `empty_count` is **disabled**. `LauncherRankingRecord.count` tracks hits, so replacing
+  `count > 0` with `!isEmpty` would fail to compile.
 - `force_try` is an error; `force_cast` only warns, because the AX and AppKit bridges have four
   legitimate ones.
 

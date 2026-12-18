@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct SnippetsSettingsView: View {
-    @Environment(AppCore.self) private var core
     @Environment(SnippetCoordinator.self) private var coordinator
     @Environment(MainAppLink.self) private var mainApp
     @Environment(SnippetsStore.self) private var snippetsStore

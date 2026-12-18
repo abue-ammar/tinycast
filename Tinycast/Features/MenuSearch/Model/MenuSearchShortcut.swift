@@ -39,11 +39,6 @@ struct MenuSearchShortcut: Hashable, Sendable {
         return caps
     }
 
-    var displayString: String? {
-        let caps = keycaps
-        return caps.isEmpty ? nil : caps.joined()
-    }
-
     private static let functionKeys: ClosedRange<UInt32> = 0xF704...0xF726
 
     private static let glyphs: [UInt32: String] = [

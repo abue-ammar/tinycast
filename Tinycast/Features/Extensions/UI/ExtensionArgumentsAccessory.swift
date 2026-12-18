@@ -12,13 +12,11 @@ enum ExtensionArgumentsAccessory {
         metrics: InterfaceMetrics,
         onSubmit: @escaping () -> Void
     ) -> PaletteHeaderAccessory? {
-        guard let entry, let arguments = coordinator.commandArguments(for: entry),
-            !arguments.isEmpty
-        else { return nil }
+        guard let entry, let arguments = coordinator.commandArguments(for: entry) else { return nil }
 
         let icon = entry.iconSource
         return PaletteHeaderAccessory(
-            width: CommandArgumentsRow.totalWidth(for: arguments, hasIcon: true, metrics: metrics),
+            width: CommandArgumentsRow.totalWidth(for: arguments, metrics: metrics),
             fieldNames: arguments.map(\.name),
             firstIncompleteField: arguments.first {
                 $0.required && values($0.name).wrappedValue.isEmpty

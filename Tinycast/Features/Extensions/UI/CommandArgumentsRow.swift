@@ -5,7 +5,7 @@ struct CommandArgumentsRow: View {
     @Environment(\.metrics) private var metrics
     let arguments: [ExtensionCommandArgument]
     /// The selected command's glyph, drawn as a leading chip so the fields read as belonging to it.
-    let icon: EntryIcon?
+    let icon: EntryIcon
     /// Binding factory keyed by argument name — the values live in the palette view's state.
     let value: (String) -> Binding<String>
     @FocusState.Binding var focused: String?
@@ -13,10 +13,8 @@ struct CommandArgumentsRow: View {
 
     var body: some View {
         HStack(spacing: metrics.spacing.xs) {
-            if let icon {
-                EntryIconView(source: icon)
-                    .frame(width: Self.height(metrics), height: Self.height(metrics))
-            }
+            EntryIconView(source: icon)
+                .frame(width: Self.height(metrics), height: Self.height(metrics))
             ForEach(arguments, id: \.name) { argument in
                 ArgumentField(
                     argument: argument,
@@ -32,12 +30,9 @@ struct CommandArgumentsRow: View {
     static func height(_ metrics: InterfaceMetrics) -> CGFloat { metrics.scaled(26) }
 
     /// The header shrinks the search field to exactly the room left over.
-    static func totalWidth(
-        for arguments: [ExtensionCommandArgument], hasIcon: Bool, metrics: InterfaceMetrics
-    ) -> CGFloat {
+    static func totalWidth(for arguments: [ExtensionCommandArgument], metrics: InterfaceMetrics) -> CGFloat {
         let fields = arguments.reduce(0) { $0 + fieldWidth(for: $1, metrics: metrics) }
-        let gaps = CGFloat(arguments.count + (hasIcon ? 0 : -1)) * metrics.spacing.xs
-        return fields + gaps + (hasIcon ? height(metrics) : 0)
+        return fields + CGFloat(arguments.count) * metrics.spacing.xs + height(metrics)
     }
 
     static func fieldWidth(
@@ -47,15 +42,6 @@ struct CommandArgumentsRow: View {
     {
         let placeholder = CGFloat(argument.placeholder.count) * metrics.scaled(7)
         return min(max(placeholder + metrics.scaled(20), metrics.scaled(62)), metrics.scaled(150))
-    }
-
-    /// The order Tab walks: search field (nil) → each argument → back to the search field.
-    static func next(after current: String?, in arguments: [ExtensionCommandArgument]) -> String? {
-        guard let current, let index = arguments.firstIndex(where: { $0.name == current }) else {
-            return arguments.first?.name
-        }
-        let following = arguments.index(after: index)
-        return following < arguments.endIndex ? arguments[following].name : nil
     }
 }
 
