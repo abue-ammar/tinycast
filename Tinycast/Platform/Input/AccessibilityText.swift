@@ -54,6 +54,7 @@ enum AccessibilityText {
             CFGetTypeID(focusedValue) == AXUIElementGetTypeID()
         else { return nil }
 
+        // swiftlint:disable:next force_cast - CFGetTypeID confirms AXUIElement.
         let element = focusedValue as! AXUIElement
         AXUIElementSetMessagingTimeout(element, timeout)
         var owner: pid_t = 0

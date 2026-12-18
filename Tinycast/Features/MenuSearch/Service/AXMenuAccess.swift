@@ -144,7 +144,7 @@ enum AXMenuAccess {
         guard let value = self.attribute(element, attribute),
             CFGetTypeID(value) == AXUIElementGetTypeID()
         else { return nil }
-        // Type checked by CFGetTypeID above; `as?` on a CF type is a compile error.
+        // swiftlint:disable:next force_cast - CFGetTypeID confirms AXUIElement.
         return (value as! AXUIElement)
     }
 

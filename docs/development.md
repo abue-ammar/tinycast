@@ -6,7 +6,7 @@ verifying a change is [testing.md](testing.md).
 ## Requirements
 
 - An Apple silicon Mac running macOS 26 or later.
-- Xcode 27: it provides the SwiftUI macro plugin and the SDK.
+- Xcode 27 with Swift 6.4 or later. All three package manifests require Swift tools 6.4.
 - SwiftLint for linting (`brew install swiftlint`).
 - Node, for the generators and the local stub servers some test suites start. It is the only
   scripting runtime here; building the app still needs none of it.
@@ -176,8 +176,8 @@ Two SwiftLint settings matter when reviewing a formatting change.
 
 - `empty_count` is **disabled**. `LauncherRankingRecord.count` tracks hits, so replacing
   `count > 0` with `!isEmpty` would fail to compile.
-- `force_try` is an error. `force_cast` warns because the Accessibility bridges check Core Foundation
-  type IDs before casting.
+- `force_try` is an error. `force_cast` warns by default. Accessibility bridges use
+  `swiftlint:disable:next` only where a Core Foundation type ID check guards the cast.
 
 Errors block, warnings do not. No CI runs this script, so run it locally before you open a
 PR.

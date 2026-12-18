@@ -810,6 +810,7 @@ final class TextInjector {
             CFGetTypeID(value) == AXValueGetTypeID()
         else { return nil }
 
+        // swiftlint:disable:next force_cast - CFGetTypeID confirms AXValue.
         let axValue = value as! AXValue
         guard AXValueGetType(axValue) == .cfRange else { return nil }
         var range = CFRange()
