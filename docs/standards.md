@@ -101,12 +101,10 @@ fit the table.
 | `Mirror`      | Keeps two processes' copies of shared state in step                           |
 | `Library`     | Another process's collection, read locally and changed through its owner      |
 
-`Manager` is the one worth thinking twice about. It means _lifecycle plus policy_, which is a lot for one
-type, so there are only three: `ClipboardManager` (polls, and owns the capture policy and the
-paste-side handshake), `HotKeyManager` (persists bindings, and drives Carbon registration and
-double-tap dispatch) and `HyperKeyManager` (drives the tap, the remap and their pauses, and owns the
-conflict and Secure Input policy). Another is fine if it genuinely owns both halves, but check first
-whether `Store`, `Monitor` or `Coordinator` describes it better, because usually one of them does.
+Use `Manager` for a type that owns both lifecycle and policy. For example, `ClipboardManager` owns
+polling, capture policy and the paste handshake. `HotKeyManager` persists bindings and drives Carbon
+registration and double-tap dispatch. Check whether `Store`, `Monitor` or `Coordinator` describes
+the responsibility more precisely.
 
 `Registry` and `ViewModel` are retired: a static table is a `Catalog`, shared app state is a `State`.
 SwiftUI-layer names (`View`, `Screen`, `Card`, `Row`, `Sheet`) are a separate vocabulary and are not
@@ -142,8 +140,8 @@ Match the surrounding code. Beyond that:
 
 Swift 6 language mode: data-race violations are hard errors, and that is the design, not an obstacle.
 
-- **`@MainActor` is the default.** Almost everything has UI coupling or identity; assume main actor
-  unless there is a reason.
+- **Use `@MainActor` for UI and app state.** Declare isolation explicitly when Swift cannot infer it.
+  The project and package manifests leave the compiler's default isolation unchanged.
 - Heavy or IO-bound work goes off-main explicitly. Prefer `@concurrent` async functions when work must
   leave the caller's actor; use `Task.detached` when an independent task is needed. `async` or
   `nonisolated` alone does not guarantee off-main execution; check the actual isolation and compiler

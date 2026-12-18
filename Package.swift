@@ -19,7 +19,7 @@ let package = Package(
         .target(name: "FileIndexing"),
         .target(name: "DictationCore"),
         .target(name: "ProcessIO"),
-        .executableTarget(
+        .target(
             name: "Tinycast",
             dependencies: [
                 "CalculatorEngine", "SyntaxHighlighting", "FileIndexing", "DictationCore", "ProcessIO"

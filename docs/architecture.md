@@ -51,7 +51,7 @@ test suites and the purity check in `./Scripts/lint.sh` are what hold them apart
 └──────────────────────────────────┬─────────────────────────────────────────┘
                                    │ published through
 ┌─ OBSERVABLE STATE ───────────────▼─────────────────────────────────────────┐
-│ 39 @MainActor @Observable stores, sessions, indices and State types        │
+│ @MainActor @Observable stores, sessions, indices and state types           │
 └──────────────────────────────────┬─────────────────────────────────────────┘
                                    │ rendered by
 ┌─ VIEW ───────────────────────────▼─────────────────────────────────────────┐
@@ -86,8 +86,9 @@ selection to that row count. The shared primitives in `DesignSystem/` and system
 
 ## Local packages
 
-The [root package](../Package.swift) builds the app sources and all three helper executables for
-SwiftPM and the editor. Xcode builds the signed bundles and links the same three shared libraries.
+The [root package](../Package.swift) compiles the app sources as a library for indexing and tests.
+Only Xcode builds the app entry point, which requires the signed bundle's identity and Info.plist.
+Both build systems compile the three helper executables and link the same shared libraries.
 `FileIndexing` owns the index format, crawler and queries. `DictationCore` defines the models,
 audio segmentation and worker messages. `ProcessIO` handles length-prefixed messages for the
 dictation helper and the app's other processes.
@@ -365,8 +366,7 @@ Tinycast/
     Settings/       the Settings shell only: SettingsCoordinator, its window and process controllers,
                     the main app link, the root/sidebar/detail views, the chrome,
                     navigation types, SettingsTab, AppSettings, AppSettingsKey, the settings file
-                    (Model/, Service/, SettingsFileSchema), and Panes/ for the two panes no feature
-                    owns
+                    (Model/, Service/, SettingsFileSchema), and Panes/ for cross-feature settings
 Helpers/            ClipboardTextHelper/, DictationHelper/ and FileIndexHelper/
 Sources/            DictationCore/, FileIndexing/ and ProcessIO/
 Packages/
@@ -382,7 +382,7 @@ goes into the dictation helper alone. Put code shared by the app and helper in t
 
 Every `SettingsTab` maps to one `…SettingsView`, and each is a stock `Form` with
 `.formStyle(.grouped)` (see [ui.md](ui.md#settings)). A pane lives with its feature; only a pane no
-feature owns (General, Permissions) lives in `Settings/Panes/`. The four launcher-category panes
+feature owns (General, Navigation, Permissions) lives in `Settings/Panes/`. The four launcher-category panes
 (Applications, System Settings, System Actions, Commands) are thin wrappers over the shared
 `LauncherItemsSection`; Apple Shortcuts pairs its feature switch with the same `LauncherItemsList`.
 

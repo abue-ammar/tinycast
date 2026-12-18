@@ -132,7 +132,7 @@ struct AppEntry: Identifiable, Hashable, Sendable {
     var iconStamp: Int = 0
     /// Set by the feature that produced the entry when its glyph isn't derivable from `kind`.
     var iconOverride: EntryIcon?
-    /// What this entry comes from — an extension's title. Labels the row; ranks as a subtitle.
+    /// The extension title is a search keyword when the command has its own subtitle.
     var ownerName: String?
     /// When it landed on disk, so a fresh install can be suggested before its first open.
     var installedAt: Date?

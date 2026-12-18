@@ -1,6 +1,6 @@
 import Foundation
 
-/// Mirrors the FoundationModels enum, which lives in `Service/` so this stays Foundation-only.
+/// AppleIntelligenceProvider maps availability here to keep FoundationModels out of the model.
 enum AppleIntelligenceStatus: Equatable, Sendable {
     case available
     case deviceNotEligible

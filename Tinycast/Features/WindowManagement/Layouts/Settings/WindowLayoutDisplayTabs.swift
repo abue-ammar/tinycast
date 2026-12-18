@@ -103,7 +103,7 @@ struct WindowLayoutPositionGrid: View {
     }
 }
 
-/// SwiftUI's own alignment, so it stays out of `Model/` and the purity grep.
+/// The position grid maps anchors to SwiftUI alignment so the layout model stays UI-independent.
 extension WindowLayoutAnchor {
     /// How much of the plate the block covers: a pinned axis takes half, a spanned one all of it.
     fileprivate var coverage: CGSize {

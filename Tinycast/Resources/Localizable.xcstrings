@@ -132753,54 +132753,54 @@
         }
       }
     },
-    "This command renders %@, which Tinycast doesn't support yet. See docs/extensions.md." : {
+    "This command renders %@, which Tinycast doesn't support yet. See docs/features/extensions.md." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Befehl stellt %@ dar, was Tinycast noch nicht unterstützt. Siehe docs/extensions.md."
+            "value" : "Dieser Befehl stellt %@ dar, was Tinycast noch nicht unterstützt. Siehe docs/features/extensions.md."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este comando representa %@, que Tinycast aún no admite. Consulta docs/extensions.md."
+            "value" : "Este comando representa %@, que Tinycast aún no admite. Consulta docs/features/extensions.md."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette commande affiche %@, que Tinycast ne prend pas encore en charge. Consultez docs/extensions.md."
+            "value" : "Cette commande affiche %@, que Tinycast ne prend pas encore en charge. Consultez docs/features/extensions.md."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このコマンドは%@をレンダリングしますが、Tinycastはまだ対応していません。docs/extensions.mdを参照してください。"
+            "value" : "このコマンドは%@をレンダリングしますが、Tinycastはまだ対応していません。docs/features/extensions.mdを参照してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 명령은 Tinycast가 아직 지원하지 않는 %@을(를) 렌더링합니다. docs/extensions.md를 참조하십시오."
+            "value" : "이 명령은 Tinycast가 아직 지원하지 않는 %@을(를) 렌더링합니다. docs/features/extensions.md를 참조하십시오."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este comando renderiza %@, que o Tinycast ainda não aceita. Consulte docs/extensions.md."
+            "value" : "Este comando renderiza %@, que o Tinycast ainda não aceita. Consulte docs/features/extensions.md."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Эта команда отображает %@, что Tinycast пока не поддерживает. См. docs/extensions.md."
+            "value" : "Эта команда отображает %@, что Tinycast пока не поддерживает. См. docs/features/extensions.md."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此命令渲染 %@，Tinycast 尚不支持。请参阅 docs/extensions.md。"
+            "value" : "此命令渲染 %@，Tinycast 尚不支持。请参阅 docs/features/extensions.md。"
           }
         }
       }

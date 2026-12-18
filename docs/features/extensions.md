@@ -467,10 +467,9 @@ often wants a few. Both write `VisibilityStore`, so a hidden command keeps its s
 the launcher unticks the same checkbox. The
 extension's switch reads on while any command is shown, and flipping it shows or hides every one.
 
-A published row carries the extension's own title in `AppEntry.ownerName`, which both labels the row
-and makes the extension a keyword for every command it ships: `lucide` finds _Search Icons_. It is
-matched in the launcher's weakest literal band, so a third-party title can never take a query from a
-real app; see [launcher.md](launcher.md#owner-names).
+A published row carries the extension's title in `AppEntry.ownerName`. The launcher searches that
+title as the [subtitle](launcher.md#subtitles) unless the command has its own subtitle. In that
+case the extension title becomes a keyword. Either way, `lucide` finds _Search Icons_.
 
 ## The Settings pane
 

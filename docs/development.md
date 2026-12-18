@@ -41,7 +41,8 @@ Xcode, prefix with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` (t
 `@State`/`@FocusState` macros need Xcode's macOS platform).
 
 The native Xcode project owns the app bundle, entitlements, signing and helper embedding.
-[Package.swift](../Package.swift) describes the same Swift sources to SwiftPM. Xcode uses its
+[Package.swift](../Package.swift) gives SwiftPM the app sources as a library for indexing and tests.
+Launch the app through Xcode or VS Code's F5 so it has a bundle identity. Xcode uses the package's
 `FileIndexing`, `DictationCore` and `ProcessIO` libraries and the two packages under `Packages/`.
 Both Xcode and SwiftPM discover files in their target folders automatically. Add new app sources in
 `Tinycast/`, helper code in `Helpers/<target>/` and shared library code in `Sources/<module>/`.
@@ -115,7 +116,7 @@ app and the package runners.
 ./Scripts/lint.sh --fix    # auto-correct the mechanical subset first
 ```
 
-[SwiftLint](https://github.com/realm/SwiftLint) is the only code-quality tool here. `.swiftlint.yml` at
+[SwiftLint](https://github.com/realm/SwiftLint) checks the Swift sources. `.swiftlint.yml` at
 the repo root excludes the generated files and the two off-limits files in `DesignSystem/Scrolling/`.
 The comment policy in [standards.md](standards.md#comments) is deliberately not among its rules.
 
@@ -153,8 +154,8 @@ Two SwiftLint settings matter when reviewing a formatting change.
 
 - `empty_count` is **disabled**. `LauncherRankingRecord.count` tracks hits, so replacing
   `count > 0` with `!isEmpty` would fail to compile.
-- `force_try` is an error; `force_cast` only warns, because the AX and AppKit bridges have four
-  legitimate ones.
+- `force_try` is an error. `force_cast` warns because the Accessibility bridges check Core Foundation
+  type IDs before casting.
 
 Errors block, warnings do not. No CI runs this script, so run it locally before you open a
 PR.
