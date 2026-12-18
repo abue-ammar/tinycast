@@ -8,12 +8,29 @@ struct LegacyExtensionMigrationTests {
     private let retired = "extension:weather/show"
     private let native = "extension-command:weather/show"
 
+    @Test(arguments: [true, false, nil] as [Bool?])
+    func preservesTheExtensionSwitchAcrossLaunches(enabled: Bool?) throws {
+        let scratch = try ScratchDefaults("extension-switch")
+        let defaults = scratch.defaults
+        if let enabled { defaults.set(enabled, forKey: "extensionsEnabled") }
+
+        LegacyExtensionMigration.removePreferences(from: defaults)
+        #expect(defaults.object(forKey: "extensionsEnabled") as? Bool == enabled)
+        let settings = AppSettings(defaults: defaults, domain: scratch.name)
+        #expect(settings.extensionsEnabled == (enabled ?? false))
+
+        settings.extensionsEnabled.toggle()
+        LegacyExtensionMigration.removePreferences(from: defaults)
+        let reopened = AppSettings(defaults: defaults, domain: scratch.name)
+        #expect(reopened.extensionsEnabled == settings.extensionsEnabled)
+    }
+
     @Test(arguments: [true, false])
-    func clearsConsentAndOnlyTheRetiredLauncherState(enabled: Bool) throws {
+    func clearsOnlyRetiredPreferencesAndLauncherState(enabled: Bool) throws {
         let scratch = try ScratchDefaults("extension-cleanup")
         let defaults = scratch.defaults
         let obsolete = [
-            "extensionsEnabled", "extensionsShowInLauncher", "extensionPackageManager",
+            "extensionsShowInLauncher", "extensionPackageManager",
             "extensionCustomSearchPaths", "extensionAppearances", "raycastBackupNoticeAcknowledged",
             "boundExtensionCommandEntryIDs", "hotkey.extensionCommand." + retired,
             "NSStatusItem Preferred Position " + retired, "NSStatusItem Visible " + retired
@@ -47,11 +64,6 @@ struct LegacyExtensionMigrationTests {
         for key in ["iCloudSyncDisabledCategories", "iCloudSyncOptedInCategories"] {
             #expect(defaults.stringArray(forKey: key) == ["notes", "installedExtensions"])
         }
-        let settings = AppSettings(defaults: defaults, domain: scratch.name)
-        #expect(!settings.extensionsEnabled)
-        settings.extensionsEnabled = true
-        LegacyExtensionMigration.removePreferences(from: defaults)
-        #expect(AppSettings(defaults: defaults, domain: scratch.name).extensionsEnabled)
     }
 
     @Test func oldSettingsAreRemovedWithoutDiscardingUnknownSettings() throws {

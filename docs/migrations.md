@@ -47,9 +47,9 @@ runtime's data for its own channel. This includes users upgrading from a build o
 The test host, Settings process and color sampler do not initiate the sweep. Failed file removals
 are logged and retried at launch.
 
-- Before any stores load, clear `extensionsEnabled` once per channel. Set
-  `didResetLegacyExtensionConsent` so later launches preserve the user's choice in Settings.
-  On every launch, remove `extensionsShowInLauncher`,
+- Leave the local `extensionsEnabled` preference untouched. If the key is absent, the switch
+  stays off by default.
+- Before any stores load, remove `extensionsShowInLauncher`,
   `extensionPackageManager`, `extensionCustomSearchPaths`, `extensionAppearances`,
   `boundExtensionCommandEntryIDs`, `raycastBackupNoticeAcknowledged`,
   `hotkey.extensionCommand.extension:*` and the old commands' `NSStatusItem` keys.
@@ -77,7 +77,7 @@ are logged and retried at launch.
 After the cleanup build ships and its upgrade and sync checks pass, review retirement before
 enabling native Store installation. A Mac skipping all cleanup builds can retain local leftovers.
 Cloud cleanup requires a participating Mac to sync. Old clients can publish retired data again
-after retirement. Removal of the old switch alone cannot establish consent for a later release.
+after retirement.
 
 **Remove**
 
@@ -110,12 +110,13 @@ has its own retirement decision.
 **Verify**
 
 Search for `LegacyExtension`, `legacyExtensionDeletes`, `republishFavorites`,
-`remove-legacy-extensions`, `didResetLegacyExtensionConsent`, `raycastBackupNoticeAcknowledged`,
+`remove-legacy-extensions`, `raycastBackupNoticeAcknowledged`,
 `extension-commands.json`, `extensions.showInLauncher` and `extension:`. Review every hit.
 Run the full scheme and lint, then build Release. Check a fresh launch, an upgrade, a relaunch,
 backup restore, sync off and on, and two test Macs including an older client rejoining.
-Confirm unrelated data and native bundles survive. Verify both builds show the Extensions pane,
-only Debug exposes Developer Mode, and a new choice in Settings survives a relaunch.
+Confirm unrelated data and native bundles survive. In both builds, verify that `extensionsEnabled`
+stays on, off or absent across cleanup and that a later change survives relaunch.
+Only Debug exposes Developer Mode.
 
 ## Removed migrations
 

@@ -620,9 +620,9 @@ Shortcuts. See [apple-shortcuts.md](apple-shortcuts.md).
 
 ## Extension commands
 
-The [Raycast extension cleanup](../migrations.md#legacy-extension-removal) resets **Enable Extensions**
-once per channel. Users can turn it on again in **Settings → Extensions**. Developer Mode and
-live logs remain exclusive to Tinycast Dev.
+The [Raycast extension cleanup](../migrations.md#legacy-extension-removal) preserves the current
+**Enable Extensions** setting on this Mac. If the user has never set it, it stays off.
+Developer Mode and live logs remain exclusive to Tinycast Dev.
 
 `ExtensionCoordinator` scans bundles off the main thread when extensions turn on, the launcher opens
 or the Extensions pane opens. It builds one `AppEntry.Kind.extensionCommand` row per command
