@@ -43,7 +43,7 @@ Settings shortcut field; only the Settings window sets it.
 - **A link that launches the app waits for `start`.** `AppCore.handleOpenURL` queues until every
   handler is wired, then runs the queue in order.
 - **The scheme is the channel's own.** Release answers `tinycast://`, Debug `tinycast-dev://`, set by
-  `TINYCAST_URL_SCHEME` in `project.yml` and read through `AppURLScheme`. `raycast://` and
+  `TINYCAST_URL_SCHEME` in the Xcode project and read through `AppURLScheme`. `raycast://` and
   `com.raycast:` never reach a built-in.
 - **The built-in router never touches extension types.** `DeepLinkCoordinator.handles(_:)` leaves
   the `extensions` host and every Raycast scheme to the extension branch of

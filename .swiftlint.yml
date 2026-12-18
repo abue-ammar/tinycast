@@ -1,12 +1,19 @@
 included:
+  - Package.swift
   - Tinycast
+  - Helpers
+  - Sources
   - Tests
+  - Packages
 
 excluded:
+  - Packages/*/.build
+  - Packages/*/.swiftpm
+  - Packages/CalculatorEngine/Sources/CalculatorEngine/Dates/CountryZoneData.generated.swift
   - Tinycast/DesignSystem/Scrolling/EdgeDissolve.swift
   - Tinycast/DesignSystem/Scrolling/ThinScrollbar.swift
   - Tinycast/Features/Emoji/Model/EmojiData.generated.swift
-  - Tinycast/Features/Calculator/Model/CurrencyData.generated.swift
+  - Packages/CalculatorEngine/Sources/CalculatorEngine/Currency/CurrencyData.generated.swift
 
 disabled_rules:
   - todo                                      # tracked in issues, not by the linter
@@ -21,8 +28,8 @@ disabled_rules:
   - function_parameter_count                  # SwiftUI initialisers
   - multiple_closures_with_trailing_closure   # fights SwiftUI
   - optional_data_string_conversion           # its strict form drops text one bad byte spoils
-  - opening_brace                             # ─┐ a formatter's job, and there is no formatter
-  - trailing_comma                            # ─┘ here, so these would just be standing noise
+  - opening_brace                             # handled by swift-format
+  - trailing_comma
   # LauncherRankingRecord.count tracks hits. Rewriting it to isEmpty would not compile.
   - empty_count
 
@@ -63,56 +70,60 @@ line_length:
 custom_rules:
   model_purity:
     name: Model purity
-    included: 'Tinycast/Features/[^/]+/Model/.*\.swift$'
+    included:
+      - 'Tinycast/Features/.+/Model/.*\.swift$'
+      - 'Tinycast/Features/(AppleShortcuts/AppleShortcut|Support/SupportReminderSchedule)\.swift$'
+      - 'Tinycast/Platform/JSONValue\.swift$'
+      - '^(.*/)?Sources/.*\.swift$'
     regex: '^\s*((@\w+(\([^)]*\))?|public|package|internal|fileprivate|private)\s+)*import\s+(\w+\s+)?(AppKit|SwiftUI|Cocoa)\b'
     excluded_match_kinds: [comment, doccomment, string]
-    message: 'A Model/ file stays Foundation-only; take the fact it needs as a parameter.'
+    message: 'Keep UI imports out of pure models and engines. Pass in the facts they need.'
     severity: error
   test_process_stop:
     name: Crash or exit in a suite
-    included: 'Tests/TinycastTests/.*\.swift$'
+    included: 'Tests/[^/]+Tests/.*\.swift$'
     regex: '(?<!processExitsWith[^}]{0,400})(?<![.\w])((Darwin|Foundation|Swift)\.)?(exit|fatalError|precondition|preconditionFailure|assert|assertionFailure)\('
     excluded_match_kinds: [comment, doccomment, string]
     message: 'A failed #expect fails one test; these kill the host and every other suite. Use #expect, #require or an exit test.'
     severity: error
   test_mutable_global:
     name: Mutable shared state in a suite
-    included: 'Tests/TinycastTests/.*\.swift$'
+    included: 'Tests/[^/]+Tests/.*\.swift$'
     regex: '(?<!@TaskLocal[^\n]{0,20})(\bstatic\s+|^(?!@TaskLocal)((@\w+(\([^)\n]*\))?|[\w()]+)[ \t]+)*)var\s+\w+(?=[^{\n]*$)'
     excluded_match_kinds: [comment, doccomment, string]
     message: 'Tests run in parallel; shared fixtures are static let, the rest is built in init.'
     severity: error
   test_xctest:
     name: XCTest in a suite
-    included: 'Tests/TinycastTests/.*\.swift$'
+    included: 'Tests/[^/]+Tests/.*\.swift$'
     regex: '\bXCT\w*'
     excluded_match_kinds: [comment, doccomment, string]
     message: 'Suites are Swift Testing only.'
     severity: error
   test_unexplained_skip:
     name: Skip without a reason in a suite
-    included: 'Tests/TinycastTests/.*\.swift$'
+    included: 'Tests/[^/]+Tests/.*\.swift$'
     regex: '\.disabled\(\s*\)|\bwithKnownIssue\s*(\{|\(\s*(\)|isIntermittent))'
     excluded_match_kinds: [comment, doccomment, string]
     message: 'Say why: .disabled("reason") or withKnownIssue("reason"), with .bug where one is filed.'
     severity: error
   test_blocking_wait:
     name: Blocking wait in a suite
-    included: 'Tests/TinycastTests/.*\.swift$'
+    included: 'Tests/[^/]+Tests/.*\.swift$'
     regex: '\bDispatchSemaphore\b|\bRunLoop\.(main|current)\.run\b|\bCFRunLoopRun\w*|\bThread\.sleep\b|(?<![.\w])u?sleep\('
     excluded_match_kinds: [comment, doccomment, string]
     message: 'Await the subject, or use confirmation; a blocked thread waits for nothing.'
     severity: error
   test_shared_defaults:
     name: Shared defaults in a suite
-    included: 'Tests/TinycastTests/.*\.swift$'
+    included: 'Tests/[^/]+Tests/.*\.swift$'
     regex: '\bUserDefaults(\.standard\b|(\.init)?\(\s*\)|\??\s*=\s*\.standard\b)'
     excluded_match_kinds: [comment, doccomment, string]
     message: 'The host is the real dev app; use a UserDefaults(suiteName:) unique to the test.'
     severity: error
   test_shared_pasteboard:
     name: Shared pasteboard in a suite
-    included: 'Tests/TinycastTests/.*\.swift$'
+    included: 'Tests/[^/]+Tests/.*\.swift$'
     regex: '\bNSPasteboard(\.general\b|(\.init)?\(name:\s*\.general\b|\??\s*=\s*\.general\b)'
     excluded_match_kinds: [comment, doccomment, string]
     message: 'A running Tinycast records the general board; use NSPasteboard.withUniqueName().'

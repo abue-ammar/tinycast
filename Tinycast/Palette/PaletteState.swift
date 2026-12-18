@@ -1,3 +1,4 @@
+import FileIndexing
 import Foundation
 
 /// A screen to return to, held with enough state that going back looks like never having left.

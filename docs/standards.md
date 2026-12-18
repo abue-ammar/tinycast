@@ -46,11 +46,12 @@ setting runs only when the user asks and can be reversed: Bluetooth power, the H
 
 Full detail in [architecture.md](architecture.md); the rules a new feature has to satisfy:
 
-- **One folder per feature** under `Tinycast/Features/<Name>/`, holding everything that feature owns:
-  its model, its services, its views and its own Settings panes.
-- A larger feature splits into `Model/` (pure), `Service/` (effects), `UI/` (views and the feature's
-  coordinator) and `Settings/` (its panes). A small one stays flat. Split when the flat folder stops being
-  scannable, not on principle.
+- **One folder per feature** under `Tinycast/Features/<Name>/`. Keep small features flat and group
+  larger ones by function, such as `AI/Chat/` and `AI/PlanUsage/`. Within a feature, use `Model/`
+  for decisions, `Service/` for effects, `UI/` for views and coordinators, and `Settings/` for panes
+  when these divisions help navigation.
+- A component that can build and run its tests independently can live under `Packages/`. Keep the
+  public API limited to what callers use. The app owns the UI, lifecycle and system access.
 - **`Model/` may not import AppKit or SwiftUI.** Everything from the environment is injected: the clock,
   the filesystem, the home directory, the rates table. This is the enforced rule below.
 - New long-lived state belongs on `AppCore`, wired in `load()` or `start()`. Do not create a second
@@ -161,7 +162,7 @@ Swift 6 language mode: data-race violations are hard errors, and that is the des
   without leaving a waiter suspended, resuming twice or leaking owned producer work.
 - Block observers go through the RAII `NotificationToken` (`Platform/NotificationToken.swift`), not a
   bare `addObserver` plus removal in `deinit`.
-- A child process is started with `runObservingExit()` (`Platform/ProcessExit.swift`) and awaited
+- A child process is started with `runObservingExit()` (`Platform/Processes/ProcessExit.swift`) and awaited
   through the `ProcessExit` it returns, never `waitUntilExit()`: that spins the calling thread's run
   loop, which on a GCD thread can miss the exit and block forever.
 - Use `[weak self]` where a closure or task would form a cycle or retain its owner beyond the intended
@@ -254,10 +255,10 @@ AppKit element whose label lookup calls itself until the stack overflows (the cr
 ## Localization
 
 Tinycast ships English plus German, Spanish, French, Japanese, Korean, Portuguese, Russian and
-Simplified Chinese. Every string lives in `Tinycast/Resources/Localizable.xcstrings`, keyed by its
-English source text; the compiler extracts the keys, and `./Scripts/sync-strings.sh` writes them into
-the catalog (Xcode's own build does the same in the IDE). The six privacy prompts live in
-`InfoPlist.xcstrings`, keyed by their `Info.plist` key.
+Simplified Chinese. App strings live in `Tinycast/Resources/Localizable.xcstrings`. Calculator
+answers use the engine's own `Resources/Localizable.xcstrings` and `String(localized:bundle:)`
+with `.module`. Run `./Scripts/sync-strings.sh` to update both catalogs from the compiler's extracted
+keys. The six privacy prompts live in `InfoPlist.xcstrings`, keyed by their `Info.plist` key.
 
 - **SwiftUI's own initializers localize literals already**: `Text("…")`, `Button("…")`, `.help("…")`
   and the rest take a `LocalizedStringKey`. A `String` _variable_ passed to them is shown verbatim, so

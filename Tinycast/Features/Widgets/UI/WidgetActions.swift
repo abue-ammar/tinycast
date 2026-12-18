@@ -1,3 +1,4 @@
+import CalculatorEngine
 import AppKit
 
 extension WidgetCoordinator {

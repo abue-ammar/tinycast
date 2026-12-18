@@ -52,6 +52,28 @@
                ReferencedContainer = "container:Tinycast.xcodeproj">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "CalculatorEngineTests"
+               BuildableName = "CalculatorEngineTests"
+               BlueprintName = "CalculatorEngineTests"
+               ReferencedContainer = "container:Packages/CalculatorEngine">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "SyntaxHighlightingTests"
+               BuildableName = "SyntaxHighlightingTests"
+               BlueprintName = "SyntaxHighlightingTests"
+               ReferencedContainer = "container:Packages/SyntaxHighlighting">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
       <CommandLineArguments>
       </CommandLineArguments>

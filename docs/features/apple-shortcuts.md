@@ -20,7 +20,7 @@ leave Carbon while it is off, and re-enabling registers them again.
 - **Only a successful read frees anything.** A shortcut missing from one loses its binding, alias,
   visibility, favorite slot and ranking; a failed read changes nothing, since it can't tell deleted
   from unreadable. An empty read and turning the feature off free nothing either.
-- **`Model/` stays Foundation-only and pure** for `AppleShortcutTests`.
+- **`AppleShortcut.swift` stays Foundation-only and pure** for `AppleShortcutTests`.
 
 ## Discovery
 

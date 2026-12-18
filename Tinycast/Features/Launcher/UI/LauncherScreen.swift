@@ -1,3 +1,5 @@
+import CalculatorEngine
+import FileIndexing
 import SwiftUI
 
 /// The root search: favorites, meetings, suggestions, then one section per kind, led by any card.

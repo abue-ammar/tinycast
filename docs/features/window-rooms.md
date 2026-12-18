@@ -50,6 +50,8 @@ under its MIT licence; [NOTICE.md](../../NOTICE.md) lists the adapted files.
 
 ## Layout
 
+These paths are relative to `Tinycast/Features/WindowManagement/Rooms/`.
+
 | File                                                           | Role                                                                       |
 | -------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `Model/Room.swift`, `RoomWindow.swift`, `RoomLayoutKind.swift` | The record: windows in order, a layout, per-display layouts, recency       |

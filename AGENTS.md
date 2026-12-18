@@ -43,10 +43,13 @@ system-wide chord, and HIToolbox's TIS APIs remain the public input-source mecha
 | `Tinycast/Platform/`     | system shims: `Permissions`, `AppPaths`, `Signposts`, `NotificationToken`, …           |
 | `Tinycast/Palette/`      | the palette shell: panel, window controller, `RootPaletteView`, `PaletteScreen`        |
 | `Tinycast/Windows/`      | the non-palette AppKit surfaces: `Dialog/`, `HUD/`, `About/`, `AppWindowController`    |
-| `Tinycast/Features/`     | one folder per feature; larger ones split `Model/` `Service/` `UI/` `Settings/`        |
+| `Tinycast/Features/`     | one folder per feature, with subfolders for larger areas such as `AI/Chat/`            |
+| `Sources/`               | Swift libraries shared by the app and its helpers                                   |
+| `Helpers/`               | one folder per embedded helper executable                                           |
+| `Packages/`              | independent Swift packages with their own sources, resources and Swift Testing suites |
 | `Tinycast/Migrations/`   | one-shot repairs of state an older release left behind, each deleted after one release |
 | `Tests/TinycastTests/`   | the `TinycastTests` target: Swift Testing suites, one per file, mirroring `Tinycast/`  |
-| `Scripts/`               | every executable script: data generators, packaging, linting, editor setup             |
+| `Scripts/`               | data generators, packaging, linting and formatting tools                              |
 
 | Read it before you                                         | Doc                                                          |
 | ---------------------------------------------------------- | ------------------------------------------------------------ |
@@ -72,9 +75,9 @@ feature's doc, under its own `## Invariants`.
   never anyone else's. Every other process links to the main app and to no other. A store a Settings
   pane writes outside `UserDefaults` is a `SharedDomain`, or the main app writes its stale copy back.
   See [architecture.md](docs/architecture.md#processes).
-- **A file under `Features/*/Model/` may not import AppKit or SwiftUI**, and takes every environment
-  fact (clock, filesystem, home directory, rates) as an injected parameter. `./Scripts/lint.sh` fails
-  on such an import, and the injected environment is what lets a suite test the file deterministically.
+- **Feature models and pure package sources may not import AppKit, SwiftUI or Cocoa.** This includes
+  nested `Model/` folders. Inject environment facts such as the clock and rates for deterministic tests.
+  Keep the purity check in `.swiftlint.yml` covering models when flattening a feature.
 - **Swift 6 language mode: data-race violations are hard errors.** `@MainActor` is the default,
   model values shared across isolation boundaries are `Sendable`, and exclusive ownership transfer
   uses `sending`. Heavy or IO-bound work goes off-main. Prefer `@concurrent` async functions when work
@@ -123,10 +126,11 @@ feature's doc, under its own `## Invariants`.
 
 ## Conventions worth knowing up front
 
-- **User-facing text is localized through `Localizable.xcstrings`**: SwiftUI literals as they are,
-  `String(localized:)` wherever text travels as a `String`, one literal per sentence. Run
+- **User-facing text uses the owning target's `Localizable.xcstrings`.** Use one literal per sentence.
+  Keep SwiftUI literals as they are and use `String(localized:)` for strings, with `bundle: .module`
+  in a package. Run
   `./Scripts/sync-strings.sh` once after batching source text edits, then translate all eight languages.
-  Lint checks the finished catalog. See [development.md](docs/development.md#localization).
+  Lint checks both catalogs. See [development.md](docs/development.md#localization).
 - **Match symbol icons to the surface.** Settings, the main launcher list and widgets use `IconTile`.
   System actions and built-in commands pair an SF Symbol with an `IconTint` in their catalog.
   A user-made item keeps its symbol and takes its feature tab's tint. Dedicated feature lists use
@@ -147,18 +151,19 @@ feature's doc, under its own `## Invariants`.
 - **Debug builds are their own channel** (`Tinycast Dev.app` / `com.abueammar.tinycast.dev`), so a
   local run never shares prefs, caches, TCC grants or the login item with an installed copy. Anything
   newly persisted must stay keyed by `Bundle.main.bundleIdentifier`.
-- **Tests are Swift Testing suites** (`@Suite`, `@Test`, `#expect`) in the `TinycastTests` target, hosted
-  by the Debug app. They run inside a real app process, so a suite never touches state the machine
+- **Tests are Swift Testing suites** (`@Suite`, `@Test`, `#expect`). The Debug app hosts `TinycastTests`.
+  Package tests live with their sources and run in the same scheme. A suite never touches state the machine
   shares: no `UserDefaults.standard`, `NSPasteboard.general` or real `AppPaths`; scratch state is the
   suite's own. See [testing.md](docs/testing.md#writing-a-suite).
-- **XcodeGen owns the project.** `Tinycast.xcodeproj` is committed but generated from `project.yml`;
-  after editing it, run `xcodegen generate` and commit both. No SwiftPM, and never `Bundle.module`.
+- **Xcode owns signing and app packaging.** Keep `Tinycast.xcodeproj` and the root `Package.swift`
+  in sync when changing targets, dependencies or resources. Xcode's synchronized folders and
+  SwiftPM pick up new Swift files automatically. Keep independent packages under `Packages/`.
 
 ## Before you finish
 
 Follow the [definition of done](docs/testing.md#definition-of-done) for the files you changed.
 
-- For app and test changes, run the full suite and `./Scripts/lint.sh` once on the final inputs.
+- For app, package and test changes, run the full suite and `./Scripts/lint.sh` once on the final inputs.
   The test action builds Debug. Check its output for **no new warnings**.
 - Keep `build/DerivedData` for normal builds. Use `test-without-building` only with matching test
   products. Reuse passing results when the inputs are unchanged.

@@ -1,4 +1,5 @@
 import CoreServices
+import FileIndexing
 import Foundation
 
 /// The crawl runs in `FileIndexHelper`, so its memory leaves when that process exits.
@@ -277,8 +278,7 @@ enum FileIndexBuild {
             at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
         let process = Process()
         let pipe = Pipe()
-        process.executableURL = Bundle.main.bundleURL
-            .appending(path: "Contents/Helpers/FileIndexHelper")
+        process.executableURL = HelperExecutable.fileIndex
         process.arguments = [output.path, String(decoding: payload, as: UTF8.self)]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = pipe

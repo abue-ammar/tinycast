@@ -38,14 +38,14 @@ controller and footer are all that stay in [calendar.md](calendar.md).
 
 ## How it is put together
 
-| Piece                         | Holds                                                                   |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| `Service/CameraSession.swift` | access, start/stop, device cycling, the photo, and the box              |
-| `UI/CameraCoordinator.swift`  | the standalone panel's lifecycle, mirror state, the clipboard write     |
-| `UI/CameraView.swift`         | the standalone surface: stage over a footer of controls                 |
-| `UI/CameraStage.swift`        | the shared stage: the hosted preview layer, or why there is no video    |
-| `UI/CameraPanel.swift`        | the shared borderless panel: ↵, Esc, click-away, cursor-screen centring |
-| `UI/CameraButton.swift`       | footer buttons with `ModalActionButtonStyle` and native shortcut hints |
+| Piece                     | Holds                                                                   |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `CameraSession.swift`     | access, start/stop, device cycling, the photo, and the box              |
+| `CameraCoordinator.swift` | the standalone panel's lifecycle, mirror state, the clipboard write     |
+| `CameraView.swift`        | the standalone surface: stage over a footer of controls                 |
+| `CameraStage.swift`       | the shared stage: the hosted preview layer, or why there is no video    |
+| `CameraPanel.swift`       | the shared borderless panel: ↵, Esc, click-away, cursor-screen centring |
+| `CameraButton.swift`      | footer buttons with `ModalActionButtonStyle` and native shortcut hints |
 
 `Purpose` is the session's one knob. `.preview` is the cheap one Calendar takes: a `.medium` preset
 and no output. `.capture` raises the preset to `.photo` and adds an `AVCapturePhotoOutput`, which is

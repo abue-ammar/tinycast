@@ -82,7 +82,8 @@ private extension EditorFixture {
             NSEvent.mouseEvent(
                 with: .leftMouseUp, location: location, modifierFlags: [], timestamp: timestamp,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
-        window.postEvent(up, atStart: true)
+        window.pendingMouseUp = up
         text.mouseDown(with: down)
+        try #require(window.pendingMouseUp == nil)
     }
 }

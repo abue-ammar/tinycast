@@ -6,6 +6,10 @@ involved. Turn on File Search in Settings to use the Search Files command or its
 **Include file results in the launcher** adds the top hits to root search. The
 design follows [fsearch](https://github.com/noahdunnagan/fsearch).
 
+`Sources/FileIndexing/` owns the crawler, snapshot format, search policy and ranking.
+`Helpers/FileIndexHelper/` runs the initial crawl. `Tinycast/Features/FileSearch/` owns
+the file watcher, index lifecycle, previews and search UI.
+
 ## Invariants
 
 - **The crawl runs in `FileIndexHelper`, never in the app.** On macOS 27 malloc keeps freed small blocks
@@ -308,7 +312,7 @@ makes the palette key again. Hiding the palette closes the panel. When key leave
 `NSApp.keyWindow` is nil, both close; a share menu opened from the panel keeps it open.
 
 **Only a file the system previews offers the row and answers the chord.** macOS has no public query for
-that, so `Platform/QuickLookPolicy.swift` follows the types the system's own plug-ins declare, from the
+that, so `Platform/Files/QuickLookPolicy.swift` follows the types the system's own plug-ins declare, from the
 extension and without touching the disk. Off-screen `QLPreviewView` runs set the limits of the list:
 
 - Media must also be in `AVURLAsset.audiovisualContentTypes`, which leaves out `.mkv` and `.webm`.

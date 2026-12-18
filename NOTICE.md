@@ -317,15 +317,15 @@ licence. The room model, the layout and grid engines, arrangement reading, windo
 parking and its ledger, the pass that walks into a room, and the animated layout preview all
 follow that project. Every adapted file says so on its first line, with a link to the licence:
 
-- `Tinycast/Features/WindowManagement/Model/`: `Room.swift`, `RoomWindow.swift`,
+- `Tinycast/Features/WindowManagement/Rooms/Model/` includes `Room.swift`, `RoomWindow.swift`,
   `RoomLayoutKind.swift`, `RoomLayoutEngine.swift`, `RoomGrid.swift`, `RoomArrangement.swift`,
   `RoomWindowMatcher.swift`, `RoomParking.swift`, `RoomParkingLedger.swift`, `RoomPlan.swift` and
   `RoomMinimumSizeStore.swift`
-- `Tinycast/Features/WindowManagement/Service/`: `RoomRunner.swift`, `RoomWindowSweep.swift`, and
-  the window-number lookup in `AXWindowAccess.swift`
-- `Tinycast/Features/WindowManagement/UI/`: `RoomCoordinator.swift`, `RoomsScreen.swift`,
+- `Tinycast/Features/WindowManagement/Rooms/Service/` includes `RoomRunner.swift` and `RoomWindowSweep.swift`
+- The window-number lookup in `Tinycast/Features/WindowManagement/Service/AXWindowAccess.swift`
+- `Tinycast/Features/WindowManagement/Rooms/UI/` includes `RoomCoordinator.swift`, `RoomsScreen.swift`,
   `RoomPickerScreen.swift`, `RoomPreviewController.swift` and `RoomPreviewView.swift`
-- `Tests/WindowRoomTests.swift`, whose cases follow Rooms' own tests
+- `Tests/TinycastTests/WindowManagement/WindowRoomTests.swift`, whose cases follow Rooms' own tests
 
 Its licence requires this notice to travel with the work:
 
@@ -362,9 +362,9 @@ block-ordered index with interned names, folder-only fields and parents taken fr
 live updates from FSEvents as a dead-entry bitset plus an overlay, and building the index out of
 process so its memory is returned. The files that follow it:
 
-- `Tinycast/Features/FileSearch/Service/`: `FileIndexCrawler.swift`, `FileIndexSnapshot.swift`,
-  `FileIndex.swift`, `FileSystemWatcher.swift` and `FileIndexer.swift`
-- `Tinycast/Features/FileSearch/Helper/FileIndexHelper.swift`
+- `Sources/FileIndexing/Index/` contains `FileIndexCrawler.swift`, `FileIndexSnapshot.swift` and `FileIndex.swift`
+- `Tinycast/Features/FileSearch/Service/` contains `FileSystemWatcher.swift` and `FileIndexer.swift`
+- `Helpers/FileIndexHelper/FileIndexHelper.swift`
 
 Its licence notice:
 

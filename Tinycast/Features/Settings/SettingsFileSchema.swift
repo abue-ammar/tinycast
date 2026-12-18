@@ -1,3 +1,4 @@
+import DictationCore
 import Foundation
 
 /// Where each settings.json key lives; exhaustive, so a new key fails to build until it is bound.

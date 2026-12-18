@@ -1,4 +1,5 @@
 import AppKit
+import DictationCore
 import SwiftUI
 import Testing
 

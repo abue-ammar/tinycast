@@ -1,3 +1,5 @@
+import DictationCore
+import FileIndexing
 import SwiftUI
 
 /// Delay before a closed palette pops to root; an unset key reads as `.immediately`.

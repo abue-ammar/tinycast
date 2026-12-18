@@ -1,4 +1,5 @@
 import CryptoKit
+import DictationCore
 import Foundation
 import Synchronization
 import Testing

@@ -36,14 +36,14 @@ struct LocalizedResourceTests {
 
     @Test(arguments: languages)
     func theAppBundleLocalizesEachLanguage(_ language: String) {
-        #expect(Bundle.main.localizations.contains(language))
-        #expect(Bundle.main.url(forResource: language, withExtension: "lproj") != nil)
+        #expect(Bundle.tinycast.localizations.contains(language))
+        #expect(Bundle.tinycast.url(forResource: language, withExtension: "lproj") != nil)
     }
 
     /// Each language's own table stands in for a process running in that language.
     @Test(arguments: languages, resources)
     func resolvingMatchesStringLocalized(_ language: String, _ resource: Resource) throws {
-        let table = try #require(Bundle.main.url(forResource: language, withExtension: "lproj"))
+        let table = try #require(Bundle.tinycast.url(forResource: language, withExtension: "lproj"))
         let value = resource.resource(bundle: .atURL(table), locale: Locale(identifier: language))
         #expect(value.resolved() == String(localized: value))
     }

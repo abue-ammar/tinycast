@@ -1,3 +1,4 @@
+import FileIndexing
 import SwiftUI
 
 struct FileSearchScreen: PaletteScreen {

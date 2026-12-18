@@ -1,6 +1,8 @@
+import CalculatorEngine
 import Foundation
 import Testing
 
+@testable import FileIndexing
 @testable import Tinycast
 
 @MainActor
@@ -23,8 +25,10 @@ struct PaletteSelectionTests {
         #expect(list.entryStart == 0)
     }
 
-    @Test func aCalculatorCardCanBeTheOnlyRow() {
-        let answer = CalcResult(expression: "1+2", payload: .number(3))
+    @Test func aCalculatorCardCanBeTheOnlyRow() throws {
+        let answer = try #require(
+            CalcEngine.evaluate(
+                "1+2", now: Date(timeIntervalSince1970: 0), calendar: Calendar(identifier: .gregorian)))
         let list = LauncherScreen.makeRows(
             hasWidgets: false, card: .calc(answer), favorites: [], results: [], files: [], fallbacks: [])
         #expect(list.rows == [.calc(answer)])

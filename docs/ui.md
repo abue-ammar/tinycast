@@ -359,7 +359,7 @@ title. Its hover buttons are hidden from accessibility so those actions are anno
 
 ## AI Chat window
 
-Source: `Features/AI/UI/AIChatSplitViewController.swift`, `AIChatDetailView.swift`.
+Source: `Features/AI/Chat/UI/AIChatSplitViewController.swift`, `AIChatDetailView.swift`.
 
 AI Chat is a titled window built the way Settings is, not a palette sibling like Notes: a real
 `NSSplitViewController` whose sidebar item takes the system sidebar material, a unified toolbar with
@@ -668,7 +668,7 @@ alike.
 - **`RoomHUDController`'s pill** shows through the message pill's presenter, so it takes the same
   capsule, anchor and dwell, and either pill replaces the other. It leads with the room's door glyph
   in `Color.primary`, then its name and up to six app icons at `menuIcon` size. It names a subject
-  rather than a tone, so it has no glow or rim. It lives in `Features/WindowManagement/UI/`; see [window-rooms.md](features/window-rooms.md#the-current-room).
+  rather than a tone, so it has no glow or rim. It lives in `Features/WindowManagement/Rooms/UI/`; see [window-rooms.md](features/window-rooms.md#the-current-room).
 - **`HUDPresenter`** is what keeps those controllers from duplicating each other: one panel at a
   time, replace rather than stack, fade in, sit out its dwell, fade away, centred horizontally on
   a screen. The HUDs differ only in their content, their anchor (`edgeInset(hudEdgeOffset 48)` for

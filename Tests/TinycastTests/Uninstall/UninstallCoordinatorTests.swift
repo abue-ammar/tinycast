@@ -28,8 +28,12 @@ struct UninstallCoordinatorTests {
         var busyAtQuit: [Bool] = []
 
         let operation = UninstallOperation(
-            confirm: { _, _ in
+            confirm: { _, message in
                 events.append("confirm")
+                #expect(
+                    message
+                        == "1 item (\(MeasuredSize.zero.formatted)) will be moved to the Trash, where you can put it back."
+                )
                 return confirmed
             },
             quit: { bundleID, installation in

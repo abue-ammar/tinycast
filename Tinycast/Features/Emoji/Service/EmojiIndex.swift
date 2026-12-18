@@ -65,7 +65,7 @@ final class EmojiIndex {
     }
 
     /// `languages` pick which of the bundle's keyword packs join the catalog's English keywords.
-    func load(_ raw: String = EmojiData.raw, languages: [String] = [], bundle: Bundle = .main) async {
+    func load(_ raw: String = EmojiData.raw, languages: [String] = [], bundle: Bundle = .tinycast) async {
         guard !Task.isCancelled else { return }
         let result = await Self.build(raw, languages: languages, bundle: bundle)
         guard !Task.isCancelled else { return }

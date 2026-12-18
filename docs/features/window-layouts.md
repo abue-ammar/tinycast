@@ -37,6 +37,9 @@ resolution-independent by construction.
 
 ## Layout
 
+Layout files live under `Tinycast/Features/WindowManagement/Layouts/`. The three shared
+window services use paths relative to `WindowManagement/`.
+
 | File                               | Imports                      | Role                                                   |
 | ---------------------------------- | ---------------------------- | ------------------------------------------------------ |
 | `Model/WindowLayout.swift`         | Foundation + CoreGraphics    | **Pure.** The record, its entry, and their sanitising  |

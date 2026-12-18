@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import UniformTypeIdentifiers
 
+@testable import FileIndexing
 @testable import Tinycast
 
 struct FileSearchTests {
