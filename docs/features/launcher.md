@@ -620,11 +620,13 @@ Shortcuts. See [apple-shortcuts.md](apple-shortcuts.md).
 
 ## Extension commands
 
-`AppEntry.Kind.extensionCommand` is one row per command of every extension that may run. Rows come from
-the bundles' manifests alone, so listing starts no process. `ExtensionCoordinator` reads them off-main
-when extensions turn on, on every launcher open and when the Extensions pane opens, and publishes them
-right after System Settings. A row's name is the command's title and its subtitle the extension's name,
-both as the extension wrote them; its icon is the manifest's PNG, `EntryIcon.image`.
+`ExtensionCoordinator` scans bundles off the main thread when extensions turn on, the launcher opens
+or the Extensions pane opens. It builds one `AppEntry.Kind.extensionCommand` row per command
+without launching the extension. These rows appear after System Settings.
+
+The row uses the command title. For the subtitle, Tinycast uses the saved live subtitle when available,
+then the command subtitle, then the extension name. A valid command PNG takes precedence over the
+bundle icon. Both use `EntryIcon.image`.
 
 The entry ID is `extension-command:<id>/<command>`, spelled and read only by `ExtensionCommandID`.
 Favorites, aliases, hiding and learned ranking key on it like every other row; the shortcut is
@@ -633,10 +635,13 @@ the commands with the same alias field, recorder and checkbox as every launcher 
 their own switch, so `VisibilityStore` gates no category for them and `allowsHotKeyAction` follows
 `extensionsEnabled`: off removes the rows, unregisters the chords and stops every process.
 
-Above the commands, the pane lists each extension with its page: the permissions it uses, its
-preferences, its switches and Uninstall. Records live in `installed-extensions.json` and secrets in the
-Keychain; only the main app writes either, through `ExtensionCall`. A command doesn't run while its
-extension lacks a required preference: the user's own run opens the page instead.
+Each extension's page shows its permissions, preferences and Uninstall button. Menu bar commands
+have a visibility switch. Commands with a refresh interval have a background refresh switch. For a
+menu bar command, that switch is disabled while the item is hidden.
+
+Only the main app writes records to `installed-extensions.json` and secrets to the Keychain. Settings
+sends changes through `ExtensionCall`. A command with a missing required preference can't run.
+If the user starts it, Tinycast opens the extension's page so they can fill it in.
 
 The Extensions pane shows the Mac's current app control setting. A grant can cover only
 selected apps. The host checks the target app without prompting before pasting or reading

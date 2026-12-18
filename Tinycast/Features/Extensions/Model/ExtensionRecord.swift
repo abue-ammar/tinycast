@@ -16,7 +16,6 @@ nonisolated struct ExtensionRecord: Codable, Sendable, Equatable {
 
     var preferences: [String: ExtensionWire.Value] = [:]
     var filePreferences: [String: FilePreference]?
-    /// Don't Update.
     var isPinned = false
     var menuBarCommands: Set<String> = []
     /// Only the commands the user switched; the rest follow their mode.

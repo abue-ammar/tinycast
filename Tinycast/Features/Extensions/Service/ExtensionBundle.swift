@@ -38,7 +38,7 @@ struct ExtensionBundle: Sendable, Equatable {
         url.appending(path: "Contents/Resources/\(manifest.icon)", directoryHint: .notDirectory)
     }
 
-    /// Every bundle that may run now, read from manifests alone, so listing starts no process.
+    /// Discovery reads manifests and icons without starting an extension process.
     static func available(developerMode: Bool) -> [ExtensionBundle] {
         #if DEBUG
             if developerMode { return scan(developerFolder, origin: .developer) }

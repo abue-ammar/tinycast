@@ -11,7 +11,6 @@ final class ExtensionCoordinator {
         let screen: ExtensionScreenSession
     }
 
-    /// One row per command of every bundle that may run, read from manifests alone.
     private(set) var entries: [AppEntry] = []
     private(set) var bundles: [String: ExtensionBundle] = [:]
     private(set) var shown: Shown?

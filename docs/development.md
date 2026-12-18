@@ -84,22 +84,25 @@ Consequences worth knowing:
 
 ### Developer mode for extensions
 
-Debug builds only: Settings › Extensions has a Developer Mode section. With it on, every `.tcext`
-bundle in `DeveloperExtensions/` in the Dev channel's Application Support folder runs without the
-Store or the signature check. Pack one in `tinycast-extensions`, then link it in, so each new `pack`
-is picked up:
+In Tinycast Dev (Debug), open **Settings › Extensions** and turn on **Enable Extensions** and
+**Run bundles from the developer folder**. Developer Mode skips signature checks, so only
+link bundles you trust.
+
+To set up Hello, run these commands once from the root of `tinycast-extensions`.
 
 ```sh
-swift run tinycast build hello && swift run tinycast pack hello
-ln -s "$PWD/extensions/hello/.build/hello.tcext" \
-  ~/Library/Application\ Support/com.abueammar.tinycast.dev/DeveloperExtensions/
+folder="$HOME/Library/Application Support/com.abueammar.tinycast.dev/DeveloperExtensions"
+swift run tinycast build hello && swift run tinycast pack hello &&
+  mkdir -p "$folder" &&
+  ln -s "$PWD/extensions/hello/.build/hello.tcext" "$folder/"
 ```
+
+Open the launcher to find Hello. After editing the extension, rerun the build and pack commands.
+Repacking replaces the bundle at the same path, so the link keeps working.
 
 With Developer Mode on, pick a local extension under **Live Logs**. The pane shows the active
 command's most recent 16 KiB of standard error, including `print` output from TinycastKit.
 The log clears when the run ends or you turn Developer Mode off.
-
-The Developer Mode controls and bundle folder are available in Debug builds.
 
 ### Debugging Settings
 

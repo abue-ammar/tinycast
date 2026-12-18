@@ -12,7 +12,6 @@ nonisolated struct ExtensionIndex: Sendable {
     enum Status: Sendable, Equatable {
         case current
         case update(ExtensionIndexFile.Entry)
-        /// A newer version exists, but Don't Update holds this one; its own Update still works.
         case pinned(ExtensionIndexFile.Entry)
         case needsNewerTinycast
         case revoked
@@ -32,7 +31,7 @@ nonisolated struct ExtensionIndex: Sendable {
         host.canRun(entry.api) && !isRevoked(entry.id, version: entry.version)
     }
 
-    /// The decoder drops an entry it cannot read, so a missing one is newer, never removed.
+    /// Treat missing entries as incompatible because the decoder skips unreadable entries.
     func status(of installed: Installed) -> Status {
         if isRevoked(installed.id, version: installed.version) { return .revoked }
         guard let entry = entries[installed.id] else { return .needsNewerTinycast }
@@ -43,7 +42,6 @@ nonisolated struct ExtensionIndex: Sendable {
         return installed.isPinned ? .pinned(entry) : .update(entry)
     }
 
-    /// What auto-update and Update All install: pinned ones and those needing a newer build stay.
     func updates(for installed: [Installed]) -> [ExtensionIndexFile.Entry] {
         installed.compactMap {
             guard case .update(let entry) = status(of: $0) else { return nil }

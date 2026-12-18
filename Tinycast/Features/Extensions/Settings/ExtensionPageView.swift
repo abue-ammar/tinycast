@@ -51,7 +51,12 @@ struct ExtensionPageView: View {
                         preferences: command.preferences ?? [], command: command,
                         record: $record, secrets: $secrets)
                 }
-                ExtensionSwitchesSection(commands: manifest.commands, record: $record)
+                let commandsWithSwitches = manifest.commands.filter {
+                    $0.mode == .menuBar || $0.interval != nil
+                }
+                if !commandsWithSwitches.isEmpty {
+                    ExtensionSwitchesSection(commands: commandsWithSwitches, record: $record)
+                }
             }
             .formStyle(.grouped)
             .scrollContentBackground(.hidden)
@@ -340,7 +345,7 @@ private struct ExtensionSwitchesSection: View {
     var body: some View {
         Section {
             // One loop, so a menu bar command's two switches never share an identity.
-            ForEach(commands.filter { $0.mode == .menuBar || $0.interval != nil }, id: \.name) { command in
+            ForEach(commands, id: \.name) { command in
                 if command.mode == .menuBar {
                     Toggle(
                         "Show \(command.title) in the menu bar", isOn: $record[showsInMenuBar: command.name])
@@ -353,7 +358,6 @@ private struct ExtensionSwitchesSection: View {
                     .disabled(command.mode == .menuBar && !record[showsInMenuBar: command.name])
                 }
             }
-            Toggle("Don't Update", isOn: $record.isPinned)
         }
     }
 }
