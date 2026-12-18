@@ -483,8 +483,10 @@ final class AppCore {
             }
             updateCoordinator.applyEnabled()
             calendarCoordinator.applyEnabled()
-            applyExtensions()
-            extensionClipboard.startCleanup()
+            #if DEBUG
+                if settings.extensionsEnabled { applyExtensions() }
+                extensionClipboard.startCleanup()
+            #endif
             emojiCoordinator.applyEnabled()
             currencyRates.start()
             updateChecker.onUpdateAvailable = { [weak self] in self?.updateCoordinator.offer($0) }
@@ -789,7 +791,9 @@ final class AppCore {
         emojiIndex.stop()
         // Caps Lock first: its remap is the one teardown that outlives the process.
         hyperKey.prepareForTermination()
-        extensionPower.stop()
+        #if DEBUG
+            extensionPower.stop()
+        #endif
         windowLayoutCoordinator.prepareForTermination()
         roomCoordinator.prepareForTermination()
         inputSourceSwitcher.endSession()
@@ -1001,19 +1005,19 @@ final class AppCore {
             aiSettings, { _ = $0.enabledInstalledProviders },
             reproject: { _ = $0.applyInstalledAILifecycle() })
         track({ _ = $0.notesFolder }, reproject: { $0.applyNotesFolder() })
-        track(
-            {
-                _ = $0.extensionsEnabled
-                #if DEBUG
+        #if DEBUG
+            track(
+                {
+                    _ = $0.extensionsEnabled
                     _ = $0.extensionDeveloperMode
-                #endif
-            }, reproject: { $0.applyExtensions() })
-        track(
-            installedExtensions, { _ = $0.records },
-            reproject: { $0.extensionCoordinator.applyBackground() })
-        track(
-            extensionCoordinator, { _ = $0.bundles },
-            reproject: { $0.extensionCoordinator.applyBackground() })
+                }, reproject: { $0.applyExtensions() })
+            track(
+                installedExtensions, { _ = $0.records },
+                reproject: { $0.extensionCoordinator.applyBackground() })
+            track(
+                extensionCoordinator, { _ = $0.bundles },
+                reproject: { $0.extensionCoordinator.applyBackground() })
+        #endif
         trackChatRoute()
     }
 
@@ -1022,15 +1026,15 @@ final class AppCore {
         settingsCoordinator.showSettings(tab: .extensions, handoff: .editExtension(id: extensionID))
     }
 
-    /// Processes first, so the screen the coordinator then leaves is already stopping.
-    private func applyExtensions() {
-        extensions.setEnabled(settings.extensionsEnabled)
-        #if DEBUG
+    #if DEBUG
+        /// Processes first, so the screen the coordinator then leaves is already stopping.
+        private func applyExtensions() {
+            extensions.setEnabled(settings.extensionsEnabled)
             extensions.setDeveloperMode(settings.extensionDeveloperMode)
-        #endif
-        extensionCoordinator.applyPresence()
-        extensionCoordinator.applyBackground()
-    }
+            extensionCoordinator.applyPresence()
+            extensionCoordinator.applyBackground()
+        }
+    #endif
 
     /// `.system` resolves to `nil`, so AppKit follows macOS with nothing polling.
     private func applyAppearance() {

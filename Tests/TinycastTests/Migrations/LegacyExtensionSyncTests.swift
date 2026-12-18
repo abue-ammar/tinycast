@@ -1,0 +1,166 @@
+import CloudKit
+import Foundation
+import Testing
+
+@testable import Tinycast
+
+@MainActor
+final class LegacyExtensionSyncTests {
+    private let scratch: ScratchDirectory
+    private let defaults: ScratchDefaults
+    private let store: CloudSyncStateStore
+    private let session: CloudSyncSession
+    private let favorites: FavoritesStore
+    private let lists: LauncherListSyncSource
+    private let command = "extension:weather/show"
+    private let native = "extension-command:weather/show"
+    private let setting = "extensions.showInLauncher"
+    private let installation = "extensions.123456"
+    private let listName = SyncSourceID.launcherLists.recordName(for: "favorites")
+
+    init() throws {
+        let scratch = try ScratchDirectory("extension-sync")
+        let defaults = try ScratchDefaults("extension-sync")
+        let favorites = FavoritesStore(defaults: defaults.defaults)
+        let lists = LauncherListSyncSource(
+            favorites: favorites, fallbacks: FallbackStore(defaults: defaults.defaults),
+            entryKeys: { SyncEntryKey(snippetFolder: scratch.url, homeDirectory: scratch.url) })
+        let store = CloudSyncStateStore(directory: scratch.url)
+        self.scratch = scratch
+        self.defaults = defaults
+        self.favorites = favorites
+        self.lists = lists
+        self.store = store
+        session = CloudSyncSession(
+            store: store, sources: [lists], isEnabled: { !$0.isOptional }, onEvent: { _ in })
+    }
+
+    isolated deinit { store.flush() }
+
+    private func record(
+        _ name: String, key: String, data: Data = Data(), date: Date = .now
+    ) throws -> CKRecord {
+        try CloudSyncRecordCodec.record(
+            named: name, systemFields: nil, key: key, payload: data, modifiedAt: date,
+            assetDirectory: scratch.url)
+    }
+
+    @Test func existingAndLateRecordsQueueOnlyTargetedDeletesAndRetryAfterReopening() async throws {
+        let shortcut = SyncSourceID.launcherShortcuts.recordName(for: command)
+        let preference = SyncSourceID.settings.recordName(for: setting)
+        let old = [
+            try record(installation, key: "weather"),
+            try record(shortcut, key: command),
+            try record(preference, key: setting)
+        ]
+        let keep = [
+            try record("installedExtensions.1", key: "weather"),
+            try record(SyncSourceID.launcherShortcuts.recordName(for: native), key: native),
+            try record(SyncSourceID.settings.recordName(for: "extensions.future"), key: "extensions.future"),
+            try record(SyncSourceID.launcherShortcuts.recordName(for: "app"), key: command),
+            CKRecord(
+                recordType: "Foreign", recordID: CloudSyncRecordCodec.recordID(named: "extensions.foreign")),
+            CKRecord(
+                recordType: CloudSyncRecordCodec.recordType,
+                recordID: CKRecord.ID(recordName: "extensions.otherZone"))
+        ]
+        let retired = [installation, shortcut, preference]
+        let expected = Dictionary(uniqueKeysWithValues: retired.map { ($0, SyncLedger.Pending.delete) })
+        await session.receive(old + keep, deletions: [])
+        #expect(store.state.ledger.pendingChanges == expected)
+        store.flush()
+        let reopened = CloudSyncStateStore(directory: scratch.url)
+        #expect(reopened.state.ledger.pendingChanges == expected)
+        await session.receive([], deletions: retired)
+        #expect(store.state.ledger.pendingChanges.isEmpty)
+        await session.receive(old, deletions: [])
+        #expect(store.state.ledger.pendingChanges == expected)
+        store.update { state in
+            for name in retired { state.ledger.didDelete(name) }
+        }
+        #expect(store.state.ledger.pendingChanges.isEmpty)
+    }
+
+    @Test func removesDeferredPayloadsAndStaleUploadsWithoutLosingOtherItems() throws {
+        let shortcut = SyncSourceID.launcherShortcuts.recordName(for: command)
+        let preference = SyncSourceID.settings.recordName(for: setting)
+        let note = SyncSourceID.notes.recordName(for: "project")
+        for (name, key) in [
+            (installation, "weather"), (shortcut, command), (preference, setting), (note, "project")
+        ] {
+            store.deferArrival(name, key: key, payload: Data(key.utf8))
+        }
+        store.update { state in
+            _ = state.ledger.record([command: "v1", native: "v2"], of: .launcherShortcuts, now: .now) { _ in
+                true
+            }
+            _ = state.ledger.record([setting: "v1"], of: .settings, now: .now) { _ in true }
+        }
+        store.flush()
+        let reopened = CloudSyncStateStore(directory: scratch.url)
+        LegacyExtensionSync.clearDeferred(in: reopened)
+        reopened.flush()
+        #expect(Set(reopened.state.deferred.keys) == [note])
+        #expect(reopened.deferredArrivals(of: .notes)[note]?.payload == Data("project".utf8))
+        #expect(
+            reopened.state.ledger.pendingChanges == [
+                SyncSourceID.launcherShortcuts.recordName(for: native): .save
+            ])
+        for name in [installation, shortcut, preference] {
+            let file = scratch.url.appending(path: "Deferred/" + name)
+            #expect(!FileManager.default.fileExists(atPath: file.path))
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func cleansMixedFavoritesEvenWhenTheCleanListAlreadyMatchesLocally(alreadyClean: Bool) async throws {
+        let keep = ["app", native, "snippet:one", "file:~/project"]
+        let dirty = try #require(SyncPayload.encode([command] + keep + ["extension:old/run"]))
+        let clean = try #require(SyncPayload.encode(keep))
+        if alreadyClean {
+            _ = await lists.apply(SyncChanges(upserts: ["favorites": clean]))
+        }
+        let incoming = try record(listName, key: "favorites", data: dirty)
+        await session.receive([incoming], deletions: [])
+        #expect(await lists.payload(for: "favorites") == clean)
+        #expect(store.state.ledger.pendingChanges == [listName: .save])
+        store.update { state in
+            _ = state.ledger.willSend(listName)
+            state.ledger.didSave(listName, systemFields: Data(), changeTag: "clean")
+        }
+        await session.receive([try record(listName, key: "favorites", data: clean)], deletions: [])
+        #expect(store.state.ledger.pendingChanges.isEmpty)
+        await session.receive([incoming], deletions: [])
+        #expect(store.state.ledger.pendingChanges == [listName: .save])
+        #expect(await lists.payload(for: "favorites") == clean)
+    }
+
+    @Test func allRetiredFavoritesPublishAnEmptyListAndDoNotDeleteFallbacks() async throws {
+        let data = try #require(SyncPayload.encode([command]))
+        favorites.replace(keys: ["previous"])
+        await session.receive([try record(listName, key: "favorites", data: data)], deletions: [])
+        #expect(favorites.keys.isEmpty)
+        #expect(store.state.ledger.pendingChanges == [listName: .save])
+        #expect(await lists.payload(for: "favorites") == SyncPayload.encode([String]()))
+        var changes = SyncChanges(upserts: ["favorites": data, "fallbacks": data])
+        #expect(LegacyExtensionSync.cleanFavorites(in: &changes, source: .notes) == nil)
+        #expect(changes.upserts["favorites"] == data)
+        #expect(LegacyExtensionSync.cleanFavorites(in: &changes, source: .launcherLists) == listName)
+        #expect(changes.upserts["fallbacks"] == data)
+    }
+
+    @Test func olderCloudListCannotReplaceANewerPendingEdit() async throws {
+        favorites.replace(keys: [native, "local"])
+        let local = try #require(await lists.payload(for: "favorites"))
+        store.update {
+            _ = $0.ledger.record(["favorites": SyncVersion.of(local)], of: .launcherLists, now: .now) { _ in
+                true
+            }
+        }
+        let dirty = try #require(SyncPayload.encode([command, "remote"]))
+        let old = try record(listName, key: "favorites", data: dirty, date: .distantPast)
+        await session.receive([old], deletions: [])
+        #expect(favorites.keys == [native, "local"])
+        #expect(store.state.ledger.pendingChanges == [listName: .save])
+    }
+}

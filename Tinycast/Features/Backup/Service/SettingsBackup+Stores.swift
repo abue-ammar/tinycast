@@ -67,7 +67,6 @@ extension SettingsBackup {
             quicklinkPassesSelectedText: s.quicklinkPassesSelectedText,
             quicklinkConfirmsBeforeDelete: s.quicklinkConfirmsBeforeDelete,
             appleShortcutsEnabled: s.appleShortcutsEnabled,
-            extensionsEnabled: s.extensionsEnabled,
             calendarShowInLauncher: s.calendarShowInLauncher,
             calendarLauncherLimit: s.calendarLauncherLimit.rawValue,
             calendarSpan: s.calendarSpan.rawValue,
@@ -165,17 +164,21 @@ extension SettingsBackup {
             summary.setup.insert(.hyperKey)
         }
         if let favoriteApps {
-            core.favorites.replace(keys: favoriteApps)
-            summary.favorites += favoriteApps.count
+            let keys = LegacyExtensionMigration.keepingCurrent(favoriteApps)
+            core.favorites.replace(keys: keys)
+            summary.favorites += keys.count
         }
         if hiddenLauncherItems != nil || hiddenLauncherKinds != nil {
-            let items = hiddenLauncherItems ?? Array(core.visibility.hiddenItemKeys)
-            let kinds = hiddenLauncherKinds ?? Array(core.visibility.disabledKinds)
+            let items = LegacyExtensionMigration.keepingCurrent(
+                hiddenLauncherItems ?? Array(core.visibility.hiddenItemKeys))
+            let kinds = (hiddenLauncherKinds ?? Array(core.visibility.disabledKinds)).filter {
+                $0 != "extensionCommand"
+            }
             core.visibility.replace(hiddenItems: items, disabledKinds: kinds)
             summary.hiddenItems += items.count
         }
         if let launcherAliases {
-            core.aliases.replace(launcherAliases)
+            core.aliases.replace(LegacyExtensionMigration.keepingCurrent(launcherAliases))
             // Counted after the store, which drops blanks the file may carry.
             summary.aliases += core.aliases.aliases.count
         }
@@ -421,10 +424,6 @@ extension SettingsBackup {
         }
         if let flag = s.appleShortcutsEnabled {
             settings.appleShortcutsEnabled = flag
-            count += 1
-        }
-        if let flag = s.extensionsEnabled {
-            settings.extensionsEnabled = flag
             count += 1
         }
         if let flag = s.quicklinkOpensNewWindow {

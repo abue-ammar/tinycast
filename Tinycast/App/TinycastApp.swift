@@ -16,6 +16,12 @@ enum TinycastLaunch {
         if ProcessRole.current == .settings {
             SettingsApp.main()
         } else {
+            LegacyExtensionMigration.removePreferences(from: .standard)
+            Task.detached(priority: .utility) {
+                LegacyExtensionFiles.remove(
+                    in: AppPaths.applicationSupport(), caches: AppPaths.caches(),
+                    temporary: FileManager.default.temporaryDirectory)
+            }
             TinycastApp.main()
         }
     }

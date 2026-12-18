@@ -97,7 +97,9 @@ final class EntryShortcutSyncSource: SyncSource {
         ids.formUnion(hotKeys.boundQuickActionIDs.compactMap { HotKeyAction.quickAction(id: $0).entryID })
         ids.formUnion(hotKeys.boundAppleShortcutIDs.compactMap { HotKeyAction.appleShortcut(id: $0).entryID })
         ids.formUnion(hotKeys.boundSnippetIDs.compactMap { HotKeyAction.snippet(id: $0).entryID })
-        ids.formUnion(hotKeys.boundExtensionCommandIDs.map(\.entryID))
+        #if DEBUG
+            ids.formUnion(hotKeys.boundExtensionCommandIDs.map(\.entryID))
+        #endif
         return ids
     }
 

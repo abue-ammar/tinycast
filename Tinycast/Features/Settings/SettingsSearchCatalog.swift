@@ -346,16 +346,22 @@ enum SettingsSearchCatalog {
             keywords: ["shortcut", "launcher", "chat"])
     ]
 
-    private static let extensions: [SettingsSearchEntry] = [
-        .init(pane: .extensions, keywords: ["plugins", "add-ons", "store"]),
-        .init(.extensionsExtensions, "Enable Extensions", keywords: ["plugins", "add-ons"]),
-        .init(
-            group: .extensionsInstalled, "Installed extensions",
-            keywords: ["preferences", "permissions", "uninstall", "menu bar", "background", "update"]),
-        .init(
-            group: .extensionsCommands, "Aliases and shortcuts",
-            keywords: ["alias", "hotkey", "hide"])
-    ]
+    #if DEBUG
+        private static let extensions: [SettingsSearchEntry] = [
+            .init(pane: .extensions, keywords: ["plugins", "add-ons", "store"]),
+            .init(.extensionsExtensions, "Enable Extensions", keywords: ["plugins", "add-ons"]),
+            .init(
+                group: .extensionsInstalled, "Installed extensions",
+                keywords: ["preferences", "permissions", "uninstall", "menu bar", "background", "update"]),
+            .init(
+                group: .extensionsCommands, "Aliases and shortcuts",
+                keywords: ["alias", "hotkey", "hide"])
+        ]
+    #else
+        private static let extensions: [SettingsSearchEntry] = [
+            .init(pane: .extensions, keywords: ["plugins", "add-ons"])
+        ]
+    #endif
 
     private static let quickActions: [SettingsSearchEntry] = [
         .init(

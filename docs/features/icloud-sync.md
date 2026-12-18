@@ -5,6 +5,11 @@ and `CKSyncEngine`. Feature switches and permissions stay on each Mac. Sync is o
 Turn it on in **Settings → iCloud Sync**. Each feature owns the source that reads and writes
 its data. `Features/CloudSync/` owns the session.
 
+During [legacy extension removal](../migrations.md#legacy-extension-removal), enabling sync
+also removes retired extension records and command shortcuts across Macs on the account.
+Tinycast republishes mixed favorites with only the retired entries removed. An older Mac
+can uninstall a synced extension when it receives the deletion.
+
 ## Setup on a new Mac
 
 The iCloud pane offers **Finish setup on this Mac** for synced libraries, shortcuts and layouts.
@@ -62,8 +67,8 @@ or a missing folder with known local notes stays unavailable, so it cannot signa
   shortcut of an unknown type does not queue a deletion. The same rule protects local aliases
   when another Mac removes an unrecognized shortcut.
 - **A retired source or category costs only its own entries.** `SyncLedger` drops an entry or a
-  joined category it no longer knows when `state.json` loads, as an unknown record name is ignored,
-  so removing one never resets this Mac's device identity, engine state or ledger.
+  joined category it no longer knows when `state.json` loads. The device identity and unrelated
+  entries survive. A permanent removal needs an explicit migration to delete cloud records.
 - **A newer format pauses sync.** A record with a higher `schemaVersion` stops this Mac with
   "update Tinycast" and is never rewritten.
 - **Deletions from another Mac go to the Trash** for notes and snippets.

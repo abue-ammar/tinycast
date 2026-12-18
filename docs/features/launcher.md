@@ -620,6 +620,9 @@ Shortcuts. See [apple-shortcuts.md](apple-shortcuts.md).
 
 ## Extension commands
 
+Release and public beta show **Coming Soon** in Settings. Only Debug exposes the controls and
+runs the commands described here. See [legacy extension removal](../migrations.md#legacy-extension-removal).
+
 `ExtensionCoordinator` scans bundles off the main thread when extensions turn on, the launcher opens
 or the Extensions pane opens. It builds one `AppEntry.Kind.extensionCommand` row per command
 without launching the extension. These rows appear after System Settings.

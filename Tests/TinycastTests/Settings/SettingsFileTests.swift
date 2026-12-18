@@ -26,7 +26,7 @@ struct SettingsFileTests {
             SettingsFileKey.sections == [
                 "general", "appearance", "hyperKey", "calculator", "search", "applications",
                 "systemSettings", "systemActions", "commands", "quicklinks", "appleShortcuts", "ai",
-                "quickActions", "extensions", "dictation", "fileSearch", "notes", "snippets", "navigation",
+                "quickActions", "dictation", "fileSearch", "notes", "snippets", "navigation",
                 "windowManagement", "clipboard", "emoji", "calendar"
             ])
     }
@@ -34,7 +34,7 @@ struct SettingsFileTests {
     @Test(arguments: [
         "snippets.enabled", "calendar.enabled", "calendar.autoJoinMeetings",
         "calendar.cameraPreview", "quickActions.enabled", "ai.mcpEnabled", "mcp.enabled",
-        "clipboard.textSearchEnabled", "dictation.enabled"
+        "clipboard.textSearchEnabled", "dictation.enabled", "extensions.enabled", "extensions.showInLauncher"
     ])
     func capabilityGrantsHaveNoFileKey(_ path: String) {
         #expect(SettingsFileKey(rawValue: path) == nil)

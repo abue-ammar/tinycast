@@ -650,16 +650,17 @@ final class AppSettings {
         didSet { defaults.set(appleShortcutsEnabled, forKey: Key.appleShortcutsEnabled.rawValue) }
     }
 
-    /// Off means no extension process, schedule or index fetch.
-    var extensionsEnabled: Bool {
-        didSet { defaults.set(extensionsEnabled, forKey: Key.extensionsEnabled.rawValue) }
-    }
-
     #if DEBUG
+        var extensionsEnabled: Bool {
+            didSet { defaults.set(extensionsEnabled, forKey: Key.extensionsEnabled.rawValue) }
+        }
+
         /// Runs the bundles in `ExtensionBundle.developerFolder` without the Store or a signature check.
         var extensionDeveloperMode: Bool {
             didSet { defaults.set(extensionDeveloperMode, forKey: Key.extensionDeveloperMode.rawValue) }
         }
+    #else
+        var extensionsEnabled: Bool { false }
     #endif
 
     /// Ask for a new window rather than a tab; off is the macOS default.
@@ -804,8 +805,8 @@ final class AppSettings {
         case .quicklinkPassesSelectedText: adopt(\.quicklinkPassesSelectedText, from: stored)
         case .quicklinkConfirmsBeforeDelete: adopt(\.quicklinkConfirmsBeforeDelete, from: stored)
         case .appleShortcutsEnabled: adopt(\.appleShortcutsEnabled, from: stored)
-        case .extensionsEnabled: adopt(\.extensionsEnabled, from: stored)
         #if DEBUG
+            case .extensionsEnabled: adopt(\.extensionsEnabled, from: stored)
             case .extensionDeveloperMode: adopt(\.extensionDeveloperMode, from: stored)
         #endif
         case .calendarEnabled: adopt(\.calendarEnabled, from: stored)
@@ -1107,8 +1108,8 @@ final class AppSettings {
             defaults.object(forKey: Key.quicklinksShowInLauncher.rawValue) == nil
             || defaults.bool(forKey: Key.quicklinksShowInLauncher.rawValue)
         appleShortcutsEnabled = defaults.bool(forKey: Key.appleShortcutsEnabled.rawValue)
-        extensionsEnabled = defaults.bool(forKey: Key.extensionsEnabled.rawValue)
         #if DEBUG
+            extensionsEnabled = defaults.bool(forKey: Key.extensionsEnabled.rawValue)
             extensionDeveloperMode = defaults.bool(forKey: Key.extensionDeveloperMode.rawValue)
         #endif
         quicklinkOpensNewWindow = defaults.bool(forKey: Key.quicklinkOpensNewWindow.rawValue)

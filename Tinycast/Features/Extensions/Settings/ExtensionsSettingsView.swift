@@ -1,31 +1,31 @@
 import SwiftUI
 
 struct ExtensionsSettingsView: View {
-    @Environment(ExtensionCoordinator.self) private var coordinator
-    @Environment(AppSettings.self) private var settings
+    #if DEBUG
+        @Environment(ExtensionCoordinator.self) private var coordinator
+        @Environment(AppSettings.self) private var settings
 
-    var body: some View {
-        @Bindable var settings = settings
-        return Form {
-            Section {
-                Toggle(isOn: $settings.extensionsEnabled) {
-                    SettingsFeatureToggleLabel(
-                        anchor: .extensionsExtensions, title: "Enable Extensions",
-                        subtitle: "Run extension commands from the launcher.")
-                }
-            }
-            .settingsAnchor(.extensionsExtensions)
-
-            if settings.extensionsEnabled {
-                InstalledExtensionsSection()
+        var body: some View {
+            @Bindable var settings = settings
+            return Form {
                 Section {
-                    LauncherItemsList(entries: coordinator.entries, query: "", isEnabled: true)
-                } header: {
-                    SettingsSectionHeader(.extensionsCommands)
+                    Toggle(isOn: $settings.extensionsEnabled) {
+                        SettingsFeatureToggleLabel(
+                            anchor: .extensionsExtensions, title: "Enable Extensions",
+                            subtitle: "Run extension commands from the launcher.")
+                    }
                 }
-            }
+                .settingsAnchor(.extensionsExtensions)
 
-            #if DEBUG
+                if settings.extensionsEnabled {
+                    InstalledExtensionsSection()
+                    Section {
+                        LauncherItemsList(entries: coordinator.entries, query: "", isEnabled: true)
+                    } header: {
+                        SettingsSectionHeader(.extensionsCommands)
+                    }
+                }
+
                 ExtensionDeveloperModeSection()
                     .settingsEnabled(settings.extensionsEnabled)
                 if settings.extensionsEnabled, settings.extensionDeveloperMode {
@@ -35,21 +35,39 @@ struct ExtensionsSettingsView: View {
                         Text(verbatim: "Live Logs")
                     }
                 }
-            #endif
+            }
+            .formStyle(.grouped)
+            .settingsScrollTarget(.extensions)
+            .releasesFocusOnOutsideClick()
+            // Bundles change while Settings sits closed, so the pane reads the manifests fresh.
+            .task(id: listingKey) { coordinator.refresh() }
+        }
+
+        private var listingKey: [Bool] {
+            [settings.extensionsEnabled, settings.extensionDeveloperMode]
+        }
+    #else
+        var body: some View { ExtensionsComingSoon() }
+    #endif
+}
+
+private struct ExtensionsComingSoon: View {
+    var body: some View {
+        Form {
+            HStack(spacing: 12) {
+                IconTile(symbol: SettingsTab.extensions.systemImage, tint: SettingsTab.extensions.tint)
+                    .frame(width: 36, height: 36)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Coming Soon").font(.headline)
+                    Text("You’ll be able to run native extensions from the launcher.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 6)
+            .accessibilityElement(children: .combine)
         }
         .formStyle(.grouped)
-        .settingsScrollTarget(.extensions)
-        .releasesFocusOnOutsideClick()
-        // Bundles change while Settings sits closed, so the pane reads the manifests fresh.
-        .task(id: listingKey) { coordinator.refresh() }
-    }
-
-    private var listingKey: [Bool] {
-        #if DEBUG
-            [settings.extensionsEnabled, settings.extensionDeveloperMode]
-        #else
-            [settings.extensionsEnabled]
-        #endif
     }
 }
 
