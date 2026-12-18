@@ -25,8 +25,8 @@ reach other apps, and re-enabling registers them again.
 - **A disabled quicklink is inert, not gone.** `isEnabled == false` takes it out of root search and out
   of Search Quicklinks, and `openQuicklink` refuses it, so no surface can offer or open it. Everything
   attached (name, link, alias, shortcut, favorite slot, ranking) stays exactly as it was. The
-  **Settings → Quicklinks** row is the one place that turns it back on, through the checkbox launcher
-  items and custom commands carry: last in the row, dimming the alias field and shortcut recorder.
+  switch at the end of the **Settings → Quicklinks** row turns it back on. While off, the alias field
+  and shortcut recorder are disabled.
 - **There is one template engine.** Quicklinks expand through `SnippetTemplateEngine` rather than a
   second parser, which is what makes `| raw` mean something: it opts a value out of the automatic
   percent-encoding a URL destination asks for. `{selectedText}` is accepted as an alias for
@@ -121,8 +121,10 @@ the row below already carries the glyph.
 every owed argument is in, through the two tiers in
 [quick-actions.md](quick-actions.md#reading-the-selection): Accessibility, then a ⌘C. The ⌘C is sent
 at most once per open, only when the expansion reads `{selection}`, and with the palette hidden
-first, since it holds key. When neither tier yields text, nothing opens: the HUD says "Couldn’t get
-the selected text", or names the Accessibility permission when Tinycast lacks it.
+first, since it holds key. A refused read or secure field skips the copy entirely.
+If the app or its helper denies access, the HUD names the permission for the current macOS
+version. A failed Copy rechecks access to the original app. An empty selection or secure field
+shows “Couldn’t get the selected text”. In each case the link stays closed.
 
 `openQuicklink(id:forcingDefaultApp:values:)` and `openQuicklinkFromHotKey(id:)` share one private
 funnel, which captures the expansion context on **every** call rather than holding one across a
@@ -181,7 +183,7 @@ the pane's "Show in launcher" takes the section and the four Quicklink commands 
 launcher together, leaving shortcuts and the pane itself working.
 
 Three levers, narrowing in that order: the pane's switches take the whole feature out, the row's
-**Enabled** checkbox makes one quicklink inert, and **Show in root search** keeps a quicklink openable
+**Enabled** switch makes one quicklink inert, and **Show in root search** keeps a quicklink openable
 from Search Quicklinks and its shortcut while dropping it from the root list.
 
 `Quicklink.precedes` is the one display order (pinned first in the order they were pinned, then the

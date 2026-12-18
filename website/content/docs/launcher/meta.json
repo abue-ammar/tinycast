@@ -2,6 +2,7 @@
   "title": "Launcher",
   "pages": [
     "index",
+    "widgets",
     "favorites",
     "aliases",
     "fallbacks",

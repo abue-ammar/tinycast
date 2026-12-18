@@ -97,8 +97,11 @@ struct CustomWindowSizeEditorPanel: View {
         return HStack(spacing: Theme.Spacing.sm) {
             WindowLayoutNumberField(
                 label: label, name: name, suffix: unit.suffix, range: unit.range,
-                value: dimension.wrappedValue.value,
-                onCommit: { dimension.wrappedValue = .init($0, unit) })
+                value: dimension.wrappedValue.value, parse: unit.inputValue,
+                format: CustomWindowSize.Dimension.numberText,
+                onCommit: { dimension.wrappedValue = .init($0, unit) }
+            )
+            .id(unit)
             Picker(
                 "\(name) unit",
                 selection: Binding(

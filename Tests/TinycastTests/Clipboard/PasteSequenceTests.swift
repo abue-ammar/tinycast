@@ -66,6 +66,31 @@ struct PasteSequenceTests {
         #expect(!sequence.continues(changeCount: 5, at: start))
     }
 
+    @Test func aBlockedPostRetriesOnlyTheStagedEntry() {
+        var sequence = freshSequence()
+        _ = sequence.next(in: history)
+        sequence.recordPaste(changeCount: 2, at: start)
+        let live = [newest, middle, oldest]
+        #expect(sequence.next(in: live)?.id == middle.id)
+        sequence.recordPaste(changeCount: 3, at: start)
+        sequence.retryLastPaste(changeCount: 3)
+
+        #expect(sequence.isSettling(at: start))
+        #expect(sequence.continues(changeCount: 3, at: start.addingTimeInterval(1)))
+        #expect(sequence.next(in: live)?.id == middle.id)
+        #expect(sequence.next(in: live)?.id == oldest.id)
+    }
+
+    @Test func aLateFailureCannotRewindANewerPaste() {
+        var sequence = freshSequence()
+        _ = sequence.next(in: history)
+        sequence.recordPaste(changeCount: 2, at: start)
+        _ = sequence.next(in: history)
+        sequence.recordPaste(changeCount: 3, at: start.addingTimeInterval(1))
+        sequence.retryLastPaste(changeCount: 2)
+        #expect(sequence.next(in: history)?.id == middle.id)
+    }
+
     @Test func pauseUnderTheTimeoutKeepsTheWalkGoing() {
         let later = start.addingTimeInterval(PasteSequence.idleTimeout - 1)
         #expect(freshSequence().continues(changeCount: 1, at: later))

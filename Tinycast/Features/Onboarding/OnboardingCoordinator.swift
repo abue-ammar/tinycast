@@ -76,10 +76,17 @@ final class OnboardingCoordinator {
                 runImport: { [weak self] in
                     if let self { model.run(core: core) }
                 },
+                showSettings: { [weak self] tab, target in
+                    self?.core.settingsCoordinator.showSettings(tab: tab, revealing: target)
+                },
                 finish: { [weak self] in self?.finishOnboarding(model) },
                 setMarkAnchor: { [weak chrome] in chrome?.markAnchor = $0 }
             )
             .environment(self.core.settings)
+            .environment(self.core.visibility)
+            .environment(self.core.snippetCoordinator)
+            .environment(self.core.fileIndexer)
+            .environment(self.core.hyperKey)
             .environment(self.core.hotKeys)
         }
         chrome.place(on: screen)

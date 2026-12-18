@@ -11,7 +11,7 @@ struct CustomWindowSize: Codable, Hashable, Identifiable, Sendable {
             case percent
 
             /// Wider than any display for points, so a real size is never clipped at authoring.
-            var range: ClosedRange<Int> {
+            var range: ClosedRange<Double> {
                 switch self {
                 case .points: return 1...16_000
                 case .percent: return 1...100
@@ -24,18 +24,32 @@ struct CustomWindowSize: Codable, Hashable, Identifiable, Sendable {
                 case .percent: return "%"
                 }
             }
+
+            func inputValue(_ text: String) -> Double? {
+                if self == .points { return Int(text).map(Double.init) }
+                guard text.wholeMatch(of: /[+-]?[0-9]+(?:[.,][0-9]*)?/) != nil,
+                    let value = Double(text.replacing(",", with: ".")), value.isFinite
+                else { return nil }
+                return value
+            }
         }
 
-        var value: Int
+        var value: Double
         var unit: Unit
 
-        init(_ value: Int, _ unit: Unit) {
-            self.value = value.clamped(to: unit.range)
+        init(_ value: Double, _ unit: Unit) {
+            let clamped = min(max(unit.range.lowerBound, value), unit.range.upperBound)
+            self.value = unit == .points ? clamped.rounded() : clamped
             self.unit = unit
         }
 
+        static func numberText(_ value: Double) -> String {
+            Int(exactly: value).map(String.init) ?? String(value)
+        }
+
         var label: String {
-            unit == .points ? "\(value) pt" : "\(value)%"
+            let number = Self.numberText(value)
+            return unit == .points ? "\(number) pt" : "\(number)%"
         }
 
         /// The length this asks for inside `available`, never zero and never past it.
@@ -47,9 +61,13 @@ struct CustomWindowSize: Codable, Hashable, Identifiable, Sendable {
 
         func converted(to unit: Unit, in available: CGFloat) -> Dimension {
             guard unit != self.unit, available > 0 else { return Dimension(value, unit) }
-            let points = unit == .percent ? CGFloat(value) : CGFloat(value) * available / 100
-            let converted = unit == .percent ? points / available * 100 : points
-            return Dimension(Int(converted.rounded()), unit)
+            switch unit {
+            case .points:
+                return Dimension(value * available / 100, unit)
+            case .percent:
+                let percent = value / available * 100
+                return Dimension((percent * 10_000).rounded() / 10_000, unit)
+            }
         }
     }
 

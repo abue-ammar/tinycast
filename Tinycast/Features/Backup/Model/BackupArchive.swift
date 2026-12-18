@@ -3,8 +3,6 @@ import Foundation
 import System
 
 enum BackupArchive {
-    static let fileExtension = "tinycast"
-
     enum ArchiveError: LocalizedError, Equatable {
         case cannotWrite
         case cannotRead

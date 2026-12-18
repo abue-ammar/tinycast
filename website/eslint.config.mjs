@@ -10,6 +10,5 @@ export default defineConfig([
     "out/**",
     ".source/**",
     "next-env.d.ts",
-    "worker/worker-configuration.d.ts",
   ]),
 ]);

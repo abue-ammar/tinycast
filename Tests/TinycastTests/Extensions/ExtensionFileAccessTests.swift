@@ -490,12 +490,12 @@ struct ExtensionFileAccessTests {
     }
 
     @Test func targetedDeepLinkRejectsTinycastAsACompanion() async throws {
-        let identifier = try #require(Bundle.main.bundleIdentifier)
+        let identifier = "com.example.host"
         let companion = try makeCompanion(bundleID: identifier)
         let link = try #require(URL(string: "fixture://sample"))
         let files = ExtensionFileAccess(
             installed: installed, pick: { _, _, _ in [] }, confirmTrash: { _ in false },
-            application: { _ in companion },
+            hostBundleID: identifier, application: { _ in companion },
             openInApplication: { _, _ in Issue.record("The deep link should be rejected before opening") })
         await #expect(throws: ExtensionWire.HostCallError.self) {
             try await files.open(.deepLink(link), in: identifier.uppercased(), for: extensionID) {

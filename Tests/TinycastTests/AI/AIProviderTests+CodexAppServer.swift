@@ -24,6 +24,25 @@ extension AIProviderTests {
 
     @MainActor
     @Test(.timeLimit(.minutes(1)))
+    func cancellingAUsageProbePreventsLaunchAndLeavesChatRunning() async throws {
+        let codex = try await PausedCodex()
+        defer { codex.client.stop() }
+        try codex.pauseProbe()
+        let usage = Task {
+            try await codex.client.withTemporaryServer { server in
+                _ = try await server.request(method: "account/rateLimits/read")
+            }
+        }
+        try await codex.waitFor("probing")
+        usage.cancel()
+        try codex.resume()
+        await #expect(throws: CancellationError.self) { try await usage.value }
+        #expect(try codex.received().hasSuffix("probing\n"))
+        _ = try await codex.client.request(method: "barrier")
+    }
+
+    @MainActor
+    @Test(.timeLimit(.minutes(1)))
     func aWriteCancelledWhileQueuedNeverReachesCodex() async throws {
         let codex = try await PausedCodex()
         defer { codex.client.stop() }
@@ -94,7 +113,7 @@ extension AIProviderTests {
         _ = await queued.result
         try codex.resume()
 
-        try await codex.waitForEndOfInput()
+        try await codex.waitFor("eof")
         let received = try codex.received()
         #expect(!received.contains("stopped"), "Stop retires writes still waiting on the queue")
         #expect(received.hasSuffix("bulk\neof\n"), "the in-flight frame arrives whole, then the input ends")
@@ -130,6 +149,10 @@ private final class PausedCodex {
         }
     }
 
+    func pauseProbe() throws {
+        try Data().write(to: root.appending(path: "pause-probe"))
+    }
+
     func resume() throws {
         try Data().write(to: root.appending(path: "resume"))
     }
@@ -145,8 +168,8 @@ private final class PausedCodex {
         try String(contentsOf: root.appending(path: "received"), encoding: .utf8)
     }
 
-    func waitForEndOfInput() async throws {
-        try await Self.waitForLastLine("eof", in: root.appending(path: "received"))
+    func waitFor(_ line: String) async throws {
+        try await Self.waitForLastLine(line, in: root.appending(path: "received"))
     }
 
     /// Woken by each write to the log rather than by a timer; Stop's own backstop would kill it.

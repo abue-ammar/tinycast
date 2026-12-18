@@ -71,6 +71,9 @@ It works with text, images and files, and doesn't change the order of your histo
 something new, or waiting a minute between presses, starts again from the newest entry. After the
 oldest entry, it shows **Nothing left to paste** instead of starting over.
 
+If Tinycast can't send the paste shortcut, the item stays on the clipboard. You can paste it
+manually or press the shortcut again to retry the same item.
+
 ## What it keeps
 
 - **Text**, with a preview. Text longer than 32,000 characters isn't recorded.

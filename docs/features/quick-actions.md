@@ -26,10 +26,10 @@ selectable Markdown renderer with AI Chat.
   `QuickActionCoordinator.run(_:)`, which captures the target **before** hiding the palette. An
   external app remains the usual target; a selected passage in the Notes editor is captured directly
   from its text view. Hiding there rather than at each caller keeps the two paths identical.
-- **Enabling is consent, and it is the only place Accessibility is requested.** The toggle confirms
-  through `DialogController` first and then calls `Permissions.ensureAccessibility()`, the pattern
-  `SnippetCoordinator.setSnippetsEnabled` established. Everything else (a shortcut press, a
-  delivery) uses `isAccessibilityTrusted()` and degrades to a HUD.
+- **Enabling requires consent.** The toggle confirms through `DialogController` before calling
+  `Permissions.ensureAccessibility()`. Running an action on an external selection also calls
+  `Permissions.canControl(_:prompt:)` for that app. Enabling the feature
+  alone never reads a selection.
 - **Tinycast is never an event target.** `QuickActionRunner.selection(in:using:)` refuses our own
   bundle identifier, and `TextInjector.targetAcceptsInjection` refuses it again before every event post,
   along with anything raised while Secure Event Input is up. Notes is the narrow in-process exception:
@@ -141,7 +141,7 @@ Only Fix Grammar applies unseen: it changes what was wrong, where a rewrite chan
 Summarize can never be told to replace text unseen; it answers a question _about_ the text, so
 replacing the text with the answer has to be a choice made in the panel. Every other default is a
 **Replace / Preview** popup in the pane, a popup rather than a second checkbox, because the trailing
-checkbox column means "show in the launcher" in every pane the app has. `QuickActionSettings` stores
+checkbox controls whether the action appears in launcher search. `QuickActionSettings` stores
 only what the reader actually changed, so a new action arrives with its own default rather than
 whatever a missing key would have meant.
 
@@ -241,9 +241,11 @@ text-marker range browsers use instead. `AXManualAccessibility` is set on the ap
 first, because Chromium builds its accessibility tree only once something asks and Chrome, Electron
 apps and VS Code otherwise answer every attribute with nothing.
 
-When Accessibility yields nothing, `TextInjector.copySelection` borrows a ⌘C: snapshot the
-pasteboard, pause clipboard history, synthesise the chord, wait for `changeCount` to **move**, read,
-restore, resume. The pause keeps the borrowed copy out of history. Only one borrow runs at a time:
+A denied request, Secure Input or a password field ends the read before any copy or provider call.
+An allowed control with no readable text can still use `TextInjector.copySelection`. It snapshots the
+pasteboard, pauses history and sends ⌘C. It accepts a single change of pasteboard ownership
+and rechecks the count before restoring the original. Multiple changes, cancellation or lost access
+leave the board alone and resume history. The pause keeps the borrowed copy out of history. Only one borrow runs at a time:
 a second would snapshot the first one's copy and read its restore as a selection, so it returns
 nothing instead. It lives on
 `TextInjector` because the pasteboard has one owner: the same lease, queue and `ClipboardManager`

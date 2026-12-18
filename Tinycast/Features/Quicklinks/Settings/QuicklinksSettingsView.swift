@@ -177,8 +177,9 @@ private struct QuicklinkSettingsRow: View {
 
             Toggle("", isOn: $isEnabled)
                 .labelsHidden()
-                .toggleStyle(.checkbox)
-                .help("Enabled")
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .help("Turning this off also disables its shortcut.")
                 .accessibilityLabel("Enable \(quicklink.name)")
         }
     }

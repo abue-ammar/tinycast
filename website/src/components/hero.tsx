@@ -1,5 +1,5 @@
-import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, Download02Icon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { brewInstallCommand, hero, site } from "../data/site";
 import { latestVersion } from "../lib/version";
 import { Badges } from "./badges";
@@ -51,19 +51,22 @@ export async function Hero() {
             style={{ animationDelay: "180ms" }}
           >
             <CommandLine command={brewInstallCommand} />
-            <a
-              href={site.intelTap}
-              target="_blank"
-              rel="noreferrer"
-              className="flex w-fit items-center gap-1 pl-1 text-small text-fg-subtle transition-colors hover:text-fg"
-            >
-              Intel Mac? Install from our Homebrew tap
-              <HugeiconsIcon
-                icon={ArrowUpRight01Icon}
-                size={13}
-                aria-hidden="true"
-              />
-            </a>
+            <p className="pl-1 text-small text-fg-subtle">
+              Intel Mac?{" "}
+              <a
+                href={site.intelRelease}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-fg-muted transition-colors hover:text-fg"
+              >
+                View release
+                <HugeiconsIcon
+                  icon={ArrowUpRight01Icon}
+                  size={13}
+                  aria-hidden="true"
+                />
+              </a>
+            </p>
           </div>
 
           <div

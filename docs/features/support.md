@@ -36,12 +36,12 @@ hero shares the checkout page's brief offer copy from `website/src/data/support.
 
 ## How it is put together
 
-| Piece                                 | Holds                                                       |
-| ------------------------------------- | ----------------------------------------------------------- |
-| `Model/SupportReminderSchedule.swift` | pure: the wait until the next ask, and each giving week     |
-| `Service/SupportReminderStore.swift`  | the JSON state, and the one `Task` pump that offers the ask |
-| `UI/SupportCoordinator.swift`         | the window's lifecycle, the checkout link, the anchor write |
-| `UI/SupportWindowView.swift`          | the window: mark, pitch, the button, the reminder checkbox  |
+| Piece                           | Holds                                                       |
+| ------------------------------- | ----------------------------------------------------------- |
+| `SupportReminderSchedule.swift` | pure: the wait until the next ask, and each giving week     |
+| `SupportReminderStore.swift`    | the JSON state, and the one `Task` pump that offers the ask |
+| `SupportCoordinator.swift`      | the window's lifecycle, the checkout link, the anchor write |
+| `SupportWindowView.swift`       | the window: mark, pitch, the button, the reminder checkbox  |
 
 `SupportReminderStore.advance()` is one turn of the pump: it answers how long to sleep, and calls
 `onDue` when the ask is due. `AppCore.start()` wires that closure to

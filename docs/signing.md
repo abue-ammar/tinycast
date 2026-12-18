@@ -46,6 +46,9 @@ Now local builds (Xcode, VS Code F5, `xcodebuild`) sign with it, and you grant A
 
 Releases read seven secrets from the repo's `release` environment (**Settings → Environments**). The
 environment deploys from `main` only, so a workflow pushed to any other branch can never read them.
+Enabling [automatic fallback](release.md#automatic-macos-fallback) lets Groundbox run the same
+signing and notarization steps on a retry. Keep the secrets in this environment. The manual
+runner check builds without them.
 
 | Secret                              | Holds                                                                                           |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -148,8 +151,8 @@ hardened-runtime entitlement.
 
 `./Scripts/verify-signature.sh <path-to-.app>` asserts all of this: the runtime flag and a
 timestamped Developer ID signature on the app _and_ every helper, an intact nested seal, no
-`get-task-allow`, and an entitlement for every usage string `Info.plist` declares. Both release jobs
-run it before submitting: a nested binary missing the runtime flag is the most common notarization
+`get-task-allow`, and an entitlement for every usage string `Info.plist` declares. The release job
+runs it before submission. A nested binary missing the runtime flag is the most common notarization
 rejection, and a usage string missing its entitlement ships a permission that can never be granted.
 
 ## Update trust
@@ -174,7 +177,7 @@ requirement.
 ## Developer ID stays in CI
 
 **The Developer ID identity stays a CI-only fact.** It is named in the release workflow's
-`SIGNING_IDENTITY` and nowhere else: `project.yml` keeps signing with `Tinycast Self-Signed`, so a
+`SIGNING_IDENTITY` and nowhere else: `Tinycast.xcodeproj` keeps signing with `Tinycast Self-Signed`, so a
 contributor builds with the one they created in §1: same name, their own key, never shared.
 
 macOS keys a TCC grant to the app's designated requirement, so a certificate renewal keeps

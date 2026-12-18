@@ -1,8 +1,13 @@
 import CoreML
+import DictationCore
 import Foundation
 import Testing
 
 @testable import Tinycast
+
+#if SWIFT_PACKAGE
+    @testable import DictationHelper
+#endif
 
 struct DictationInferenceTests {
     // MARK: Score selection

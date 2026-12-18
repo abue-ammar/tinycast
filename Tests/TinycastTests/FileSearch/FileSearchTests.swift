@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import UniformTypeIdentifiers
 
+@testable import FileIndexing
 @testable import Tinycast
 
 struct FileSearchTests {
@@ -429,5 +430,11 @@ struct FileSearchTests {
 
     private func row(_ path: String, directory: Bool = false) -> FileSearchResult {
         FileSearchResult(url: home.appending(path: path), isDirectory: directory, homeDirectory: home)
+    }
+}
+
+private extension FileSearchIgnoreList {
+    func excludes(name: String, path: String) -> Bool {
+        name.withCString { excludes(name: $0, length: name.utf8.count, path: { path }) }
     }
 }

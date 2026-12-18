@@ -44,7 +44,7 @@ Settings shortcut field; only the Settings window sets it.
   handler is wired, then runs the queue in order. Extension commands also wait for the initial
   manifest scan.
 - **The scheme is the channel's own.** Release answers `tinycast://`, Debug `tinycast-dev://`, set by
-  `TINYCAST_URL_SCHEME` in `project.yml` and read through `AppURLScheme`.
+  `TINYCAST_URL_SCHEME` in the Xcode project and read through `AppURLScheme`.
 - **A link never runs shell text unasked.** Open in Browser, Run Shell Command and Quit have no link,
   and any link from outside that carries input asks first, so typed text is never one Return from
   a fallback row.

@@ -7,14 +7,15 @@ extension AIProviderTests {
     // MARK: Decoding calls
 
     /// Both providers stream a call's arguments in pieces; a half-parsed call would be uncallable.
-    @Test func openAIArgumentFragmentsReassembleIntoOneWholeCall() throws {
+    @Test(arguments: [#""index":0,"#, ""])
+    func openAIArgumentFragmentsReassembleIntoOneWholeCall(_ index: String) throws {
         var decoder = AIStreamDecoder(shape: .openAICompatible)
         let stream = Data(
             """
-            data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1",\
+            data: {"choices":[{"delta":{"tool_calls":[{\(index)"id":"call_1",\
             "function":{"name":"fs__read","arguments":"{\\"pa"}}]}}]}
 
-            data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"th\\":\\"/tmp\\"}"}}]}}]}
+            data: {"choices":[{"delta":{"tool_calls":[{\(index)"function":{"arguments":"th\\":\\"/tmp\\"}"}}]}}]}
 
             data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
 
@@ -51,6 +52,55 @@ extension AIProviderTests {
     @Test func aTurnThatCalledNothingEmitsNoToolEvent() throws {
         var decoder = AIStreamDecoder(shape: .openAICompatible)
         #expect(try decoder.feed(Data("data: [DONE]\n\n".utf8)) == [.finished])
+    }
+
+    @Test func parallelCallsWithoutIndicesKeepTheirOwnArgumentsAndSignatures() throws {
+        var decoder = AIStreamDecoder(shape: .openAICompatible)
+        let stream = Data(
+            """
+            data: {"choices":[{"delta":{"tool_calls":[{"id":"c1",\
+            "function":{"name":"web__fetch","arguments":"{\\"url\\":"},\
+            "extra_content":{"google":{"thought_signature":"sig=="}}},\
+            {"id":"c2","function":{"name":"web__fetch","arguments":"{\\"url\\":\\"two\\"}"}}]}}]}
+
+            data: {"choices":[{"delta":{"tool_calls":[{"id":"c3",\
+            "function":{"name":"web__search","arguments":"{\\"query\\":\\"today\\"}"}}]}}]}
+
+            data: {"choices":[{"delta":{"tool_calls":[{"id":"c1","function":{"arguments":"\\"one\\"}"}}]}}]}
+
+            data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
+
+            data: [DONE]
+
+            """.utf8)
+        let events = try decoder.feed(stream) + decoder.finish()
+        let calls = [
+            AIToolCall(id: "c1", name: "web__fetch", arguments: #"{"url":"one"}"#, thoughtSignature: "sig=="),
+            AIToolCall(id: "c2", name: "web__fetch", arguments: #"{"url":"two"}"#),
+            AIToolCall(id: "c3", name: "web__search", arguments: #"{"query":"today"}"#)
+        ]
+        #expect(events == calls.map(AIStreamEvent.toolCallRequested) + [.finished])
+    }
+
+    @Test(arguments: [
+        #"{"function":{"arguments":"{}"}}"#,
+        #"{"index":0,"id":"c2","function":{"arguments":"{}"}}"#,
+        #"{"index":1,"id":"c3","function":{"arguments":"{}"}}"#
+    ])
+    func ambiguousToolCallFragmentsEndTheStream(_ fragment: String) {
+        var decoder = AIStreamDecoder(shape: .openAICompatible)
+        let stream = Data(
+            """
+            data: {"choices":[{"delta":{"tool_calls":[{"id":"c1","function":{"name":"web__fetch"}},\
+            {"id":"c2","function":{"name":"web__fetch"}}]}}]}
+
+            data: {"choices":[{"delta":{"tool_calls":[\(fragment)]}}]}
+
+            data: [DONE]
+
+            """.utf8)
+        #expect(throws: AIProviderError.malformedResponse) { _ = try decoder.feed(stream) }
+        #expect(decoder.isTerminal)
     }
 
     /// Gemini 3 400s on the follow-up turn if a call's signature doesn't come back unchanged.
@@ -176,7 +226,6 @@ extension AIProviderTests {
 
     @Test func routesThatCannotRunAToolAreOfferedNone() {
         #expect(!AIModelCapabilities.appleIntelligence.tools, "the on-device model reaches nothing")
-        #expect(!AIModelCapabilities.chatGPT.tools, "the hosted ChatGPT route declines tools by design")
         #expect(!AIModelCapabilities.none.tools, "an unconfigured route offers nothing either")
     }
 

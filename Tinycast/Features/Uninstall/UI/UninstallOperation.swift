@@ -17,7 +17,7 @@ struct UninstallOperation {
             localized: """
                 \(items.count) items (\(size)) will be moved to the Trash, where you can put them \
                 back.
-                """)
+                """, bundle: .tinycast)
         if isRunning { message += " " + String(localized: "\(app.name) will quit first.") }
         guard await confirm(String(localized: "Uninstall “\(app.name)”?"), message) else { return }
 
@@ -40,7 +40,10 @@ struct UninstallOperation {
         guard report.hasFailures else {
             guard report.trashedCount > 0 else { return }
             let freed = MeasuredSize(bytes: report.freedBytes).formatted
-            showMessage(String(localized: "Moved \(report.trashedCount) items to the Trash · \(freed)"))
+            showMessage(
+                String(
+                    localized: "Moved \(report.trashedCount) items to the Trash · \(freed)", bundle: .tinycast
+                ))
             return
         }
         let listed = report.failed.prefix(5).map { "\($0.name) — \($0.reason)" }
@@ -49,6 +52,7 @@ struct UninstallOperation {
             report.trashedCount > 0
                 ? String(localized: "Some Items Weren’t Moved") : String(localized: "Nothing Was Moved"),
             listed.joined(separator: "\n")
-                + (remaining > 0 ? "\n" + String(localized: "and \(remaining) more.") : ""))
+                + (remaining > 0 ? "\n" + String(localized: "and \(remaining) more.", bundle: .tinycast) : "")
+        )
     }
 }

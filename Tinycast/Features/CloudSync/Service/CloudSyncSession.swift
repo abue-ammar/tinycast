@@ -96,10 +96,18 @@ final class CloudSyncSession: CKSyncEngineDelegate {
         requeuePending()
         do {
             try await engine.fetchChanges()
+            guard engine === self.engine else { return }
+            for id in SyncSourceID.allCases where store.hasDeferred(of: id) {
+                guard let source = sources[id] else { continue }
+                await applyDeferred(of: source)
+                guard engine === self.engine else { return }
+            }
             try await engine.sendChanges()
+            guard engine === self.engine else { return }
             problem = nil
             settle()
         } catch {
+            guard engine === self.engine else { return }
             fail(error)
         }
     }
@@ -193,20 +201,13 @@ final class CloudSyncSession: CKSyncEngineDelegate {
         var arrivals: [SyncSourceID: SyncChanges] = [:]
         var superseded: Set<String> = []
         for record in records {
-            let name = record.recordID.recordName
-            if RaycastExtensionsMigration.isRetiredRecord(name) {
-                deleteRetired(name)
-                continue
-            }
             guard CloudSyncRecordCodec.schemaVersion(of: record) <= CloudSyncRecordCodec.schemaVersion else {
                 return await pauseForUpdate()
             }
-            guard let item = CloudSyncRecordCodec.item(from: record) else { continue }
-            if RaycastExtensionsMigration.isRetiredEntry(item.source, key: item.key) {
-                deleteRetired(name)
+            guard let item = CloudSyncRecordCodec.item(from: record), accepts(item.source, item.key) else {
                 continue
             }
-            guard accepts(item.source, item.key) else { continue }
+            let name = record.recordID.recordName
             var outcome = SyncLedger.Incoming.apply
             store.update { state in
                 outcome = state.ledger.receive(
@@ -242,6 +243,7 @@ final class CloudSyncSession: CKSyncEngineDelegate {
             }
         }
         store.clearDeferred(superseded)
+        if !superseded.isEmpty { onEvent(.ledgerChanged) }
         for (id, changes) in arrivals where !changes.isEmpty { await apply(changes, to: id) }
     }
 
@@ -250,7 +252,11 @@ final class CloudSyncSession: CKSyncEngineDelegate {
         guard applying[id] == nil else { return deferArrivals(arrivals, of: id) }
         applying[id] = arrivals
         defer { applying[id] = nil }
-        guard let local = await source.snapshot() else { return deferArrivals(arrivals, of: id) }
+        guard let local = await source.snapshot() else {
+            deferArrivals(arrivals, of: id)
+            onEvent(.ledgerChanged)
+            return
+        }
         await merge(arrivals, into: source, over: local)
     }
 
@@ -293,10 +299,10 @@ final class CloudSyncSession: CKSyncEngineDelegate {
 
     private func applyDeferred(of source: any SyncSource) async {
         let id = source.id
-        guard store.hasDeferred(of: id), applying[id] == nil else { return }
+        guard let engine, store.hasDeferred(of: id), applying[id] == nil else { return }
         applying[id] = SyncChanges()
         defer { applying[id] = nil }
-        guard let local = await source.snapshot() else { return }
+        guard let local = await source.snapshot(), engine === self.engine else { return }
         let arrivals = store.deferredArrivals(of: id)
         guard !arrivals.isEmpty else { return }
         store.clearDeferred(arrivals.keys)
@@ -421,12 +427,6 @@ final class CloudSyncSession: CKSyncEngineDelegate {
     private func accepts(_ id: SyncSourceID, _ key: String) -> Bool {
         guard let category = id.category(of: key) else { return id == .device }
         return isEnabled(category)
-    }
-
-    /// What the removed extension runtime synced leaves iCloud, whichever Mac fetches it first.
-    private func deleteRetired(_ name: String) {
-        store.update { _ = $0.ledger.requestDelete(name, now: .now) }
-        queue(name, .delete)
     }
 
     private func queue(_ name: String, _ pending: SyncLedger.Pending) {

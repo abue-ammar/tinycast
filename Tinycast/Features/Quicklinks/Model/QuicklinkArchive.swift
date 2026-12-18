@@ -12,7 +12,6 @@ enum QuicklinkArchive {
     struct MergeResult: Equatable, Sendable {
         var additions: [Quicklink]
         var skipped: Int
-        var imported: Int { additions.count }
     }
 
     enum ArchiveError: LocalizedError, Equatable {

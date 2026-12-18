@@ -9,7 +9,15 @@ struct ExtensionLibrary {
 
         var id: String { bundle.id }
         var manifest: ExtensionManifest { bundle.manifest }
-        var needsAccessibility: Bool { manifest.permissions.contains(where: \.needsAccessibility) }
+
+        func appControlNotice(_ access: Permissions.AppControlAccess) -> String? {
+            guard manifest.permissions.contains(where: \.needsAccessibility) else { return nil }
+            switch access {
+            case .granted: return nil
+            case .notGranted: return Permissions.appControlRequired
+            case .limited, .unverified: return "\(Permissions.appControlName) · \(access.title.resolved())"
+            }
+        }
     }
 
     let coordinator: ExtensionCoordinator

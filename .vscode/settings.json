@@ -1,22 +1,14 @@
 {
-  // Toolchain selection is managed by the Swift extension (Command Palette →
-  // "Swift: Select Toolchain" → Xcode). Don't pin swift.path / DEVELOPER_DIR here —
-  // it conflicts with the extension.
+  "swift.searchSubfoldersForPackages": true,
+  // The extension normally skips Packages, which contains two of our test targets.
+  "swift.ignoreSearchingForPackagesInSubfolders": [
+    ".", ".build", ".git", ".swiftpm", "build", "dist", "node_modules", "out", "website"
+  ],
+  "swift.additionalTestArguments": ["--no-parallel"],
 
-  // Code intelligence comes from SourceKit-LSP via buildServer.json, written by
-  // xcode-build-server (see docs/development.md), since there's no Package.swift.
-
-  // The Xcode toolchain dir has no lldb-dap; the valid one ships under Developer/usr/bin.
-  // Point the debugger at it so F5 (Run and Debug) works.
-  "swift.debugger.path": "/Applications/Xcode.app/Contents/Developer/usr/bin/lldb-dap",
-
-  // Don't let the extension auto-append launch configs — we debug the binary inside the
-  // assembled .app bundle (see launch.json), not a bare executable.
+  // F5 launches the signed app bundle assembled by Xcode.
   "swift.autoGenerateLaunchConfigurations": false,
-
-  // Formatting is swift-format from the Xcode toolchain, reached through sourcekit-lsp — no extra
-  // extension or brew package. defaultFormatter is required: without it VS Code refuses to pick one
-  // and ⌘S silently does nothing. `.swift-format` tunes it down to this tree's style; it still
+  "swift.debugger.path": "/Applications/Xcode.app/Contents/Developer/usr/bin/lldb-dap",
   "[swift]": {
     "editor.formatOnSave": true,
     "editor.defaultFormatter": "swiftlang.swift-vscode"

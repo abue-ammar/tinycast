@@ -135,32 +135,36 @@ struct SnippetRepository: Sendable {
     func load() throws(RepositoryError) -> Snapshot {
         try directoryLock.withLock { () throws(RepositoryError) -> Snapshot in
             try mappedError(at: snippetsDirectory) {
-                try ensureSnippetsDirectory()
-                let files = try markdownFiles(in: snippetsDirectory)
-                var records: [StoredSnippet] = []
-                var issues: [Issue] = []
-
-                for fileURL in files {
-                    do {
-                        let content = try String(contentsOf: fileURL, encoding: .utf8)
-                        let snippet = try SnippetMarkdownSerializer.parse(
-                            content: content,
-                            fileURL: fileURL)
-                        records.append(
-                            StoredSnippet(
-                                fileURL: fileURL,
-                                snippet: snippet,
-                                sourceRevision: SnippetSourceRevision(content: content)))
-                    } catch {
-                        issues.append(Issue(fileURL: fileURL, message: error.localizedDescription))
-                    }
-                }
-
-                records.sort(by: recordOrder)
-                issues.sort { $0.fileURL.path < $1.fileURL.path }
-                return Snapshot(records: records, issues: issues)
+                try loadUnlocked()
             }
         }
+    }
+
+    private func loadUnlocked() throws -> Snapshot {
+        try ensureSnippetsDirectory()
+        let files = try markdownFiles(in: snippetsDirectory)
+        var records: [StoredSnippet] = []
+        var issues: [Issue] = []
+
+        for fileURL in files {
+            do {
+                let content = try String(contentsOf: fileURL, encoding: .utf8)
+                let snippet = try SnippetMarkdownSerializer.parse(
+                    content: content,
+                    fileURL: fileURL)
+                records.append(
+                    StoredSnippet(
+                        fileURL: fileURL,
+                        snippet: snippet,
+                        sourceRevision: SnippetSourceRevision(content: content)))
+            } catch {
+                issues.append(Issue(fileURL: fileURL, message: error.localizedDescription))
+            }
+        }
+
+        records.sort(by: recordOrder)
+        issues.sort { $0.fileURL.path < $1.fileURL.path }
+        return Snapshot(records: records, issues: issues)
     }
 
     func create(_ snippet: Snippet) throws(RepositoryError) -> StoredSnippet {
@@ -172,13 +176,26 @@ struct SnippetRepository: Sendable {
         }
     }
 
-    func create(_ snippets: [Snippet]) throws(RepositoryError) -> [StoredSnippet] {
+    private struct ImportKey: Hashable {
+        let name: String
+        let text: String
+        let keyword: String?
+
+        init(_ snippet: Snippet) {
+            name = snippet.name
+            text = snippet.text
+            keyword = snippet.keyword
+        }
+    }
+
+    func importSnippets(_ snippets: [Snippet]) throws(RepositoryError) -> [StoredSnippet] {
         try directoryLock.withLock { () throws(RepositoryError) -> [StoredSnippet] in
             try mappedError(at: snippetsDirectory) {
-                try ensureSnippetsDirectory()
+                // A disabled store has no snapshot, and another import may already hold this lock.
+                var seen = Set(try loadUnlocked().records.map { ImportKey($0.snippet) })
                 var created: [StoredSnippet] = []
                 do {
-                    for snippet in snippets {
+                    for snippet in snippets where seen.insert(ImportKey(snippet)).inserted {
                         created.append(try createUnlocked(snippet))
                     }
                     return created

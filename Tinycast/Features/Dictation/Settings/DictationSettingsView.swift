@@ -1,5 +1,6 @@
-import AppKit
 import AVFoundation
+import AppKit
+import DictationCore
 import SwiftUI
 
 struct DictationSettingsView: View {

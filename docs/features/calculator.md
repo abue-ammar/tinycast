@@ -1,15 +1,15 @@
 # Inline calculator
 
-`Features/Calculator/Model/` is a **Foundation-only** engine (no AppKit / SwiftUI imports) fronted by
-`CalcMemo`, a one-deep memo mirroring `AppIndex`'s. `./Scripts/lint.sh` holds it Foundation-only, and
-`CalcTests` tests the shipped engine, `CalcDateTime` included. It is also **pure**: the inputs it
-can't compute (the FX rate table and the Mac's own currency) are passed in (see Currency below).
+The local [CalculatorEngine](../../Packages/CalculatorEngine/Package.swift) package evaluates
+queries and formats answers. Its `Dates/`, `Currency/` and `Units/` directories own their lookup
+tables. The app owns `CalcMemo`, the rate store, region monitoring, history and the palette UI in
+`Tinycast/Features/Calculator/`. Widgets use the same clock formatting as the calculator.
 
 ## Invariants
 
-- **`Model/` (including `CalcDateTime`) stays Foundation-only _and pure_**: no AppKit or SwiftUI, no
-  clock read, no network, **no `Locale`**. `CalcTests` tests the shipped engine. Every
-  externally-sourced input is injected: the clock via `now`/`calendar`, the FX table via `rates`,
+- **`CalculatorEngine` stays Foundation-only.** It reads neither the clock nor the network.
+  `CalcTests` exercises the package directly. The caller supplies the current instant and locale
+  via `now` and `calendar`, the FX table via `rates`,
   the Mac's own currency via `region`, which `RegionCurrency` reads and `CalcMemo` passes down, and
   the number format via `format`, which `RegionNumberFormatMonitor` reads from Language & Region.
 - **The engine only ever reads and writes canonical English numbers.** `CalcNumberFormat.canonical`
@@ -479,7 +479,7 @@ country and airport aliases work here too. A missing or unknown source stays sil
 destination keeps its meaning: `5pm in SF` still converts from the Mac's zone to San Francisco.
 
 The source is the Mac's own zone unless the query names one, which is what makes `5pm london in sf`
-work without either side being local. That zone comes from the **injected calendar**, so `Model/`
+work without either side being local. That zone comes from the **injected calendar**, so the engine
 performs no environment read and `CalcTests` pins UTC exactly as it pins the clock. A result that
 lands on another date is suffixed `(tomorrow)` / `(yesterday)`, or `(in 2 days)` / `(2 days ago)`
 for a two-date jump across the date line. The difference compares the source and target calendar
@@ -803,7 +803,7 @@ it implies is carried here instead, with CLDR as its source. The standard code a
 `CalcCurrency.crypto` is the third hand-written table, and the only one with no external source at
 all: no standards body names a coin, and the feed silently omits any symbol it can't price, so it
 can't even report which exist. The list is therefore a product choice, and it is also the symbol
-list the fetch asks for, since `CurrencyRateStore` builds its request from `cryptoCodes`. The two
+list the fetch asks for, since `CurrencyRateStore` builds its request from `CurrencyFeed.cryptoCodes`. The two
 cannot drift apart. A symbol the feed drops reports `No exchange rate for <CODE>.`, exactly like an
 unquoted fiat code, and starts working again on its own if the feed picks it back up.
 
@@ -835,7 +835,7 @@ conversion an operand (`(20 sgd to usd) * 30`), matching a trailing suffix on a 
 An amount with no target answers in the region currency: on a machine set to Bangladesh, `1 usd`
 reads `122.84 BDT`, badged `US Dollar → Bangladeshi Taka`, and `1 btc` follows the same rule. The
 region comes from `RegionCurrency`, one `Locale.current.currency` read, a preference, so nothing
-ever asks for location, and a `Model/` file never performs it.
+ever asks for location, and the engine never performs it.
 
 Where the region names the currency already written, the amount pairs with the **dollar** instead,
 the **euro** where the dollar is the one that was typed. Converting is the only reason to write a
@@ -862,11 +862,11 @@ The fetch runs on a private **cacheless** `URLSession` (`.ephemeral`, `urlCache 
 `Cache-Control: public, max-age=…`, so the shared session would keep a second copy in the on-disk
 `URLCache` that deleting the snapshot doesn't touch.
 
-Both feeds are served by the website's Worker at `tinycast.dev/api/v1/currencies`, which reshapes the
-CC0 [exchange-api](https://github.com/fawazahmed0/exchange-api) daily snapshot and edge-caches it
-(see `website/worker/currencies.ts`).
+Tinycast fetches fiat rates from `tinycast.dev/api/v1/currencies` and cryptocurrency prices
+from `tinycast.dev/api/v1/currencies/crypto`. The `symbols` query parameter lists the coin codes
+supported by the calculator.
 
-Rates come from `CurrencyRateStore` (`Calculator/Service/`, owned by `AppCore`), which issues two
+Rates come from `CurrencyRateStore` (`Features/Calculator/`, owned by `AppCore`), which issues two
 requests concurrently: the fiat table, keyed `<base><code>` with the base's own row omitted, and the
 coin table, which quotes the **inverse**: one coin priced in the base. `CurrencyFeed` folds both
 into the single units-per-base map `CurrencyRates` stores, inverting the coins on the way in and

@@ -4,6 +4,12 @@ A palette sub-screen (reached like Clipboard / Calculator History) presenting a 
 
 ## Invariants
 
+- **Enable Emoji Search defaults to on.** Turning it off removes the command from the launcher
+  and compact bar, pauses its shortcut and closes the picker. The saved shortcut, search
+  visibility, compact bar position, pins, history and appearance survive. Clearing the command's
+  checkbox alone hides it from search and keeps its shortcut active.
+- The switch is local to each Mac. Settings backups and `emoji.enabled` in `settings.json` carry
+  the choice. Imported or synced shortcuts can suggest setup when the switch is off.
 - **`Model/` stays Foundation-only.** Lint guards the import boundary. `EmojiTests` checks the
   catalog, grid geometry, generated dataset and the keyword packs bundled with the app.
 - **`EmojiData.generated.swift` and `Resources/EmojiKeywords/` are emitted by `node Scripts/gen-emoji.js`**
@@ -30,6 +36,8 @@ are pure.
 
 ## Search
 
+- `EmojiCoordinator.applyEnabled()` starts the index only while the picker is enabled.
+  Disabling it cancels the load and releases both the catalog and its cached search results.
 - **Keywords keep their CLDR phrase boundaries.** The generator joins them with commas and keeps every
   annotation, and a single-word query fuzzy-matches the name and each keyword on its own, so a
   subsequence never spans two keywords.
@@ -38,7 +46,7 @@ are pure.
 - **A full name ranks first, then a complete leading name word, then an exact keyword**, then a partial
   leading word: `birthday` keeps 🎂 first, and `pray` favours the annotation over "prayer beads".
 - **Colon-wrapped queries are unwrapped**, so `:+1:` reuses CLDR's `+1` annotation with no alias table.
-- **Other languages add keywords; English always stays.** `AppCore` loads one pack per language in
+- **Other languages add keywords; English always stays.** `EmojiIndex` loads one pack per language in
   `SystemLanguages.preferred`, matched by `Bundle.preferredLocalizations` (`zh-CN` reads `zh-Hans`), so
   a Simplified Chinese Mac finds 🐱 by `猫` and by `cat`. Pack terms join after the English keywords,
   so an English name match still ranks first. An English-only Mac reads no pack. The generator drops terms

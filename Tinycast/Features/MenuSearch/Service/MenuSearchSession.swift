@@ -57,7 +57,10 @@ final class MenuSearchSession {
         applyQuery()
     }
 
-    func startWalk(target: MenuSearchTarget, pid: pid_t, showsAppleMenu: Bool) {
+    func startWalk(
+        target: MenuSearchTarget, pid: pid_t, showsAppleMenu: Bool,
+        canRead: @escaping @MainActor () -> Bool = { true }
+    ) {
         revision &+= 1
         walkTask?.cancel()
         self.target = target
@@ -68,7 +71,7 @@ final class MenuSearchSession {
         walkTask = Task { [weak self] in
             let items = await self?.walkOperation(pid, showsAppleMenu) ?? []
             guard let self, self.revision == revision else { return }
-            self.snapshot = items
+            self.snapshot = canRead() ? items : []
             self.state = .ready
             self.applyQuery()
             self.walkTask = nil

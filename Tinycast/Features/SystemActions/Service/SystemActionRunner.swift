@@ -356,10 +356,7 @@ enum SystemActionRunner {
     private static func postMediaKey(_ key: Int32) throws {
         guard Permissions.ensureAccessibility() else {
             throw SystemActionFailure(
-                String(
-                    localized: """
-                        Allow Tinycast to control your Mac in Accessibility settings, then try again.
-                        """),
+                Permissions.appControlInstructions,
                 settings: .accessibility)
         }
         // The same route as the keyboard's media keys; 0xA/0xB are down and up.
@@ -450,22 +447,22 @@ enum SystemActionRunner {
 
     /// Returns how many were dismissed, so an empty screen reads as information.
     private static func dismissNotifications() async throws -> Int {
-        guard Permissions.ensureAccessibility() else {
-            throw SystemActionFailure(
-                String(
-                    localized: """
-                        Allow Tinycast to control your Mac in Accessibility settings, then try again.
-                        """),
-                settings: .accessibility)
-        }
         guard
             let app = NSRunningApplication.runningApplications(
                 withBundleIdentifier: "com.apple.notificationcenterui"
             ).first
         else { return 0 }
+        guard Permissions.canControl(app, prompt: true) else {
+            throw SystemActionFailure(
+                Permissions.appControlInstructions,
+                settings: .accessibility)
+        }
         let root = AXUIElementCreateApplication(app.processIdentifier)
         var dismissed = 0
         for _ in 0..<100 {
+            guard Permissions.canControl(app) else {
+                throw SystemActionFailure(Permissions.appControlInstructions, settings: .accessibility)
+            }
             // The tree is rebuilt every pass: dismissing one notification invalidates its siblings.
             guard let notification = firstNotification(in: root, depth: 0) else { return dismissed }
             guard let action = dismissAction(of: notification) else {

@@ -7,55 +7,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast verwendet Automation nur für Systemaktionen, die du ausdrücklich ausführst."
+            "value" : "Tinycast verwendet die Automation für Systemaktionen, die du ausführst, und um die Wiedergabe anzuzeigen und zu steuern, wenn du Musik oder Spotify verbindest."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast uses automation to perform system actions you explicitly run."
+            "value" : "Tinycast uses automation for system actions you run and to show and control playback when you connect Music or Spotify."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast usa la automatización para realizar las acciones del sistema que ejecutas expresamente."
+            "value" : "Tinycast usa la automatización para ejecutar las acciones del sistema que solicitas y para mostrar y controlar la reproducción cuando conectas Música o Spotify."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast utilise l’automatisation pour exécuter des actions dans d’autres apps."
+            "value" : "Tinycast utilise l’automatisation pour les actions système que vous lancez et pour afficher et contrôler la lecture lorsque vous connectez Musique ou Spotify."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycastは、あなたが明示的に実行するシステムアクションにオートメーションを使用します。"
+            "value" : "Tinycast はオートメーションを使って、指定されたシステムアクションを実行し、ミュージックまたは Spotify に接続したときに再生情報の表示と再生の操作を行います。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast는 사용자가 직접 실행하는 시스템 동작을 수행할 때 자동화를 사용합니다."
+            "value" : "Tinycast는 사용자가 실행하는 시스템 동작과 음악 앱 또는 Spotify 연결 시 재생 정보 표시 및 제어에 자동화를 사용합니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Tinycast usa automação para realizar as ações do sistema que você executa explicitamente."
+            "value" : "O Tinycast usa a automação para as ações do sistema que você executa e para mostrar e controlar a reprodução ao conectar o app Música ou o Spotify."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast использует автоматизацию для выполнения системных действий, которые вы запускаете явно."
+            "value" : "Tinycast использует автоматизацию для выполнения выбранных вами системных действий, а также для отображения и управления воспроизведением при подключении приложения «Музыка» или Spotify."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast 使用自动化来执行你主动运行的系统操作。"
+            "value" : "Tinycast 使用自动化来执行你选择的系统操作，并在连接「音乐」或 Spotify 后显示播放信息和控制播放。"
           }
         }
       }

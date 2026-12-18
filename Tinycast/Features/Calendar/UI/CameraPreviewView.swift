@@ -33,9 +33,9 @@ struct CameraPreviewView: View {
             }
             Spacer(minLength: Theme.Spacing.md)
             CameraButton(
-                title: String(localized: "Cancel"), keyCaps: ["esc"], emphasis: .secondary,
+                title: String(localized: "Cancel"), shortcut: "esc", emphasis: .secondary,
                 onActivate: onCancel)
-            CameraButton(title: String(localized: "Join"), keyCaps: ["↵"], onActivate: onJoin)
+            CameraButton(title: String(localized: "Join"), shortcut: "↵", onActivate: onJoin)
         }
         .padding(Theme.Spacing.xl)
     }

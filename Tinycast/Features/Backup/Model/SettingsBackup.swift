@@ -29,6 +29,7 @@ struct SettingsBackup: Codable {
         var hyperKeyIncludesShift: Bool?
         var hyperKeyQuickPress: String?
         var hyperKeySecureInputCompatibility: Bool?
+        var emojiEnabled: Bool?
         var emojiSkinTone: String?
         var emojiGridColumns: Int?
         var showInMenuBar: Bool?
@@ -40,6 +41,7 @@ struct SettingsBackup: Codable {
         var calcNumberStyle: String?
         var interfaceSize: String?
         var compactMode: Bool?
+        var widgetLayout: WidgetLayout?
         var compactBarCommands: [String]?
         var searchScopes: [String]?
         var launcherShowsSuggestions: Bool?
@@ -122,6 +124,9 @@ struct SettingsBackup: Codable {
     struct ApplySummary {
         var settingsFields = 0
         var hotkeys = 0
+        var conflicts: [BackupReport.Skipped] = []
+        var missingTargets = 0
+        var setup: Set<SetupFeature> = []
         var favorites = 0
         var hiddenItems = 0
         var aliases = 0
@@ -205,4 +210,15 @@ extension SettingsBackup {
     init(json: Data) throws {
         self = try JSONDecoder().decode(SettingsBackup.self, from: json)
     }
+}
+
+struct BackupReport: Codable, Sendable, Equatable {
+    let message: String
+    struct Skipped: Codable, Sendable, Equatable {
+        let reason: String
+        var destination: SetupFeature?
+    }
+
+    var skipped: [Skipped] = []
+    var setup: Set<SetupFeature> = []
 }

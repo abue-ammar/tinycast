@@ -172,6 +172,63 @@ extension SnippetsTests {
         #expect(fixture.tap.state == .active)
     }
 
+    @Test func onlyFreshKeywordsExpandAfterGrantAndRegrant() async throws {
+        let fixture = ListenerFixture(trusted: false)
+        fixture.loadKeyword()
+        var matches = 0
+        fixture.start { matches += 1 }
+        defer { fixture.listener.stop() }
+        fixture.type("#test")
+        fixture.trusted = true
+        fixture.listener.healthCheck()
+        fixture.type("#test")
+        await fixture.listener.matchTask?.value
+        #expect(matches == 1)
+
+        fixture.type("#test")
+        let pending = try #require(fixture.listener.matchTask)
+        fixture.trusted = false
+        fixture.listener.healthCheck()
+        fixture.trusted = true
+        fixture.listener.healthCheck()
+        await pending.value
+        #expect(matches == 1)
+
+        fixture.type("#test")
+        await fixture.listener.matchTask?.value
+        #expect(matches == 2)
+    }
+
+    @Test func revocationCancelsAKeywordAlreadyInTheDeliveryQueue() async {
+        let fixture = ListenerFixture()
+        fixture.loadKeyword()
+        let queue = DeliveryQueue()
+        let gate = AsyncStream<Void>.makeStream()
+        queue.enqueue(isAutomatic: false) {
+            var iterator = gate.stream.makeAsyncIterator()
+            _ = await iterator.next()
+        }
+        var queued = false
+        var delivered = false
+        fixture.listener.start(
+            cancelExpansion: { queue.cancelAutomatic() },
+            onMatch: { _, _, _, _ in
+                queued = true
+                queue.enqueue(isAutomatic: true) { delivered = true }
+            })
+        defer { fixture.listener.stop() }
+        fixture.type("#test")
+        await fixture.listener.matchTask?.value
+        #expect(queued)
+        fixture.trusted = false
+        fixture.listener.healthCheck()
+        fixture.trusted = true
+        fixture.listener.healthCheck()
+        gate.continuation.finish()
+        await queue.drain()
+        #expect(!delivered)
+    }
+
     @Test func stopRemovesTheTapEvenImmediatelyAfterStart() {
         let fixture = ListenerFixture()
         fixture.start()
@@ -272,7 +329,7 @@ extension SnippetsTests {
 
         func start(onMatch: @escaping () -> Void = {}) {
             listener.start(
-                onUserActivity: { [weak self] in self?.activityCount += 1 },
+                cancelExpansion: { [weak self] in self?.activityCount += 1 },
                 onMatch: { _, _, _, _ in onMatch() })
         }
 

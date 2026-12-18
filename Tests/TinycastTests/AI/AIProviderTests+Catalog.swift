@@ -160,8 +160,10 @@ extension AIProviderTests {
         let gemini = Data(
             """
             {"models":[
+                {"name":"models/genie-4"},
                 {"name":"models/gemini-chat","displayName":"Gemini Chat",\
                  "supportedGenerationMethods":["generateContent"]},
+                {"name":"models/unknown","supportedGenerationMethods":null},
                 {"name":"models/gemini-embed","displayName":"Gemini Embed",\
                  "supportedGenerationMethods":["embedContent"]}
             ]}

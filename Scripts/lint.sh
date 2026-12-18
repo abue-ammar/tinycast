@@ -8,9 +8,11 @@ command -v swiftlint >/dev/null || {
     exit 2
 }
 
-[ "${1:-}" = "--fix" ] && swiftlint --fix --quiet
+# Keep the cache writable in a sandboxed checkout.
+lint_options=(--quiet --cache-path "$PWD/build/SwiftLint")
+[ "${1:-}" = "--fix" ] && swiftlint lint --fix "${lint_options[@]}"
 
-if ! swiftlint lint --quiet; then
+if ! swiftlint lint "${lint_options[@]}"; then
     echo
     echo "Lint errors above. Warnings do not block; errors do." >&2
     exit 1

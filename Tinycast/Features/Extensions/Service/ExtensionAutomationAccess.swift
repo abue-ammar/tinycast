@@ -4,12 +4,10 @@ import CoreServices
 @MainActor
 enum ExtensionAutomationAccess {
     static func target(
-        _ bundleID: String, requestPermission: Bool
+        _ bundleID: String, requestPermission: Bool, hostBundleID: String? = Bundle.main.bundleIdentifier
     ) async throws -> ExtensionWire.AutomationTarget {
         try Task.checkCancellation()
-        if let ownBundleID = Bundle.main.bundleIdentifier,
-            bundleID.caseInsensitiveCompare(ownBundleID) == .orderedSame
-        {
+        if let hostBundleID, bundleID.caseInsensitiveCompare(hostBundleID) == .orderedSame {
             throw ExtensionWire.HostCallError.applicationUnavailable
         }
         let workspace = NSWorkspace.shared

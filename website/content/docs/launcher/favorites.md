@@ -3,7 +3,8 @@ title: Favorites
 description: Pin the things you open most, and open them by number.
 ---
 
-Favorites appear above everything else when you open the launcher with nothing typed.
+Favorites are the first section in the launcher when the search is empty. Adding
+[widgets](/docs/launcher/widgets) above them doesn't change their number shortcuts.
 
 ## Adding one
 

@@ -33,13 +33,18 @@ struct QuicklinkCoordinatorTests {
         #expect(scenario.interactions.copyWhileVisible == [false])
     }
 
-    @Test func missingAccessibilityExplainsThePermission() async throws {
+    @Test func losingAccessDuringCopyExplainsThePermission() async throws {
         let scenario = try makeScenario()
-        scenario.interactions.accessibilityTrusted = false
+        scenario.interactions.onCopySelection = { scenario.interactions.canControl = false }
+        defer { scenario.interactions.onCopySelection = nil }
 
         await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
 
-        #expect(scenario.interactions.messages == ["Allow Tinycast to use Accessibility in System Settings"])
+        #expect(scenario.interactions.copyWhileVisible == [false])
+        #expect(
+            scenario.interactions.messages == [
+                "Allow Tinycast under “\(Permissions.appControlName)” in System Settings."
+            ])
         #expect(scenario.interactions.launched.isEmpty)
     }
 
@@ -82,6 +87,28 @@ struct QuicklinkCoordinatorTests {
                 Launch(destination: "https://example.com/?q=selected%20text", bundleID: Self.browser),
                 Launch(destination: "https://example.com/?q=selected%20text", bundleID: Self.browser)
             ])
+    }
+
+    @Test func aRefusedSelectionCannotReachCopyOrAURL() async throws {
+        let scenario = try makeScenario()
+        scenario.interactions.refusal = .denied
+        scenario.interactions.copiedSelection = "private"
+        await scenario.coordinator.openQuicklink(id: scenario.quicklink.id)?.value
+        #expect(scenario.interactions.copyWhileVisible.isEmpty)
+        #expect(scenario.interactions.launched.isEmpty)
+        #expect(scenario.interactions.messages == [Permissions.appControlInstructions])
+    }
+
+    @Test func aSecureFieldDoesNotAskForAppControl() async throws {
+        let scenario = try makeScenario()
+        scenario.interactions.refusal = .secure
+        scenario.interactions.canControl = false
+
+        await scenario.coordinator.openQuicklinkFromHotKey(id: scenario.quicklink.id)?.value
+
+        #expect(scenario.interactions.messages == ["Couldn’t get the selected text"])
+        #expect(scenario.interactions.copyWhileVisible.isEmpty)
+        #expect(scenario.interactions.launched.isEmpty)
     }
 
     @Test func copyFallbackHidesThePaletteBeforeReadingSelection() async throws {
@@ -318,6 +345,39 @@ struct QuicklinkCoordinatorTests {
         #expect(scenario.interactions.messageTones == [writeSucceeds ? .success : .danger])
     }
 
+    @Test func replacingANamedArgumentKeepsTheCaretInsideTheQuotes() throws {
+        let scenario = try makeScenario()
+        scenario.coordinator.editQuicklink(nil)
+        let editor = try #require(scenario.coordinator.editor)
+        editor.link = "https://example.com/pages/?q="
+        let hosting = NSHostingView(
+            rootView: QuicklinkEditorView(editor: editor, openMenuCorner: nil, openInputMenu: { _, _, _ in })
+                .environment(scenario.coordinator)
+                .environment(scenario.appIndex)
+                .environment(scenario.palette)
+                .frame(width: Theme.Size.panelWidth, height: Theme.Size.panelHeight))
+        hosting.layoutSubtreeIfNeeded()
+        editor.insert(#"{argument name="Query"}"#)
+        hosting.layoutSubtreeIfNeeded()
+        let field = try #require(Self.linkField(in: hosting))
+        let query = try #require(field.string.range(of: "Query"))
+        let selection = NSRange(query, in: field.string)
+        field.setSelectedRange(selection)
+
+        field.enabledTextCheckingTypes &= NSTextCheckingResult.CheckingType.quote.rawValue
+        field.insertText("pag", replacementRange: field.selectedRange())
+        field.checkTextInDocument(nil)
+        #expect(field.selectedRange() == NSRange(location: selection.location + "pag".utf16.count, length: 0))
+        field.insertText("e name", replacementRange: field.selectedRange())
+
+        #expect(editor.link == #"https://example.com/pages/?q={argument name="page name"}"#)
+    }
+
+    private static func linkField(in view: NSView) -> FormTextArea.InputView? {
+        if let field = view as? FormTextArea.InputView { return field }
+        return view.subviews.lazy.compactMap { linkField(in: $0) }.first
+    }
+
     @Test(arguments: [false, true])
     func savingUsesTheCurrentEnabledStateAndReturnsToTheCallingSurface(_ fromPalette: Bool) throws {
         let scenario = try makeScenario()
@@ -463,10 +523,11 @@ struct QuicklinkCoordinatorTests {
         var previousTarget = InjectionTarget.external(.current)
         var capturedTargets: [InjectionTarget?] = []
         var selection = ""
+        var refusal: AccessibilityText.Refusal?
         var copiedSelection: String?
         var onCopySelection: (() -> Void)?
         var copyWhileVisible: [Bool] = []
-        var accessibilityTrusted = true
+        var canControl = true
         var handledDeepLink: URL?
         var deepLinks: [(url: URL, source: DeepLinkSource)] = []
         var launched: [Launch] = []
@@ -492,12 +553,15 @@ struct QuicklinkCoordinatorTests {
 
         func context(
             target: InjectionTarget?, clipboardHistory: [String]
-        ) -> SnippetTemplateEngine.ExpansionContext {
+        ) -> TextInjector.Expansion {
             capturedTargets.append(target)
-            return SnippetTemplateEngine.ExpansionContext(
+            let context = SnippetTemplateEngine.ExpansionContext(
                 clipboardHistory: clipboardHistory, selection: selection, now: .distantPast,
                 calendar: Calendar(identifier: .gregorian), locale: Locale(identifier: "en_US_POSIX"),
                 timeZone: .gmt)
+            return TextInjector.Expansion(
+                context: context, copySource: refusal == nil ? target?.externalApp : nil,
+                selectionDenied: refusal == .denied)
         }
 
         var effects: QuicklinkCoordinator.Effects {
@@ -513,7 +577,7 @@ struct QuicklinkCoordinatorTests {
                     self.onCopySelection?()
                     return self.copiedSelection
                 },
-                isAccessibilityTrusted: { self.accessibilityTrusted },
+                canControl: { _ in self.canControl },
                 handlesDeepLink: { $0 == self.handledDeepLink },
                 openDeepLink: { self.deepLinks.append(($0, $1)) },
                 launch: { destination, bundleID, _ in
@@ -550,6 +614,7 @@ struct QuicklinkCoordinatorTests {
         let store: QuicklinkStore
         let quicklink: Quicklink
         let coordinator: QuicklinkCoordinator
+        let appIndex: AppIndex
 
         var palette: PaletteState { interactions.palette }
 
@@ -565,8 +630,9 @@ struct QuicklinkCoordinatorTests {
 
             let ranking = LauncherRankingStore()
             let aliases = AliasStore(defaults: defaults.defaults)
+            appIndex = AppIndex(ranking: ranking, aliases: aliases)
             coordinator = QuicklinkCoordinator(
-                store: store, settings: settings, appIndex: AppIndex(ranking: ranking, aliases: aliases),
+                store: store, settings: settings, appIndex: appIndex,
                 hotKeys: HotKeyManager(defaults: defaults.defaults, center: FakeHotKeyCenter()),
                 favorites: FavoritesStore(defaults: defaults.defaults),
                 visibility: VisibilityStore(defaults: defaults.defaults), ranking: ranking,

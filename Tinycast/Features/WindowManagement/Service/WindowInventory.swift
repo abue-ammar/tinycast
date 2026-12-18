@@ -20,6 +20,7 @@ enum WindowInventory {
         /// The pure description the plan works from; `handle` indexes `elements`.
         var windows: [WindowLayoutWindow]
         var elements: [Int: Element]
+        var unavailableApps: Set<String> = []
     }
 
     /// `positionableOnly` is the capture path: a window we could never move is not an entry.
@@ -27,12 +28,18 @@ enum WindowInventory {
         let geometry = AXGeometry(screens: NSScreen.screens)
         var windows: [WindowLayoutWindow] = []
         var elements: [Int: Element] = [:]
+        var unavailableApps = Set<String>()
 
         for app in candidates() {
             guard let bundleID = app.bundleIdentifier else { continue }
             let application = AXWindowAccess.application(
                 for: app.processIdentifier, timeout: sweepTimeout)
-            for window in AXWindowAccess.windows(in: application) {
+            guard Permissions.canControl(app), let reported = try? AXWindowAccess.windows(in: application)
+            else {
+                unavailableApps.insert(bundleID)
+                continue
+            }
+            for window in reported {
                 AXUIElementSetMessagingTimeout(window, sweepTimeout)
                 guard let frame = eligibleFrame(window, positionableOnly: positionableOnly)
                 else { continue }
@@ -47,14 +54,15 @@ enum WindowInventory {
         }
         return Snapshot(
             screens: AXScreens.layoutScreens(geometry: geometry), windows: windows,
-            elements: elements)
+            elements: elements, unavailableApps: unavailableApps)
     }
 
     /// The windows of one app that this run has not already written to.
     static func unclaimedWindows(
         of application: AXUIElement, excluding claimed: some Collection<AXUIElement>
     ) -> [AXUIElement] {
-        AXWindowAccess.windows(in: application).filter { window in
+        guard let windows = try? AXWindowAccess.windows(in: application) else { return [] }
+        return windows.filter { window in
             AXUIElementSetMessagingTimeout(window, sweepTimeout)
             guard eligibleFrame(window, positionableOnly: true) != nil else { return false }
             return !claimed.contains { CFEqual($0, window) }
@@ -72,7 +80,7 @@ enum WindowInventory {
     static func application(for bundleID: String) -> (AXUIElement, NSRunningApplication)? {
         guard
             let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
-                .first(where: { !$0.isTerminated })
+                .first(where: { Permissions.canControl($0) })
         else { return nil }
         return (AXWindowAccess.application(for: app.processIdentifier), app)
     }

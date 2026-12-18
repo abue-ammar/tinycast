@@ -36,7 +36,7 @@ enum SettingsWire {
     enum Reply: Codable, Sendable {
         case mcp(MCPServerStatus?)
         case backupPreview(BackupPreview)
-        case backupMessage(String)
+        case backupReport(BackupReport)
         case extensions
         #if DEBUG
             case extensionLog(ExtensionDeveloperLog?)

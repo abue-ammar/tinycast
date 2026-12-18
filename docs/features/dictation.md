@@ -5,8 +5,9 @@ transcribes locally and sends the result through `TextInjector`. Parakeet Ultra 
 (lightweight) support 25 languages. Qwen3-ASR 0.6B and 1.7B support 30 languages and 22 Chinese dialects.
 No model is bundled. The Settings pane downloads a pinned Core ML conversion on request.
 
-Recognition uses Apple's Core ML and Accelerate, with no external library. Each model family has
-its own adapter inside the bundled helper; both variants share that family's implementation.
+Recognition uses Apple's Core ML and Accelerate. Each model family has an adapter in
+`Helpers/DictationHelper/`. The app and helper share model metadata, audio segmentation and
+messages in `Sources/DictationCore/`. `Sources/ProcessIO/` frames those messages on the pipe.
 The same audio-to-text channel feeds the coordinator regardless of which model is selected.
 Parakeet variants declare their joint model, blank token and encoder placement in `DictationModel`, alongside the pinned
 download metadata. A new variant must match the adapter's tensor shapes and TDT decoding contract;

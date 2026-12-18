@@ -103,33 +103,51 @@ struct LauncherItemsList: View {
 struct LauncherItemRow: View {
     let entry: AppEntry
     @Environment(VisibilityStore.self) private var visibility
+    @Environment(HotKeyManager.self) private var hotKeys
+    @Environment(\.isEnabled) private var isEnabled
+
+    private var shortcutStatus: String? {
+        guard entry.kind == .command || entry.kind == .quickAction,
+            let action = entry.hotKeyAction, let binding = hotKeys.binding(for: action)
+        else { return nil }
+        if !isEnabled { return String(localized: "Shortcut saved while this feature is off.") }
+        guard !visibility.isItemVisible(entry) else { return nil }
+        if hotKeys.modifierTapMonitor.needsAccessibility(for: binding) {
+            return Permissions.appControlRequired
+        }
+        return String(localized: "Hidden from search · Shortcut still works")
+    }
 
     var body: some View {
-        SettingsRow(
-            title: entry.name,
-            labelOpacity: visibility.isItemVisible(entry) ? 1 : 0.45
-        ) {
+        SettingsRow(title: entry.name, subtitle: shortcutStatus) {
             // Keyed so a reused cell seeds the new entry's icon on its first frame.
             AppIconView(app: entry)
                 .frame(width: SettingsListMetrics.iconSize, height: SettingsListMetrics.iconSize)
                 .id(entry.iconKey)
         } trailing: {
             AliasField(entry: entry)
+                .settingsEnabled(visibility.isItemVisible(entry))
             if let action = entry.hotKeyAction {
                 ShortcutRecorder(action: action)
             }
-            Toggle("", isOn: itemBinding)
-                .labelsHidden()
-                .toggleStyle(.checkbox)
-                .launcherVisibilityHelp()
-                .accessibilityLabel("Show \(entry.name) in launcher")
+            LauncherVisibilityToggle(entry: entry)
         }
     }
+}
 
-    private var itemBinding: Binding<Bool> {
-        Binding(
-            get: { visibility.isItemVisible(entry) },
-            set: { visibility.setItemVisible($0, for: entry) }
+struct LauncherVisibilityToggle: View {
+    let entry: AppEntry
+    @Environment(VisibilityStore.self) private var visibility
+
+    var body: some View {
+        Toggle(
+            "Show \(entry.name) in launcher",
+            isOn: Binding(
+                get: { visibility.isItemVisible(entry) },
+                set: { visibility.setItemVisible($0, for: entry) })
         )
+        .labelsHidden()
+        .toggleStyle(.checkbox)
+        .help("Show in search")
     }
 }

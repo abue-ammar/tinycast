@@ -36,9 +36,9 @@ struct NotesRepository: Sendable {
         self.trashOperation = trashOperation
     }
 
-    func list() throws(Failure) -> [NoteSummary] {
+    func list(createIfMissing: Bool = true) throws(Failure) -> [NoteSummary] {
         try mappedError(at: notesDirectory) {
-            try ensureDirectory()
+            if createIfMissing { try ensureDirectory() }
             let keys: Set<URLResourceKey> = [
                 .contentModificationDateKey, .isHiddenKey, .isRegularFileKey,
                 .isSymbolicLinkKey

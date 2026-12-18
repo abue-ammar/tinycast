@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// oxlint-disable no-unused-vars
 // Generate Tinycast/Features/Emoji/Model/EmojiData.generated.swift from Unicode + CLDR data, plus
 // one CLDR keyword pack per KEYWORD_LOCALES entry under Tinycast/Resources/EmojiKeywords/.
 //
@@ -322,11 +321,6 @@ async function annotationsFor(locale, cacheDir) {
     ...JSON.parse(derived).annotationsDerived.annotations,
     ...JSON.parse(full).annotations.annotations,
   };
-}
-
-// Iterate a glyph's Unicode scalars (code points), matching Python's per-code-point view.
-function scalarsOf(glyph) {
-  return Array.from(glyph, (c) => c.codePointAt(0));
 }
 
 function baseKey(scalars) {

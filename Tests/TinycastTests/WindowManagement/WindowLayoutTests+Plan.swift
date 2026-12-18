@@ -70,6 +70,21 @@ extension WindowLayoutTests {
         #expect(shuffled == plan)
     }
 
+    @Test func anUnreadableApplicationNeverBecomesALaunchOrFocusTarget() {
+        let blocked = Self.entry(bundleID: "blocked", argument: "https://example.org/")
+        let slow = Self.entry(bundleID: "slow")
+        let allowed = Self.entry()
+        var layout = Self.layout(entries: [blocked, slow, allowed])
+        layout.frontmostEntryID = blocked.id
+        let plan = WindowLayoutPlan.make(
+            layout: layout, screens: Self.onMain, windows: [Self.leftWindow], preferredGap: 0,
+            unavailableApps: ["blocked", "slow"])
+        #expect(plan.opens.isEmpty)
+        #expect(plan.placements.map(\.source) == [.existing(handle: 1)])
+        #expect(plan.skipped.map(\.entryID) == [blocked.id, slow.id])
+        #expect(plan.frontmostEntryID == nil)
+    }
+
     @Test func anUnlaunchedAppOpensOnceAndItsSecondWindowHasNothingToBind() {
         let plan = WindowLayoutPlan.make(
             layout: Self.halves, screens: Self.onMain, windows: [], preferredGap: 0)

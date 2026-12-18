@@ -39,33 +39,35 @@ struct MenuSearchTests {
     @Test(arguments: [("pd", true), ("exp", true), ("fxa", false)])
     func titleMatchesFuzzilyAndParentPathMatchesLiterally(_ query: String, _ expected: Bool) {
         let pdf = MenuSearchItem(title: "PDF", parentComponents: ["File", "Export as"])
-        #expect((SearchRelevance.quality(query: query, fields: pdf.searchFields()) != nil) == expected)
+        let quality = SearchRelevance.quality(FuzzyMatch.Query(query), fields: pdf.searchFields())
+        #expect((quality != nil) == expected)
     }
 
     @Test func aTitleHitOutranksAPathOnlyHit() throws {
         let title = MenuSearchItem(title: "Export", parentComponents: ["File"])
         let path = MenuSearchItem(title: "PDF", parentComponents: ["File", "Export as"])
-        let titleHit = try #require(SearchRelevance.quality(query: "export", fields: title.searchFields()))
-        let pathHit = try #require(SearchRelevance.quality(query: "export", fields: path.searchFields()))
+        let query = FuzzyMatch.Query("export")
+        let titleHit = try #require(SearchRelevance.quality(query, fields: title.searchFields()))
+        let pathHit = try #require(SearchRelevance.quality(query, fields: path.searchFields()))
         #expect(titleHit > pathHit)
 
         let panel = MenuSearchItem(title: "Export Panel", parentComponents: ["View"])
         #expect(MenuSearchQuery.rank([path, panel], for: "export").map(\.title) == ["Export Panel", "PDF"])
     }
 
-    @Test(
-        arguments: [
-            ("s", true, true, false, false, "⇧⌘S"),
-            ("x", true, true, true, true, "⌃⌥⇧⌘X"),
-            ("", true, false, false, false, nil),
-            ("\u{F707}", false, false, false, false, "F4")
-        ] as [(String, Bool, Bool, Bool, Bool, String?)])
+    @Test(arguments: [
+        ("s", true, true, false, false, ["⇧", "⌘", "S"]),
+        ("x", true, true, true, true, ["⌃", "⌥", "⇧", "⌘", "X"]),
+        ("", true, false, false, false, []),
+        ("", true, true, false, false, []),
+        ("\u{F707}", false, false, false, false, ["F4"])
+    ])
     func shortcutGlyphsFollowMenuOrder(
-        _ key: String, _ command: Bool, _ shift: Bool, _ option: Bool, _ control: Bool, _ expected: String?
+        _ key: String, _ command: Bool, _ shift: Bool, _ option: Bool, _ control: Bool, _ expected: [String]
     ) {
         let shortcut = MenuSearchShortcut(
             character: key, hasCommand: command, hasShift: shift, hasOption: option, hasControl: control)
-        #expect(shortcut.displayString == expected)
+        #expect(shortcut.keycaps == expected)
     }
 
     @Test func aMenuItemCanCarryOnlyItsPath() {
@@ -248,33 +250,23 @@ struct MenuSearchTests {
     }
 
     @Test(arguments: [
-        ("N", 0, "⌘N"), ("N", 0b001, "⇧⌘N"), ("N", 0b010, "⌥⌘N"), ("N", 0b100, "⌃⌘N"),
-        ("D", 0b011, "⌥⇧⌘D"), ("\u{8}", 0b001, "⇧⌘⌫"), ("\u{1B}", 0b011, "⌥⇧⌘esc"),
-        ("f", 0b1100, "⌃F"), ("\u{F70A}", 0b1000, "F7"), ("\u{F700}", 0b100, "⌃⌘↑")
+        ("N", 0, ["⌘", "N"]), ("N", 0b001, ["⇧", "⌘", "N"]),
+        ("N", 0b010, ["⌥", "⌘", "N"]), ("N", 0b100, ["⌃", "⌘", "N"]),
+        ("D", 0b011, ["⌥", "⇧", "⌘", "D"]), ("\u{8}", 0b001, ["⇧", "⌘", "⌫"]),
+        ("\u{1B}", 0b011, ["⌥", "⇧", "⌘", "esc"]), ("f", 0b1100, ["⌃", "F"]),
+        ("\u{F70A}", 0b1000, ["F7"]), ("\u{F700}", 0b100, ["⌃", "⌘", "↑"])
     ])
     func axModifierBitsAndSpecialCharactersMapToShortcutGlyphs(
-        _ character: String, _ modifiers: Int, _ expected: String
+        _ character: String, _ modifiers: Int, _ expected: [String]
     ) throws {
         let shortcut = try #require(
             MenuSearchShortcut.commandEquivalent(character: character, modifiers: modifiers))
-        #expect(shortcut.displayString == expected)
+        #expect(shortcut.keycaps == expected)
     }
 
     @Test(arguments: [("", 0), ("E", 0b10000)])
     func noShortcutIsDecodedFromAMissingCharacterOrUnsupportedBits(_ character: String, _ modifiers: Int) {
         #expect(MenuSearchShortcut.commandEquivalent(character: character, modifiers: modifiers) == nil)
-    }
-
-    @Test func shortcutKeycapsMatchTheRenderedChord() throws {
-        let all = MenuSearchShortcut(
-            character: "x", hasCommand: true, hasShift: true, hasOption: true, hasControl: true)
-        let missing = MenuSearchShortcut(
-            character: "", hasCommand: true, hasShift: true, hasOption: false, hasControl: false)
-        let arrow = try #require(
-            MenuSearchShortcut.commandEquivalent(character: "\u{F700}", modifiers: 0b100))
-        #expect(all.keycaps == ["⌃", "⌥", "⇧", "⌘", "X"])
-        #expect(missing.keycaps.isEmpty)
-        #expect(arrow.keycaps == ["⌃", "⌘", "↑"])
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -288,6 +280,17 @@ struct MenuSearchTests {
         #expect(session.snapshot.map(\.title) == ["Walk 1"])
         #expect(session.filtered.map(\.title) == ["Walk 1"])
         #expect(await walker.calls == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func losingAccessDuringAMenuWalkDropsTheSnapshot() async {
+        let walker = MenuWalk()
+        let session = MenuSearchSession(walkOperation: walker.walk)
+        session.startWalk(target: .searchable(name: "A"), pid: 1, showsAppleMenu: true) { false }
+        await ready(session)
+        #expect(await walker.calls == 1)
+        #expect(session.snapshot.isEmpty)
+        #expect(session.filtered.isEmpty)
     }
 
     @Test(.timeLimit(.minutes(1)))

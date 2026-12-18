@@ -2,33 +2,45 @@ import SwiftUI
 
 enum OnboardingSetupPages {
     struct Pasting: View {
-        let trusted: Bool
+        let access: Permissions.AppControlAccess
         let compact: Bool
 
         var body: some View {
             VStack(spacing: compact ? Theme.Spacing.xl : Theme.Spacing.xxl) {
                 Icon(symbol: "accessibility", compact: compact)
                 Header(title: "Paste in Active App") {
-                    Text("Accessibility lets Tinycast paste clipboard items and insert snippets.")
+                    Text("Allow Tinycast to paste clipboard items and insert snippets in other apps.")
                         .foregroundStyle(.secondary)
                 }
                 VStack(spacing: Theme.Spacing.lg) {
-                    HStack(spacing: Theme.Spacing.md) {
-                        Text("Accessibility").fontWeight(.medium)
-                        Text(verbatim: "·").accessibilityHidden(true)
-                        Label {
-                            Text(trusted ? "Granted" : "Not granted")
-                        } icon: {
-                            Image(systemName: trusted ? "checkmark.circle.fill" : "circle.dashed")
+                    let name = Text(PrivacySettings.current.appControl).fontWeight(.medium)
+                    let status = Label {
+                        Text(access.title)
+                    } icon: {
+                        Image(systemName: access == .granted ? "checkmark.circle.fill" : "circle.dashed")
+                    }
+                    .foregroundStyle(access == .granted ? Theme.Colors.success : .secondary)
+
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Theme.Spacing.md) {
+                            name
+                            Text(verbatim: "·").accessibilityHidden(true)
+                            status
                         }
-                        .foregroundStyle(trusted ? Theme.Colors.success : .secondary)
+                        VStack(spacing: Theme.Spacing.xs) {
+                            name
+                            status
+                        }
                     }
                     .font(.callout)
                     .padding(.horizontal, Theme.Spacing.xl)
                     .padding(.vertical, Theme.Spacing.sm)
                     .background(Theme.Colors.cardFill, in: Capsule())
                     .accessibilityElement(children: .combine)
-                    if !trusted {
+                    if access == .limited {
+                        Text("Tinycast can control only the apps you choose.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    } else if access == .notGranted {
                         Text("Optional — you can grant access later in Settings › Permissions.")
                             .font(.callout).foregroundStyle(.secondary)
                     }
@@ -44,6 +56,7 @@ enum OnboardingSetupPages {
         let compact: Bool
         let contentHeight: CGFloat
         let scroll: ScrollViewProxy
+        let showSettings: (SettingsTab, SettingsTarget?) -> Void
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Namespace private var itemsAnchor
         @State private var showsItems = false
@@ -65,8 +78,10 @@ enum OnboardingSetupPages {
                     if model.isRaycastExport && !model.didImport { itemsDisclosure }
                 }
                 switch model.status {
-                case .success(let message):
-                    Label(message, systemImage: "checkmark.circle.fill").foregroundStyle(Theme.Colors.success)
+                case .success(let report):
+                    VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                        ImportReportView(report: report, showSettings: showSettings)
+                    }
                 case .failure(let message):
                     Label(message, systemImage: "exclamationmark.triangle.fill").foregroundStyle(
                         Theme.Colors.warning)

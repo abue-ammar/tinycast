@@ -2,7 +2,6 @@ import Foundation
 
 /// One command of one extension, and the only spelling of its launcher entry ID.
 nonisolated struct ExtensionCommandID: Codable, Hashable, Sendable {
-    /// Never `extension:`: the removed Raycast runtime wrote that, and its cleanup still deletes it.
     static let entryIDPrefix = "extension-command:"
 
     let extensionID: String

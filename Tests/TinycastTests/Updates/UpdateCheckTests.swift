@@ -171,7 +171,7 @@ struct UpdateCheckTests {
         Data(
             """
             [{"tag_name":"v\(version)","prerelease":false,"draft":false,"assets":[
-                {"name":"Tinycast-Universal-\(version).zip","size":100,
+                {"name":"Tinycast-\(version).zip","size":100,
                  "browser_download_url":"https://example.com/update.zip"}
             ]}]
             """.utf8)
@@ -212,8 +212,7 @@ struct UpdateCheckTests {
 
         func seedStaleRelease() throws {
             let release = try #require(
-                ReleaseFeed.newest(
-                    from: UpdateCheckTests.feed("1.1.0"), channel: .stable, architecture: .current))
+                ReleaseFeed.newest(from: UpdateCheckTests.feed("1.1.0"), channel: .stable))
             let cache: [String: Any] = [
                 "lastCheckedAt": Date.distantPast.timeIntervalSinceReferenceDate,
                 "latest": try JSONSerialization.jsonObject(with: JSONEncoder().encode(release))

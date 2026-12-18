@@ -53,12 +53,6 @@
     rgb(0 0 0 / 0.04) 0px 1px 0px 0px inset, rgb(0 0 0 / 0.18) 0px 0px 0px 1px,
     rgb(0 0 0 / 0.07) 0px -1px 0px 0px inset;
   --tc-highlight: rgb(0 0 0 / 0.06) 0px 1px 0px 0px inset;
-  --tc-keycap:
-    rgb(255 255 255 / 0.9) 0px 1px 0px 0px inset,
-    rgb(0 0 0 / 0.14) 0px 0px 0px 1px, rgb(0 0 0 / 0.09) 0px -1px 0px 0px inset;
-  --tc-window:
-    rgb(0 0 0 / 0.04) 0px 1px 0px 0px inset, rgb(0 0 0 / 0.12) 0px 0px 0px 1px,
-    rgb(0 0 0 / 0.14) 0px 4px 40px 8px, rgb(0 0 0 / 0.1) 0px 0px 0px 0.5px;
 
   /* Keycaps carry the brand tint rather than the surface ramp, so a shortcut
      is findable when skimming a wall of prose. */
@@ -93,13 +87,6 @@
     rgb(255 255 255 / 0.22) 0px 0px 0px 1px,
     rgb(0 0 0 / 0.25) 0px -1px 0px 0px inset;
   --tc-highlight: rgb(255 255 255 / 0.08) 0px 1px 0px 0px inset;
-  --tc-keycap:
-    rgb(255 255 255 / 0.08) 0px 1px 0px 0px inset,
-    rgb(0 0 0 / 0.4) 0px -1px 0px 0px inset;
-  --tc-window:
-    rgb(255 255 255 / 0.05) 0px 1px 0px 0px inset,
-    rgb(255 255 255 / 0.14) 0px 0px 0px 1px, rgb(0 0 0 / 0.4) 0px 4px 40px 8px,
-    rgb(0 0 0 / 0.8) 0px 0px 0px 0.5px;
 
   --tc-kbd-fg: #d9c6ff;
   --tc-kbd-bg: rgb(168 117 255 / 0.2);
@@ -120,8 +107,6 @@
   --color-border-strong: var(--tc-border-strong); /* hovered borders */
   --color-raised: var(--tc-raised); /* a selected or lifted control */
   --color-panel: var(--tc-panel); /* the support card */
-  --color-kbd: var(--tc-kbd-fg); /* keycap glyph */
-  --color-kbd-bg: var(--tc-kbd-bg); /* keycap fill */
   /* Alpha overlays mix from this, so `bg-tint/5` inverts with the theme. */
   --color-tint: rgb(var(--tc-tint));
 
@@ -221,14 +206,6 @@
   /* A single inset top highlight — icon chips and other small raised surfaces. */
   --shadow-highlight: var(--tc-highlight);
   --shadow-raised: var(--tc-raised-edge);
-  /* A pressed chip. */
-  --shadow-keycap: var(--tc-keycap);
-  /* The demo palette floats on the brand gradient, so its drop is deep in both themes. */
-  --shadow-palette:
-    rgb(255 255 255 / 0.12) 0px 1px 0px 0px inset, rgb(0 0 0 / 0.16) 0 1px 2px,
-    rgb(0 0 0 / 0.18) 0 8px 16px -4px, rgb(0 0 0 / 0.36) 0 32px 64px -16px;
-  /* The app screenshot: key treatment plus a deep ambient drop. */
-  --shadow-window: var(--tc-window);
 }
 
 @layer base {

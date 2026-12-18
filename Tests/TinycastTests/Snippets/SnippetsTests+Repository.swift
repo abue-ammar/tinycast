@@ -74,12 +74,32 @@ extension SnippetsTests {
     @Test func importingDuplicateNamesKeepsBothMarkdownFiles() throws {
         let scratch = try ScratchDirectory("snippet-batch")
         let repository = Repository(bundleIdentifier: "com.example.crud", applicationSupportRoot: scratch.url)
-        let imported = try repository.create([
+        let imported = try repository.importSnippets([
             Snippet(name: "Imported", text: "One"), Snippet(name: "Imported", text: "Two", keyword: "!two")
         ])
 
         #expect(imported.map(\.fileURL.lastPathComponent) == ["imported.md", "imported-2.md"])
         #expect(try repository.load().records.filter { $0.snippet.name == "Imported" }.count == 2)
+    }
+
+    @Test @MainActor func repeatImportsReadDiskEvenWhenKeywordExpansionIsOff() async throws {
+        let scratch = try ScratchDirectory("snippet-repeat")
+        let repository = Repository(
+            bundleIdentifier: "com.example.repeat", applicationSupportRoot: scratch.url)
+        let store = SnippetsStore(repository: repository)
+        let original = Snippet(name: "Signature", text: "Sam", keyword: "!sig")
+        var alternate = original
+        alternate.keyword = "!signature"
+        let first = try await store.importSnippets([original, original, alternate])
+        #expect(first.count == 2)
+        #expect(store.state == .idle)
+        #expect(store.snippets.isEmpty)
+        var changed = original
+        changed.isEnabled = false
+        let repeated = try await store.importSnippets([changed, alternate])
+        #expect(repeated.isEmpty)
+        #expect(try repository.load().records.count == 2)
+        #expect(try repository.create(original).snippet == original)
     }
 
     @Test func creatingAnExistingSlugAllocatesAnotherFilename() throws {

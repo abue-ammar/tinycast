@@ -13,6 +13,7 @@ final class ExtensionFileAccess {
     private let confirmTrash: @MainActor (URL) async -> Bool
     private let handlers: Handlers
     private let chooseApplication: ChooseApplication
+    private let hostBundleID: String?
     private let application: (String) -> URL?
     private let openInApplication: @MainActor (URL, URL) async throws -> Void
     private var selecting = false
@@ -31,6 +32,7 @@ final class ExtensionFileAccess {
             return (workspace.urlsForApplications(toOpen: file), workspace.urlForApplication(toOpen: file))
         },
         chooseApplication: @escaping ChooseApplication = { _, _, _ in nil },
+        hostBundleID: String? = Bundle.main.bundleIdentifier,
         application: @escaping (String) -> URL? = {
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
         },
@@ -44,6 +46,7 @@ final class ExtensionFileAccess {
         self.confirmTrash = confirmTrash
         self.handlers = handlers
         self.chooseApplication = chooseApplication
+        self.hostBundleID = hostBundleID
         self.application = application
         self.openInApplication = openInApplication
     }
@@ -334,7 +337,7 @@ final class ExtensionFileAccess {
             }
             url = website
         case .deepLink(let link):
-            guard Self.handlesDeepLink(link, application: application, bundleID: bundleID)
+            guard handlesDeepLink(link, application: application, bundleID: bundleID)
             else {
                 throw ExtensionWire.HostCallError.failure(
                     message: "The selected application doesn't handle this deep link.")
@@ -359,12 +362,12 @@ final class ExtensionFileAccess {
         }
     }
 
-    private static func handlesDeepLink(_ link: URL, application: URL, bundleID: String) -> Bool {
+    private func handlesDeepLink(_ link: URL, application: URL, bundleID: String) -> Bool {
         let identifier = bundleID.lowercased()
         guard let scheme = link.scheme?.lowercased(),
             !["http", "https", "file", "javascript", "data"].contains(scheme),
             let bundle = Bundle(url: application), bundle.bundleIdentifier?.lowercased() == identifier,
-            identifier != Bundle.main.bundleIdentifier?.lowercased(),
+            identifier != hostBundleID?.lowercased(),
             let types = bundle.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]]
         else { return false }
         return types.contains { type in

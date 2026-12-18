@@ -2,6 +2,7 @@ import CoreFoundation
 import Foundation
 import Testing
 
+@testable import FileIndexing
 @testable import Tinycast
 
 @MainActor
@@ -179,7 +180,7 @@ struct AppInstallationTests {
         restored.toggle(mixed.folder)
         #expect(!restored.isFavorite(mixed.folder))
         #expect(restored.isFavorite(mixed.file))
-        #expect(restored.isFavorite(mixed.app))
+        #expect(restored.keys.contains(mixed.app.preferenceKey))
 
         restored.remove(keys: [mixed.file.favoriteKey])
         #expect(!restored.isFavorite(mixed.file))

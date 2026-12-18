@@ -460,11 +460,8 @@ final class ExtensionCoordinator {
 
     // MARK: - Host calls
 
-    /// The app is read before the palette hides, because hiding changes which one is in front.
-    func paste(_ text: String) {
-        let target = paletteCoordinator.targetApp
-        if paletteCoordinator.isVisible { paletteCoordinator.hidePalette(restoreFocus: false) }
-        Paster.pasteString(text, previousApp: target)
+    func paste(_ text: String, into target: InjectionTarget) {
+        Paster.pasteString(text, into: paletteCoordinator.dismissForPaste(to: target))
     }
 
     func filePasteTarget(for command: ExtensionCommandID, action: UUID) -> NSRunningApplication? {
@@ -474,10 +471,10 @@ final class ExtensionCoordinator {
         return target
     }
 
-    /// Nil for Tinycast's own window: reading it from here would wait on ourselves.
-    var selectedText: String? {
-        guard let target = paletteCoordinator.targetApp, target != .current else { return nil }
-        return AccessibilityText.selection(in: target)
+    /// Reading Tinycast's own window over Accessibility would wait on ourselves.
+    var selectedText: AccessibilityText.Selection {
+        guard let target = paletteCoordinator.targetApp, target != .current else { return .noFocusedElement }
+        return AccessibilityText.read(in: target)
     }
 
     // MARK: - Input

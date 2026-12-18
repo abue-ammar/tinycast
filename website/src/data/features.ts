@@ -87,6 +87,12 @@ export const moreFeatures: MinorFeature[] = [
     href: "/docs/features/window-management",
   },
   {
+    icon: "extensions",
+    tint: "green",
+    title: "Raycast extensions",
+    href: "/docs/extensions",
+  },
+  {
     icon: "snippets",
     tint: "brown",
     title: "Snippets",

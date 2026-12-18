@@ -1,4 +1,6 @@
+import DictationCore
 import Foundation
+import ProcessIO
 
 final class DictationWorker: Sendable {
     private let process: Process
@@ -7,7 +9,7 @@ final class DictationWorker: Sendable {
     private let exit: ProcessExit
     private let queue = DispatchQueue(label: "com.tinycast.dictation-worker", qos: .userInitiated)
 
-    init(executable: URL = DictationWorker.executable, arguments: [String] = []) throws {
+    init(executable: URL = HelperExecutable.dictation, arguments: [String] = []) throws {
         let process = Process()
         let input = Pipe()
         let output = Pipe()
@@ -26,19 +28,6 @@ final class DictationWorker: Sendable {
         self.output = output.fileHandleForReading
         try? input.fileHandleForReading.close()
         try? output.fileHandleForWriting.close()
-    }
-
-    static var executable: URL {
-        Bundle.main.bundleURL.appending(
-            path: "Contents/Helpers/\(executableName).app/Contents/MacOS/\(executableName)")
-    }
-
-    private static var executableName: String {
-        #if DEBUG
-            "Tinycast Dev Dictation"
-        #else
-            "Tinycast Dictation"
-        #endif
     }
 
     func transcribe(

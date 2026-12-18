@@ -27,7 +27,8 @@ struct HyperKeyDiagnostics: Codable, Equatable, Sendable {
     /// Nil while there is no tap to ask.
     let eventTapEnabled: Bool?
     let runLoopSourceValid: Bool?
-    let remappedKeyboards: [String]
+    /// Nil when no keyboard needs a remap. An empty list means none has the requested mapping.
+    let remappedKeyboards: [String]?
     let conflictingApps: [ConflictingApp]
     let karabinerVirtualKeyboards: [String]
     let karabinerConflict: Bool

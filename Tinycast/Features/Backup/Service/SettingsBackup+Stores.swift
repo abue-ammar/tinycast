@@ -15,6 +15,7 @@ extension SettingsBackup {
             hyperKeyIncludesShift: s.hyperKeyIncludesShift,
             hyperKeyQuickPress: s.hyperKeyQuickPress.rawValue,
             hyperKeySecureInputCompatibility: s.hyperKeySecureInputCompatibility,
+            emojiEnabled: s.emojiEnabled,
             emojiSkinTone: s.emojiSkinTone.rawValue,
             emojiGridColumns: s.emojiGridColumns.rawValue,
             showInMenuBar: s.showInMenuBar,
@@ -26,6 +27,7 @@ extension SettingsBackup {
             calcNumberStyle: s.calcNumberStyle.rawValue,
             interfaceSize: s.interfaceSize.rawValue,
             compactMode: s.compactMode,
+            widgetLayout: s.widgetLayout,
             compactBarCommands: s.compactBarCommands.map(\.rawValue),
             searchScopes: s.searchScopes,
             launcherShowsSuggestions: s.launcherShowsSuggestions,
@@ -158,7 +160,10 @@ extension SettingsBackup {
             summary.customWindowSizes +=
                 core.customWindowSizeCoordinator.replaceCustomWindowSizes(customWindowSizes)
         }
-        if let hotkeys { summary.hotkeys += applyHotkeys(hotkeys, to: core) }
+        if let hotkeys { applyHotkeys(hotkeys, to: core, into: &summary) }
+        if let raw = settings?.hyperKey, let key = HyperKeyPhysicalKey(rawValue: raw), key != .none {
+            summary.setup.insert(.hyperKey)
+        }
         if let favoriteApps {
             core.favorites.replace(keys: favoriteApps)
             summary.favorites += favoriteApps.count
@@ -219,6 +224,10 @@ extension SettingsBackup {
             settings.hyperKeySecureInputCompatibility = flag
             count += 1
         }
+        if let flag = s.emojiEnabled {
+            settings.emojiEnabled = flag
+            count += 1
+        }
         if let raw = s.emojiSkinTone, let tone = EmojiSkinTone(rawValue: raw) {
             settings.emojiSkinTone = tone
             count += 1
@@ -261,6 +270,10 @@ extension SettingsBackup {
         }
         if let flag = s.compactMode {
             settings.compactMode = flag
+            count += 1
+        }
+        if let layout = s.widgetLayout, WidgetLayout.valid(layout) {
+            settings.widgetLayout = layout
             count += 1
         }
         if let identifiers = s.compactBarCommands,
@@ -479,56 +492,71 @@ extension SettingsBackup {
         return count
     }
 
-    private func applyHotkeys(_ hotkeys: HotkeyBackup, to core: AppCore) -> Int {
-        let hk = core.hotKeys
-        var count = 0
-        // Skip an already-claimed binding: the second registration would silently fail.
-        func apply(_ binding: HotKeyBinding, _ action: HotKeyAction) {
-            guard hk.conflictOwner(of: binding, excluding: action) == nil else { return }
-            hk.setBinding(binding, for: action)
-            count += 1
-        }
-        if let b = hotkeys.togglePalette { apply(b, .togglePalette) }
-        for (rawID, b) in hotkeys.commands ?? [:] {
-            guard let action = CommandID(rawValue: rawID)?.hotKeyAction else { continue }
-            apply(b, action)
-        }
-        for (id, b) in hotkeys.apps ?? [:] { apply(b, .app(bundleID: id)) }
-        for (id, b) in hotkeys.panes ?? [:] { apply(b, .settingsPane(bundleID: id)) }
-        for (rawID, b) in hotkeys.customCommands ?? [:] {
-            guard let id = UUID(uuidString: rawID), core.customCommands.command(id: id) != nil else {
-                continue
+    private func applyHotkeys(
+        _ hotkeys: HotkeyBackup, to core: AppCore, into summary: inout ApplySummary
+    ) {
+        func apply(
+            _ bindings: [String: HotKeyBinding]?, resolving action: (String) -> HotKeyAction?
+        ) {
+            // Stable order decides which of two incoming claims on a free chord wins.
+            guard let bindings else { return }
+            for (key, binding) in bindings.sorted(by: { $0.key < $1.key }) {
+                guard let target = action(key) else {
+                    summary.missingTargets += 1
+                    continue
+                }
+                summary.apply(binding, for: target, using: core.hotKeys)
             }
-            apply(b, .customCommand(id: id))
         }
-        for (rawID, b) in hotkeys.systemActions ?? [:] {
-            guard let id = SystemAction.ID(rawValue: rawID) else { continue }
-            apply(b, .systemAction(id: id))
+        if let binding = hotkeys.togglePalette {
+            summary.apply(binding, for: .togglePalette, using: core.hotKeys)
         }
-        for (rawID, b) in hotkeys.windowCommands ?? [:] {
-            guard let id = WindowCommand.ID(rawValue: rawID) else { continue }
-            apply(b, .windowCommand(id: id))
-        }
-        for (rawID, b) in hotkeys.windowLayouts ?? [:] {
-            guard let id = UUID(uuidString: rawID), core.windowLayouts.layout(id: id) != nil
-            else { continue }
-            apply(b, .windowLayout(id: id))
-        }
-        for (rawID, b) in hotkeys.windowRooms ?? [:] {
-            guard let id = UUID(uuidString: rawID), core.rooms.room(id: id) != nil else { continue }
-            apply(b, .windowRoom(id: id))
-        }
-        for (rawID, b) in hotkeys.customWindowSizes ?? [:] {
-            guard let id = UUID(uuidString: rawID), core.customWindowSizes.size(id: id) != nil
-            else { continue }
-            apply(b, .customWindowSize(id: id))
-        }
-        for (rawID, b) in hotkeys.quicklinks ?? [:] {
-            guard let id = UUID(uuidString: rawID), core.quicklinks.quicklink(id: id) != nil else {
-                continue
+        apply(hotkeys.commands) { CommandID(rawValue: $0)?.hotKeyAction }
+        apply(hotkeys.apps) { .app(bundleID: $0) }
+        apply(hotkeys.panes) { .settingsPane(bundleID: $0) }
+        apply(hotkeys.customCommands) {
+            guard let id = UUID(uuidString: $0), core.customCommands.command(id: id) != nil else {
+                return nil
             }
-            apply(b, .quicklink(id: id))
+            return .customCommand(id: id)
         }
-        return count
+        apply(hotkeys.systemActions) { SystemAction.ID(rawValue: $0).map { .systemAction(id: $0) } }
+        apply(hotkeys.windowCommands) { WindowCommand.ID(rawValue: $0).map { .windowCommand(id: $0) } }
+        apply(hotkeys.windowLayouts) {
+            guard let id = UUID(uuidString: $0), core.windowLayouts.layout(id: id) != nil else { return nil }
+            return .windowLayout(id: id)
+        }
+        apply(hotkeys.windowRooms) {
+            guard let id = UUID(uuidString: $0), core.rooms.room(id: id) != nil else { return nil }
+            return .windowRoom(id: id)
+        }
+        apply(hotkeys.customWindowSizes) {
+            guard let id = UUID(uuidString: $0), core.customWindowSizes.size(id: id) != nil else {
+                return nil
+            }
+            return .customWindowSize(id: id)
+        }
+        apply(hotkeys.quicklinks) {
+            guard let id = UUID(uuidString: $0), core.quicklinks.quicklink(id: id) != nil else { return nil }
+            return .quicklink(id: id)
+        }
+    }
+}
+
+@MainActor
+extension SettingsBackup.ApplySummary {
+    mutating func apply(_ binding: HotKeyBinding, for action: HotKeyAction, using manager: HotKeyManager) {
+        if let owner = manager.conflictOwner(of: binding, excluding: action) {
+            let target = manager.displayName(of: action)
+            conflicts.append(
+                .init(
+                    reason: String(localized: "\(target) uses a shortcut already assigned to \(owner)."),
+                    destination: SetupFeature.owner(of: action)))
+            return
+        }
+        manager.setBinding(binding, for: action)
+        hotkeys += 1
+        if let feature = SetupFeature.owner(of: action) { setup.insert(feature) }
+        if binding.usesModifierTapMonitor { setup.insert(.modifierShortcuts) }
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import FileIndexing
 
 @MainActor
 final class FileSearchCoordinator {
@@ -25,7 +26,9 @@ final class FileSearchCoordinator {
         self.paletteCoordinator = paletteCoordinator
         self.windowController = windowController
         self.core = core
-        indexer.onIndexChanged = { [weak session] in session?.refresh() }
+        indexer.onIndexChanged = { [weak session, weak indexer] in
+            session?.refresh(clearResults: indexer?.hasIndex != true)
+        }
         indexer.onRecentChanged = { [weak session] in session?.refreshRecent() }
     }
 
@@ -148,11 +151,8 @@ final class FileSearchCoordinator {
         core.showMessage(String(localized: "Copied file"))
     }
 
-    /// Into whichever app the palette was summoned over, which is what the row's title names.
     func pasteFile(_ result: FileSearchResult) {
-        let previous = windowController.previousApp
-        paletteCoordinator.hidePalette(restoreFocus: false)
-        Paster.pasteFile(result.url, previousApp: previous)
+        Paster.pasteFile(result.url, into: paletteCoordinator.dismissForPaste())
     }
 
     func trash(_ result: FileSearchResult) {

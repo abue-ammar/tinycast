@@ -17,6 +17,93 @@ struct RaycastTests {
         #expect(RaycastDecoder.isExport(leadingBytes) == isExport)
     }
 
+    @Test func mappedShortcutsKeepTheirOwnerAndOnlySelectedCategories() throws {
+        let commands = [
+            command("window-management", "leftHalf", code: 123),
+            command("window-management", "topRightQuarter", code: 124),
+            command("notes", "showNotes", code: 45),
+            command("file-search", "searchFiles", code: 3),
+            command("snippets", "searchSnippets", code: 1),
+            command("emoji-picker", "searchEmoji", code: 49),
+            command("clipboard-history", "history", code: 9)
+        ]
+        let result = try mapped(commands, hyper: "left_option")
+        let shortcuts = result.selecting(.shortcuts)
+        let hotkeys = try #require(shortcuts.backup.hotkeys)
+        #expect(hotkeys.windowCommands?["left-half"]?.shortcut?.carbonKeyCode == 123)
+        #expect(hotkeys.windowCommands?["top-right-quarter"]?.shortcut?.carbonKeyCode == 124)
+        let ids: [CommandID] = [.showNotes, .searchFiles, .searchSnippets, .searchEmoji, .clipboardHistory]
+        #expect(Set(hotkeys.commands?.keys.map { $0 } ?? []) == Set(ids.map(\.rawValue)))
+        #expect(shortcuts.backup.settings?.hyperKey == HyperKeyPhysicalKey.leftOption.rawValue)
+        #expect(shortcuts.backup.settings?.hyperKeyIncludesShift == true)
+        #expect(shortcuts.skipped == .init())
+        #expect(shortcuts.snippets.isEmpty)
+        let snippets = result.selecting(.snippets)
+        #expect(snippets.backup.settings == nil)
+        #expect(snippets.backup.hotkeys == nil)
+        #expect(snippets.snippets.count == 1)
+    }
+
+    @Test func unsupportedHotkeysNeverTurnIntoSimplerGlobalChords() throws {
+        let invalid: [[String: Any]] = [
+            command("notes", "showNotes", modifiers: ["Meta", "Unknown"]),
+            command("notes", "showNotes", modifiers: ["Shift"]),
+            command("notes", "showNotes", modifiers: []),
+            command("notes", "showNotes", code: 128),
+            command("notes", "showNotes", code: true),
+            command("notes", "showNotes", kind: "DoubleTap"),
+            command("notes", "showNotes", locality: "Local"),
+            command("notes", "showNotes", keyType: "LayoutDependent"),
+            command("window-management", "unknown"),
+            command("notes", "leftHalf"),
+            command("third-party", "showNotes")
+        ]
+        let result = try mapped(invalid + [["id": "no-shortcut"]], hyper: "f8")
+        #expect(result.backup.hotkeys == nil)
+        #expect(result.backup.settings?.hyperKey == nil)
+        #expect(result.backup.settings?.hyperKeyIncludesShift == nil)
+        #expect(result.skipped.unsupportedWindows == 1)
+        #expect(result.skipped.unsupported == invalid.count - 1)
+        #expect(result.skipped.unsupportedHyperKey)
+        #expect(result.selecting(.snippets).skipped == .init())
+    }
+
+    @Test func duplicateTargetsKeepTheFirstShortcutAndMissingAppsAreReported() throws {
+        var app = command("applications", "app")
+        app["id"] = "c:r:applications::*::application::=::/nonexistent/\(UUID().uuidString).app"
+        let result = try mapped(
+            [
+                command("notes", "showNotes", code: 45), command("notes", "showNotes", code: 4), app
+            ], hyper: "none")
+        #expect(result.backup.hotkeys?.commands?[CommandID.showNotes.rawValue]?.shortcut?.carbonKeyCode == 45)
+        #expect(result.skipped.duplicates == 1)
+        #expect(result.skipped.unavailableApps == 1)
+        #expect(!result.skipped.unsupportedHyperKey)
+        #expect(result.backup.settings?.hyperKeyIncludesShift == nil)
+    }
+
+    private func command(
+        _ group: String, _ name: String, code: Any = 1, modifiers: [String] = ["Meta"],
+        kind: String = "SingleStep", locality: String = "Global", keyType: String = "LayoutIndependent"
+    ) -> [String: Any] {
+        let shortcut: [String: Any] = [
+            "key": ["type": keyType, "code": code], "modifiers": modifiers.map { ["modifier": $0] }
+        ]
+        return [
+            "extensionId": "e:r:\(group)", "id": "c:r:\(group)::-::\(name)",
+            "macosHotkey": ["kind": ["type": kind, "shortcut": shortcut], "locality": locality]
+        ]
+    }
+
+    private func mapped(_ commands: [[String: Any]], hyper: String) throws -> RaycastImport.Result {
+        let general: [String: Any] = ["hyperKeyCode": hyper, "hyperKeyIncludeShift": true]
+        let json: [String: Any] = [
+            "settings": ["general": general, "commands": commands],
+            "snippets": ["snippets": [["title": "Signature", "text": "Sam", "keyword": "!sig"]]]
+        ]
+        return try RaycastImportReader.map(JSONSerialization.data(withJSONObject: json))
+    }
+
     // MARK: - Decryption
 
     @Test(arguments: [0, 7])
