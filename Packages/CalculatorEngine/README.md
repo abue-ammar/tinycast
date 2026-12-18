@@ -52,5 +52,5 @@ The [calculator tests](Tests/CalculatorEngineTests) run with the rest of Tinycas
 Choose **Run All Tests** in VS Code or run this command from the repository root.
 
 ```sh
-swift test --no-parallel
+swift test
 ```

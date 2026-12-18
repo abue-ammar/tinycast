@@ -131,13 +131,13 @@ extension ClipboardSuite.ClipboardTextTests {
         let store = scenario.store
         let later = try scenario.capture("/tmp/later.pdf")
         store.recordExtractionFailure(
-            for: later, generation: store.extractionGeneration, retryAt: Date().addingTimeInterval(30))
+            for: later, generation: store.extractionGeneration, retryAt: .distantFuture)
         scenario.indexer.start()
         defer { scenario.indexer.stop() }
 
         try await scenario.waits.next().resume()
         let retry = try await scenario.waits.next()
-        #expect(retry.duration > .seconds(29))
+        #expect(retry.duration >= .seconds(Date.distantFuture.timeIntervalSinceNow))
 
         let fresh = try scenario.capture("/tmp/fresh.pdf")
         try await scenario.waits.next().resume()

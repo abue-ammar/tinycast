@@ -1,6 +1,5 @@
 {
   "swift.searchSubfoldersForPackages": false,
-  "swift.additionalTestArguments": ["--no-parallel"],
 
   // F5 launches the signed app bundle assembled by Xcode.
   "swift.autoGenerateLaunchConfigurations": false,

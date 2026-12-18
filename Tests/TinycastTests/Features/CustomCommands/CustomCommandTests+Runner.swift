@@ -126,11 +126,21 @@ extension CustomCommandsSuite.CustomCommandTests {
         #expect(lines.last == "20000")
     }
 
-    /// Stopped once the prompt shows, so a slow shell start under load cannot race the stop.
-    @Test func stopEndsACommandWaitingAtAPromptWithinTheGracePeriod() async {
-        let session = ShellCommandRunner.stream("printf 'Continue? '; sleep 5")
+    @Test func stopEndsACommandWaitingAtAPromptWithinTheGracePeriod() async throws {
+        let gate = try Gate(in: scratch.url)
+        defer { withExtendedLifetime(gate) {} }
+        let session = ShellCommandRunner.stream("printf 'Continue? '; \(gate.wait)")
+        let (termination, duration) = await Self.stopAtPrompt(session)
+        #expect(termination == .stopped)
+        let elapsed = try #require(duration)
+        #expect(elapsed < .seconds(1.5))
+    }
+
+    // Measure shell shutdown without waiting for other tests on the main actor.
+    @concurrent private static func stopAtPrompt(
+        _ session: ShellCommandSession
+    ) async -> (ShellCommandTermination?, Duration?) {
         var stoppedAt: ContinuousClock.Instant?
-        var result: ShellCommandResult?
         for await event in session.events {
             switch event {
             case .output(let text):
@@ -138,11 +148,10 @@ extension CustomCommandsSuite.CustomCommandTests {
                 stoppedAt = .now
                 session.stop()
             case .finished(let finished):
-                result = finished
+                return (finished.termination, stoppedAt?.duration(to: .now))
             }
         }
-        #expect(result?.termination == .stopped)
-        #expect(stoppedAt.map { $0.duration(to: .now) < .seconds(1.5) } == true)
+        return (nil, nil)
     }
 
     @Test func aStreamedRunReportsItsExitStatus() async {

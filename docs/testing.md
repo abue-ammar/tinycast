@@ -25,8 +25,8 @@ settings in that comparison. If unsure, rerun the affected check. Report what ra
 
 ## The test suite
 
-The `Tinycast` scheme runs `TinycastTests`, `CalculatorEngineTests` and `SyntaxHighlightingTests`.
-Use one worker for a full run.
+The `Tinycast` Xcode scheme runs `TinycastTests`, `CalculatorEngineTests` and
+`SyntaxHighlightingTests` with one worker.
 
 ```sh
 xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platform=macOS,arch=$(uname -m)" \
@@ -36,10 +36,11 @@ xcodebuild test -project Tinycast.xcodeproj -scheme Tinycast -destination "platf
 For a focused run, append `-only-testing:TinycastTests/PaletteSuite` or
 `-only-testing:CalculatorEngineTests/ArithmeticTests`.
 
-In VS Code, choose **Run All Tests**. The equivalent command from the repository root is
+VS Code’s **Run All Tests** uses Swift Testing’s default parallelism. To run the same suites
+from the repository root, use
 
 ```sh
-swift test --no-parallel
+swift test
 ```
 
 After a successful focused `xcodebuild test` or `build-for-testing`, use the Xcode command above with

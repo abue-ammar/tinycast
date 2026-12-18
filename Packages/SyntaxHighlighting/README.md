@@ -50,5 +50,5 @@ The [highlighting tests](Tests/SyntaxHighlightingTests) run with the rest of Tin
 Choose **Run All Tests** in VS Code or run this command from the repository root.
 
 ```sh
-swift test --no-parallel
+swift test
 ```
