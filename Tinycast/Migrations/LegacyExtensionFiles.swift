@@ -12,12 +12,14 @@ enum LegacyExtensionFiles {
                 removeItem(support.appending(path: name))
             }
             removeInstalls(in: support.appending(path: "extensions"))
+            // A deferred payload reaches disk before its entry in state.json.
+            let sync = support.appending(path: "CloudSync")
+            if type(of: sync) == .typeDirectory {
+                removeSyncFiles(in: sync.appending(path: "Deferred"))
+            }
         }
         if type(of: caches) == .typeDirectory {
-            let assets = caches.appending(path: "CloudSync")
-            for file in contents(of: assets) where LegacyExtensionSync.isRecord(file.lastPathComponent) {
-                removeItem(file)
-            }
+            removeSyncFiles(in: caches.appending(path: "CloudSync"))
         }
         let prefix = "tinycast-install-"
         for file in contents(of: temporary) {
@@ -25,6 +27,13 @@ enum LegacyExtensionFiles {
             guard name.hasPrefix(prefix), UUID(uuidString: String(name.dropFirst(prefix.count))) != nil,
                 type(of: file) == .typeDirectory
             else { continue }
+            removeItem(file)
+        }
+    }
+
+    private static func removeSyncFiles(in directory: URL) {
+        for file in contents(of: directory)
+        where LegacyExtensionSync.isRecord(file.lastPathComponent) && type(of: file) == .typeRegular {
             removeItem(file)
         }
     }
@@ -40,25 +49,54 @@ enum LegacyExtensionFiles {
             if type(of: child) == .typeSymbolicLink || child.lastPathComponent == ".DS_Store" {
                 removeItem(child)
             } else if type(of: child) == .typeDirectory {
-                if isInstall(child) {
-                    removeItem(child)
-                } else {
-                    removeIfEmpty(child)
-                }
+                removeInstall(in: child)
+                removeIfEmpty(child)
             }
         }
         removeIfEmpty(directory)
     }
 
-    private static func isInstall(_ directory: URL) -> Bool {
-        let manifest = directory.appending(path: "package.json")
-        guard type(of: manifest) == .typeRegular else { return false }
-        if let data = try? Data(contentsOf: manifest),
-            let package = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
-        {
-            return package["commands"] is [Any] && package["name"] is String
+    private static func removeInstall(in directory: URL) {
+        let files = contents(of: directory)
+        guard let manifest = files.first(where: { $0.lastPathComponent == "package.json" }) else { return }
+        let scripts = commandScripts(in: manifest, folder: directory.lastPathComponent)
+        guard !scripts.isEmpty else { return }
+
+        // A retry needs the manifest and one compiled command until all other files are gone.
+        if files.count > 1 {
+            guard
+                let script = files.first(where: {
+                    scripts.contains($0.lastPathComponent) && type(of: $0) == .typeRegular
+                })
+            else { return }
+            for file in files where file != manifest && file != script {
+                guard removeItem(file) else { return }
+            }
+            guard removeItem(script) else { return }
         }
-        return contents(of: directory).contains { $0.pathExtension == "js" }
+        removeItem(manifest)
+    }
+
+    private static func commandScripts(in manifest: URL, folder: String) -> Set<String> {
+        guard type(of: manifest) == .typeRegular,
+            let data = try? Data(contentsOf: manifest),
+            let package = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let name = package["name"] as? String,
+            name.replacingOccurrences(of: "/", with: "-") == folder,
+            let commands = package["commands"] as? [Any]
+        else { return [] }
+        if let platforms = package["platforms"] as? [String],
+            !platforms.contains(where: { $0.caseInsensitiveCompare("macOS") == .orderedSame })
+        {
+            return []
+        }
+        return Set(
+            commands.compactMap { command -> String? in
+                guard let command = command as? [String: Any], command["title"] is String,
+                    let name = command["name"] as? String
+                else { return nil }
+                return name + ".js"
+            })
     }
 
     private static func removeIfEmpty(_ directory: URL) {
@@ -83,13 +121,16 @@ enum LegacyExtensionFiles {
         }
     }
 
-    private static func removeItem(_ url: URL) {
+    @discardableResult
+    private static func removeItem(_ url: URL) -> Bool {
         do {
             try FileManager.default.removeItem(atPath: url.path)
+            return true
         } catch let error as CocoaError where error.code == .fileNoSuchFile {
-            return
+            return true
         } catch {
             logger.error("Cannot remove legacy extension files: \(error.localizedDescription)")
+            return false
         }
     }
 }

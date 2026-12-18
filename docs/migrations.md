@@ -44,8 +44,8 @@ using the squash commit if the change was squashed.
 
 On the first launch of this build and every relaunch, the main app removes the earlier extension
 runtime's data for its own channel. This includes users upgrading from a build older than 0.22.0.
-The test host, Settings process and color sampler do not initiate the sweep. Failed file removals
-are logged and retried at launch.
+The test host, Settings process and color sampler do not initiate the sweep. The file sweep logs
+deletion errors and runs again at the next launch.
 
 - Leave the local `extensionsEnabled` preference untouched. If the key is absent, the switch
   stays off by default.
@@ -60,11 +60,17 @@ are logged and retried at launch.
 - When the user has enabled the settings mirror, remove `extensions.showInLauncher` and
   `extensions.enabled` on import and reload. Preserve unrelated fields and report invalid JSON.
   Leave a disabled mirror alone until the user imports or replaces it.
-- Off the main thread, remove old packages under Application Support's `extensions/`,
-  `extension-data/`, `extension-support/`, `extension-commands.json` and `extension-versions.json`.
-  Also remove retired sync assets in Caches' `CloudSync/` and temporary `tinycast-install-<UUID>`
-  workspaces. The install root can alias `Extensions/`. Skip native bundles, unlink symlinks
-  without following them, and remove the root only if empty.
+- Off the main thread, remove old packages under Application Support's `extensions/`. The install
+  root can alias `Extensions/`. Skip native bundles, unlink symlinks without following them and
+  remove the root only if empty. Match the install folder to the manifest name with `/` replaced
+  by `-`. Require macOS support and a command with a name and title. Keep one matching compiled
+  command and `package.json` until the other files are gone so a retry can recognize the install.
+  Remove a lone valid manifest last. Leave unrecognized projects alone.
+- Remove `extension-data/`, `extension-support/`, `extension-commands.json`,
+  `extension-versions.json` and temporary `tinycast-install-<UUID>` workspaces. Sweep retired
+  sync files in Caches' `CloudSync/` and Application Support's `CloudSync/Deferred/`. A payload
+  can reach disk before `CloudSync/state.json` records it. A shortcut hash alone cannot identify
+  a retired command, so only remove shortcuts with a matching key.
 - With iCloud Sync on, a catalog change requests a full fetch. Delete `extensions.*` records,
   the hashed `settings` record for `extensions.showInLauncher` and verified `launcherShortcuts`
   records for `extension:` entries. Drop stale uploads and deferred payloads. Save cleaned
@@ -96,8 +102,9 @@ after retirement.
 - [ ] In `CloudSync/Model/SyncLedger.swift` remove `legacyExtensionDeletes` and its decoding,
   `isEmpty`, `pendingChanges` and `didDelete` contributions, the retired entry filter,
   `deleteLegacyExtension` and `republishFavorites`. Verify the saved ledger still decodes.
-- [ ] Remove the temporary paragraphs in `docs/features/{launcher,settings-file,icloud-sync,backup}.md`.
-  Remove empty migration directories and move this entry to the history table with the removal SHA.
+- [ ] Remove the three migration suite rows in `docs/testing.md` and the temporary paragraphs in
+  `docs/features/{launcher,settings-file,icloud-sync,backup}.md`. Remove empty migration directories
+  and move this entry to the history table with the removal SHA.
 
 **Keep**
 
@@ -114,9 +121,10 @@ Search for `LegacyExtension`, `legacyExtensionDeletes`, `republishFavorites`,
 `extension-commands.json`, `extensions.showInLauncher` and `extension:`. Review every hit.
 Run the full scheme and lint, then build Release. Check a fresh launch, an upgrade, a relaunch,
 backup restore, sync off and on, and two test Macs including an older client rejoining.
-Confirm unrelated data and native bundles survive. In both builds, verify that `extensionsEnabled`
-stays on, off or absent across cleanup and that a later change survives relaunch.
-Only Debug exposes Developer Mode.
+Confirm unrelated projects and native bundles survive. Retry with a previously locked asset
+and check a deferred payload missing from the index. In both builds, verify that
+`extensionsEnabled` stays on, off or absent across cleanup and that a later change survives
+relaunch. Only Debug exposes Developer Mode.
 
 ## Removed migrations
 

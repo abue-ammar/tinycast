@@ -18,15 +18,16 @@ struct LegacyExtensionFilesTests {
         temporary = scratch.url.appending(path: "Temp")
     }
 
-    private func write(_ file: URL) throws {
+    private func write(_ file: URL, _ contents: String = "fixture") throws {
         try files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data("fixture".utf8).write(to: file)
+        try Data(contents.utf8).write(to: file)
     }
 
     private func install(at root: URL) throws {
-        let file = root.appending(path: "old/package.json")
-        try write(file)
-        try Data(#"{"name":"old","commands":[{"name":"show"}]}"#.utf8).write(to: file)
+        try write(
+            root.appending(path: "old/package.json"),
+            #"{"name":"old","commands":[{"name":"show","title":"Show"}]}"#)
+        try write(root.appending(path: "old/show.js"))
     }
 
     private func clean() {
@@ -36,7 +37,6 @@ struct LegacyExtensionFilesTests {
     @Test func cleansOrphansAndBuildWorkspacesAndCanRunAgain() throws {
         let workspace = temporary.appending(path: "tinycast-install-\(UUID().uuidString)")
         let obsolete = [
-            support.appending(path: "extensions/@team-weather/package.json"),
             support.appending(path: "extensions/@team-weather/show.js"),
             support.appending(path: "extension-data/team-weather.json"),
             support.appending(path: "extension-data/orphan.json"),
@@ -57,6 +57,10 @@ struct LegacyExtensionFilesTests {
                 temporary.appending(path: "tinycast-install-important/example")
             ]
         for file in obsolete + keep { try write(file) }
+        try write(
+            support.appending(path: "extensions/@team-weather/package.json"),
+            #"{"name":"@team/weather","commands":[null,{"name":"show","title":"Show"}],"platforms":["macOS"]}"#
+        )
         try files.createDirectory(
             at: support.appending(path: "extensions/interrupted"), withIntermediateDirectories: true)
         clean()
@@ -67,6 +71,88 @@ struct LegacyExtensionFilesTests {
             #expect(!files.fileExists(atPath: support.appending(path: name).path))
         }
         #expect(!files.fileExists(atPath: workspace.path))
+    }
+
+    @Test(arguments: [
+        "{",
+        #"{"name":"tools","commands":[]}"#,
+        #"{"name":"tools","commands":["lint","test"]}"#,
+        #"{"name":"tools","commands":[{"name":"show"}]}"#,
+        #"{"name":"tools","commands":[{"title":"Show"}]}"#,
+        #"{"name":"other","commands":[{"name":"show","title":"Show"}]}"#,
+        #"{"name":"tools","commands":[{"name":"other","title":"Other"}]}"#,
+        #"{"name":"tools","commands":[{"name":"show","title":"Show"}],"platforms":["Windows"]}"#
+    ])
+    func preservesProjectsThatDoNotMatchAnInstall(package: String) throws {
+        let folder = support.appending(path: "extensions/tools")
+        let manifest = folder.appending(path: "package.json")
+        let script = folder.appending(path: "show.js")
+        let notes = folder.appending(path: "notes.txt")
+        try write(manifest, package)
+        try write(script)
+        try write(notes)
+        clean()
+        #expect(try Data(contentsOf: manifest) == Data(package.utf8))
+        for file in [script, notes] { #expect(try Data(contentsOf: file) == Data("fixture".utf8)) }
+    }
+
+    @Test func retriesAfterAnAssetCannotBeRemoved() throws {
+        let root = support.appending(path: "extensions")
+        try install(at: root)
+        let images = root.appending(path: "old/assets/images")
+        let asset = images.appending(path: "icon.png")
+        try write(asset)
+        try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: images.path)
+        defer { try? files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: images.path) }
+        clean()
+        #expect(files.fileExists(atPath: asset.path))
+        #expect(files.fileExists(atPath: root.appending(path: "old/package.json").path))
+        #expect(files.fileExists(atPath: root.appending(path: "old/show.js").path))
+
+        try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: images.path)
+        clean()
+        #expect(!files.fileExists(atPath: root.path))
+    }
+
+    @Test func finishesAnInterruptedRemovalWithOnlyTheManifestLeft() throws {
+        let root = support.appending(path: "extensions")
+        try install(at: root)
+        try files.removeItem(at: root.appending(path: "old/show.js"))
+        clean()
+        #expect(!files.fileExists(atPath: root.path))
+    }
+
+    @Test func clearsRetiredDeferredFilesMissingFromTheSyncIndex() throws {
+        let directory = support.appending(path: "CloudSync/Deferred")
+        let retired = [
+            "extensions.0123456789abcdef0123456789abcdef01234567",
+            SyncSourceID.settings.recordName(for: "extensions.showInLauncher")
+        ]
+        let keep = [
+            "installedExtensions.1234", SyncSourceID.notes.recordName(for: "project"),
+            SyncSourceID.launcherShortcuts.recordName(for: "extension-command:hello/greet"),
+            SyncSourceID.settings.recordName(for: "extensions.future")
+        ]
+        for name in retired + keep { try write(directory.appending(path: name)) }
+        let state = support.appending(path: "CloudSync/state.json")
+        try write(state)
+        clean()
+        clean()
+        #expect(try files.contentsOfDirectory(atPath: directory.path).sorted() == keep.sorted())
+        #expect(try Data(contentsOf: state) == Data("fixture".utf8))
+    }
+
+    @Test(arguments: ["CloudSync", "CloudSync/Deferred"])
+    func leavesLinkedSyncDirectoriesAlone(path: String) throws {
+        let sync = scratch.url.appending(path: "outside/CloudSync")
+        let file = sync.appending(path: "Deferred/extensions.0123456789abcdef0123456789abcdef01234567")
+        try write(file)
+        let link = support.appending(path: path)
+        try files.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try files.createSymbolicLink(
+            at: link, withDestinationURL: scratch.url.appending(path: "outside/" + path))
+        clean()
+        #expect(try Data(contentsOf: file) == Data("fixture".utf8))
     }
 
     @Test func preservesNativeBundlesAndUnrelatedFilesInTheSameDirectory() throws {
