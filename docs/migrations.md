@@ -38,7 +38,7 @@ using the squash commit if the change was squashed.
 
 ### Legacy extension removal
 
-**Added** on 2026-12-19, commit pending.
+**Added** on 2026-12-19, commit `92603588aed8`.
 
 **Purpose**
 
