@@ -45,7 +45,7 @@ using the squash commit if the change was squashed.
 On the first launch of this build and every relaunch, the main app removes the earlier extension
 runtime's data for its own channel. This includes users upgrading from a build older than 0.22.0.
 The test host, Settings process and color sampler do not initiate the sweep. Failed file removals
-are logged and retried at launch. The old backup notice does not control cleanup.
+are logged and retried at launch.
 
 - Before any stores load, remove `extensionsEnabled`, `extensionsShowInLauncher`,
   `extensionPackageManager`, `extensionCustomSearchPaths`, `extensionAppearances`,
