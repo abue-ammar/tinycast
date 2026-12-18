@@ -49,11 +49,9 @@ struct LegacyExtensionMigrationTests {
         }
         let settings = AppSettings(defaults: defaults, domain: scratch.name)
         #expect(!settings.extensionsEnabled)
-        #if DEBUG
-            settings.extensionsEnabled = true
-            LegacyExtensionMigration.removePreferences(from: defaults)
-            #expect(AppSettings(defaults: defaults, domain: scratch.name).extensionsEnabled)
-        #endif
+        settings.extensionsEnabled = true
+        LegacyExtensionMigration.removePreferences(from: defaults)
+        #expect(AppSettings(defaults: defaults, domain: scratch.name).extensionsEnabled)
     }
 
     @Test func oldSettingsAreRemovedWithoutDiscardingUnknownSettings() throws {

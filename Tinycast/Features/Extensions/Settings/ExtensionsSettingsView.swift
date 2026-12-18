@@ -1,73 +1,37 @@
 import SwiftUI
 
 struct ExtensionsSettingsView: View {
-    #if DEBUG
-        @Environment(ExtensionCoordinator.self) private var coordinator
-        @Environment(AppSettings.self) private var settings
+    @Environment(ExtensionCoordinator.self) private var coordinator
+    @Environment(AppSettings.self) private var settings
 
-        var body: some View {
-            @Bindable var settings = settings
-            return Form {
-                Section {
-                    Toggle(isOn: $settings.extensionsEnabled) {
-                        SettingsFeatureToggleLabel(
-                            anchor: .extensionsExtensions, title: "Enable Extensions",
-                            subtitle: "Run extension commands from the launcher.")
-                    }
-                }
-                .settingsAnchor(.extensionsExtensions)
-
-                if settings.extensionsEnabled {
-                    InstalledExtensionsSection()
-                    Section {
-                        LauncherItemsList(entries: coordinator.entries, query: "", isEnabled: true)
-                    } header: {
-                        SettingsSectionHeader(.extensionsCommands)
-                    }
-                }
-
-                ExtensionDeveloperModeSection()
-                    .settingsEnabled(settings.extensionsEnabled)
-                if settings.extensionsEnabled, settings.extensionDeveloperMode {
-                    Section {
-                        ExtensionDeveloperLogsView()
-                    } header: {
-                        Text(verbatim: "Live Logs")
-                    }
-                }
-            }
-            .formStyle(.grouped)
-            .settingsScrollTarget(.extensions)
-            .releasesFocusOnOutsideClick()
-            // Bundles change while Settings sits closed, so the pane reads the manifests fresh.
-            .task(id: listingKey) { coordinator.refresh() }
-        }
-
-        private var listingKey: [Bool] {
-            [settings.extensionsEnabled, settings.extensionDeveloperMode]
-        }
-    #else
-        var body: some View { ExtensionsComingSoon() }
-    #endif
-}
-
-private struct ExtensionsComingSoon: View {
     var body: some View {
-        Form {
-            HStack(spacing: 12) {
-                IconTile(symbol: SettingsTab.extensions.systemImage, tint: SettingsTab.extensions.tint)
-                    .frame(width: 36, height: 36)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Coming Soon").font(.headline)
-                    Text("You’ll be able to run native extensions from the launcher.")
-                        .foregroundStyle(.secondary)
+        @Bindable var settings = settings
+        return Form {
+            Section {
+                Toggle(isOn: $settings.extensionsEnabled) {
+                    SettingsFeatureToggleLabel(
+                        anchor: .extensionsExtensions, title: "Enable Extensions",
+                        subtitle: "Run extension commands from the launcher.")
                 }
             }
-            .padding(.vertical, 6)
-            .accessibilityElement(children: .combine)
+            .settingsAnchor(.extensionsExtensions)
+
+            if settings.extensionsEnabled {
+                InstalledExtensionsSection()
+                Section {
+                    LauncherItemsList(entries: coordinator.entries, query: "", isEnabled: true)
+                } header: {
+                    SettingsSectionHeader(.extensionsCommands)
+                }
+            }
+
+            ExtensionDeveloperModeSection()
         }
         .formStyle(.grouped)
+        .settingsScrollTarget(.extensions)
+        .releasesFocusOnOutsideClick()
+        // Bundles change while Settings sits closed, so the pane reads the manifests fresh.
+        .task(id: coordinator.listingKey) { coordinator.refresh() }
     }
 }
 
@@ -101,6 +65,15 @@ private struct ExtensionsComingSoon: View {
                         Packed .tcext bundles here, or symlinks to them, run without the Store or a \
                         signature check.
                         """)
+            }
+            .settingsEnabled(settings.extensionsEnabled)
+
+            if settings.extensionsEnabled, settings.extensionDeveloperMode {
+                Section {
+                    ExtensionDeveloperLogsView()
+                } header: {
+                    Text(verbatim: "Live Logs")
+                }
             }
         }
 
@@ -184,4 +157,6 @@ private struct ExtensionsComingSoon: View {
             }
         }
     }
+#else
+    private typealias ExtensionDeveloperModeSection = EmptyView
 #endif

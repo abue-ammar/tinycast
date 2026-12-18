@@ -286,7 +286,6 @@ final class SettingsProcessController {
     }
 
     private func performExtensions(_ call: ExtensionCall) throws -> SettingsWire.Reply {
-        guard core.settings.extensionsEnabled else { throw CocoaError(.userCancelled) }
         switch call {
         case .save(let id, let record, let secrets):
             try core.extensionCoordinator.saveSettings(record, secrets: secrets, for: id)
@@ -397,7 +396,7 @@ final class SettingsProcessController {
             updates: MainAppStatus.Updates(
                 updatesItself: updates.updatesItself, isChecking: updates.isChecking,
                 lastCheckedAt: updates.lastCheckedAt, availableVersion: updates.availableVersion?.description),
-            extensions: core.settings.extensionsEnabled ? core.installedExtensions.records : nil
+            extensions: core.installedExtensions.records
         )
     }
 }

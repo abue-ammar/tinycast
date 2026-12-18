@@ -53,24 +53,30 @@ final class ExtensionCoordinator {
 
     // MARK: - Feature presence
 
-    /// Off drops every row and leaves the screen; the manager has already stopped the processes.
-    func applyPresence() {
-        guard settings.extensionsEnabled else {
-            refreshTask?.cancel()
-            refreshTask = nil
-            core.extensionDeadlines.disable()
-            core.extensionPower.disable()
-            publish([])
-            return
-        }
+    var listingKey: [Bool] { [settings.extensionsEnabled, isDeveloperModeOn] }
+
+    /// Stop processes before closing their screens.
+    func applySettings() {
+        let enabled = settings.extensionsEnabled
+        core.extensions.setEnabled(enabled)
         #if DEBUG
-            if !isDeveloperModeOn {
+            core.extensions.setDeveloperMode(isDeveloperModeOn)
+            if enabled, !isDeveloperModeOn {
                 let storeBundles = bundles.filter { $0.value.origin != .developer }
                 core.extensionDeadlines.setExtensions(storeBundles.mapValues(\.manifest.name))
                 if storeBundles.count != bundles.count { applyPowerExtensions(storeBundles) }
             }
         #endif
-        refresh()
+        if enabled {
+            refresh()
+        } else {
+            refreshTask?.cancel()
+            refreshTask = nil
+            core.extensionDeadlines.disable()
+            core.extensionPower.disable()
+            publish([])
+        }
+        applyBackground()
     }
 
     /// A newer refresh replaces one in flight, so a switch flipped meanwhile is never lost.

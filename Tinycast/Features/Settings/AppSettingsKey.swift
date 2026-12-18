@@ -113,8 +113,8 @@ enum AppSettingsKey: String, CaseIterable {
     case quickActionPreviews = "quickActionPreviews"
     case quickActionInstructions = "quickActionInstructions"
     case quickActionLanguage = "quickActionLanguage"
+    case extensionsEnabled = "extensionsEnabled"
     #if DEBUG
-        case extensionsEnabled = "extensionsEnabled"
         case extensionDeveloperMode = "extensionDeveloperMode"
     #endif
     case dictationEnabled = "dictationEnabled"

@@ -7,14 +7,11 @@ struct SyncEntryKey: Sendable {
 
     private static let shortcutPrefixes = [
         Quicklink.entryIDPrefix, CustomQuickAction.entryIDPrefix, snippetPrefix,
-        AppleShortcut.entryIDPrefix
+        AppleShortcut.entryIDPrefix, ExtensionCommandID.entryIDPrefix
     ]
 
     static func isContentShortcut(_ key: String) -> Bool {
-        #if DEBUG
-            if key.hasPrefix(ExtensionCommandID.entryIDPrefix) { return true }
-        #endif
-        return shortcutPrefixes.contains { key.hasPrefix($0) }
+        shortcutPrefixes.contains { key.hasPrefix($0) }
     }
 
     let snippetFolder: URL

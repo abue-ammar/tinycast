@@ -620,8 +620,9 @@ Shortcuts. See [apple-shortcuts.md](apple-shortcuts.md).
 
 ## Extension commands
 
-Release and public beta show **Coming Soon** in Settings. Only Debug exposes the controls and
-runs the commands described here. See [legacy extension removal](../migrations.md#legacy-extension-removal).
+The [Raycast extension cleanup](../migrations.md#legacy-extension-removal) resets **Enable Extensions**
+once per channel. Users can turn it on again in **Settings → Extensions**. Developer Mode and
+live logs remain exclusive to Tinycast Dev.
 
 `ExtensionCoordinator` scans bundles off the main thread when extensions turn on, the launcher opens
 or the Extensions pane opens. It builds one `AppEntry.Kind.extensionCommand` row per command

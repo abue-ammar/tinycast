@@ -19,16 +19,12 @@ enum LegacyExtensionMigration {
     }
 
     static func removePreferences(from defaults: UserDefaults) {
-        #if DEBUG
-            // A new choice in the developer pane must survive a relaunch.
-            let reset = "didResetLegacyExtensionConsent"
-            if !defaults.bool(forKey: reset) {
-                defaults.removeObject(forKey: "extensionsEnabled")
-                defaults.set(true, forKey: reset)
-            }
-        #else
+        // A new choice in Settings must survive a relaunch.
+        let reset = "didResetLegacyExtensionConsent"
+        if !defaults.bool(forKey: reset) {
             defaults.removeObject(forKey: "extensionsEnabled")
-        #endif
+            defaults.set(true, forKey: reset)
+        }
         for key in defaults.dictionaryRepresentation().keys
         where retiredDefaults.contains(key) || key.hasPrefix("hotkey.extensionCommand.extension:")
             || (key.hasPrefix("NSStatusItem ") && key.contains(" extension:"))

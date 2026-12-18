@@ -85,18 +85,15 @@ enum SettingsBackupCoverage {
     /// Keys kept out of a backup on purpose, each with the reason it has to stay out.
     static var deliberatelyExcluded: [String: String] {
         #if DEBUG
-            var exclusions = shippedExclusions
-            exclusions[AppSettingsKey.extensionsEnabled.rawValue] =
-                "Running extensions requires local consent."
-            exclusions[AppSettingsKey.extensionDeveloperMode.rawValue] =
-                "Unsigned bundles require local consent."
-            return exclusions
+            let reason = "Runs extensions without a signature check, so an import must not turn it on."
+            return shippedExclusions.merging([AppSettingsKey.extensionDeveloperMode.rawValue: reason]) { $1 }
         #else
             return shippedExclusions
         #endif
     }
 
     private static let shippedExclusions: [String: String] = [
+        AppSettingsKey.extensionsEnabled.rawValue: "Running extensions requires local consent.",
         AppSettingsKey.dictationEnabled.rawValue:
             "Microphone capture is an opt-in capability on this Mac; a backup must not enable it.",
         AppSettingsKey.dictationMode.rawValue: "Dictation preferences stay local until backup supports them.",

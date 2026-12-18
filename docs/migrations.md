@@ -23,12 +23,12 @@ using the squash commit if the change was squashed.
 ### Developer extension preferences
 
 - **Added** on 2026-12-19, commit `6941367f8540`.
-- **Purpose** — When the Debug store opens, move a regular `installed-extensions.json` in the
+- **Purpose** — When the store opens, move a regular `installed-extensions.json` in the
   current channel's Application Support folder to `extensions.json`. An existing destination
   wins and both files stay intact. A failed move retries on the next open.
 - **Safe to remove when** active developers have opened this build. A developer who skips it
   can move the old file manually with Tinycast closed if the destination is absent.
-- **Remove** the Debug move and its logging from `InstalledExtensionStore.recordsURL(in:)` in
+- **Remove** the move and its logging from `InstalledExtensionStore.recordsURL(in:)` in
   `Tinycast/Features/Extensions/Service/InstalledExtensionStore.swift` and the tests
   `movesExistingDeveloperRecordsOnFirstOpen` and `existingDestinationWinsWithoutOverwritingEitherFile`
   in `Tests/TinycastTests/Extensions/InstalledExtensionStoreTests.swift`.
@@ -47,12 +47,12 @@ runtime's data for its own channel. This includes users upgrading from a build o
 The test host, Settings process and color sampler do not initiate the sweep. Failed file removals
 are logged and retried at launch.
 
-- Before any stores load, remove `extensionsEnabled`, `extensionsShowInLauncher`,
+- Before any stores load, clear `extensionsEnabled` once per channel. Set
+  `didResetLegacyExtensionConsent` so later launches preserve the user's choice in Settings.
+  On every launch, remove `extensionsShowInLauncher`,
   `extensionPackageManager`, `extensionCustomSearchPaths`, `extensionAppearances`,
   `boundExtensionCommandEntryIDs`, `raycastBackupNoticeAcknowledged`,
   `hotkey.extensionCommand.extension:*` and the old commands' `NSStatusItem` keys.
-  Debug resets consent once using `didResetLegacyExtensionConsent`. Only an explicit new choice
-  in the developer pane can enable execution. Release and public beta always keep it off.
 - Strip `extension:` keys from `favoriteApps`, `hiddenLauncherItems`, `launcherAliases` and
   launcher ranking, including expired visits. Remove `extensionCommand` from `hiddenLauncherKinds`
   and `extensions` from `iCloudSyncDisabledCategories` and `iCloudSyncOptedInCategories`.
@@ -101,21 +101,11 @@ after retirement. Removal of the old switch alone cannot establish consent for a
 
 **Keep**
 
-Keep the Debug consent key, `extension-command:` entries, native records and secrets, `.tcext`
+Keep the `extensionsEnabled` preference, `extension-command:` entries, native records and secrets, `.tcext`
 bundles, `DeveloperExtensions/`, `ExtensionData/`, native schedules, snapshots, normal sync retry
 and unknown-source handling. Keep capability grants out of backups and the settings file.
 Keep the standalone importer, custom commands and widgets. The native preferences move above
 has its own retirement decision.
-
-**Release controls**
-
-Keep the public feature disabled until separately approved. At native launch, review the guards in
-`Tinycast/App/AppCore.swift`, `Settings/AppSettings.swift`, `Settings/AppSettingsKey.swift`,
-`Settings/SettingsSearchCatalog.swift`, `Backup/Model/SettingsBackupCoverage.swift`,
-`CloudSync/Model/SyncEntryKey.swift` and `Launcher/Service/EntryShortcutSyncSource.swift`.
-Replace `ExtensionsComingSoon` in `Extensions/Settings/ExtensionsSettingsView.swift` and remove
-its two strings from `Tinycast/Resources/Localizable.xcstrings` using the catalog workflow.
-Keep developer mode Debug-only. Require fresh consent even for skipped upgrades.
 
 **Verify**
 
@@ -124,7 +114,8 @@ Search for `LegacyExtension`, `legacyExtensionDeletes`, `republishFavorites`,
 `extension-commands.json`, `extensions.showInLauncher` and `extension:`. Review every hit.
 Run the full scheme and lint, then build Release. Check a fresh launch, an upgrade, a relaunch,
 backup restore, sync off and on, and two test Macs including an older client rejoining.
-Confirm unrelated data and native bundles survive and that release controls still hold.
+Confirm unrelated data and native bundles survive. Verify both builds show the Extensions pane,
+only Debug exposes Developer Mode, and a new choice in Settings survives a relaunch.
 
 ## Removed migrations
 

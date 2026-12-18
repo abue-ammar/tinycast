@@ -22,21 +22,18 @@ final class InstalledExtensionStore {
 
     static func recordsURL(in directory: URL) -> URL {
         let current = directory.appending(path: "extensions.json", directoryHint: .notDirectory)
-        #if DEBUG
-            let previous = directory.appending(
-                path: "installed-extensions.json", directoryHint: .notDirectory)
-            let files = FileManager.default
-            guard !files.fileExists(atPath: current.path),
-                (try? previous.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-            else { return current }
-            do {
-                try files.moveItem(at: previous, to: current)
-            } catch {
-                let logger = Logger(subsystem: "com.tinycast", category: "Extensions")
-                logger.error("Moving extension preferences failed: \(error.localizedDescription)")
-                return files.fileExists(atPath: current.path) ? current : previous
-            }
-        #endif
+        let previous = directory.appending(path: "installed-extensions.json", directoryHint: .notDirectory)
+        let files = FileManager.default
+        guard !files.fileExists(atPath: current.path),
+            (try? previous.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+        else { return current }
+        do {
+            try files.moveItem(at: previous, to: current)
+        } catch {
+            let logger = Logger(subsystem: "com.tinycast", category: "Extensions")
+            logger.error("Moving extension preferences failed: \(error.localizedDescription)")
+            return files.fileExists(atPath: current.path) ? current : previous
+        }
         return current
     }
 
