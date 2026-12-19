@@ -107,8 +107,9 @@ The tests exercise keyboard focus, menus, argument entry, deep links and Pop to 
 Relaunch checks cover onboarding, favorites, search visibility, calculation history, emoji
 pins, notes, quicklinks and snippets.
 
-- macOS can retain defaults for the test bundle across homes. Set the preferences a test needs
-  at launch. Use `relaunch(readingSaved:)` to drop a launch override before checking a saved value.
+- macOS can retain preferences across temporary homes. The runner clears the dedicated E2E
+  defaults domain before and after each case while the app is stopped. Leave a preference out of
+  the launch arguments when testing that it survives `relaunch()`.
 - Quicklinks and outside links use `tinycast-dev-e2e://`. The custom command prints its arguments
   and appends them to a file in the temporary home. The extension fixture contains only a manifest.
 - Snippets expand into a test note. The emoji test checks the selected tone without pasting.

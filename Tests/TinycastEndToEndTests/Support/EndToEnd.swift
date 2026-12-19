@@ -66,9 +66,11 @@ enum EndToEnd {
 
             let app = XCUIApplication()
             try #require(app.state == .notRunning)
+            try #require(resetPreferences())
             let previous = NSWorkspace.shared.frontmostApplication
             defer {
                 app.terminate()
+                #expect(resetPreferences())
                 previous?.activate()
             }
             for key in ["CFFIXED_USER_HOME", "HOME", "ZDOTDIR"] {
@@ -78,7 +80,6 @@ enum EndToEnd {
                 "-AppleLanguages", "(en)", "-animationsEnabled", "NO", "-automaticallyCheckForUpdates", "NO",
                 "-clipboardEnabled", "NO", "-iCloudSyncEnabled", "NO", "-fileSearchEnabled", "NO",
                 "-appleShortcutsEnabled", "NO", "-calendarEnabled", "NO",
-                "-favoriteApps", "()", "-hiddenLauncherItems", "()",
                 "-compactMode", launch == .compact ? "YES" : "NO"
             ]
             for (key, value) in preferences { app.launchArguments += ["-\(key)", value] }
@@ -164,6 +165,13 @@ enum EndToEnd {
             }
             try Task.checkCancellation()
             try #require(status == 0, "\(tool) failed. See the test output for details.")
+        }
+    #else
+        // cfprefsd can retain the test bundle's defaults across temporary homes.
+        private static func resetPreferences() -> Bool {
+            guard let defaults = UserDefaults(suiteName: bundleID) else { return false }
+            defaults.removePersistentDomain(forName: bundleID)
+            return CFPreferencesAppSynchronize(bundleID as CFString)
         }
     #endif
 }

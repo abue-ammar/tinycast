@@ -10,8 +10,7 @@ extension DesktopTests {
         func requiredArgumentsPrecedeConfirmationAndAnEmptyOptionalKeepsItsPosition(
             _ layout: Launch
         ) async throws {
-            // The argument domain seeds the command library with the JSON bytes for [].
-            let preferences = ["customCommandsEnabled": "YES", "customCommands": "<5b5d>"]
+            let preferences = ["customCommandsEnabled": "YES"]
             try await EndToEnd.run(layout, preferences: preferences) { desktop in
                 try desktop.launch("Search Custom Commands")
                 let browser = desktop.search("customCommands")

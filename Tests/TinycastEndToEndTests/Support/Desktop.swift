@@ -51,11 +51,7 @@ struct Desktop {
         try filter.requireGone(sourceLocation: sourceLocation)
     }
 
-    func relaunch(readingSaved keys: [String] = []) throws {
-        for key in keys {
-            let index = try #require(app.launchArguments.firstIndex(of: "-" + key))
-            app.launchArguments.removeSubrange(index...index + 1)
-        }
+    func relaunch() throws {
         app.launch()
         try search().requireText("")
     }
