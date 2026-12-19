@@ -129,9 +129,10 @@ and run **Developer: Reload Window** once. An old build server can take preceden
 Open **Testing** in the activity bar. **Run All Tests** runs the app and both packages together.
 Expand **TinycastTests → Clipboard → Search** to run just the clipboard search tests.
 
-To run the [desktop test](testing.md#end-to-end-ui-tests), expand **TinycastEndToEndTests →
-Onboarding** and click the play button. This runs the selected test through Xcode’s
-`TinycastEndToEnd` scheme. Run All skips UI automation so it won’t take focus.
+To run a [desktop test](testing.md#end-to-end-ui-tests), expand **TinycastEndToEndTests →
+DesktopTests** and choose a feature or a single test. Xcode’s `TinycastEndToEnd` scheme runs the
+selection. Each palette flow runs in compact and expanded mode. Run All skips UI automation so
+it won’t take focus.
 
 ## Linting
 

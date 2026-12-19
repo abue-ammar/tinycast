@@ -81,27 +81,44 @@ effect leaked into a decision.
 
 Use an unlocked macOS session. Xcode may request permission to automate the desktop on the first run.
 
-- In VS Code, run **TinycastEndToEndTests → Onboarding** or an individual test in that suite.
-- In Terminal, run `swift test --no-parallel --filter TinycastEndToEndTests`.
+- In VS Code, expand **TinycastEndToEndTests → DesktopTests**. Select a feature or a test.
+- In Terminal, start each SwiftPM filter with `TinycastEndToEndTests`, as in the example below.
 - In Xcode, choose the **TinycastEndToEnd** scheme and press ⌘U.
 
 The default SwiftPM run and VS Code’s **Run All Tests** mark UI tests as skipped. Selecting
-the UI target on its own runs each selected test through the same Xcode scheme and checks its
-result bundle. To run the scheme directly, use
+the UI target on its own runs each selected case through Xcode and checks its result bundle.
+Use the scheme directly for the whole suite so Xcode can build and launch the runner once.
 
 ```sh
+swift test --filter 'TinycastEndToEndTests.*escapeClearsSearchBeforeClosing'
+
 xcodebuild test -project Tinycast.xcodeproj -scheme TinycastEndToEnd -destination "platform=macOS,arch=$(uname -m)" \
     -derivedDataPath build/DerivedData -parallel-testing-enabled NO -quiet
 ```
 
 The `EndToEnd` configuration builds the same app target with Debug behavior, a dedicated
 `com.abueammar.tinycast.dev.e2e` identifier, and no iCloud entitlement. Swift Testing drives
-the app through XCUIAutomation. The onboarding test opens a fresh home, advances from Welcome
-to paste setup, then goes back without granting access. It closes the app and restores focus.
+the app through XCUIAutomation. Each case gets its own temporary home. The runner terminates
+the test app and restores the previous app after each case. macOS can retain defaults for the
+test bundle across homes, so pass any preferences a scenario depends on at launch.
 
-Add UI tests under `Tests/TinycastEndToEndTests/<Feature>/`. Follow
-[`OnboardingTests`](../Tests/TinycastEndToEndTests/Onboarding/OnboardingTests.swift).
-Gate the suite with `EndToEnd.isSelected` and put the interactions in `EndToEnd.run`.
+Onboarding starts at Welcome. The other flows start at root search and run in **both compact
+and expanded mode**. They cover Escape and Backspace, menu focus, Pop to Root Search, Notes,
+and argument entry. Snippets paste into a test note. Quicklinks use the test app’s own URL
+scheme. The custom command prints its positional arguments. The extension fixture declares
+fields in a manifest and contains no executable.
+
+Command-Escape needs Accessibility access for **Tinycast Dev E2E**. On a Mac already set up
+for that check, prefix the Xcode command with `TEST_RUNNER_TINYCAST_TEST_COMMAND_ESCAPE=1`
+or the SwiftPM command with `TINYCAST_TEST_COMMAND_ESCAPE=1` and select the command-Escape test.
+Keep the [physical keyboard check](#manual-regression-sweep) for the system-reserved chord.
+
+Add suites in `Tests/TinycastEndToEndTests/<Feature>/` as nested types in `extension DesktopTests`.
+The parent suite serializes keyboard use and gates desktop access. Follow
+[`PaletteTests`](../Tests/TinycastEndToEndTests/Palette/PaletteTests.swift) and use
+`@Test(arguments: Launch.palettes)` with `EndToEnd.run`. Wait for the relevant control or
+value before the next action. The delayed reset test waits through the shortest real timeout
+because reopening sooner cancels the reset.
 
 ### Packed Hello extension
 
@@ -497,8 +514,8 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   then hides on a second press; clicking away closes it
 - Search a mode command (Clipboard History, Search Emoji, Search Quicklinks, Search Files, Quick AI)
   and run it: Escape returns to the launcher **with the query still typed and the row still
-  selected**, and the next press clears it. The same screen from its own global hotkey hides the
-  palette instead, and shows its own header icon rather than a back chevron
+  selected**, and the next press clears it. On the same screen opened from its own global hotkey,
+  Escape with an empty query hides the palette
 - ⌘esc from any depth lands on an empty root search with the window still open; **must be checked
   on a real keyboard**: macOS claims the chord, so `CommandEscapeTap` is the only thing that
   delivers it and it needs Accessibility granted to the running build. With the palette closed, ⌘esc

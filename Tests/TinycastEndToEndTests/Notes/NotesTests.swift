@@ -1,0 +1,125 @@
+import Foundation
+import Testing
+import XCUIAutomation
+
+extension DesktopTests {
+    @MainActor
+    @Suite("Notes")
+    struct NotesTests {
+        @Test(arguments: Launch.palettes)
+        func formattingUndoRedoAndReopeningKeepTheSameMarkdown(_ layout: Launch) async throws {
+            try await EndToEnd.run(
+                layout, preferences: ["notesEnabled": "YES", "notesRendersMarkdown": "YES"]
+            ) { desktop in
+                try desktop.launch("Create Note")
+                let editor = desktop.note
+                try editor.requireText("")
+                desktop.app.typeText("North")
+                desktop.command("a")
+                desktop.command("b")
+                try editor.requireText("**North**")
+                desktop.command("z")
+                try editor.requireText("North")
+                desktop.command("z", shift: true)
+                try editor.requireText("**North**")
+                desktop.key(.escape)
+                try editor.requireGone()
+
+                try await desktop.reopen()
+                try desktop.launch("Show Notes")
+                try editor.requireText("**North**")
+                let directory = desktop.support.appending(path: "Notes")
+                let files = try FileManager.default.contentsOfDirectory(
+                    at: directory, includingPropertiesForKeys: nil
+                ).filter { $0.pathExtension == "md" }
+                try #require(files.count == 1)
+                #expect(try String(contentsOf: files[0], encoding: .utf8) == "**North**")
+                desktop.command("z")
+                try editor.requireText("North")
+                desktop.command("w")
+                try editor.requireGone()
+            }
+        }
+
+        @Test(arguments: Launch.palettes)
+        func escapeDismissesNoteSearchBeforeTheEditorAndReturnSwitchesNotes(_ layout: Launch) async throws {
+            try await EndToEnd.run(layout, preferences: ["notesEnabled": "YES"]) { desktop in
+                try desktop.launch("Create Note")
+                let editor = desktop.note
+                try editor.requireText("")
+                desktop.app.typeText("North")
+                try editor.requireText("North")
+                desktop.command("n")
+                try editor.requireText("")
+                desktop.app.typeText("South")
+                try editor.requireText("South")
+
+                let search = desktop.app.textFields["Search Notes"]
+                desktop.command("p")
+                try search.requireText("")
+                desktop.app.typeText("North")
+                try search.requireText("North")
+                desktop.key(.escape)
+                try search.requireGone()
+                try editor.requireText("South")
+                desktop.command("p")
+                try search.requireText("")
+                desktop.app.typeText("North")
+                try search.requireText("North")
+                try desktop.app.staticTexts["North"].requireVisible()
+                desktop.key(.return)
+                try search.requireGone()
+                try editor.requireText("North")
+                desktop.key(.escape)
+                try editor.requireGone()
+            }
+        }
+
+        @Test(arguments: Launch.palettes)
+        func escapeDismissesFindWithoutLosingTheNote(_ layout: Launch) async throws {
+            try await EndToEnd.run(layout, preferences: ["notesEnabled": "YES"]) { desktop in
+                try desktop.launch("Create Note")
+                let editor = desktop.note
+                try editor.requireText("")
+                desktop.app.typeText("One two one")
+                desktop.command("f")
+                let find = desktop.app.searchFields.firstMatch
+                try find.requireVisible()
+                desktop.app.typeText("two")
+                try find.requireText("two")
+                desktop.key(.escape)
+                try find.requireGone()
+                try editor.requireText("One two one")
+                desktop.key(.escape)
+                try editor.requireGone()
+            }
+        }
+
+        @Test(arguments: Launch.palettes)
+        func escapeClosesTheHeadingMenuWithoutApplyingAnEdit(_ layout: Launch) async throws {
+            try await EndToEnd.run(
+                layout, preferences: ["notesEnabled": "YES", "notesShowsFormattingBar": "YES"]
+            ) { desktop in
+                try desktop.launch("Create Note")
+                let editor = desktop.note
+                try editor.requireText("")
+                desktop.app.typeText("North")
+                let heading = desktop.app.buttons["Heading"]
+                if !heading.exists { desktop.app.typeKey("t", modifierFlags: [.command, .option]) }
+                try heading.requireVisible()
+                heading.click()
+                let level = desktop.app.buttons["Heading 2"]
+                try level.requireVisible()
+                desktop.key(.escape)
+                try level.requireGone()
+                try editor.requireText("North")
+                heading.click()
+                try level.requireVisible()
+                level.click()
+                try editor.requireText("## North")
+                desktop.command("z")
+                try editor.requireText("North")
+            }
+        }
+    }
+}

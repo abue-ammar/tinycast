@@ -383,8 +383,14 @@ Tests/
     Support/        shared test utilities
     Fixtures/       bundled test inputs
   TinycastEndToEndTests/
+    CustomCommands/ argument entry, confirmation and command output
+    Extensions/     launcher fields for a developer extension
+    Notes/          editing, formatting, search and switching notes
     Onboarding/     first-run navigation through the running app
-    Support/        isolated app launch and Xcode test selection
+    Palette/        Escape, menus, navigation and Pop to Root Search
+    Quicklinks/     link creation, inline fields and option menus
+    Snippets/       template editing and expansion into Notes
+    Support/        isolated launches, keyboard actions and Xcode test selection
 Scripts/            data generation, packaging, linting and formatting
 ```
 

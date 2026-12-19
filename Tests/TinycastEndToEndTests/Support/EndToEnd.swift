@@ -2,7 +2,28 @@ import AppKit
 import Testing
 import XCUIAutomation
 
+// Every suite shares the Mac’s keyboard and one application bundle.
+@Suite(.serialized, .enabled(if: EndToEnd.isSelected, "Run UI tests separately to take desktop focus."))
+struct DesktopTests {}
+
+enum Launch: String, Sendable {
+    case onboarding, compact, expanded
+
+    static var palettes: [Self] {
+        // The editor forwards one Swift Testing case to Xcode at a time.
+        if let value = ProcessInfo.processInfo.environment["TINYCAST_UI_LAYOUT"],
+            let layout = Self(rawValue: value)
+        {
+            return [layout]
+        }
+        return [.compact, .expanded]
+    }
+}
+
 enum EndToEnd {
+    static let bundleID = "com.abueammar.tinycast.dev.e2e"
+    static let testCommandEscape = ProcessInfo.processInfo.environment["TINYCAST_TEST_COMMAND_ESCAPE"] == "1"
+
     static var isSelected: Bool {
         #if SWIFT_PACKAGE
             // VS Code passes a filter for each target even when the user chooses Run All.
@@ -17,16 +38,25 @@ enum EndToEnd {
     }
 
     @MainActor
-    static func run(_ steps: (XCUIApplication) throws -> Void) async throws {
+    static func run(
+        _ launch: Launch, preferences: [String: String] = [:],
+        prepare: (URL) throws -> Void = { _ in },
+        _ steps: @MainActor (Desktop) async throws -> Void
+    ) async throws {
         #if SWIFT_PACKAGE
             // Only Xcode supplies the signed target application and the UI automation session.
-            try await runInXcode()
+            try await runInXcode(launch)
         #else
             let files = FileManager.default
             let home = files.temporaryDirectory.appending(
                 path: UUID().uuidString, directoryHint: .isDirectory)
             try files.createDirectory(at: home, withIntermediateDirectories: true)
             defer { try? files.removeItem(at: home) }
+
+            let support = home.appending(path: "Library/Application Support/\(bundleID)")
+            try files.createDirectory(at: support, withIntermediateDirectories: true)
+            if launch != .onboarding { try Data().write(to: support.appending(path: "onboarded")) }
+            try prepare(support)
 
             let app = XCUIApplication()
             try #require(app.state == .notRunning)
@@ -35,19 +65,34 @@ enum EndToEnd {
                 app.terminate()
                 previous?.activate()
             }
-            app.launchEnvironment["CFFIXED_USER_HOME"] = home.path
+            for key in ["CFFIXED_USER_HOME", "HOME", "ZDOTDIR"] {
+                app.launchEnvironment[key] = home.path
+            }
             app.launchArguments = [
                 "-AppleLanguages", "(en)", "-animationsEnabled", "NO", "-automaticallyCheckForUpdates", "NO",
-                "-clipboardEnabled", "NO", "-iCloudSyncEnabled", "NO"
+                "-clipboardEnabled", "NO", "-iCloudSyncEnabled", "NO", "-fileSearchEnabled", "NO",
+                "-appleShortcutsEnabled", "NO", "-calendarEnabled", "NO",
+                "-compactMode", launch == .compact ? "YES" : "NO"
             ]
+            for (key, value) in preferences { app.launchArguments += ["-\(key)", value] }
             app.launch()
-            try steps(app)
+            let desktop = Desktop(app: app, support: support)
+            if launch != .onboarding {
+                try desktop.search().requireText("")
+                let menu = app.buttons["palette.menu"]
+                if launch == .compact {
+                    try menu.requireGone()
+                } else {
+                    try menu.requireVisible()
+                }
+            }
+            try await steps(desktop)
         #endif
     }
 
     #if SWIFT_PACKAGE
         @concurrent
-        private static func runInXcode() async throws {
+        private static func runInXcode(_ launch: Launch) async throws {
             let id = try #require(Test.current?.id)
             let path = ([id.moduleName] + id.nameComponents).joined(separator: "/")
             let files = FileManager.default
@@ -62,7 +107,7 @@ enum EndToEnd {
                     "-parallel-testing-enabled", "NO", "-only-testing:\(path)", "-resultBundlePath",
                     bundle.path,
                     "-quiet"
-                ])
+                ], launch: launch)
 
             // A filter that matches no tests can still give xcodebuild a successful exit.
             let report = bundle.appendingPathExtension("json")
@@ -84,11 +129,17 @@ enum EndToEnd {
         }
 
         private static func execute(
-            _ tool: String, _ arguments: [String], output: FileHandle = .standardOutput
+            _ tool: String, _ arguments: [String], launch: Launch? = nil, output: FileHandle = .standardOutput
         ) async throws {
             let process = Process()
             process.executableURL = URL(filePath: tool)
             process.arguments = arguments
+            if let launch {
+                var environment = ProcessInfo.processInfo.environment
+                environment["TEST_RUNNER_TINYCAST_UI_LAYOUT"] = launch.rawValue
+                if testCommandEscape { environment["TEST_RUNNER_TINYCAST_TEST_COMMAND_ESCAPE"] = "1" }
+                process.environment = environment
+            }
             process.standardOutput = output
             let status: Int32 = try await withTaskCancellationHandler {
                 try await withCheckedThrowingContinuation { waiter in
