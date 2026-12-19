@@ -82,7 +82,7 @@ final class LegacyExtensionChoiceSession {
             do {
                 let staged = try await installer.prepare(release) { _ in }
                 try installer.install(staged)
-                // It names this build as installed, so the older copy would report a failed update.
+                // 0.22.0's record names this build as installed, so it would report a failed update.
                 try? FileManager.default.removeItem(at: UpdateCheckStore.cacheURL)
                 self?.relaunch()
             } catch {

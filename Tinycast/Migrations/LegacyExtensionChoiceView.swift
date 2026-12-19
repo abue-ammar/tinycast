@@ -18,6 +18,8 @@ struct LegacyExtensionChoiceView: View {
     var rows: [Row] = []
     var notes: [Note] = []
     let onChoose: (Int) -> Void
+    @FocusState private var focusedAction: Int?
+    @State private var tookFirstFocus = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: metrics.radius.panel, style: .continuous)
@@ -30,6 +32,9 @@ struct LegacyExtensionChoiceView: View {
             .padding(.horizontal, metrics.spacing.xs)
             .padding(.top, metrics.spacing.xs)
             actions
+                .onChange(of: focusedAction, initial: true) { _, action in
+                    redirectFirstFocus(action)
+                }
         }
         .padding(metrics.spacing.dialogInset)
         .frame(width: metrics.size.dialogWidth, alignment: .leading)
@@ -106,6 +111,14 @@ struct LegacyExtensionChoiceView: View {
             .buttonStyle(.modalAction(role, fillsWidth: fillsWidth))
             .fixedSize(horizontal: !fillsWidth, vertical: false)
             .help(shortcut(for: index))
+            .focused($focusedAction, equals: index)
+    }
+
+    /// AppKit gives first focus to the leading Quit, but the ring must sit on ↵'s button.
+    private func redirectFirstFocus(_ action: Int?) {
+        guard action != nil, !tookFirstFocus else { return }
+        tookFirstFocus = true
+        focusedAction = request.defaultIndex
     }
 
     /// Only the keys the panel handles are advertised, so a help tag can't drift.

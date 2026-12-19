@@ -14,6 +14,7 @@ final class UpdateCheckStore {
     private static let startupDelay = Duration.seconds(30)
     /// Lets macOS coalesce the wake with other timers.
     private static let wakeTolerance = Duration.seconds(15)
+    static var cacheURL: URL { AppPaths.caches().appendingPathComponent("update-check.json") }
 
     let channel: ReleaseChannel
     let runningVersion: AppVersion?
@@ -26,7 +27,6 @@ final class UpdateCheckStore {
     @ObservationIgnored var onUpdateAvailable: (@MainActor (AvailableRelease) -> Void)?
 
     private let fileURL: URL
-    static var cacheURL: URL { AppPaths.caches().appendingPathComponent("update-check.json") }
     @ObservationIgnored private let fetch: @Sendable () async -> Data?
     @ObservationIgnored private let wait: @MainActor (Duration, Duration?) async throws -> Void
     private var installedVersion: AppVersion?
