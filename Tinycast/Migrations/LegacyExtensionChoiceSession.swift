@@ -38,7 +38,8 @@ final class LegacyExtensionChoiceSession {
     private var version: String { choice.release.version.description }
 
     private func ask() {
-        let keep = String(localized: "Keep them to go back to version \(version). Updating later asks again.")
+        let keep = String(
+            localized: "Keep them to stay on version \(version) until native Tinycast extensions arrive.")
         let remove =
             settings.iCloudSyncEnabled
             ? String(localized: "Remove them to delete them and their data from this Mac and iCloud.")
@@ -48,8 +49,8 @@ final class LegacyExtensionChoiceSession {
                 title: String(localized: "Keep your Raycast extensions?"),
                 message: String(
                     localized: """
-                        This version of \(appName) can’t run them. Tinycast’s own extensions are coming \
-                        soon.
+                        Sorry, this version of \(appName) can’t run them. I’m building native Tinycast \
+                        extensions that are more secure and use less memory.
                         """),
                 symbol: "puzzlepiece.extension",
                 actions: [
