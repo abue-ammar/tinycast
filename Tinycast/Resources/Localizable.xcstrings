@@ -42758,6 +42758,58 @@
         }
       }
     },
+    "Couldn’t go back to version %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zu Version %@ nicht möglich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo volver a la versión %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de revenir à la version %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バージョン%@に戻せませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "버전 %@(으)로 되돌릴 수 없음"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível voltar para a versão %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось вернуться к версии %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法回退到版本 %@"
+          }
+        }
+      }
+    },
     "Couldn’t import quicklinks: %@" : {
       "localizations" : {
         "de" : {
@@ -48339,6 +48391,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下载"
+          }
+        }
+      }
+    },
+    "Download %@ %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ laden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download %1$@ %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargar %1$@ %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger %1$@ %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@をダウンロード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ 다운로드"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baixar %1$@ %2$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузить %1$@ %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载 %1$@ %2$@"
           }
         }
       }
@@ -58626,6 +58736,64 @@
         }
       }
     },
+    "Going back to %@ %@…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zu %1$@ %2$@ …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Going back to %1$@ %2$@…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volviendo a %1$@ %2$@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour à %1$@ %2$@…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@に戻しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@(으)로 되돌리는 중…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voltando para %1$@ %2$@…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возврат к %1$@ %2$@…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在回退到 %1$@ %2$@…"
+          }
+        }
+      }
+    },
     "Grant Access" : {
       "localizations" : {
         "de" : {
@@ -67061,6 +67229,58 @@
         }
       }
     },
+    "Keep Extensions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterungen behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar extensiones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserver les extensions"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張機能を残す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확장 프로그램 유지"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter extensões"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить расширения"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留扩展"
+          }
+        }
+      }
+    },
     "Keep aspect ratio" : {
       "localizations" : {
         "de" : {
@@ -67369,6 +67589,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保持可见，显示剩余时间"
+          }
+        }
+      }
+    },
+    "Keep your Raycast extensions?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast-Erweiterungen behalten?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Conservar tus extensiones de Raycast?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserver vos extensions Raycast ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast拡張機能を残しますか?"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raycast 확장 프로그램을 유지하시겠습니까?"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter suas extensões do Raycast?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить расширения Raycast?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要保留 Raycast 扩展吗？"
           }
         }
       }
@@ -93722,6 +93994,58 @@
         }
       }
     },
+    "Quit" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終了"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "종료"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerrar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Завершить"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出"
+          }
+        }
+      }
+    },
     "Quit %@" : {
       "comment" : "Menu item; the argument is the app's display name",
       "localizations" : {
@@ -97306,6 +97630,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除连接"
+          }
+        }
+      }
+    },
+    "Remove Extensions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterungen entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar extensiones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les extensions"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拡張機能を削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확장 프로그램 제거"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover extensões"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить расширения"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除扩展"
           }
         }
       }
@@ -125218,6 +125594,122 @@
         }
       }
     },
+    "This version of %@ can’t run Raycast extensions. On this Mac: %@.\n\nKeep them, and you go back to version %@ with automatic updates turned off.\n\nRemove them, and they’re deleted with their data from this Mac and iCloud. Tinycast’s own extensions are coming soon." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version von %1$@ kann keine Raycast-Erweiterungen ausführen. Auf diesem Mac: %2$@.\n\nBehältst du sie, wechselst du zurück zu Version %3$@ und automatische Updates werden ausgeschaltet.\n\nEntfernst du sie, werden sie mit ihren Daten von diesem Mac und aus iCloud gelöscht. Eigene Erweiterungen für Tinycast kommen bald."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of %1$@ can’t run Raycast extensions. On this Mac: %2$@.\n\nKeep them, and you go back to version %3$@ with automatic updates turned off.\n\nRemove them, and they’re deleted with their data from this Mac and iCloud. Tinycast’s own extensions are coming soon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión de %1$@ no puede ejecutar extensiones de Raycast. En este Mac: %2$@.\n\nSi las conservas, vuelves a la versión %3$@ con las actualizaciones automáticas desactivadas.\n\nSi las eliminas, se borrarán junto con sus datos de este Mac y de iCloud. Las extensiones propias de Tinycast llegarán pronto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de %1$@ ne peut pas exécuter les extensions Raycast. Sur ce Mac : %2$@.\n\nSi vous les conservez, vous revenez à la version %3$@ avec les mises à jour automatiques désactivées.\n\nSi vous les supprimez, elles seront effacées avec leurs données de ce Mac et d’iCloud. Les extensions propres à Tinycast arrivent bientôt."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンの%1$@ではRaycast拡張機能を実行できません。このMacにある拡張機能: %2$@。\n\n残す場合は、バージョン%3$@に戻り、自動アップデートはオフになります。\n\n削除する場合は、拡張機能とそのデータがこのMacとiCloudから削除されます。Tinycast独自の拡張機能はまもなく登場します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 버전의 %1$@에서는 Raycast 확장 프로그램을 실행할 수 없습니다. 이 Mac에 있는 확장 프로그램: %2$@.\n\n유지하면 버전 %3$@(으)로 돌아가며 자동 업데이트가 꺼집니다.\n\n제거하면 확장 프로그램과 해당 데이터가 이 Mac과 iCloud에서 삭제됩니다. Tinycast 자체 확장 프로그램이 곧 제공됩니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versão do %1$@ não executa extensões do Raycast. Neste Mac: %2$@.\n\nSe mantiver, você volta para a versão %3$@ com as atualizações automáticas desativadas.\n\nSe remover, elas serão apagadas com seus dados deste Mac e do iCloud. As extensões próprias do Tinycast chegam em breve."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта версия %1$@ не может запускать расширения Raycast. На этом Mac: %2$@.\n\nЕсли сохранить их, вы вернётесь к версии %3$@, а автоматические обновления будут выключены.\n\nЕсли удалить их, они будут стёрты вместе с данными с этого Mac и из iCloud. Собственные расширения Tinycast скоро появятся."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本的 %1$@ 无法运行 Raycast 扩展。此 Mac 上的扩展：%2$@。\n\n如果保留，你将回退到版本 %3$@，并关闭自动更新。\n\n如果移除，这些扩展及其数据将从此 Mac 和 iCloud 中删除。Tinycast 自己的扩展即将推出。"
+          }
+        }
+      }
+    },
+    "This version of %@ can’t run Raycast extensions. On this Mac: %@.\n\nKeep them, and you go back to version %@ with automatic updates turned off.\n\nRemove them, and they’re deleted with their data from this Mac. Tinycast’s own extensions are coming soon." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version von %1$@ kann keine Raycast-Erweiterungen ausführen. Auf diesem Mac: %2$@.\n\nBehältst du sie, wechselst du zurück zu Version %3$@ und automatische Updates werden ausgeschaltet.\n\nEntfernst du sie, werden sie mit ihren Daten von diesem Mac gelöscht. Eigene Erweiterungen für Tinycast kommen bald."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of %1$@ can’t run Raycast extensions. On this Mac: %2$@.\n\nKeep them, and you go back to version %3$@ with automatic updates turned off.\n\nRemove them, and they’re deleted with their data from this Mac. Tinycast’s own extensions are coming soon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión de %1$@ no puede ejecutar extensiones de Raycast. En este Mac: %2$@.\n\nSi las conservas, vuelves a la versión %3$@ con las actualizaciones automáticas desactivadas.\n\nSi las eliminas, se borrarán junto con sus datos de este Mac. Las extensiones propias de Tinycast llegarán pronto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de %1$@ ne peut pas exécuter les extensions Raycast. Sur ce Mac : %2$@.\n\nSi vous les conservez, vous revenez à la version %3$@ avec les mises à jour automatiques désactivées.\n\nSi vous les supprimez, elles seront effacées avec leurs données de ce Mac. Les extensions propres à Tinycast arrivent bientôt."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンの%1$@ではRaycast拡張機能を実行できません。このMacにある拡張機能: %2$@。\n\n残す場合は、バージョン%3$@に戻り、自動アップデートはオフになります。\n\n削除する場合は、拡張機能とそのデータがこのMacから削除されます。Tinycast独自の拡張機能はまもなく登場します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 버전의 %1$@에서는 Raycast 확장 프로그램을 실행할 수 없습니다. 이 Mac에 있는 확장 프로그램: %2$@.\n\n유지하면 버전 %3$@(으)로 돌아가며 자동 업데이트가 꺼집니다.\n\n제거하면 확장 프로그램과 해당 데이터가 이 Mac에서 삭제됩니다. Tinycast 자체 확장 프로그램이 곧 제공됩니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versão do %1$@ não executa extensões do Raycast. Neste Mac: %2$@.\n\nSe mantiver, você volta para a versão %3$@ com as atualizações automáticas desativadas.\n\nSe remover, elas serão apagadas com seus dados deste Mac. As extensões próprias do Tinycast chegam em breve."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта версия %1$@ не может запускать расширения Raycast. На этом Mac: %2$@.\n\nЕсли сохранить их, вы вернётесь к версии %3$@, а автоматические обновления будут выключены.\n\nЕсли удалить их, они будут стёрты вместе с данными с этого Mac. Собственные расширения Tinycast скоро появятся."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本的 %1$@ 无法运行 Raycast 扩展。此 Mac 上的扩展：%2$@。\n\n如果保留，你将回退到版本 %3$@，并关闭自动更新。\n\n如果移除，这些扩展及其数据将从此 Mac 中删除。Tinycast 自己的扩展即将推出。"
+          }
+        }
+      }
+    },
     "This version of Notification Center exposes no dismiss control Tinycast can use." : {
       "localizations" : {
         "de" : {
@@ -136952,6 +137444,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你"
+          }
+        }
+      }
+    },
+    "You can also download it yourself and drag it to your Applications folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst die App auch selbst laden und in den Ordner „Programme“ ziehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También puedes descargarla tú mismo y arrastrarla a la carpeta Aplicaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pouvez aussi la télécharger vous-même et la faire glisser dans le dossier Applications."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分でダウンロードして、アプリケーションフォルダにドラッグすることもできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "직접 다운로드한 다음 응용 프로그램 폴더로 드래그할 수도 있습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você também pode baixá-lo e arrastá-lo para a pasta Aplicativos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы также можете загрузить приложение самостоятельно и перетащить его в папку «Программы»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你也可以自行下载，然后将其拖到“应用程序”文件夹。"
           }
         }
       }

@@ -47,6 +47,20 @@ runtime's data for its own channel. This includes users upgrading from a build o
 The test host, Settings process and color sampler do not initiate the sweep. The file sweep logs
 deletion errors and runs again at the next launch.
 
+A stable or beta build first asks whether to keep the old extensions when `extensions/` still
+holds an install the sweep recognizes. `LegacyExtensionChoiceSession` runs in place of
+`TinycastApp`, so no store, sync or cleanup touches the data before the answer. It is the one dialog
+presented outside `DialogController`: it reuses `DialogPanel` and `DialogView`, and stays up when
+another app is active.
+
+- **Keep Extensions** installs the channel's last release that runs them (0.22.0 or
+  0.22.0-beta.157) through `UpdateInstaller`, with the release signature and code-signing checks of
+  any update. It turns off automatic update checks and relaunches. A failure offers Try Again, the
+  release's disk image or a return to the question. A later upgrade asks again.
+- **Remove Extensions** stores `legacyExtensionRemovalConfirmed`, then relaunches into the sweep.
+  The key keeps an interrupted sweep from asking again.
+- **Quit** changes nothing, and the next launch asks again. Development builds never ask.
+
 - Leave the local `extensionsEnabled` preference untouched. If the key is absent, the switch
   stays off by default.
 - Before any stores load, remove `extensionsShowInLauncher`,
@@ -80,17 +94,21 @@ deletion errors and runs again at the next launch.
 
 **Safe to remove when**
 
-After the cleanup build ships and its upgrade and sync checks pass, review retirement before
-enabling native Store installation. A Mac skipping all cleanup builds can retain local leftovers.
-Cloud cleanup requires a participating Mac to sync. Old clients can publish retired data again
-after retirement.
+Remove the choice and the sweep together, with the release that enables native Store installation
+(planned for late January or early February 2027). After that, a Mac still on 0.22.0 that upgrades
+is not asked: its old extensions stop working and their files stay unused. A Mac skipping all cleanup
+builds can retain local leftovers. Cloud cleanup requires a participating Mac to sync. Old clients
+can publish retired data again after retirement.
 
 **Remove**
 
-- [ ] Delete `Tinycast/Migrations/LegacyExtensionMigration.swift`, `LegacyExtensionFiles.swift` and
-  `LegacyExtensionSync.swift`, plus the corresponding three suites in `Tests/TinycastTests/Migrations/`.
+- [ ] Delete `Tinycast/Migrations/LegacyExtensionMigration.swift`, `LegacyExtensionFiles.swift`,
+  `LegacyExtensionSync.swift`, `LegacyExtensionChoice.swift` and `LegacyExtensionChoiceSession.swift`,
+  plus the corresponding four suites in `Tests/TinycastTests/Migrations/`.
   Delete `MigrationsSuite.swift` if no other migration tests use it.
-  Remove the `removePreferences` call and file task from `Tinycast/App/TinycastApp.swift`.
+  Remove the `LegacyExtensionChoice` branch, the `removePreferences` call and the file task from
+  `Tinycast/App/TinycastApp.swift`, and the choice's strings from `Localizable.xcstrings`. The
+  `legacyExtensionRemovalConfirmed` key stays in user defaults, unread.
 - [ ] Under `Tinycast/Features/` remove the ranking rewrite from `Launcher/Model/LauncherRankingStore.swift`,
   the import filters from `Backup/Service/SettingsBackup+Stores.swift` and `Backup/Service/BackupApplier.swift`,
   and the cleanup write from `Settings/Service/SettingsFileRepository.swift`. Restore ordinary parse-only
@@ -104,22 +122,22 @@ after retirement.
 - [ ] In `CloudSync/Model/SyncLedger.swift` remove `legacyExtensionDeletes` and its decoding,
   `isEmpty`, `pendingChanges` and `didDelete` contributions, the retired entry filter,
   `deleteLegacyExtension` and `republishFavorites`. Verify the saved ledger still decodes.
-- [ ] Remove the three migration suite rows in `docs/testing.md` and the temporary paragraphs in
-  `docs/features/{launcher,settings-file,icloud-sync,backup}.md`. Remove empty migration directories
-  and move this entry to the history table with the removal SHA.
+- [ ] Remove the four migration suite rows in `docs/testing.md`, the dialog exception in `docs/ui.md`
+  and the temporary paragraphs in `docs/features/{launcher,settings-file,icloud-sync,backup}.md`.
+  Remove empty migration directories and move this entry to the history table with the removal SHA.
 
 **Keep**
 
 Keep the `extensionsEnabled` preference, `extension-command:` entries, native records and secrets, `.tcext`
 bundles, `DeveloperExtensions/`, `ExtensionData/`, native schedules, snapshots, normal sync retry
 and unknown-source handling. Keep capability grants out of backups and the settings file.
-Keep the standalone importer, custom commands and widgets. The native preferences move above
-has its own retirement decision.
+Keep the standalone importer, custom commands and widgets. Keep `DialogPanel.placeOnCursorScreen`,
+which `DialogController` uses too. The native preferences move above has its own retirement decision.
 
 **Verify**
 
 Search for `LegacyExtension`, `legacyExtensionDeletes`, `republishFavorites`,
-`remove-legacy-extensions`, `raycastBackupNoticeAcknowledged`,
+`legacyExtensionRemovalConfirmed`, `remove-legacy-extensions`, `raycastBackupNoticeAcknowledged`,
 `extension-commands.json`, `extensions.showInLauncher` and `extension:`. Review every hit.
 Run the full scheme and lint, then build Release. Check a fresh launch, an upgrade, a relaunch,
 backup restore, sync off and on, and two test Macs including an older client rejoining.

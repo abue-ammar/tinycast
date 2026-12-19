@@ -540,7 +540,8 @@ Source: `Windows/Dialog/`, `Windows/HUD/`.
 
 Tinycast owns its dialogs; `NSAlert` is never used. `DialogController` is owned by `AppCore` (the
 sole owner rule) and is the only presenter outside Settings, so every confirmation looks and behaves
-alike.
+alike. The one temporary exception is the legacy extension choice, which runs before `AppCore` exists
+(see [migrations.md](migrations.md#legacy-extension-removal)).
 
 - **Three independent axes.** The **icon** says _what_, the **tone** says _how serious_, the **button
   role** says _what happens if you click_. None of them derives another; that separation is the
