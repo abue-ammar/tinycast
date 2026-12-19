@@ -71,6 +71,24 @@ extension PaletteSuite {
             #expect(Array(list.rows.dropFirst(firstFavorite)) == [.file(file), .entry(app), .entry(result)])
         }
 
+        @Test func returningToSearchFollowsTheCommandWhenItsVisitChangesTheOrder() throws {
+            let calculator = LauncherScreen.Row.entry(CommandCatalog.makeEntry(.calculatorHistory))
+            let clipboard = LauncherScreen.Row.entry(CommandCatalog.makeEntry(.clipboardHistory))
+            let state = PaletteState()
+            state.query = "hist"
+            state.selection = 1
+            state.launchingEntryID = clipboard.id
+            state.push(mode: .clipboard)
+            state.launchingEntryID = nil
+
+            try #require(state.pop())
+            #expect(state.restoredLauncherSelection(in: [clipboard, calculator]) == 0)
+            #expect(state.restoredLauncherSelection(in: [.widgets, calculator, clipboard]) == 2)
+            #expect(state.restoredLauncherSelection(in: [calculator]) == nil)
+            state.query = "history"
+            #expect(state.restoredLauncherSelection(in: [clipboard, calculator]) == nil)
+        }
+
         @Test func returningFromAPinnedCommandAccountsForTheWidgetRow() {
             let id = ExtensionCommandID(extensionID: "hello", command: "greet").entryID
             let command = entry(id, kind: .extensionCommand)

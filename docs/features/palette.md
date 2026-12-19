@@ -135,8 +135,9 @@ it, while the Clipboard History hotkey does not. **The launcher is the exception
 root**: ⌘Space over an open clipboard opens the root search with nothing behind it, rather than
 stacking the launcher over the screen it replaced. Nothing per-feature encodes this.
 
-`PaletteState` holds the screens below `mode` as `[PaletteFrame]` (mode, query and selection, enough
-that returning looks like never having left) and offers four motions over it:
+`PaletteState` holds the screens below `mode` as `[PaletteFrame]`. Each frame saves the mode, query
+and selection. Launching an entry also saves its row ID because recording the visit can reorder
+search results and suggestions.
 
 | Motion                     | Meaning                                                                    |
 | -------------------------- | -------------------------------------------------------------------------- |
@@ -151,8 +152,9 @@ prepares a fresh root and can restore the last launcher frame's query with the c
 It leaves the window and its close timer alone.
 
 `pop()` bumps `followToken` so the list follows the restored selection. On a return to the launcher,
-`restoredSelection` keeps the saved row through the mode and query observers. For example, backing
-out of Define Word keeps that fallback selected below the calculator card. Native editors also
+the palette finds the saved ID in the current rows. If the entry disappeared, the launcher uses
+its usual starting row. A fallback keeps its index, so backing out of Define Word keeps it
+selected below the calculator card. Native editors also
 preserve the row in their browsers with `pop(preservingSelection: true)`.
 Clipboard edits call `preserveSelection()` after clearing a query or type filter that hides
 the edited row, so both observers keep that row selected. Typing a new query, changing the clipboard

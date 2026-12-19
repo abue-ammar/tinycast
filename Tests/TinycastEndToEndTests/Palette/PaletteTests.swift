@@ -250,7 +250,7 @@ extension DesktopTests {
             try await EndToEnd.run(layout, preferences: ["popToRootTimeout": "5"]) { desktop in
                 try closeHistory(desktop)
                 // The timer is only observable by reopening, which would cancel it before its deadline.
-                try await Task.sleep(for: .seconds(5))
+                try await Task.sleep(for: .seconds(6))
                 try await desktop.reopen()
                 try desktop.search().requireText("")
                 desktop.key(.escape)
