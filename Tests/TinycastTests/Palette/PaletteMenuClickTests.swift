@@ -87,9 +87,11 @@ extension PaletteSuite {
 
         @Test func theSearchRectangleSuppliesItsStableCursor() throws {
             let palette = try PaletteFixture()
-            palette.state.searchFieldFrame = CGRect(x: 350, y: 40, width: 250, height: 23)
-            let point = NSPoint(x: 400, y: palette.view.bounds.height - 50)
-            #expect(palette.panel.cursor(at: point) === NSCursor.iBeam)
+            let frame = CGRect(x: 350, y: 40, width: 250, height: InterfaceMetrics.standard.size.headerHeight)
+            palette.state.searchFieldFrame = frame
+            let top = palette.view.bounds.height - frame.minY
+            #expect(palette.panel.cursor(at: NSPoint(x: frame.midX, y: top - 1)) === NSCursor.iBeam)
+            #expect(palette.panel.cursor(at: NSPoint(x: frame.midX, y: top + 1)) === NSCursor.arrow)
         }
 
         @Test func aSwiftUITextFieldTakesTheTextCursorThroughItsNativeRectangle() throws {

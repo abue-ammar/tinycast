@@ -30,7 +30,7 @@ final class PalettePanel: NSPanel, AnimatedPanel {
     /// Nil until a field takes focus; a non-activating panel can only scope input to this.
     var fieldEditorContext: NSTextInputContext? { fieldEditor?.inputContext }
 
-    /// SwiftUI's text fields all edit through the window's one shared field editor.
+    /// Search and inline arguments share the window's field editor.
     private var fieldEditor: NSTextView? { firstResponder as? NSTextView }
 
     func selectAllFieldEditorText() {
@@ -123,7 +123,7 @@ final class PalettePanel: NSPanel, AnimatedPanel {
 
     private static let caretColor = NSColor(Theme.Colors.textPrimary)
 
-    /// Caret hiding on SwiftUI's own field editor. docs/features/palette.md#menu-open-input-freeze
+    /// docs/features/palette.md#menu-open-input-freeze
     private func setSearchCaretHidden(_ hidden: Bool) {
         guard let editor = fieldEditor else { return }
         editor.insertionPointColor = hidden ? .clear : Self.caretColor
@@ -149,9 +149,7 @@ final class PalettePanel: NSPanel, AnimatedPanel {
     func cursor(at point: NSPoint) -> NSCursor {
         if let contentView, isEditableText(in: contentView, at: point) { return .iBeam }
         guard paletteState?.showsForm != true else { return .arrow }
-        // Outset: the field editor AppKit installs is a point taller than the field it serves.
-        let text = searchFieldRect.insetBy(dx: -Self.fieldEditorSlack, dy: -Self.fieldEditorSlack)
-        return text.contains(point) ? .iBeam : .arrow
+        return searchFieldRect.contains(point) ? .iBeam : .arrow
     }
 
     private func isEditableText(in view: NSView, at point: NSPoint) -> Bool {
@@ -163,9 +161,6 @@ final class PalettePanel: NSPanel, AnimatedPanel {
         if let text = view as? NSTextView { return text.isEditable }
         return view.subviews.contains { isEditableText(in: $0, at: point) }
     }
-
-    /// docs/features/palette.md: a 24pt editor in a 23pt field, so its I-beam overhangs.
-    private static let fieldEditorSlack: CGFloat = 2
 
     /// SwiftUI reports the field top-left down; AppKit reads the window bottom-left up.
     private var searchFieldRect: CGRect {

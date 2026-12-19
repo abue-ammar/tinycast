@@ -976,28 +976,8 @@ struct RootPaletteView: View {
 
     /// The one search field — empty it's a drag handle, and any text hands every press to editing.
     private var searchField: some View {
-        @Bindable var vm = vm
-        return TextField("", text: $vm.query)
-            .textFieldStyle(.plain)
-            .font(metrics.typography.searchField)
-            .tint(Theme.Colors.textPrimary)
+        PaletteSearchField(prompt: searchPrompt)
             .focused($searchFocused)
-            // Fills the row's height, so there's no gap above it for topDragStrip to meet.
-            .frame(maxHeight: .infinity)
-            .background(alignment: .leading) {
-                // An IME's marked text leaves `query` empty, so the placeholder would overlap it.
-                if vm.query.isEmpty, !vm.isComposing {
-                    Text(searchPrompt)
-                        .font(metrics.typography.searchField)
-                        .foregroundStyle(Theme.Colors.textTertiary)
-                        .lineLimit(1)
-                        // Never a click target: tapping the placeholder must still land the caret.
-                        .allowsHitTesting(false)
-                }
-            }
-            // The prompt used to carry this; without it the field would be unlabelled.
-            .accessibilityLabel(Text(searchPrompt))
-            .accessibilityIdentifier("palette.search.\(vm.mode.rawValue)")
             // Never branches on query — that tore down the field editor mid-keystroke once.
             .overlay {
                 if settings.paletteDraggable {

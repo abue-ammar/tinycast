@@ -121,7 +121,7 @@ extension DesignSystemSuite {
         func nativeInputsAlignWithSwiftUIPickerText(scale: CGFloat) throws {
             let metrics = InterfaceMetrics(scale: scale)
             let field = try SingleLineField(text: "H", metrics: metrics)
-            let text = Mounted(
+            let text = MountedView(
                 Text("H").font(metrics.typography.rowTitle).foregroundStyle(.white)
                     .frame(width: 300, height: field.height),
                 height: field.height)
@@ -211,10 +211,10 @@ extension DesignSystemSuite {
         @Test func shortTextInAScrollViewKeepsTheMinimumHeight() throws {
             let draft = Draft()
             draft.text = "One line"
-            let mounted = Mounted(
+            let mounted = MountedView(
                 ScrollView { TextAreaFixture(draft: draft) }.frame(height: TextArea.minimumHeight),
                 height: TextArea.minimumHeight)
-            let input = try #require(mounted.find(FormTextArea.InputView.self))
+            let input = try #require(mounted.views(ofType: FormTextArea.InputView.self).first)
             mounted.window.makeFirstResponder(input)
             input.sizeToFit()
             #expect(input.frame.height >= TextArea.minimumHeight)
@@ -239,59 +239,12 @@ extension DesignSystemSuite {
 // MARK: - Fixtures
 
 @MainActor
-private final class Mounted {
-    let hosting: NSView
-    let window: NSWindow
-
-    init(_ view: some View, height: CGFloat) {
-        hosting = NSHostingView(rootView: view)
-        window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 300, height: height),
-            styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = hosting
-        render()
-    }
-
-    isolated deinit {
-        window.close()
-    }
-
-    /// Lays the host out, which is where SwiftUI applies a changed binding to its AppKit view.
-    func render() {
-        hosting.layoutSubtreeIfNeeded()
-    }
-
-    func find<T: NSView>(_ type: T.Type, in view: NSView? = nil) -> T? {
-        let view = view ?? hosting
-        if let match = view as? T { return match }
-        return view.subviews.lazy.compactMap { self.find(type, in: $0) }.first
-    }
-
-    func inkBounds() -> CGRect {
-        guard let image = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return .null }
-        hosting.cacheDisplay(in: hosting.bounds, to: image)
-        var result = CGRect.null
-        for y in 0..<image.pixelsHigh {
-            for x in 0..<image.pixelsWide {
-                if let color = image.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
-                    color.alphaComponent > 0.2, color.redComponent > 0.2
-                {
-                    result = result.union(CGRect(x: x, y: y, width: 1, height: 1))
-                }
-            }
-        }
-        return result
-    }
-}
-
-@MainActor
 private final class SingleLineField {
     let draft = Draft()
     let height: CGFloat
     let input: FormTextInput.InputView
     private let cell: FormTextInput.InputCell
-    private let mounted: Mounted
+    private let mounted: MountedView
     private let moves = Moves()
 
     var window: NSWindow { mounted.window }
@@ -302,11 +255,11 @@ private final class SingleLineField {
         draft.name = text
         height = metrics.size.dialogButtonHeight
         let moves = moves
-        mounted = Mounted(
+        mounted = MountedView(
             SingleLineFixture(draft: draft, moveFocus: { moves.backwards = $0 })
                 .environment(\.metrics, metrics).frame(width: 300, height: height),
             height: height)
-        input = try #require(mounted.find(FormTextInput.InputView.self))
+        input = try #require(mounted.views(ofType: FormTextInput.InputView.self).first)
         cell = try #require(input.cell as? FormTextInput.InputCell)
     }
 
@@ -336,18 +289,18 @@ private final class TextArea {
 
     let draft = Draft()
     let input: FormTextArea.InputView
-    private let mounted: Mounted
+    private let mounted: MountedView
 
     var window: NSWindow { mounted.window }
     var hosting: NSView { mounted.hosting }
 
     init(isCode: Bool = false) throws {
-        mounted = Mounted(TextAreaFixture(draft: draft, isCode: isCode), height: Self.minimumHeight)
-        input = try #require(mounted.find(FormTextArea.InputView.self))
+        mounted = MountedView(TextAreaFixture(draft: draft, isCode: isCode), height: Self.minimumHeight)
+        input = try #require(mounted.views(ofType: FormTextArea.InputView.self).first)
     }
 
     func render() { mounted.render() }
-    func find() -> FormTextArea.InputView? { mounted.find(FormTextArea.InputView.self) }
+    func find() -> FormTextArea.InputView? { mounted.views(ofType: FormTextArea.InputView.self).first }
 
     func type(_ text: String) {
         window.makeFirstResponder(input)

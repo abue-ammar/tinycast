@@ -409,41 +409,34 @@ rows land in the half-open interval `(minY, maxY]`: the topmost row is exactly `
 excludes, while that same value is the `minY` of the display stacked above. `contains` would therefore
 hand a pointer parked at the top of one display to its neighbour. `NSMouseInRect` exists for this.
 
-## The placeholder is Tinycast's, not the field's
+## Search field layout
 
-The search field is a SwiftUI `TextField` with **no `prompt`**; `RootPaletteView` draws the
-placeholder itself as a leading-aligned background `Text`.
+`PaletteSearchField` hosts a borderless `NSTextField`. At the default font size the empty field
+can ask for 23pt while its editor needs 24pt. When the window hands the editor to an inline
+argument and back, the same text can land one point lower. `sizeThatFits` reserves one full
+line from the search font's metrics, so SwiftUI centres the field at the same height throughout.
+`PaletteSearchFieldTests` compares rendered glyphs across that handoff at every interface size.
 
-AppKit gives an `NSTextField` a field editor one point taller than the field (measured: a 24pt editor
-in a 23pt field), and a `prompt` is rendered by whichever of the cell and the editor currently owns
-the text. The same placeholder glyphs therefore sit **one point higher** once the field takes the
-panel's shared field editor. That editor is created lazily and then cached on the window for its
-lifetime, so the step was only ever visible on the first summon after launch, and only where the eye
-could track it, when the outgoing and incoming placeholders share a leading word.
-
-Drawing it in SwiftUI pins it to the layout instead: measured ink is identical in both focus states,
-against a two-backing-pixel step for the real prompt. It is a **background**, not an overlay, so the
-caret still draws over it, and it carries `allowsHitTesting(false)` so clicking the placeholder still
-lands the caret. `PaletteMode.placeholder` is still the one source of the strings; the field takes an
-explicit `accessibilityLabel` because the prompt used to supply it.
-
-This is the same class of bug as the freeze below; both come from the cell/field-editor swap.
+`RootPaletteView` keeps focus on the same field as the screen changes. AppKit can keep the old
+placeholder in a focused editor, so SwiftUI draws the current prompt as a leading background
+using the same font. The background lets clicks reach the field and the caret draw over it.
+The field uses the prompt as its accessibility label, falling back to the screen’s placeholder
+when an argument strip leaves no room for a visible prompt.
 
 ### IME composition
 
-A hand-drawn placeholder has one cost the real prompt does not. An IME composes into the field
-editor's own storage, so the bound `query` stays empty for the whole romanisation and the placeholder
-would sit under the in-flight pinyin. `PalettePanel` publishes the editor's `hasMarkedText()` as
-`PaletteState.isComposing`, and the placeholder is gated on `query.isEmpty && !isComposing`.
+An IME can have marked text in the editor while the bound query is still empty. The search field
+leaves that text with the editor until commit and hides the prompt during composition.
+`PalettePanel` publishes `hasMarkedText()` as `PaletteState.isComposing` for the prompt,
+keyboard routing and the empty-field drag handle.
 
-The same empty `query` would read as "nothing left to delete" to the bare-backspace step back, so
-`PalettePanel.sendEvent` asks the editor's `hasMarkedText()` itself and lets Backspace through to the
-IME while a composition is in flight. That covers every screen.
+A bare Backspace must also reach the IME while the query is empty. `PalettePanel.sendEvent`
+checks the editor directly before treating it as a step back.
 
 The palette's arrow, ⇥ and esc handlers return `.ignored` while `isComposing` holds, so the IME
 pages, expands and cancels its candidate window with them. An open menu still claims them first.
 
-The observation follows first responder, since SwiftUI hands the window's one field editor to
+The observation follows first responder, since AppKit hands the window's one field editor to
 whichever field holds focus, and it watches `NSTextView.didChangeSelectionNotification`. Measured,
 that is the **only** notification a marked-text change posts: `NSText.didChangeNotification` fires on
 the commit alone, which is the whole composition too late.
@@ -467,16 +460,10 @@ Both fire on the same crossings, so the cursor alternates while the pointer is o
 last claim simply stays put once it leaves; nothing re-evaluates a cursor rect until the pointer
 crosses one, and the arrow rect spans the window, so leaving the field crosses nothing.
 
-Two measured details the policy depends on:
-
-- **The field publishes its own frame.** `RootPaletteView` reports it into `PaletteState.searchFieldFrame`
-  via `onGeometryChange`, and the panel does a containment test against that. Hit-testing for the field
-  instead does not work: SwiftUI rebuilds it as it re-renders, and a hit test taken mid-rebuild misses
-  it and reads as _the pointer left the field_. The frame only moves on layout, so it never lies.
-  It arrives top-left-down and is flipped into AppKit's bottom-left-up window space.
-- **The rect is outset by 2pt.** AppKit's field editor is a point taller than the field it serves (the
-  same measurement the placeholder section above rests on), so its I-beam overhangs the published
-  frame. Without the slack that 1pt band is a disagreement, and it flickers.
+`RootPaletteView` reports the search area into `PaletteState.searchFieldFrame` through
+`onGeometryChange`. The panel converts it from SwiftUI's top-left origin to AppKit's bottom-left
+window coordinates. This keeps the I-beam stable across layout updates and over the empty field's
+drag handle.
 
 The policy runs after `super.sendEvent`, so it has the last word, and it writes only when the cursor
 actually differs. It must stay **symmetric**: an earlier version left the field alone and only forced
@@ -595,12 +582,10 @@ caret, mouse selection and standard editing commands.
   clipboard commands to AppKit.
 - The palette window delegate ignores this intentional key transfer. Losing key status to anything
   else still dismisses the palette, and closing the child restores key status before it orders out.
-- The caret is hidden by clearing SwiftUI's **own** live field editor's `insertionPointColor`. SwiftUI
-  force-casts its field editor to a private subclass, so vending a custom one crashes. The searchable
-  menu draws no caret of its own; AppKit draws the caret in its field editor.
-- SwiftUI resolves `tint` into a fixed caret colour on focus and never refreshes it, and the search
-  field keeps focus across hide and show. `PalettePanel.makeFirstResponder` re-colours the editor with
-  the dynamic `textPrimary`, so the caret follows a Light/Dark switch.
+- The panel clears the active field editor's `insertionPointColor` while the menu owns the keyboard.
+  The menu uses its own window's field editor for the caret.
+- `PalettePanel.makeFirstResponder` sets the editor's colour to the dynamic `textPrimary` so a
+  Light/Dark switch also reaches a field that kept focus across hide and show.
 
 ## ↵ never commits the search field
 
@@ -613,12 +598,10 @@ left alone: the handler returns `.ignored` for them, and their own `onSubmit` st
 
 ## The query is one line
 
-A paste, a drop or ⌥↵ can put line breaks into the search field, which then wraps its text out of
-view. `PaletteState.collapseQueryLineBreaks()` joins the lines with a space and drops breaks at
-either end. It runs from `RootPaletteView`'s `onChange(of: vm.query)`, which returns early so the
-filtering runs once, on the rewritten query. It cannot live in `query`'s setter: measured, SwiftUI's
-field editor keeps the text it just set and ignores a rewrite made inside that same set. The rewrite
-moves the caret to the end, which only differs from a normal paste when pasting mid-query.
+The field scrolls horizontally. `PaletteState.collapseQueryLineBreaks()` joins pasted or dropped
+lines with one space and drops breaks at either end. The field preserves those breaks until the
+palette can handle them, because AppKit's `usesSingleLineMode` replaces each separator separately.
+`RootPaletteView` runs the cleanup before filtering and returns early if it rewrites the query.
 
 ## Chords `onKeyPress` never sees
 
