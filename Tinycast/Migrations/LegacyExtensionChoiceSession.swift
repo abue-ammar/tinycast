@@ -36,8 +36,7 @@ final class LegacyExtensionChoiceSession {
     private var version: String { choice.release.version.description }
 
     private func ask() {
-        let keep = String(
-            localized: "Keep them to go back to version \(version) and turn off automatic updates.")
+        let keep = String(localized: "Keep them to go back to version \(version). Updating later asks again.")
         let remove =
             settings.iCloudSyncEnabled
             ? String(localized: "Remove them to delete them and their data from this Mac and iCloud.")
@@ -83,7 +82,8 @@ final class LegacyExtensionChoiceSession {
             do {
                 let staged = try await installer.prepare(release) { _ in }
                 try installer.install(staged)
-                self?.settings.automaticallyCheckForUpdates = false
+                // It names this build as installed, so the older copy would report a failed update.
+                try? FileManager.default.removeItem(at: UpdateCheckStore.cacheURL)
                 self?.relaunch()
             } catch {
                 self?.progress.dismiss()

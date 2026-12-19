@@ -67541,54 +67541,54 @@
         }
       }
     },
-    "Keep them to go back to version %@ and turn off automatic updates." : {
+    "Keep them to go back to version %@. Updating later asks again." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behalte sie, um zu Version %@ zurückzukehren. Automatische Updates werden dabei ausgeschaltet."
+            "value" : "Behalte sie, um zu Version %@ zurückzukehren. Beim nächsten Update wirst du erneut gefragt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Consérvalas para volver a la versión %@ con las actualizaciones automáticas desactivadas."
+            "value" : "Consérvalas para volver a la versión %@. Al actualizar más adelante, se te volverá a preguntar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conservez-les pour revenir à la version %@ et désactiver les mises à jour automatiques."
+            "value" : "Conservez-les pour revenir à la version %@. Une mise à jour ultérieure vous reposera la question."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "残すと、バージョン%@に戻り、自動アップデートがオフになります。"
+            "value" : "残すと、バージョン%@に戻ります。後でアップデートすると、もう一度確認されます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "유지하면 버전 %@(으)로 돌아가고 자동 업데이트가 꺼집니다."
+            "value" : "유지하면 버전 %@(으)로 돌아갑니다. 나중에 업데이트하면 다시 묻습니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantenha-as para voltar à versão %@ e desativar as atualizações automáticas."
+            "value" : "Mantenha-as para voltar à versão %@. Ao atualizar depois, a pergunta aparece de novo."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сохраните их, чтобы вернуться к версии %@ и выключить автоматические обновления."
+            "value" : "Сохраните их, чтобы вернуться к версии %@. При следующем обновлении вопрос появится снова."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留它们将回退到版本 %@，并关闭自动更新。"
+            "value" : "保留它们将回退到版本 %@。以后更新时会再次询问。"
           }
         }
       }

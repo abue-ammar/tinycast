@@ -26,6 +26,7 @@ final class UpdateCheckStore {
     @ObservationIgnored var onUpdateAvailable: (@MainActor (AvailableRelease) -> Void)?
 
     private let fileURL: URL
+    static var cacheURL: URL { AppPaths.caches().appendingPathComponent("update-check.json") }
     @ObservationIgnored private let fetch: @Sendable () async -> Data?
     @ObservationIgnored private let wait: @MainActor (Duration, Duration?) async throws -> Void
     private var installedVersion: AppVersion?
@@ -38,7 +39,7 @@ final class UpdateCheckStore {
         channel: ReleaseChannel = ReleaseChannel(bundleID: Bundle.main.bundleIdentifier),
         runningVersion: AppVersion? = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String)
             .flatMap(AppVersion.init),
-        fileURL: URL = AppPaths.caches().appendingPathComponent("update-check.json"),
+        fileURL: URL = UpdateCheckStore.cacheURL,
         fetch: @escaping @Sendable () async -> Data? = UpdateCheckStore.body,
         wait: @escaping @MainActor (Duration, Duration?) async throws -> Void = {
             try await Task.sleep(for: $0, tolerance: $1)

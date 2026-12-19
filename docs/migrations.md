@@ -56,8 +56,10 @@ per choice, and Quit leading the actions. It stays up when another app is active
 
 - **Keep Extensions** installs the channel's last release that runs them (0.22.0 or
   0.22.0-beta.157) through `UpdateInstaller`, with the release signature and code-signing checks of
-  any update. It turns off automatic update checks and relaunches. A failure offers Try Again, the
-  release's disk image or a return to the question. A later upgrade asks again.
+  any update. It leaves automatic update checks as the user set them, so the older release keeps
+  offering updates and a later upgrade asks again. It deletes `UpdateCheckStore.cacheURL`, which
+  names this build as installed and would make the older release report a failed update, then
+  relaunches. A failure offers Try Again, the release's disk image or a return to the question.
 - **Remove Extensions** stores `legacyExtensionRemovalConfirmed`, then relaunches into the sweep.
   The key keeps an interrupted sweep from asking again.
 - **Quit** changes nothing, and the next launch asks again. Development builds never ask.
