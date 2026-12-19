@@ -23,12 +23,14 @@ extension MigrationsSuite {
             try Data(contents.utf8).write(to: file)
         }
 
-        private func install(_ name: String, title: String? = nil) throws {
+        private func install(_ name: String, title: String? = nil, icon: String? = nil) throws {
             let folder = name.replacingOccurrences(of: "/", with: "-")
             let titleField = title.map { #","title":"\#($0)""# } ?? ""
+            let iconField = icon.map { #","icon":"\#($0)""# } ?? ""
             try write(
                 "\(folder)/package.json",
-                #"{"name":"\#(name)"\#(titleField),"commands":[{"name":"show","title":"Show"}]}"#)
+                #"{"name":"\#(name)"\#(titleField)\#(iconField),"commands":[{"name":"show","title":"Show"}]}"#
+            )
             try write("\(folder)/show.js")
         }
 
@@ -43,7 +45,21 @@ extension MigrationsSuite {
             try write("hello.tcext/Contents/Info.plist")
             try write("project/package.json", #"{"name":"project","commands":[]}"#)
 
-            #expect(try #require(choice(on: .stable)).titles == ["GitHub", "linear", "Spotify Player"])
+            let installs = try #require(choice(on: .stable)).installs
+            #expect(installs.map(\.title) == ["GitHub", "linear", "Spotify Player"])
+        }
+
+        @Test func findsEachIconInAssetsOrTheExtensionFolder() throws {
+            try install("github", icon: "logo.png")
+            try write("github/assets/logo.png")
+            try install("linear", icon: "linear.png")
+            try write("linear/linear.png")
+            try install("spotify", icon: "missing.png")
+
+            let icons = try #require(choice(on: .stable)).installs.map { $0.icon?.lastPathComponent }
+            #expect(icons == ["logo.png", "linear.png", nil])
+            let github = try #require(choice(on: .stable)?.installs.first?.icon)
+            #expect(github.deletingLastPathComponent().lastPathComponent == "assets")
         }
 
         @Test func restoresTheLastReleaseOfItsOwnChannel() throws {

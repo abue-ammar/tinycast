@@ -50,8 +50,9 @@ deletion errors and runs again at the next launch.
 A stable or beta build first asks whether to keep the old extensions when `extensions/` still
 holds an install the sweep recognizes. `LegacyExtensionChoiceSession` runs in place of
 `TinycastApp`, so no store, sync or cleanup touches the data before the answer. It is the one dialog
-presented outside `DialogController`: it reuses `DialogPanel` and `DialogView`, and stays up when
-another app is active.
+presented outside `DialogController`. `LegacyExtensionChoiceView` builds a wide dialog from
+`DialogPanel`, `DialogSymbol` and the modal action buttons: the installs with their icons, one line
+per choice, and Quit leading the actions. It stays up when another app is active.
 
 - **Keep Extensions** installs the channel's last release that runs them (0.22.0 or
   0.22.0-beta.157) through `UpdateInstaller`, with the release signature and code-signing checks of
@@ -103,8 +104,9 @@ can publish retired data again after retirement.
 **Remove**
 
 - [ ] Delete `Tinycast/Migrations/LegacyExtensionMigration.swift`, `LegacyExtensionFiles.swift`,
-  `LegacyExtensionSync.swift`, `LegacyExtensionChoice.swift` and `LegacyExtensionChoiceSession.swift`,
-  plus the corresponding four suites in `Tests/TinycastTests/Migrations/`.
+  `LegacyExtensionSync.swift`, `LegacyExtensionChoice.swift`, `LegacyExtensionChoiceSession.swift` and
+  `LegacyExtensionChoiceView.swift`, plus the corresponding four suites in
+  `Tests/TinycastTests/Migrations/`. Make `DialogSymbol` in `DialogView.swift` private again.
   Delete `MigrationsSuite.swift` if no other migration tests use it.
   Remove the `LegacyExtensionChoice` branch, the `removePreferences` call and the file task from
   `Tinycast/App/TinycastApp.swift`, and the choice's strings from `Localizable.xcstrings`. The

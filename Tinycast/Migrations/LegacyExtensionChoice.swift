@@ -4,7 +4,7 @@ import Foundation
 struct LegacyExtensionChoice: Sendable {
     private static let removalConfirmedKey = "legacyExtensionRemovalConfirmed"
 
-    let titles: [String]
+    let installs: [LegacyExtensionFiles.Install]
     /// The newest release on this channel that still runs them.
     let release: AvailableRelease
     let diskImage: URL
@@ -13,12 +13,12 @@ struct LegacyExtensionChoice: Sendable {
         guard !defaults.bool(forKey: Self.removalConfirmedKey),
             let version = Self.lastVersion(on: channel)
         else { return nil }
-        let titles = LegacyExtensionFiles.installedTitles(in: support)
-        guard !titles.isEmpty else { return nil }
+        let installs = LegacyExtensionFiles.installs(in: support)
+        guard !installs.isEmpty else { return nil }
         let tag = "v\(version)"
         let assets = URL(string: "https://github.com/\(ReleaseFeed.repository)/releases/download/\(tag)")!
         let archive = "Tinycast-\(version).zip"
-        self.titles = titles
+        self.installs = installs
         release = AvailableRelease(
             version: version, tag: tag, assetURL: assets.appending(path: archive), assetSize: 0,
             signatureURL: assets.appending(path: "\(archive).sig"), publishedAt: nil)

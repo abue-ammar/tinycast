@@ -15,6 +15,9 @@ final class LegacyExtensionChoiceSession {
     private var panel: DialogPanel?
     private var onChoose: ((Int) -> Void)?
     private var restoreTask: Task<Void, Never>?
+    private lazy var rows = choice.installs.map {
+        LegacyExtensionChoiceView.Row(title: $0.title, image: $0.icon.flatMap(NSImage.init(contentsOf:)))
+    }
 
     private init(choice: LegacyExtensionChoice) {
         self.choice = choice
@@ -33,37 +36,32 @@ final class LegacyExtensionChoiceSession {
     private var version: String { choice.release.version.description }
 
     private func ask() {
-        let installed = choice.titles.formatted(.list(type: .and))
-        let message =
+        let keep = String(
+            localized: "Keep them to go back to version \(version) and turn off automatic updates.")
+        let remove =
             settings.iCloudSyncEnabled
-            ? String(
-                localized: """
-                    This version of \(appName) can’t run Raycast extensions. On this Mac: \(installed).
-
-                    Keep them, and you go back to version \(version) with automatic updates turned off.
-
-                    Remove them, and they’re deleted with their data from this Mac and iCloud. \
-                    Tinycast’s own extensions are coming soon.
-                    """)
-            : String(
-                localized: """
-                    This version of \(appName) can’t run Raycast extensions. On this Mac: \(installed).
-
-                    Keep them, and you go back to version \(version) with automatic updates turned off.
-
-                    Remove them, and they’re deleted with their data from this Mac. Tinycast’s own \
-                    extensions are coming soon.
-                    """)
+            ? String(localized: "Remove them to delete them and their data from this Mac and iCloud.")
+            : String(localized: "Remove them to delete them and their data from this Mac.")
         present(
             DialogRequest(
-                title: String(localized: "Keep your Raycast extensions?"), message: message,
+                title: String(localized: "Keep your Raycast extensions?"),
+                message: String(
+                    localized: """
+                        This version of \(appName) can’t run them. Tinycast’s own extensions are coming \
+                        soon.
+                        """),
                 symbol: "puzzlepiece.extension",
                 actions: [
                     DialogAction(title: String(localized: "Keep Extensions")),
                     DialogAction(title: String(localized: "Remove Extensions"), role: .destructive),
                     DialogAction(title: String(localized: "Quit"), role: .cancel)
                 ],
-                defaultIndex: 0, cancelIndex: 2)
+                defaultIndex: 0, cancelIndex: 2),
+            rows: rows,
+            notes: [
+                .init(symbol: "arrow.uturn.backward", text: keep),
+                .init(symbol: "trash", text: remove)
+            ]
         ) { [weak self] index in
             switch index {
             case 0: self?.restore()
@@ -108,12 +106,10 @@ final class LegacyExtensionChoiceSession {
         let reason = [error.localizedDescription, (error as? LocalizedError)?.recoverySuggestion]
             .compactMap(\.self)
             .joined(separator: " ")
-        let manual = String(
-            localized: "You can also download it yourself and drag it to your Applications folder.")
         present(
             DialogRequest(
                 title: String(localized: "Couldn’t go back to version \(version)"),
-                message: [reason, manual].joined(separator: "\n\n"), symbol: "arrow.down.circle",
+                message: reason, symbol: "arrow.down.circle",
                 tone: .danger,
                 actions: [
                     DialogAction(title: String(localized: "Try Again")),
@@ -135,13 +131,18 @@ final class LegacyExtensionChoiceSession {
         NSApp.terminate(nil)
     }
 
-    private func present(_ request: DialogRequest, onChoose: @escaping (Int) -> Void) {
+    private func present(
+        _ request: DialogRequest, rows: [LegacyExtensionChoiceView.Row] = [],
+        notes: [LegacyExtensionChoiceView.Note] = [], onChoose: @escaping (Int) -> Void
+    ) {
         let metrics = settings.interfaceSize.metrics
-        let width = metrics.size.dialogCompactWidth
+        let width = metrics.size.dialogWidth
         let host = NSHostingView(
-            rootView: DialogView(request: request, width: width) { [weak self] in self?.choose($0) }
-                .environment(\.metrics, metrics)
-                .motionScope())
+            rootView: LegacyExtensionChoiceView(request: request, rows: rows, notes: notes) { [weak self] in
+                self?.choose($0)
+            }
+            .environment(\.metrics, metrics)
+            .motionScope())
         // Measure at the fixed width first: the message wraps, so height follows width.
         host.setFrameSize(NSSize(width: width, height: 0))
         host.setFrameSize(NSSize(width: width, height: host.fittingSize.height))

@@ -2,25 +2,38 @@ import Foundation
 import OSLog
 
 enum LegacyExtensionFiles {
-    private struct Install {
+    struct Install: Hashable, Sendable {
         let title: String
+        let icon: URL?
+    }
+
+    private struct Manifest {
+        let title: String
+        let icon: String?
         let scripts: Set<String>
     }
 
     private static let logger = Logger(subsystem: "com.tinycast", category: "ExtensionCleanup")
 
-    /// The titles of the installs `remove` would delete, sorted for display.
-    static func installedTitles(in support: URL) -> [String] {
+    /// The installs `remove` would delete, sorted for display.
+    static func installs(in support: URL) -> [Install] {
         let root = support.appending(path: "extensions")
         guard type(of: root) == .typeDirectory else { return [] }
         return contents(of: root)
             .compactMap { folder in
-                guard folder.pathExtension.lowercased() != "tcext", type(of: folder) == .typeDirectory
+                guard folder.pathExtension.lowercased() != "tcext", type(of: folder) == .typeDirectory,
+                    let manifest = readManifest(
+                        at: folder.appending(path: "package.json"), folder: folder.lastPathComponent)
                 else { return nil }
-                let manifest = folder.appending(path: "package.json")
-                return install(described: manifest, folder: folder.lastPathComponent)?.title
+                return Install(title: manifest.title, icon: manifest.icon.flatMap { icon($0, in: folder) })
             }
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    /// Icons usually live in `assets/`, but a few manifests point at the extension's root.
+    private static func icon(_ name: String, in folder: URL) -> URL? {
+        [folder.appending(path: "assets").appending(path: name), folder.appending(path: name)]
+            .first { type(of: $0) == .typeRegular }
     }
 
     static func remove(in support: URL, caches: URL, temporary: URL) {
@@ -78,7 +91,7 @@ enum LegacyExtensionFiles {
     private static func removeInstall(in directory: URL) {
         let files = contents(of: directory)
         guard let manifest = files.first(where: { $0.lastPathComponent == "package.json" }),
-            let scripts = install(described: manifest, folder: directory.lastPathComponent)?.scripts
+            let scripts = readManifest(at: manifest, folder: directory.lastPathComponent)?.scripts
         else { return }
 
         // A retry needs the manifest and one compiled command until all other files are gone.
@@ -96,7 +109,7 @@ enum LegacyExtensionFiles {
         removeItem(manifest)
     }
 
-    private static func install(described manifest: URL, folder: String) -> Install? {
+    private static func readManifest(at manifest: URL, folder: String) -> Manifest? {
         guard type(of: manifest) == .typeRegular,
             let data = try? Data(contentsOf: manifest),
             let package = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -117,7 +130,8 @@ enum LegacyExtensionFiles {
                 return name + ".js"
             })
         guard !scripts.isEmpty else { return nil }
-        return Install(title: package["title"] as? String ?? name, scripts: scripts)
+        return Manifest(
+            title: package["title"] as? String ?? name, icon: package["icon"] as? String, scripts: scripts)
     }
 
     private static func removeIfEmpty(_ directory: URL) {

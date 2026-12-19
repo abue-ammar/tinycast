@@ -67541,6 +67541,58 @@
         }
       }
     },
+    "Keep them to go back to version %@ and turn off automatic updates." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behalte sie, um zu Version %@ zurückzukehren. Automatische Updates werden dabei ausgeschaltet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consérvalas para volver a la versión %@ con las actualizaciones automáticas desactivadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservez-les pour revenir à la version %@ et désactiver les mises à jour automatiques."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残すと、バージョン%@に戻り、自動アップデートがオフになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "유지하면 버전 %@(으)로 돌아가고 자동 업데이트가 꺼집니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenha-as para voltar à versão %@ e desativar as atualizações automáticas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохраните их, чтобы вернуться к версии %@ и выключить автоматические обновления."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保留它们将回退到版本 %@，并关闭自动更新。"
+          }
+        }
+      }
+    },
     "Keep visible — show time left" : {
       "localizations" : {
         "de" : {
@@ -98050,6 +98102,110 @@
         }
       }
     },
+    "Remove them to delete them and their data from this Mac and iCloud." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entferne sie, um sie mit ihren Daten von diesem Mac und aus iCloud zu löschen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimínalas para borrarlas junto con sus datos de este Mac y de iCloud."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimez-les pour les effacer avec leurs données de ce Mac et d’iCloud."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除すると、拡張機能とそのデータがこのMacとiCloudから消去されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거하면 확장 프로그램과 해당 데이터가 이 Mac과 iCloud에서 삭제됩니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remova-as para apagá-las com seus dados deste Mac e do iCloud."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалите их, чтобы стереть их вместе с данными с этого Mac и из iCloud."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除它们将从此 Mac 和 iCloud 中删除这些扩展及其数据。"
+          }
+        }
+      }
+    },
+    "Remove them to delete them and their data from this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entferne sie, um sie mit ihren Daten von diesem Mac zu löschen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimínalas para borrarlas junto con sus datos de este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimez-les pour les effacer avec leurs données de ce Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除すると、拡張機能とそのデータがこのMacから消去されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거하면 확장 프로그램과 해당 데이터가 이 Mac에서 삭제됩니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remova-as para apagá-las com seus dados deste Mac."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалите их, чтобы стереть их вместе с данными с этого Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除它们将从此 Mac 中删除这些扩展及其数据。"
+          }
+        }
+      }
+    },
     "Remove this server?" : {
       "localizations" : {
         "de" : {
@@ -125594,118 +125750,54 @@
         }
       }
     },
-    "This version of %@ can’t run Raycast extensions. On this Mac: %@.\n\nKeep them, and you go back to version %@ with automatic updates turned off.\n\nRemove them, and they’re deleted with their data from this Mac and iCloud. Tinycast’s own extensions are coming soon." : {
+    "This version of %@ can’t run them. Tinycast’s own extensions are coming soon." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese Version von %1$@ kann keine Raycast-Erweiterungen ausführen. Auf diesem Mac: %2$@.\n\nBehältst du sie, wechselst du zurück zu Version %3$@ und automatische Updates werden ausgeschaltet.\n\nEntfernst du sie, werden sie mit ihren Daten von diesem Mac und aus iCloud gelöscht. Eigene Erweiterungen für Tinycast kommen bald."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This version of %1$@ can’t run Raycast extensions. On this Mac: %2$@.\n\nKeep them, and you go back to version %3$@ with automatic updates turned off.\n\nRemove them, and they’re deleted with their data from this Mac and iCloud. Tinycast’s own extensions are coming soon."
+            "value" : "Diese Version von %@ kann sie nicht ausführen. Eigene Erweiterungen für Tinycast kommen bald."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta versión de %1$@ no puede ejecutar extensiones de Raycast. En este Mac: %2$@.\n\nSi las conservas, vuelves a la versión %3$@ con las actualizaciones automáticas desactivadas.\n\nSi las eliminas, se borrarán junto con sus datos de este Mac y de iCloud. Las extensiones propias de Tinycast llegarán pronto."
+            "value" : "Esta versión de %@ no puede ejecutarlas. Las extensiones propias de Tinycast llegarán pronto."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette version de %1$@ ne peut pas exécuter les extensions Raycast. Sur ce Mac : %2$@.\n\nSi vous les conservez, vous revenez à la version %3$@ avec les mises à jour automatiques désactivées.\n\nSi vous les supprimez, elles seront effacées avec leurs données de ce Mac et d’iCloud. Les extensions propres à Tinycast arrivent bientôt."
+            "value" : "Cette version de %@ ne peut pas les exécuter. Les extensions propres à Tinycast arrivent bientôt."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このバージョンの%1$@ではRaycast拡張機能を実行できません。このMacにある拡張機能: %2$@。\n\n残す場合は、バージョン%3$@に戻り、自動アップデートはオフになります。\n\n削除する場合は、拡張機能とそのデータがこのMacとiCloudから削除されます。Tinycast独自の拡張機能はまもなく登場します。"
+            "value" : "このバージョンの%@では実行できません。Tinycast独自の拡張機能はまもなく登場します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 버전의 %1$@에서는 Raycast 확장 프로그램을 실행할 수 없습니다. 이 Mac에 있는 확장 프로그램: %2$@.\n\n유지하면 버전 %3$@(으)로 돌아가며 자동 업데이트가 꺼집니다.\n\n제거하면 확장 프로그램과 해당 데이터가 이 Mac과 iCloud에서 삭제됩니다. Tinycast 자체 확장 프로그램이 곧 제공됩니다."
+            "value" : "이 버전의 %@에서는 실행할 수 없습니다. Tinycast 자체 확장 프로그램이 곧 제공됩니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta versão do %1$@ não executa extensões do Raycast. Neste Mac: %2$@.\n\nSe mantiver, você volta para a versão %3$@ com as atualizações automáticas desativadas.\n\nSe remover, elas serão apagadas com seus dados deste Mac e do iCloud. As extensões próprias do Tinycast chegam em breve."
+            "value" : "Esta versão do %@ não consegue executá-las. As extensões próprias do Tinycast chegam em breve."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Эта версия %1$@ не может запускать расширения Raycast. На этом Mac: %2$@.\n\nЕсли сохранить их, вы вернётесь к версии %3$@, а автоматические обновления будут выключены.\n\nЕсли удалить их, они будут стёрты вместе с данными с этого Mac и из iCloud. Собственные расширения Tinycast скоро появятся."
+            "value" : "Эта версия %@ не может их запускать. Собственные расширения Tinycast скоро появятся."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此版本的 %1$@ 无法运行 Raycast 扩展。此 Mac 上的扩展：%2$@。\n\n如果保留，你将回退到版本 %3$@，并关闭自动更新。\n\n如果移除，这些扩展及其数据将从此 Mac 和 iCloud 中删除。Tinycast 自己的扩展即将推出。"
-          }
-        }
-      }
-    },
-    "This version of %@ can’t run Raycast extensions. On this Mac: %@.\n\nKeep them, and you go back to version %@ with automatic updates turned off.\n\nRemove them, and they’re deleted with their data from this Mac. Tinycast’s own extensions are coming soon." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Version von %1$@ kann keine Raycast-Erweiterungen ausführen. Auf diesem Mac: %2$@.\n\nBehältst du sie, wechselst du zurück zu Version %3$@ und automatische Updates werden ausgeschaltet.\n\nEntfernst du sie, werden sie mit ihren Daten von diesem Mac gelöscht. Eigene Erweiterungen für Tinycast kommen bald."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This version of %1$@ can’t run Raycast extensions. On this Mac: %2$@.\n\nKeep them, and you go back to version %3$@ with automatic updates turned off.\n\nRemove them, and they’re deleted with their data from this Mac. Tinycast’s own extensions are coming soon."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta versión de %1$@ no puede ejecutar extensiones de Raycast. En este Mac: %2$@.\n\nSi las conservas, vuelves a la versión %3$@ con las actualizaciones automáticas desactivadas.\n\nSi las eliminas, se borrarán junto con sus datos de este Mac. Las extensiones propias de Tinycast llegarán pronto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette version de %1$@ ne peut pas exécuter les extensions Raycast. Sur ce Mac : %2$@.\n\nSi vous les conservez, vous revenez à la version %3$@ avec les mises à jour automatiques désactivées.\n\nSi vous les supprimez, elles seront effacées avec leurs données de ce Mac. Les extensions propres à Tinycast arrivent bientôt."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このバージョンの%1$@ではRaycast拡張機能を実行できません。このMacにある拡張機能: %2$@。\n\n残す場合は、バージョン%3$@に戻り、自動アップデートはオフになります。\n\n削除する場合は、拡張機能とそのデータがこのMacから削除されます。Tinycast独自の拡張機能はまもなく登場します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 버전의 %1$@에서는 Raycast 확장 프로그램을 실행할 수 없습니다. 이 Mac에 있는 확장 프로그램: %2$@.\n\n유지하면 버전 %3$@(으)로 돌아가며 자동 업데이트가 꺼집니다.\n\n제거하면 확장 프로그램과 해당 데이터가 이 Mac에서 삭제됩니다. Tinycast 자체 확장 프로그램이 곧 제공됩니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta versão do %1$@ não executa extensões do Raycast. Neste Mac: %2$@.\n\nSe mantiver, você volta para a versão %3$@ com as atualizações automáticas desativadas.\n\nSe remover, elas serão apagadas com seus dados deste Mac. As extensões próprias do Tinycast chegam em breve."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Эта версия %1$@ не может запускать расширения Raycast. На этом Mac: %2$@.\n\nЕсли сохранить их, вы вернётесь к версии %3$@, а автоматические обновления будут выключены.\n\nЕсли удалить их, они будут стёрты вместе с данными с этого Mac. Собственные расширения Tinycast скоро появятся."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此版本的 %1$@ 无法运行 Raycast 扩展。此 Mac 上的扩展：%2$@。\n\n如果保留，你将回退到版本 %3$@，并关闭自动更新。\n\n如果移除，这些扩展及其数据将从此 Mac 中删除。Tinycast 自己的扩展即将推出。"
+            "value" : "此版本的 %@ 无法运行它们。Tinycast 自己的扩展即将推出。"
           }
         }
       }
@@ -137444,58 +137536,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你"
-          }
-        }
-      }
-    },
-    "You can also download it yourself and drag it to your Applications folder." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Du kannst die App auch selbst laden und in den Ordner „Programme“ ziehen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "También puedes descargarla tú mismo y arrastrarla a la carpeta Aplicaciones."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous pouvez aussi la télécharger vous-même et la faire glisser dans le dossier Applications."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自分でダウンロードして、アプリケーションフォルダにドラッグすることもできます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "직접 다운로드한 다음 응용 프로그램 폴더로 드래그할 수도 있습니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Você também pode baixá-lo e arrastá-lo para a pasta Aplicativos."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вы также можете загрузить приложение самостоятельно и перетащить его в папку «Программы»."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你也可以自行下载，然后将其拖到“应用程序”文件夹。"
           }
         }
       }

@@ -131,7 +131,7 @@ struct DialogView: View {
     }
 }
 
-private struct DialogSymbol: View {
+struct DialogSymbol: View {
     @Environment(\.metrics) private var metrics
     let name: String
     let tone: DialogTone
