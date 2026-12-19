@@ -9,6 +9,7 @@ struct PaletteSearchField: View {
         @Bindable var palette = palette
         let font = metrics.typography.searchFieldNSFont
         Input(text: $palette.query, font: font, mode: palette.mode, prompt: prompt)
+            .pointerStyle(.horizontalText)
             .frame(maxHeight: .infinity)
             // The active editor keeps its original placeholder when the screen changes.
             .background(alignment: .leading) {
@@ -36,6 +37,8 @@ struct PaletteSearchField: View {
             field.isBordered = false
             field.drawsBackground = false
             field.focusRingType = .none
+            // AppKit tracks the I-beam across the editor's entire visible rect.
+            field.clipsToBounds = true
             // Keep pasted line breaks intact until PaletteState joins them.
             field.maximumNumberOfLines = 1
             field.cell?.isScrollable = true

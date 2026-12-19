@@ -131,46 +131,6 @@ final class PalettePanel: NSPanel, AnimatedPanel {
         editor.updateInsertionPointStateAndRestartTimer(!hidden)
     }
 
-    /// Every event either mechanism sets a cursor on, so neither gets the last word.
-    private static let cursorEvents: Set<NSEvent.EventType> = [
-        .mouseMoved, .mouseEntered, .mouseExited, .cursorUpdate,
-        .leftMouseDown, .leftMouseUp, .leftMouseDragged
-    ]
-
-    /// Clip view and field editor both claim a cursor, so the panel settles it after `super`.
-    private func applyCursorPolicy(for event: NSEvent) {
-        guard Self.cursorEvents.contains(event.type) else { return }
-        let point = convertPoint(fromScreen: NSEvent.mouseLocation)
-        let cursor = cursor(at: point)
-        guard NSCursor.current !== cursor else { return }
-        cursor.set()
-    }
-
-    func cursor(at point: NSPoint) -> NSCursor {
-        if let contentView, isEditableText(in: contentView, at: point) { return .iBeam }
-        guard paletteState?.showsForm != true else { return .arrow }
-        return searchFieldRect.contains(point) ? .iBeam : .arrow
-    }
-
-    private func isEditableText(in view: NSView, at point: NSPoint) -> Bool {
-        let local = view.convert(point, from: nil)
-        guard !view.isHidden, view.alphaValue > 0,
-            view.bounds.intersection(view.visibleRect).contains(local)
-        else { return false }
-        if let field = view as? NSTextField { return field.isEditable }
-        if let text = view as? NSTextView { return text.isEditable }
-        return view.subviews.contains { isEditableText(in: $0, at: point) }
-    }
-
-    /// SwiftUI reports the field top-left down; AppKit reads the window bottom-left up.
-    private var searchFieldRect: CGRect {
-        guard let frame = paletteState?.searchFieldFrame, !frame.isEmpty,
-            let height = contentView?.bounds.height
-        else { return .zero }
-        return CGRect(
-            x: frame.minX, y: height - frame.maxY, width: frame.width, height: frame.height)
-    }
-
     override func sendEvent(_ event: NSEvent) {
         if consumeMenuDismissal(event) { return }
         if event.type == .scrollWheel, paletteState?.showsForm == true {
@@ -188,7 +148,6 @@ final class PalettePanel: NSPanel, AnimatedPanel {
             paletteState?.noteCommandHeld(event.modifierFlags.contains(.command))
         default: break
         }
-        defer { applyCursorPolicy(for: event) }
         // Before every other rule, so the arrows' own policies apply to the chords too.
         if event.type == .keyDown, let arrow = Self.emacsArrow(for: event) {
             sendEvent(arrow)

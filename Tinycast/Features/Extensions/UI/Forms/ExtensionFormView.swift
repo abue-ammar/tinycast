@@ -177,6 +177,7 @@ struct ExtensionFormView: View {
             }
             .labelsHidden()
             .textFieldStyle(.plain)
+            .clipped()
             .padding(.horizontal, metrics.spacing.xl)
             .frame(height: metrics.size.dialogButtonHeight)
             .focused($focusedControl, equals: field.id)

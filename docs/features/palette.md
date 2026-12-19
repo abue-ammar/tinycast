@@ -446,39 +446,20 @@ well as `makeFirstResponder`: a key transition can commit or drop marked text wi
 anything, and a re-summon inside the Pop to Root window skips `prepare(mode:)` and never moves first
 responder, so neither of the other two paths would fire.
 
-## The panel settles the pointer itself
+## Text cursor
 
-`PalettePanel.applyCursorPolicy` sets the cursor after every mouse event: the I-beam inside editable
-text controls or the search field's frame, the arrow elsewhere. Without it the pointer sticks over the
-whole window and flickers along the field's edge: the two AppKit mechanisms that claim a cursor here
-disagree, and neither yields.
+AppKit tracks the I-beam over the field editor's visible rectangle. This can extend beyond
+a borderless field, leaving the I-beam over a drag handle or the results after the pointer
+leaves the field. `PaletteSearchField`, `FormTextInput` and `FormTextArea` use `clipsToBounds`.
+SwiftUI clips the inline arguments, menu search and secure extension form inputs before adding
+padding. Search and inline arguments also use `pointerStyle(.horizontalText)` so each still
+shows the I-beam while the other has focus. The pointer style stays inside the field, leaving
+the surrounding drag handles and the hidden search area on forms free to use the arrow.
 
-- SwiftUI's `HostingClipView` claims the **arrow** across the entire window as a _cursor rect_.
-- The field editor claims the **I-beam** from its own _tracking area_.
-
-Both fire on the same crossings, so the cursor alternates while the pointer is over the field, and the
-last claim simply stays put once it leaves; nothing re-evaluates a cursor rect until the pointer
-crosses one, and the arrow rect spans the window, so leaving the field crosses nothing.
-
-`RootPaletteView` reports the search area into `PaletteState.searchFieldFrame` through
-`onGeometryChange`. The panel converts it from SwiftUI's top-left origin to AppKit's bottom-left
-window coordinates. This keeps the I-beam stable across layout updates and over the empty field's
-drag handle.
-
-The policy runs after `super.sendEvent`, so it has the last word, and it writes only when the cursor
-actually differs. It must stay **symmetric**: an earlier version left the field alone and only forced
-the arrow outside it, and AppKit's own alternation over the field came straight back.
-
-All editable text controls use this same cursor policy. It checks visible
-native control bounds, since SwiftUI's hit-test can return a hosting view instead of its text field.
-Hidden or clipped controls cannot claim the cursor. The search rectangle remains the stable fallback.
-`FormTextInput` uses an `NSTextField` and its native placeholder; `FormTextArea` uses a growing
-TextKit 2 `NSTextView`.
-Both clip to their own bounds so AppKit's visible-rect tracking area stays inside the field.
-Without this, the unclipped form scroll view makes each text view track the entire window, and their
-cursor claims overlap even in the gaps between fields. The page itself keeps its edge dissolve.
-Each editor session mounts fresh controls; textarea undo stays local and includes placeholder inserts.
-The textarea routes undo/redo to its own manager, as the Notes editor does in a non-activating panel.
+`FormTextInput` uses a native placeholder. `FormTextArea` uses a growing TextKit 2 text view.
+The page keeps its edge dissolve. Each editor session mounts fresh controls, and text area
+undo stays local and includes placeholder inserts. The text area routes undo and redo to its
+own manager, as the Notes editor does in a non-activating panel.
 
 ## One menu at a time
 

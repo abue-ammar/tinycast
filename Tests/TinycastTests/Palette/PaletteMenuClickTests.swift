@@ -64,51 +64,6 @@ extension PaletteSuite {
             #expect(palette.dismissals == 1)
         }
 
-        // MARK: Cursor
-
-        @Test(arguments: [PaletteMode.launcher, .quicklinkEditor])
-        func editableTextTakesTheTextCursorOnEveryScreen(_ mode: PaletteMode) throws {
-            let palette = try PaletteFixture()
-            palette.addTextViews()
-            palette.state.mode = mode
-            #expect(palette.panel.cursor(at: PaletteFixture.inField) === NSCursor.iBeam)
-            #expect(palette.panel.cursor(at: PaletteFixture.inTextArea) === NSCursor.iBeam)
-            #expect(palette.panel.cursor(at: PaletteFixture.bareContent) === NSCursor.arrow)
-        }
-
-        @Test func nonEditableTextKeepsTheArrow() throws {
-            let palette = try PaletteFixture()
-            let (field, textArea) = palette.addTextViews()
-            field.isEditable = false
-            textArea.isEditable = false
-            #expect(palette.panel.cursor(at: PaletteFixture.inField) === NSCursor.arrow)
-            #expect(palette.panel.cursor(at: PaletteFixture.inTextArea) === NSCursor.arrow)
-        }
-
-        @Test func theSearchRectangleSuppliesItsStableCursor() throws {
-            let palette = try PaletteFixture()
-            let frame = CGRect(x: 350, y: 40, width: 250, height: InterfaceMetrics.standard.size.headerHeight)
-            palette.state.searchFieldFrame = frame
-            let top = palette.view.bounds.height - frame.minY
-            #expect(palette.panel.cursor(at: NSPoint(x: frame.midX, y: top - 1)) === NSCursor.iBeam)
-            #expect(palette.panel.cursor(at: NSPoint(x: frame.midX, y: top + 1)) === NSCursor.arrow)
-        }
-
-        @Test func aSwiftUITextFieldTakesTheTextCursorThroughItsNativeRectangle() throws {
-            let palette = try PaletteFixture()
-            let field = try palette.mountSwiftUITextField()
-            let rect = field.convert(field.bounds, to: nil)
-            #expect(palette.panel.cursor(at: NSPoint(x: rect.midX, y: rect.midY)) === NSCursor.iBeam)
-        }
-
-        @Test func aHiddenFieldNeverClaimsTheCursor() throws {
-            let palette = try PaletteFixture()
-            let field = try palette.mountSwiftUITextField()
-            let rect = field.convert(field.bounds, to: nil)
-            field.isHidden = true
-            #expect(palette.panel.cursor(at: NSPoint(x: rect.midX, y: rect.midY)) === NSCursor.arrow)
-        }
-
         // MARK: Header field boundary arrows
 
         @Test func anEmptyFieldForwardsBothBoundaryArrows() throws {
@@ -156,8 +111,6 @@ extension PaletteSuite {
 
 @MainActor
 private final class PaletteFixture {
-    static let inField = NSPoint(x: 100, y: 116)
-    static let inTextArea = NSPoint(x: 100, y: 180)
     static let bareContent = NSPoint(x: 50, y: 50)
 
     let state = PaletteState()
@@ -210,34 +163,6 @@ private final class PaletteFixture {
                 scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -40, wheel2: 0,
                 wheel3: 0))
         return try #require(NSEvent(cgEvent: scroll))
-    }
-
-    @discardableResult
-    func addTextViews() -> (NSTextField, NSTextView) {
-        let field = NSTextField(frame: NSRect(x: 80, y: 100, width: 250, height: 32))
-        let textArea = NSTextView(frame: NSRect(x: 80, y: 160, width: 250, height: 78))
-        view.addSubview(field)
-        view.addSubview(textArea)
-        return (field, textArea)
-    }
-
-    func mountSwiftUITextField() throws -> NSTextField {
-        let hosting = NSHostingView(
-            rootView: ScrollView {
-                TextField("Placeholder", text: .constant(""))
-                    .textFieldStyle(.plain)
-                    .frame(width: 360, height: 32)
-                    .padding(20)
-            })
-        panel.contentView = hosting
-        panel.displayIfNeeded()
-        hosting.layoutSubtreeIfNeeded()
-        return try #require(Self.textField(in: hosting))
-    }
-
-    private static func textField(in view: NSView) -> NSTextField? {
-        if let field = view as? NSTextField { return field }
-        return view.subviews.lazy.compactMap { textField(in: $0) }.first
     }
 }
 

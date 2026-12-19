@@ -9,6 +9,38 @@ extension PaletteSuite {
     @Suite("Search Field")
     struct PaletteSearchFieldTests {
         @Test(arguments: InterfaceSize.allCases)
+        func headerEditorsStayInsideTheirFields(_ size: InterfaceSize) throws {
+            let metrics = size.metrics
+            let view = MountedView(
+                HeaderFields().environment(PaletteState()).environment(\.metrics, metrics),
+                height: metrics.size.headerHeight)
+            try checkEditorBounds(in: view, count: 3)
+        }
+
+        @Test(arguments: [PopoverMenu.Search.Placement.top, .bottom])
+        func menuSearchKeepsTheTextCursorOutOfTheRows(_ placement: PopoverMenu.Search.Placement) throws {
+            let menu = PopoverMenu(
+                items: [], selection: .constant(0), onActivate: { _ in },
+                search: .init(placeholder: "Search", placement: placement))
+            let view = MountedView(menu.environment(PaletteState()), height: 160)
+            try checkEditorBounds(in: view, count: 1)
+        }
+
+        private func checkEditorBounds(in view: MountedView, count: Int) throws {
+            let fields = view.views(ofType: NSTextField.self).filter(\.isEditable)
+            try #require(fields.count == count)
+            for field in fields {
+                try #require(view.window.makeFirstResponder(field))
+                view.render()
+                let editor = try #require(field.currentEditor() as? NSTextView)
+                // AppKit tracks the I-beam over the editor's visible rect.
+                let visible = editor.convert(editor.visibleRect, to: field)
+                #expect(!visible.isEmpty)
+                #expect(field.bounds.contains(visible))
+            }
+        }
+
+        @Test(arguments: InterfaceSize.allCases)
         func theQueryStaysLevelWhenFocusMovesToAnArgumentAndBack(_ size: InterfaceSize) throws {
             let header = try Header(size)
             let editor = try header.focusSearch()
@@ -71,6 +103,23 @@ extension PaletteSuite {
             header.view.render()
             #expect(editor.string.isEmpty)
             #expect(header.search.currentEditor() === editor)
+        }
+    }
+}
+
+private struct HeaderFields: View {
+    @FocusState private var focused: String?
+
+    var body: some View {
+        HStack {
+            PaletteSearchField(prompt: "Search")
+            InlineArgumentFields(
+                arguments: [
+                    InlineArgument(id: "name", title: "Name"),
+                    InlineArgument(id: "code", title: "Code", isSecure: true)
+                ],
+                symbol: nil, tint: nil, value: { _ in .constant("") },
+                focused: $focused, openOptions: { _ in }, onSubmit: {})
         }
     }
 }

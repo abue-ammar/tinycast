@@ -936,10 +936,6 @@ struct RootPaletteView: View {
             .opacity(hidesSearchField ? 0 : 1)
             .allowsHitTesting(!hidesSearchField)
             .accessibilityHidden(hidesSearchField)
-            // The frame it publishes is where the panel puts an I-beam; hidden, it owns nowhere.
-            .onChange(of: hidesSearchField) { _, hidden in
-                if hidden { vm.searchFieldFrame = .zero }
-            }
     }
 
     /// Fixed only where something shares the row: the accessory strip, or a screen's own title.
@@ -988,13 +984,6 @@ struct RootPaletteView: View {
                         // A press that never moved was aimed at the field the handle covers.
                         onClick: { searchFocused = true })
                 }
-            }
-            // The panel resolves the pointer against this rather than hit-testing for the field.
-            .onGeometryChange(for: CGRect.self) {
-                $0.frame(in: .global)
-            } action: {
-                // A hidden field takes no caret, so it claims no I-beam region either.
-                vm.searchFieldFrame = hidesSearchField ? .zero : $0
             }
     }
 
