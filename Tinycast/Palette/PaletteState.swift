@@ -6,6 +6,7 @@ struct PaletteFrame: Equatable {
     let mode: PaletteMode
     let query: String
     let selection: Int
+    var launcherRowID: String?
 }
 
 @MainActor
@@ -19,7 +20,7 @@ final class PaletteState {
 
     var mode: PaletteMode = .launcher {
         didSet {
-            restoredSelection = nil
+            restoredRow = nil
             if oldValue != mode { clearExtensionArguments() }
         }
     }
@@ -27,7 +28,7 @@ final class PaletteState {
     private(set) var backStack: [PaletteFrame] = []
     var query: String = "" {
         didSet {
-            restoredSelection = nil
+            restoredRow = nil
             if oldValue != query {
                 queryGeneration &+= 1
                 clearExtensionArguments()
@@ -35,13 +36,15 @@ final class PaletteState {
         }
     }
     private(set) var queryGeneration: UInt64 = 0
-    @ObservationIgnored private(set) var restoredSelection: Int?
+    @ObservationIgnored var launchingEntryID: String?
+    @ObservationIgnored private var restoredRow: (index: Int, launcherRowID: String?)?
+    var restoredSelection: Int? { restoredRow?.index }
     var selection: Int = 0
     var selectedWidget: LauncherWidget?
     /// True while an IME holds marked text, which leaves `query` empty. The panel publishes it.
     var isComposing = false
     var clipboardFilter: ClipboardFilter = .all {
-        didSet { if oldValue != clipboardFilter { restoredSelection = nil } }
+        didSet { if oldValue != clipboardFilter { restoredRow = nil } }
     }
     var fileSearchFilter: FileSearchFilter = .all
     var emojiCategoryFilter: EmojiCategoryFilter = .all
@@ -166,7 +169,10 @@ final class PaletteState {
 
     func push(mode: PaletteMode) {
         if !self.mode.isNativeEditor {
-            backStack.append(PaletteFrame(mode: self.mode, query: query, selection: selection))
+            backStack.append(
+                PaletteFrame(
+                    mode: self.mode, query: query, selection: selection,
+                    launcherRowID: self.mode == .launcher ? launchingEntryID : nil))
         }
         replace(mode: mode)
     }
@@ -176,7 +182,9 @@ final class PaletteState {
         openScreen(frame.mode)
         query = frame.query
         selection = frame.selection
-        restoredSelection = preservingSelection ? frame.selection : nil
+        if preservingSelection || frame.mode == .launcher {
+            restoredRow = (selection, frame.launcherRowID)
+        }
         // Not `resetToken`: landing the list again would throw away the selection restored here.
         followToken = UUID()
         return true
@@ -243,7 +251,12 @@ final class PaletteState {
     }
 
     func preserveSelection() {
-        restoredSelection = selection
+        restoredRow = (selection, nil)
+    }
+
+    func restoredLauncherSelection<Row: Identifiable>(in rows: [Row]) -> Int? where Row.ID == String {
+        guard let id = restoredRow?.launcherRowID else { return restoredSelection }
+        return rows.firstIndex { $0.id == id }
     }
 
     func noteFavoriteSlot(_ index: Int) {

@@ -359,7 +359,7 @@ for (let message = receive(); message; message = receive()) {
         }
         if (mode === "echo") {
             const { revision, input } = message;
-            request(1, { type: "copy", text: JSON.stringify({ revision, input }) });
+            report(JSON.stringify({ revision, input }));
         }
         if (mode === "confirm" && message.input.action === "exit") process.exit(0);
         if (mode === "navigation" || mode === "return-form") {

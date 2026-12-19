@@ -24,6 +24,7 @@ final class DictationAudioDucker: DictationAudioDucking {
 
     private static let logger = Logger(subsystem: "com.tinycast", category: "DictationVolume")
     private let fileURL: URL
+    private let fadeStepDuration: Duration
     private let defaultOutput: () throws -> Output?
     private let resolveOutput: (String) throws -> Output?
     private var snapshot: Snapshot?
@@ -31,6 +32,7 @@ final class DictationAudioDucker: DictationAudioDucking {
 
     init(
         fileURL: URL = AppPaths.applicationSupport().appending(path: "dictation-volume.json"),
+        fadeStepDuration: Duration = .milliseconds(30),
         defaultOutput: @escaping () throws -> Output? = {
             try AudioHardwareSystem.shared.defaultOutputDevice.flatMap {
                 try DictationAudioDucker.output(for: $0)
@@ -43,6 +45,7 @@ final class DictationAudioDucker: DictationAudioDucking {
         }
     ) {
         self.fileURL = fileURL
+        self.fadeStepDuration = fadeStepDuration
         self.defaultOutput = defaultOutput
         self.resolveOutput = resolveOutput
     }
@@ -132,7 +135,7 @@ final class DictationAudioDucker: DictationAudioDucking {
             try snapshot.output.write(volume)
             self.snapshot?.volume.lastSet = try snapshot.output.read()
             self.snapshot?.volume.previous = nil
-            if step < 16 { try await Task.sleep(for: .milliseconds(30)) }
+            if step < 16 { try await Task.sleep(for: fadeStepDuration) }
         }
         if release { try await clear() }
     }

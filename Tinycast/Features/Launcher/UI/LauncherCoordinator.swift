@@ -62,6 +62,9 @@ final class LauncherCoordinator {
     func launch(
         _ app: AppEntry, searchQuery: String? = nil, arguments: [String: String] = [:]
     ) {
+        // Recording the visit can move this row before the user returns to the launcher.
+        core.palette.launchingEntryID = app.id
+        defer { core.palette.launchingEntryID = nil }
         let extensionCommand = app.kind == .extensionCommand ? ExtensionCommandID(entryID: app.id) : nil
         // A category word is no search for the row: learning it would rank the row under "s".
         if !CommandCatalog.isQueryDriven(app) {

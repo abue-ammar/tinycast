@@ -4,6 +4,9 @@ import Testing
 @testable import Tinycast
 
 struct NodeScript {
+    // The login shell only needs to resolve Node once per test process.
+    static let runtime = Task { await ExecutableLocator.locate("node") }
+
     let executable: URL
     let node: URL
 
@@ -15,7 +18,7 @@ struct NodeScript {
         try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: Fixture.url(fixture), to: executable)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
-        let found = try #require(await ExecutableLocator.locate("node"), "the stub needs Node")
+        let found = try #require(await Self.runtime.value, "the stub needs Node")
         try FileManager.default.createSymbolicLink(at: node, withDestinationURL: found)
     }
 

@@ -13,3 +13,17 @@ final class ScratchDirectory: Sendable {
         try? FileManager.default.removeItem(at: url)
     }
 }
+
+func directoryChanges(at directory: URL) throws -> AsyncStream<Void> {
+    let descriptor = open(directory.path, O_EVTONLY)
+    guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    let (events, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+    let source = DispatchSource.makeFileSystemObjectSource(
+        fileDescriptor: descriptor, eventMask: .write, queue: .global())
+    source.setEventHandler { continuation.yield() }
+    source.setCancelHandler { close(descriptor) }
+    continuation.onTermination = { _ in source.cancel() }
+    source.activate()
+    continuation.yield()
+    return events
+}

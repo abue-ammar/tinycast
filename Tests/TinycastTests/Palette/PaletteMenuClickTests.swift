@@ -5,180 +5,150 @@ import Testing
 
 @testable import Tinycast
 
-@MainActor
-struct PaletteMenuClickTests {
-    // MARK: Dismissal presses
+extension PaletteSuite {
+    @MainActor
+    @Suite("Menu Click")
+    struct PaletteMenuClickTests {
+        // MARK: Dismissal presses
 
-    @Test func anOrdinaryClickReachesItsControl() throws {
-        let palette = try PaletteFixture()
-        try palette.send(.leftMouseDown)
-        try palette.send(.leftMouseUp)
-        #expect(palette.view.activations == 1)
-    }
+        @Test(arguments: [
+            (
+                NSEvent.EventType.leftMouseDown, NSEvent.EventType.leftMouseDragged,
+                NSEvent.EventType.leftMouseUp
+            ),
+            (.rightMouseDown, .rightMouseDragged, .rightMouseUp)
+        ])
+        func onlyTheDismissingPressIsConsumed(
+            _ down: NSEvent.EventType, _ drag: NSEvent.EventType, _ up: NSEvent.EventType
+        ) throws {
+            let palette = try PaletteFixture()
+            #expect(try !palette.consumes(down))
+            #expect(try !palette.consumes(up))
+            palette.openMenu()
+            #expect(try palette.consumes(down))
+            #expect(!palette.state.menuOpen)
+            #expect(try palette.consumes(drag))
+            #expect(try palette.consumes(up))
+            #expect(palette.dismissals == 1)
+            #expect(try !palette.consumes(down))
+            #expect(try !palette.consumes(up))
+        }
 
-    @Test func aPressWithAMenuOpenDismissesAtOnce() throws {
-        let palette = try PaletteFixture()
-        palette.openMenu()
-        try palette.send(.leftMouseDown)
-        #expect(palette.dismissals == 1)
-        #expect(!palette.state.menuOpen)
-    }
+        /// A release outside the panel may never arrive.
+        @Test(arguments: [false, true])
+        func theNextDoubleClickPassesThroughEvenAfterAMissedRelease(_ released: Bool) throws {
+            let palette = try PaletteFixture()
+            palette.openMenu()
+            #expect(try palette.consumes(.leftMouseDown))
+            if released { #expect(try palette.consumes(.leftMouseUp)) }
+            #expect(try !palette.consumes(.leftMouseDown, clicks: 2))
+            #expect(try !palette.consumes(.leftMouseUp, clicks: 2))
+        }
 
-    @Test func theWholeDismissalPressStaysOutOfTheContent() throws {
-        let palette = try PaletteFixture()
-        palette.openMenu()
-        try palette.send(.leftMouseDown)
-        try palette.send(.leftMouseDragged)
-        try palette.send(.leftMouseUp)
-        #expect(palette.view.received.isEmpty)
-        #expect(palette.view.activations == 0)
-    }
+        // MARK: Scrolling
 
-    @Test func theDoubleClickAfterADismissalArrivesIntact() throws {
-        let palette = try PaletteFixture()
-        palette.openMenu()
-        try palette.send(.leftMouseDown)
-        try palette.send(.leftMouseUp)
-        try palette.send(.leftMouseDown, clicks: 2)
-        try palette.send(.leftMouseUp, clicks: 2)
-        #expect(palette.view.received == [.leftMouseDown, .leftMouseUp])
-        #expect(palette.view.activations == 1)
-    }
+        @Test func scrollingKeepsTheMenuOfAnOrdinaryScreen() throws {
+            let palette = try PaletteFixture()
+            palette.openMenu()
+            palette.panel.sendEvent(try PaletteFixture.scroll())
+            #expect(palette.state.menuOpen)
+            #expect(palette.dismissals == 0)
+        }
 
-    @Test func aRightClickDismissesOnceAndOpensNoRowMenu() throws {
-        let palette = try PaletteFixture()
-        palette.openMenu()
-        try palette.send(.rightMouseDown)
-        try palette.send(.rightMouseDragged)
-        try palette.send(.rightMouseUp)
-        #expect(palette.dismissals == 1)
-        #expect(palette.view.received.isEmpty)
-    }
+        @Test func scrollingANativeFormDismissesItsMenuBeforeTheAnchorMoves() throws {
+            let palette = try PaletteFixture()
+            palette.openMenu()
+            palette.state.mode = .quicklinkEditor
+            palette.panel.sendEvent(try PaletteFixture.scroll())
+            #expect(!palette.state.menuOpen)
+            #expect(palette.dismissals == 1)
+        }
 
-    @Test func anOrdinaryRightClickStillArrivesAfterADismissal() throws {
-        let palette = try PaletteFixture()
-        palette.openMenu()
-        try palette.send(.rightMouseDown)
-        try palette.send(.rightMouseUp)
-        try palette.send(.rightMouseDown)
-        try palette.send(.rightMouseUp)
-        #expect(palette.view.received == [.rightMouseDown, .rightMouseUp])
-    }
+        // MARK: Cursor
 
-    /// The dismissing press may be released outside the window, so its up never arrives.
-    @Test func aMissedReleaseCannotEatTheNextPress() throws {
-        let palette = try PaletteFixture()
-        palette.openMenu()
-        try palette.send(.leftMouseDown)
-        try palette.send(.leftMouseDown, clicks: 2)
-        try palette.send(.leftMouseUp, clicks: 2)
-        #expect(palette.view.received == [.leftMouseDown, .leftMouseUp])
-        #expect(palette.view.activations == 1)
-    }
+        @Test(arguments: [PaletteMode.launcher, .quicklinkEditor])
+        func editableTextTakesTheTextCursorOnEveryScreen(_ mode: PaletteMode) throws {
+            let palette = try PaletteFixture()
+            palette.addTextViews()
+            palette.state.mode = mode
+            #expect(palette.panel.cursor(at: PaletteFixture.inField) === NSCursor.iBeam)
+            #expect(palette.panel.cursor(at: PaletteFixture.inTextArea) === NSCursor.iBeam)
+            #expect(palette.panel.cursor(at: PaletteFixture.bareContent) === NSCursor.arrow)
+        }
 
-    // MARK: Scrolling
+        @Test func nonEditableTextKeepsTheArrow() throws {
+            let palette = try PaletteFixture()
+            let (field, textArea) = palette.addTextViews()
+            field.isEditable = false
+            textArea.isEditable = false
+            #expect(palette.panel.cursor(at: PaletteFixture.inField) === NSCursor.arrow)
+            #expect(palette.panel.cursor(at: PaletteFixture.inTextArea) === NSCursor.arrow)
+        }
 
-    @Test func scrollingKeepsTheMenuOfAnOrdinaryScreen() throws {
-        let palette = try PaletteFixture()
-        palette.openMenu()
-        palette.panel.sendEvent(try PaletteFixture.scroll())
-        #expect(palette.state.menuOpen)
-        #expect(palette.dismissals == 0)
-    }
+        @Test func theSearchRectangleSuppliesItsStableCursor() throws {
+            let palette = try PaletteFixture()
+            palette.state.searchFieldFrame = CGRect(x: 350, y: 40, width: 250, height: 23)
+            let point = NSPoint(x: 400, y: palette.view.bounds.height - 50)
+            #expect(palette.panel.cursor(at: point) === NSCursor.iBeam)
+        }
 
-    @Test func scrollingANativeFormDismissesItsMenuBeforeTheAnchorMoves() throws {
-        let palette = try PaletteFixture()
-        palette.openMenu()
-        palette.state.mode = .quicklinkEditor
-        palette.panel.sendEvent(try PaletteFixture.scroll())
-        #expect(!palette.state.menuOpen)
-        #expect(palette.dismissals == 1)
-    }
+        @Test func aSwiftUITextFieldTakesTheTextCursorThroughItsNativeRectangle() throws {
+            let palette = try PaletteFixture()
+            let field = try palette.mountSwiftUITextField()
+            let rect = field.convert(field.bounds, to: nil)
+            #expect(palette.panel.cursor(at: NSPoint(x: rect.midX, y: rect.midY)) === NSCursor.iBeam)
+        }
 
-    // MARK: Cursor
+        @Test func aHiddenFieldNeverClaimsTheCursor() throws {
+            let palette = try PaletteFixture()
+            let field = try palette.mountSwiftUITextField()
+            let rect = field.convert(field.bounds, to: nil)
+            field.isHidden = true
+            #expect(palette.panel.cursor(at: NSPoint(x: rect.midX, y: rect.midY)) === NSCursor.arrow)
+        }
 
-    @Test(arguments: [PaletteMode.launcher, .quicklinkEditor])
-    func editableTextTakesTheTextCursorOnEveryScreen(_ mode: PaletteMode) throws {
-        let palette = try PaletteFixture()
-        palette.addTextViews()
-        palette.state.mode = mode
-        #expect(palette.panel.cursor(at: PaletteFixture.inField) === NSCursor.iBeam)
-        #expect(palette.panel.cursor(at: PaletteFixture.inTextArea) === NSCursor.iBeam)
-        #expect(palette.panel.cursor(at: PaletteFixture.bareContent) === NSCursor.arrow)
-    }
+        // MARK: Header field boundary arrows
 
-    @Test func nonEditableTextKeepsTheArrow() throws {
-        let palette = try PaletteFixture()
-        let (field, textArea) = palette.addTextViews()
-        field.isEditable = false
-        textArea.isEditable = false
-        #expect(palette.panel.cursor(at: PaletteFixture.inField) === NSCursor.arrow)
-        #expect(palette.panel.cursor(at: PaletteFixture.inTextArea) === NSCursor.arrow)
-    }
+        @Test func anEmptyFieldForwardsBothBoundaryArrows() throws {
+            let header = try HeaderField()
+            #expect(try !header.forwardsToEditor(kVK_RightArrow))
+            #expect(try !header.forwardsToEditor(kVK_LeftArrow))
+            #expect(header.boundaries == [.trailing, .leading])
+        }
 
-    @Test func theSearchRectangleSuppliesItsStableCursor() throws {
-        let palette = try PaletteFixture()
-        palette.state.searchFieldFrame = CGRect(x: 350, y: 40, width: 250, height: 23)
-        let point = NSPoint(x: 400, y: palette.view.bounds.height - 50)
-        #expect(palette.panel.cursor(at: point) === NSCursor.iBeam)
-    }
+        @Test func arrowsInsideTheTextStayWithTheCaret() throws {
+            let header = try HeaderField(text: "abc", selection: NSRange(location: 1, length: 0))
+            #expect(try header.forwardsToEditor(kVK_RightArrow))
+            #expect(header.boundaries.isEmpty)
+        }
 
-    @Test func aSwiftUITextFieldTakesTheTextCursorThroughItsNativeRectangle() throws {
-        let palette = try PaletteFixture()
-        let field = try palette.mountSwiftUITextField()
-        let rect = field.convert(field.bounds, to: nil)
-        #expect(palette.panel.cursor(at: NSPoint(x: rect.midX, y: rect.midY)) === NSCursor.iBeam)
-    }
+        @Test func rightAtTheEndOfTheTextReachesTheHeaderHandler() throws {
+            let header = try HeaderField(text: "abc", selection: NSRange(location: 3, length: 0))
+            #expect(try !header.forwardsToEditor(kVK_RightArrow))
+            #expect(header.boundaries == [.trailing])
+        }
 
-    @Test func aHiddenFieldNeverClaimsTheCursor() throws {
-        let palette = try PaletteFixture()
-        let field = try palette.mountSwiftUITextField()
-        let rect = field.convert(field.bounds, to: nil)
-        field.isHidden = true
-        #expect(palette.panel.cursor(at: NSPoint(x: rect.midX, y: rect.midY)) === NSCursor.arrow)
-    }
+        @Test func aSelectionCollapsesBeforeBoundaryNavigation() throws {
+            let header = try HeaderField(text: "abc", selection: NSRange(location: 0, length: 3))
+            #expect(try header.forwardsToEditor(kVK_RightArrow))
+            #expect(header.boundaries.isEmpty)
+        }
 
-    // MARK: Header field boundary arrows
+        @Test func aModifiedArrowKeepsItsTextEditingBehaviour() throws {
+            let header = try HeaderField(text: "abc", selection: NSRange(location: 3, length: 0))
+            #expect(try header.forwardsToEditor(kVK_RightArrow, modifiers: .shift))
+            #expect(header.boundaries.isEmpty)
+        }
 
-    @Test func anEmptyFieldForwardsBothBoundaryArrows() throws {
-        let header = try HeaderField()
-        try header.press(kVK_RightArrow)
-        try header.press(kVK_LeftArrow)
-        #expect(header.boundaries == [.trailing, .leading])
-    }
-
-    @Test func arrowsInsideTheTextStayWithTheCaret() throws {
-        let header = try HeaderField(text: "abc", selection: NSRange(location: 1, length: 0))
-        try header.press(kVK_RightArrow)
-        #expect(header.boundaries.isEmpty)
-    }
-
-    @Test func rightAtTheEndOfTheTextReachesTheHeaderHandler() throws {
-        let header = try HeaderField(text: "abc", selection: NSRange(location: 3, length: 0))
-        try header.press(kVK_RightArrow)
-        #expect(header.boundaries == [.trailing])
-    }
-
-    @Test func aSelectionCollapsesBeforeBoundaryNavigation() throws {
-        let header = try HeaderField(text: "abc", selection: NSRange(location: 0, length: 3))
-        try header.press(kVK_RightArrow)
-        #expect(header.boundaries.isEmpty)
-    }
-
-    @Test func aModifiedArrowKeepsItsTextEditingBehaviour() throws {
-        let header = try HeaderField(text: "abc", selection: NSRange(location: 3, length: 0))
-        try header.press(kVK_RightArrow, modifiers: .shift)
-        #expect(header.boundaries.isEmpty)
-    }
-
-    @Test func markedIMETextOwnsTheBoundaryArrows() throws {
-        let header = try HeaderField(text: "abc", selection: NSRange(location: 3, length: 0))
-        header.editor.setMarkedText(
-            "あ", selectedRange: NSRange(location: 1, length: 0),
-            replacementRange: NSRange(location: 0, length: 3))
-        try header.press(kVK_RightArrow)
-        #expect(header.boundaries.isEmpty)
-        header.editor.unmarkText()
+        @Test func markedIMETextOwnsTheBoundaryArrows() throws {
+            let header = try HeaderField(text: "abc", selection: NSRange(location: 3, length: 0))
+            header.editor.setMarkedText(
+                "あ", selectedRange: NSRange(location: 1, length: 0),
+                replacementRange: NSRange(location: 0, length: 3))
+            #expect(try header.forwardsToEditor(kVK_RightArrow))
+            #expect(header.boundaries.isEmpty)
+            header.editor.unmarkText()
+        }
     }
 }
 
@@ -190,20 +160,26 @@ private final class PaletteFixture {
 
     let state = PaletteState()
     let panel = PalettePanel(rootView: Color.clear)
-    let view: PressView
+    let view: NSView
     private(set) var dismissals = 0
+    private let focusObserver: NotificationToken
 
-    init() throws {
+    init(sourceLocation: SourceLocation = #_sourceLocation) throws {
+        let center = NotificationCenter.default
+        let token = center.addObserver(
+            forName: NSWindow.didBecomeKeyNotification, object: panel, queue: .main
+        ) { _ in
+            Issue.record("The test panel took keyboard focus", sourceLocation: sourceLocation)
+        }
+        focusObserver = NotificationToken(token, center: center)
+        panel.becomesKeyOnlyIfNeeded = true
         panel.paletteState = state
-        view = PressView(frame: try #require(panel.contentView).bounds)
+        view = NSView(frame: try #require(panel.contentView, sourceLocation: sourceLocation).bounds)
         panel.contentView = view
-        panel.setFrameOrigin(CGPoint(x: -10_000, y: -10_000))
-        panel.orderFront(nil)
-        panel.becomeKey()
-        panel.displayIfNeeded()
     }
 
     isolated deinit {
+        #expect(!panel.isVisible)
         panel.close()
     }
 
@@ -217,13 +193,13 @@ private final class PaletteFixture {
         }
     }
 
-    func send(_ type: NSEvent.EventType, clicks: Int = 1) throws {
+    func consumes(_ type: NSEvent.EventType, clicks: Int = 1) throws -> Bool {
         let event = try #require(
             NSEvent.mouseEvent(
                 with: type, location: Self.bareContent, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
                 context: nil, eventNumber: 1, clickCount: clicks, pressure: 1))
-        panel.sendEvent(event)
+        return panel.consumeMenuDismissal(event)
     }
 
     static func scroll() throws -> NSEvent {
@@ -265,15 +241,16 @@ private final class PaletteFixture {
 
 @MainActor
 private final class HeaderField {
-    let editor: NSTextView
+    let editor: HeaderEditor
     private(set) var boundaries: [PalettePanel.HeaderFieldBoundary] = []
     private let palette: PaletteFixture
 
     init(text: String = "", selection: NSRange = NSRange(location: 0, length: 0)) throws {
         palette = try PaletteFixture()
-        let (field, _) = palette.addTextViews()
-        try #require(palette.panel.makeFirstResponder(field))
-        editor = try #require(palette.panel.firstResponder as? NSTextView)
+        editor = HeaderEditor(frame: palette.view.bounds)
+        editor.isFieldEditor = true
+        palette.view.addSubview(editor)
+        try #require(palette.panel.makeFirstResponder(editor))
         editor.string = text
         editor.setSelectedRange(selection)
         palette.panel.onHeaderFieldBoundaryArrow = { [weak self] boundary in
@@ -282,7 +259,7 @@ private final class HeaderField {
         }
     }
 
-    func press(_ code: Int, modifiers: NSEvent.ModifierFlags = []) throws {
+    func forwardsToEditor(_ code: Int, modifiers: NSEvent.ModifierFlags = []) throws -> Bool {
         let characters = code == kVK_LeftArrow ? "\u{F702}" : "\u{F703}"
         let event = try #require(
             NSEvent.keyEvent(
@@ -290,32 +267,14 @@ private final class HeaderField {
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: palette.panel.windowNumber,
                 context: nil, characters: characters, charactersIgnoringModifiers: characters,
                 isARepeat: false, keyCode: UInt16(code)))
+        editor.receivedKey = false
         palette.panel.sendEvent(event)
+        return editor.receivedKey
     }
 }
 
-/// Counts a press as an activation only when its down and up both arrive, as a button does.
-@MainActor
-private final class PressView: NSView {
-    private(set) var received: [NSEvent.EventType] = []
-    private(set) var activations = 0
-    private var pressed = false
+private final class HeaderEditor: NSTextView {
+    var receivedKey = false
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func mouseDown(with event: NSEvent) {
-        received.append(event.type)
-        pressed = true
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        received.append(event.type)
-        if pressed { activations += 1 }
-        pressed = false
-    }
-
-    override func mouseDragged(with event: NSEvent) { received.append(event.type) }
-    override func rightMouseDown(with event: NSEvent) { received.append(event.type) }
-    override func rightMouseUp(with event: NSEvent) { received.append(event.type) }
-    override func rightMouseDragged(with event: NSEvent) { received.append(event.type) }
+    override func keyDown(with event: NSEvent) { receivedKey = true }
 }

@@ -98,6 +98,7 @@ struct NotesView: View {
                 .font(Theme.Typography.rowTitle)
                 .foregroundStyle(Theme.Colors.textSecondary)
             Button("Create Note", action: notes.createNote)
+                .accessibilityIdentifier("notes.empty.create")
                 .buttonStyle(.plain)
                 .font(Theme.Typography.bar)
                 .padding(.horizontal, Theme.Spacing.xl)

@@ -247,7 +247,8 @@ final class TextInjector {
     }
 
     func borrowSelection(
-        on pasteboard: any PasteboardAccess, isValid: () -> Bool = { true }, requestCopy: () -> Bool
+        on pasteboard: any PasteboardAccess, isValid: () -> Bool = { true },
+        pollInterval: Duration = .milliseconds(25), requestCopy: () -> Bool
     ) async -> String? {
         // A second borrow would snapshot the first's copy and read its restore as a selection.
         guard !isBorrowingCopy, !Task.isCancelled, isValid(),
@@ -262,7 +263,7 @@ final class TextInjector {
 
         guard isValid(), pasteboard.changeCount == original.changeCount, requestCopy() else { return nil }
         for _ in 0..<Self.copyPollAttempts {
-            guard await wait(for: Self.copyPollInterval) else { return nil }
+            guard await wait(for: pollInterval) else { return nil }
             let count = pasteboard.changeCount
             guard count != original.changeCount else { continue }
             // Multiple owners since ⌘C make both the selection and the restore ambiguous.
@@ -284,7 +285,6 @@ final class TextInjector {
 
     /// A copy lands well inside a second; past that the app was never going to answer.
     private static let copyPollAttempts = 40
-    private static let copyPollInterval = Duration.milliseconds(25)
 
     func deliver(
         _ injected: InjectedText,

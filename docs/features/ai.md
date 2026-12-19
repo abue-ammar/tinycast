@@ -719,7 +719,8 @@ window, and every chat action either surface sends) is the nineteenth feature co
   the following message.
 - With no available model, the menu offers Configure AI and opens the AI Settings pane.
 - With Apple Intelligence available and nothing else configured, opening chat or the AI pane leaves
-  the selection reading **Apple Intelligence** without asking for anything.
+  the selection reading **Apple Intelligence** without asking for anything. Ask it to name one
+  color and check that a reply appears and generation finishes.
 - With it switched off in System Settings, the pane says so and chat says so; neither moves the
   reader onto a configured API connection. Both the AI pane and the providers panel offer Open System
   Settings…, which lands on the Apple Intelligence & Siri pane.
@@ -804,17 +805,15 @@ window, and every chat action either surface sends) is the nineteenth feature co
   an installed turn against the `opencode-stub.js` peer),
   `OpenCodeCatalogTests` (the wait for plugins, sign-in and failure, and that the server always stops),
   `ChatMarkdownTests` (selectable replies, find highlights, safe links and native equation layout),
-  `SyntaxHighlightTests` (every grammar's tokens, language aliases, the size limit, and that every
-  prefix of a streaming block scans in order and inside its own bounds),
+  the `SyntaxHighlightingTests` target (grammar tokens, language aliases, size limits and
+  valid token ranges for every prefix of a streaming block),
   `AIChatTests` (`ChatSession`, `MarkdownBlock` with its math delimiters, LaTeX subset and
   mid-stream hold-back, `ChatHistoryStore` with renames, pins and preset stamps, an empty chat
   following its preset,
   `AIToolLoopProvider`, regenerate, `ChatReasoning`'s display text, the window's open policy and
   `AIChatSurfacesState`'s one-live-place rule),
-  and `AppleIntelligenceTests` (status copy, snapshot deltas,
-  transcript assembly and error mapping, plus an optional real generation enabled with
-  `TINYCAST_TEST_APPLE_INTELLIGENCE=1` when this Mac can run one), all in the `TinycastTests`
-  target.
+  and `AppleIntelligenceTests` (status messages, snapshot deltas, transcript assembly and error
+  mapping). All suites except the highlighter run in `TinycastTests`.
 
 ## Installed commands
 

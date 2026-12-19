@@ -997,6 +997,7 @@ struct RootPaletteView: View {
             }
             // The prompt used to carry this; without it the field would be unlabelled.
             .accessibilityLabel(Text(searchPrompt))
+            .accessibilityIdentifier("palette.search.\(vm.mode.rawValue)")
             // Never branches on query — that tore down the field editor mid-keystroke once.
             .overlay {
                 if settings.paletteDraggable {
@@ -1046,6 +1047,7 @@ struct RootPaletteView: View {
         MenuCircleButton {
             if openMenu == .app { closeMenus() } else { open(.app, highlighting: 0) }
         }
+        .accessibilityIdentifier("palette.menu")
     }
 
     private func actionGroup(
@@ -1425,7 +1427,13 @@ struct RootPaletteView: View {
 
     /// Every reset lands here, so handlers that fire together agree in whatever order they run.
     private func land(restoringSelection: Bool = false) {
-        let restored = restoringSelection ? vm.restoredSelection : nil
+        let screen = screen
+        let restored: Int?
+        if restoringSelection, let launcher = screen as? LauncherScreen {
+            restored = vm.restoredLauncherSelection(in: launcher.rows)
+        } else {
+            restored = restoringSelection ? vm.restoredSelection : nil
+        }
         let landing = restored.map { min($0, max(screen.rows.count - 1, 0)) } ?? screen.landingSelection
         vm.selection = landing
         if restored != nil, vm.mode == .extensionCommand { return followExtensionSelection() }

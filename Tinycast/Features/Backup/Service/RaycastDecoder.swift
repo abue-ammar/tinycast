@@ -17,6 +17,15 @@ enum RaycastDecoder {
     static func isExport(_ raw: Data) -> Bool { raw.starts(with: magic) }
 
     static func decrypt(_ raw: Data, passphrase: String) throws -> Data {
+        try decrypt(raw) { salt in
+            let bytes = Scrypt.derive(
+                passphrase: Array(passphrase.utf8), salt: [UInt8](salt),
+                n: 16384, r: 8, p: 1, dkLen: 32)
+            return SymmetricKey(data: bytes)
+        }
+    }
+
+    static func decrypt(_ raw: Data, keyForSalt: (Data) -> SymmetricKey) throws -> Data {
         guard isExport(raw) else { throw RaycastImportError.notRaycastFile }
         // `raw` can be a slice, so every offset below is measured from its own start.
         let base = raw.startIndex
@@ -39,16 +48,14 @@ enum RaycastDecoder {
             let salt = Data(hex: header.encryption.salt), salt.count == saltLength
         else { throw RaycastImportError.corrupt }
 
-        let key = Scrypt.derive(
-            passphrase: Array(passphrase.utf8), salt: [UInt8](salt),
-            n: 16384, r: 8, p: 1, dkLen: 32)
+        let key = keyForSalt(salt)
         let payloadGzip: Data
         do {
             let box = try AES.GCM.SealedBox(
                 nonce: try AES.GCM.Nonce(data: iv),
                 ciphertext: raw[payloadStart..<payloadEnd],
                 tag: raw[payloadEnd...])
-            payloadGzip = try AES.GCM.open(box, using: SymmetricKey(data: key))
+            payloadGzip = try AES.GCM.open(box, using: key)
         } catch {
             throw RaycastImportError.incorrectPassphrase
         }

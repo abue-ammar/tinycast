@@ -19,7 +19,9 @@ const authorization = 'Basic ' + Buffer.from('opencode:' + process.env.OPENCODE_
 let pluginReads = 0;
 
 function report(state) {
-  fs.writeFileSync(process.env.TC_OPENCODE_STUB_REPORT, state);
+  const file = process.env.TC_OPENCODE_STUB_REPORT;
+  fs.writeFileSync(file + '.tmp', state);
+  fs.renameSync(file + '.tmp', file);
 }
 
 const server = http.createServer((request, response) => {

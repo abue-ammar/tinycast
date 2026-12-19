@@ -325,7 +325,7 @@ follow that project. Every adapted file says so on its first line, with a link t
 - The window-number lookup in `Tinycast/Features/WindowManagement/Service/AXWindowAccess.swift`
 - `Tinycast/Features/WindowManagement/Rooms/UI/` includes `RoomCoordinator.swift`, `RoomsScreen.swift`,
   `RoomPickerScreen.swift`, `RoomPreviewController.swift` and `RoomPreviewView.swift`
-- `Tests/TinycastTests/WindowManagement/WindowRoomTests.swift`, whose cases follow Rooms' own tests
+- `Tests/TinycastTests/Features/WindowManagement/Rooms/WindowRoomTests.swift`, whose cases follow Rooms' own tests
 
 Its licence requires this notice to travel with the work:
 

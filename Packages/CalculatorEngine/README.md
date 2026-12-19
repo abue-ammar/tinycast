@@ -48,8 +48,9 @@ apply to earlier calculations too.
 
 ## Run the tests
 
-From the repository root, run the [calculator tests](Tests/CalculatorEngineTests) independently.
+The [calculator tests](Tests/CalculatorEngineTests) run with the rest of Tinycast.
+Choose **Run All Tests** in VS Code or run this command from the repository root.
 
 ```sh
-swift test --package-path Packages/CalculatorEngine --no-parallel
+swift test
 ```

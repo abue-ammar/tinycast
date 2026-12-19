@@ -46,6 +46,14 @@ let package = Package(
                 "Tinycast", "CalculatorEngine", "FileIndexing", "DictationCore", "ProcessIO",
                 "ClipboardTextHelper", "DictationHelper"
             ],
-            resources: [.copy("Fixtures")])
+            resources: [.copy("Fixtures")]),
+        .testTarget(
+            name: "TinycastEndToEndTests", exclude: ["TinycastEndToEndTests.entitlements"]),
+        .testTarget(
+            name: "CalculatorEngineTests", dependencies: ["CalculatorEngine"],
+            path: "Packages/CalculatorEngine/Tests/CalculatorEngineTests"),
+        .testTarget(
+            name: "SyntaxHighlightingTests", dependencies: ["SyntaxHighlighting"],
+            path: "Packages/SyntaxHighlighting/Tests/SyntaxHighlightingTests")
     ]
 )

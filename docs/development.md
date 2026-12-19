@@ -126,10 +126,13 @@ and run **Developer: Reload Window** once. An old build server can take preceden
 
 ### Tests in the editor
 
-Open **Testing** in the activity bar to run or debug a test. The extension discovers the root
-`TinycastTests` target and searches `Packages/` for the engine and highlighter tests. In Xcode,
-use the **Tinycast** scheme for [the full suite](testing.md#the-test-suite) inside the signed
-app and the package runners.
+Open **Testing** in the activity bar. **Run All Tests** runs the app and both packages together.
+Expand **TinycastTests → Clipboard → Search** to run just the clipboard search tests.
+
+To run a [desktop test](testing.md#end-to-end-ui-tests), expand **TinycastEndToEndTests →
+DesktopTests** and choose a feature or a single test. Xcode’s `TinycastEndToEnd` scheme runs the
+selection. Each palette flow runs in compact and expanded mode. Run All skips UI automation so
+it won’t take focus.
 
 ## Linting
 

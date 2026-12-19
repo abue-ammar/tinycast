@@ -4,231 +4,235 @@ import Testing
 
 @testable import Tinycast
 
-@MainActor
-struct FormInputTests {
-    @Test func nonactivatingPanelsAllowNativeHelpWhileAnotherAppIsActive() {
-        let frame = NSRect(x: 0, y: 0, width: 300, height: 100)
-        let panels: [NSPanel] = [
-            PalettePanel(rootView: Color.clear),
-            NotesPanel(
-                content: NSView(frame: frame), size: frame.size, styleMask: .borderless, acceptsMain: true),
-            DialogPanel(content: NSView(frame: frame), cornerRadius: Theme.Radius.dialog),
-            CameraPanel(content: NSView(frame: frame))
-        ]
-        for panel in panels {
-            defer { panel.close() }
-            #expect(panel.styleMask.contains(.nonactivatingPanel))
-            #expect(panel.allowsToolTipsWhenApplicationIsInactive)
+extension DesignSystemSuite {
+    @MainActor
+    @Suite("Form Input")
+    struct FormInputTests {
+        @Test func nonactivatingPanelsAllowNativeHelpWhileAnotherAppIsActive() {
+            let frame = NSRect(x: 0, y: 0, width: 300, height: 100)
+            let panels: [NSPanel] = [
+                PalettePanel(rootView: Color.clear),
+                NotesPanel(
+                    content: NSView(frame: frame), size: frame.size, styleMask: .borderless, acceptsMain: true
+                ),
+                DialogPanel(content: NSView(frame: frame), cornerRadius: Theme.Radius.dialog),
+                CameraPanel(content: NSView(frame: frame))
+            ]
+            for panel in panels {
+                defer { panel.close() }
+                #expect(panel.styleMask.contains(.nonactivatingPanel))
+                #expect(panel.allowsToolTipsWhenApplicationIsInactive)
+            }
         }
-    }
 
-    // MARK: Single-line input
+        // MARK: Single-line input
 
-    @Test func singleLineInputIsANativeField() throws {
-        let field = try SingleLineField()
-        #expect(field.input.clipsToBounds)
-        #expect(field.input.usesSingleLineMode)
-        #expect(field.input.placeholderAttributedString?.string == "Placeholder")
-        #expect(field.input.accessibilityLabel() == "Test")
-        let insets = field.input.alignmentRectInsets
-        #expect([insets.top, insets.bottom, insets.left, insets.right] == [0, 0, 0, 0])
-    }
+        @Test func singleLineInputIsANativeField() throws {
+            let field = try SingleLineField()
+            #expect(field.input.clipsToBounds)
+            #expect(field.input.usesSingleLineMode)
+            #expect(field.input.placeholderAttributedString?.string == "Placeholder")
+            #expect(field.input.accessibilityLabel() == "Test")
+            let insets = field.input.alignmentRectInsets
+            #expect([insets.top, insets.bottom, insets.left, insets.right] == [0, 0, 0, 0])
+        }
 
-    @Test func singleLineTextKeepsItsHorizontalPadding() throws {
-        let field = try SingleLineField()
-        #expect(field.contentRect.minX == InterfaceMetrics.standard.spacing.xl)
-    }
+        @Test func singleLineTextKeepsItsHorizontalPadding() throws {
+            let field = try SingleLineField()
+            #expect(field.contentRect.minX == InterfaceMetrics.standard.spacing.xl)
+        }
 
-    @Test func focusingNeverMovesThePlaceholder() throws {
-        let field = try SingleLineField()
-        let resting = field.inkBounds()
-        #expect(!resting.isNull)
-        let editor = try field.focus()
-        #expect(field.inkBounds() == resting)
-        #expect(field.draft.focused)
-        #expect(editor.frame == field.contentRect)
-    }
+        @Test func focusingNeverMovesThePlaceholder() throws {
+            let field = try SingleLineField()
+            let resting = field.inkBounds()
+            #expect(!resting.isNull)
+            let editor = try field.focus()
+            #expect(field.inkBounds() == resting)
+            #expect(field.draft.focused)
+            #expect(editor.frame == field.contentRect)
+        }
 
-    @Test func editingNeverMovesOrResizesTheField() throws {
-        let field = try SingleLineField()
-        let frame = field.input.frame
-        let rect = field.contentRect
-        let editor = try field.focus()
-        for _ in 0..<3 {
-            editor.insertText("Test", replacementRange: NSRange(location: 0, length: 0))
-            editor.setSelectedRange(NSRange(location: 0, length: 4))
-            editor.deleteBackward(nil)
+        @Test func editingNeverMovesOrResizesTheField() throws {
+            let field = try SingleLineField()
+            let frame = field.input.frame
+            let rect = field.contentRect
+            let editor = try field.focus()
+            for _ in 0..<3 {
+                editor.insertText("Test", replacementRange: NSRange(location: 0, length: 0))
+                editor.setSelectedRange(NSRange(location: 0, length: 4))
+                editor.deleteBackward(nil)
+                field.render()
+                #expect(field.draft.name.isEmpty)
+                #expect(field.input.frame == frame)
+                #expect(editor.frame == rect)
+                #expect(field.contentRect == rect)
+            }
+        }
+
+        @Test func tabMovesThroughTheFormsFocusOrder() throws {
+            let field = try SingleLineField()
+            let editor = try field.focus()
+            let delegate = try #require(field.input.delegate)
+            let tab = #selector(NSResponder.insertTab(_:))
+            #expect(delegate.control?(field.input, textView: editor, doCommandBy: tab) == true)
+            #expect(field.movedBackwards == false)
+            _ = delegate.control?(
+                field.input, textView: editor, doCommandBy: #selector(NSResponder.insertBacktab(_:)))
+            #expect(field.movedBackwards == true)
+        }
+
+        @Test func leavingTheFieldClearsFocusAndKeepsThePlaceholder() throws {
+            let field = try SingleLineField()
+            let resting = field.inkBounds()
+            _ = try field.focus()
+            field.window.makeFirstResponder(nil)
             field.render()
-            #expect(field.draft.name.isEmpty)
-            #expect(field.input.frame == frame)
-            #expect(editor.frame == rect)
-            #expect(field.contentRect == rect)
+            #expect(field.inkBounds() == resting)
+            #expect(!field.draft.focused)
         }
-    }
 
-    @Test func tabMovesThroughTheFormsFocusOrder() throws {
-        let field = try SingleLineField()
-        let editor = try field.focus()
-        let delegate = try #require(field.input.delegate)
-        let tab = #selector(NSResponder.insertTab(_:))
-        #expect(delegate.control?(field.input, textView: editor, doCommandBy: tab) == true)
-        #expect(field.movedBackwards == false)
-        _ = delegate.control?(
-            field.input, textView: editor, doCommandBy: #selector(NSResponder.insertBacktab(_:)))
-        #expect(field.movedBackwards == true)
-    }
+        @Test func textAndPlaceholderShareABaseline() throws {
+            let field = try SingleLineField()
+            let placeholder = field.inkBounds()
+            field.draft.name = "Placeholder"
+            field.render()
+            #expect(abs(field.inkBounds().minY - placeholder.minY) <= 1)
+        }
 
-    @Test func leavingTheFieldClearsFocusAndKeepsThePlaceholder() throws {
-        let field = try SingleLineField()
-        let resting = field.inkBounds()
-        _ = try field.focus()
-        field.window.makeFirstResponder(nil)
-        field.render()
-        #expect(field.inkBounds() == resting)
-        #expect(!field.draft.focused)
-    }
+        // MARK: Cap-height alignment
 
-    @Test func textAndPlaceholderShareABaseline() throws {
-        let field = try SingleLineField()
-        let placeholder = field.inkBounds()
-        field.draft.name = "Placeholder"
-        field.render()
-        #expect(abs(field.inkBounds().minY - placeholder.minY) <= 1)
-    }
+        @Test(arguments: [1, 1.1, 1.2] as [CGFloat])
+        func capitalsAreVerticallyCentered(scale: CGFloat) throws {
+            let field = try SingleLineField(text: "H", metrics: InterfaceMetrics(scale: scale))
+            let pixelsPerPoint = try field.pixelsPerPoint()
+            #expect(abs(field.inkBounds().midY / pixelsPerPoint - field.height / 2) <= 0.5)
+        }
 
-    // MARK: Cap-height alignment
+        @Test(arguments: [1, 1.1, 1.2] as [CGFloat])
+        func editingKeepsTheCapHeightAlignment(scale: CGFloat) throws {
+            let field = try SingleLineField(text: "H", metrics: InterfaceMetrics(scale: scale))
+            let resting = field.inkBounds()
+            let editor = try field.focus()
+            editor.setSelectedRange(NSRange(location: 1, length: 0))
+            #expect(field.inkBounds() == resting)
+        }
 
-    @Test(arguments: [1, 1.1, 1.2] as [CGFloat])
-    func capitalsAreVerticallyCentered(scale: CGFloat) throws {
-        let field = try SingleLineField(text: "H", metrics: InterfaceMetrics(scale: scale))
-        let pixelsPerPoint = try field.pixelsPerPoint()
-        #expect(abs(field.inkBounds().midY / pixelsPerPoint - field.height / 2) <= 0.5)
-    }
+        @Test(arguments: [1, 1.1, 1.2] as [CGFloat])
+        func nativeInputsAlignWithSwiftUIPickerText(scale: CGFloat) throws {
+            let metrics = InterfaceMetrics(scale: scale)
+            let field = try SingleLineField(text: "H", metrics: metrics)
+            let text = Mounted(
+                Text("H").font(metrics.typography.rowTitle).foregroundStyle(.white)
+                    .frame(width: 300, height: field.height),
+                height: field.height)
+            #expect(abs(text.inkBounds().midY - field.inkBounds().midY) <= 1)
+        }
 
-    @Test(arguments: [1, 1.1, 1.2] as [CGFloat])
-    func editingKeepsTheCapHeightAlignment(scale: CGFloat) throws {
-        let field = try SingleLineField(text: "H", metrics: InterfaceMetrics(scale: scale))
-        let resting = field.inkBounds()
-        let editor = try field.focus()
-        editor.setSelectedRange(NSRange(location: 1, length: 0))
-        #expect(field.inkBounds() == resting)
-    }
+        // MARK: Text area
 
-    @Test(arguments: [1, 1.1, 1.2] as [CGFloat])
-    func nativeInputsAlignWithSwiftUIPickerText(scale: CGFloat) throws {
-        let metrics = InterfaceMetrics(scale: scale)
-        let field = try SingleLineField(text: "H", metrics: metrics)
-        let text = Mounted(
-            Text("H").font(metrics.typography.rowTitle).foregroundStyle(.white)
-                .frame(width: 300, height: field.height),
-            height: field.height)
-        #expect(abs(text.inkBounds().midY - field.inkBounds().midY) <= 1)
-    }
+        @Test func textAreaIsANativeTextKit2View() throws {
+            let area = try TextArea()
+            #expect(area.input.clipsToBounds)
+            #expect(area.input.isVerticallyResizable)
+            #expect(area.input.textContainerInset.height == InterfaceMetrics.standard.spacing.md)
+            #expect(area.input.textLayoutManager != nil)
+            #expect(area.input.enclosingScrollView == nil)
+            #expect(area.input.accessibilityLabel() == "Template")
+        }
 
-    // MARK: Text area
+        @Test func loadingADraftCreatesNoUndoStep() throws {
+            let area = try TextArea()
+            #expect(area.input.undoManager?.canUndo == false)
+        }
 
-    @Test func textAreaIsANativeTextKit2View() throws {
-        let area = try TextArea()
-        #expect(area.input.clipsToBounds)
-        #expect(area.input.isVerticallyResizable)
-        #expect(area.input.textContainerInset.height == InterfaceMetrics.standard.spacing.md)
-        #expect(area.input.textLayoutManager != nil)
-        #expect(area.input.enclosingScrollView == nil)
-        #expect(area.input.accessibilityLabel() == "Template")
-    }
+        @Test func longContentGrowsTheSameNativeView() throws {
+            let area = try TextArea()
+            area.draft.text = TextArea.longText
+            area.render()
+            #expect(area.find() === area.input)
+            #expect(area.hosting.fittingSize.height > TextArea.minimumHeight)
+        }
 
-    @Test func loadingADraftCreatesNoUndoStep() throws {
-        let area = try TextArea()
-        #expect(area.input.undoManager?.canUndo == false)
-    }
+        @Test func programmaticInsertionIsUndoableWithCommandZ() throws {
+            let area = try TextArea()
+            area.type("Undo check")
+            area.draft.text = TextArea.longText
+            area.render()
+            #expect(area.input.undoManager?.canUndo == true)
+            #expect(area.input.performKeyEquivalent(with: try area.command("z")))
+        }
 
-    @Test func longContentGrowsTheSameNativeView() throws {
-        let area = try TextArea()
-        area.draft.text = TextArea.longText
-        area.render()
-        #expect(area.find() === area.input)
-        #expect(area.hosting.fittingSize.height > TextArea.minimumHeight)
-    }
+        @Test func commandShiftZRedoesIntoTheBinding() throws {
+            let area = try TextArea()
+            area.type("Undo check")
+            let typed = area.input.string
+            area.draft.text = TextArea.longText
+            area.render()
+            _ = area.input.performKeyEquivalent(with: try area.command("z"))
+            area.render()
+            #expect(area.input.performKeyEquivalent(with: try area.command("Z", shift: true)))
+            area.render()
+            #expect(area.draft.text == area.input.string)
+            #expect(area.draft.text != typed)
+        }
 
-    @Test func programmaticInsertionIsUndoableWithCommandZ() throws {
-        let area = try TextArea()
-        area.type("Undo check")
-        area.draft.text = TextArea.longText
-        area.render()
-        #expect(area.input.undoManager?.canUndo == true)
-        #expect(area.input.performKeyEquivalent(with: try area.command("z")))
-    }
+        @Test func programmaticSelectionRestoresTheUnicodeCaret() throws {
+            let area = try TextArea()
+            let value = "Avant 👋{date} après"
+            let caret = value.index(value.startIndex, offsetBy: 13)
+            area.draft.text = value
+            area.draft.selection = TextSelection(range: caret..<caret)
+            area.render()
+            #expect(area.input.selectedRange() == NSRange(caret..<caret, in: value))
+        }
 
-    @Test func commandShiftZRedoesIntoTheBinding() throws {
-        let area = try TextArea()
-        area.type("Undo check")
-        let typed = area.input.string
-        area.draft.text = TextArea.longText
-        area.render()
-        _ = area.input.performKeyEquivalent(with: try area.command("z"))
-        area.render()
-        #expect(area.input.performKeyEquivalent(with: try area.command("Z", shift: true)))
-        area.render()
-        #expect(area.draft.text == area.input.string)
-        #expect(area.draft.text != typed)
-    }
+        @Test func shorterContentShrinksTheTextAreaToItsMinimum() throws {
+            let area = try TextArea()
+            area.draft.text = TextArea.longText
+            area.render()
+            area.draft.text = "Avant 👋{date} après"
+            area.render()
+            #expect(area.hosting.fittingSize.height <= TextArea.minimumHeight)
+        }
 
-    @Test func programmaticSelectionRestoresTheUnicodeCaret() throws {
-        let area = try TextArea()
-        let value = "Avant 👋{date} après"
-        let caret = value.index(value.startIndex, offsetBy: 13)
-        area.draft.text = value
-        area.draft.selection = TextSelection(range: caret..<caret)
-        area.render()
-        #expect(area.input.selectedRange() == NSRange(caret..<caret, in: value))
-    }
+        @Test func nativeRedoStaysSynchronizedWithTheBinding() throws {
+            let area = try TextArea()
+            area.type("Undo check")
+            area.draft.text = "Avant 👋{date} après"
+            area.render()
+            area.input.undoManager?.undo()
+            area.render()
+            area.input.undoManager?.redo()
+            area.render()
+            #expect(area.draft.text == area.input.string)
+        }
 
-    @Test func shorterContentShrinksTheTextAreaToItsMinimum() throws {
-        let area = try TextArea()
-        area.draft.text = TextArea.longText
-        area.render()
-        area.draft.text = "Avant 👋{date} après"
-        area.render()
-        #expect(area.hosting.fittingSize.height <= TextArea.minimumHeight)
-    }
+        /// A scroll view lays out once, so a text view that shrank would stay at the bottom.
+        @Test func shortTextInAScrollViewKeepsTheMinimumHeight() throws {
+            let draft = Draft()
+            draft.text = "One line"
+            let mounted = Mounted(
+                ScrollView { TextAreaFixture(draft: draft) }.frame(height: TextArea.minimumHeight),
+                height: TextArea.minimumHeight)
+            let input = try #require(mounted.find(FormTextArea.InputView.self))
+            mounted.window.makeFirstResponder(input)
+            input.sizeToFit()
+            #expect(input.frame.height >= TextArea.minimumHeight)
+        }
 
-    @Test func nativeRedoStaysSynchronizedWithTheBinding() throws {
-        let area = try TextArea()
-        area.type("Undo check")
-        area.draft.text = "Avant 👋{date} après"
-        area.render()
-        area.input.undoManager?.undo()
-        area.render()
-        area.input.undoManager?.redo()
-        area.render()
-        #expect(area.draft.text == area.input.string)
-    }
+        @Test func codeTextAreaUsesTheMonospacedBodyFont() throws {
+            let area = try TextArea(isCode: true)
+            let size = InterfaceMetrics.standard.typography.textNSFont(.body).pointSize
+            #expect(area.input.font == NSFont.monospacedSystemFont(ofSize: size, weight: .regular))
+        }
 
-    /// A scroll view lays out once, so a text view that shrank would stay at the bottom.
-    @Test func shortTextInAScrollViewKeepsTheMinimumHeight() throws {
-        let draft = Draft()
-        draft.text = "One line"
-        let mounted = Mounted(
-            ScrollView { TextAreaFixture(draft: draft) }.frame(height: TextArea.minimumHeight),
-            height: TextArea.minimumHeight)
-        let input = try #require(mounted.find(FormTextArea.InputView.self))
-        mounted.window.makeFirstResponder(input)
-        input.sizeToFit()
-        #expect(input.frame.height >= TextArea.minimumHeight)
-    }
-
-    @Test func codeTextAreaUsesTheMonospacedBodyFont() throws {
-        let area = try TextArea(isCode: true)
-        let size = InterfaceMetrics.standard.typography.textNSFont(.body).pointSize
-        #expect(area.input.font == NSFont.monospacedSystemFont(ofSize: size, weight: .regular))
-    }
-
-    @Test func codeTextAreaNeverRewritesShellSyntax() throws {
-        let area = try TextArea(isCode: true)
-        #expect(!area.input.isAutomaticQuoteSubstitutionEnabled)
-        #expect(!area.input.isAutomaticDashSubstitutionEnabled)
-        #expect(!area.input.isAutomaticTextReplacementEnabled)
-        #expect(!area.input.isAutomaticSpellingCorrectionEnabled)
+        @Test func codeTextAreaNeverRewritesShellSyntax() throws {
+            let area = try TextArea(isCode: true)
+            #expect(!area.input.isAutomaticQuoteSubstitutionEnabled)
+            #expect(!area.input.isAutomaticDashSubstitutionEnabled)
+            #expect(!area.input.isAutomaticTextReplacementEnabled)
+            #expect(!area.input.isAutomaticSpellingCorrectionEnabled)
+        }
     }
 }
 

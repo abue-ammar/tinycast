@@ -94,7 +94,10 @@ Both build systems compile the three helper executables and link the same shared
 audio segmentation and worker messages. `ProcessIO` handles length-prefixed messages for the
 dictation helper and the app's other processes.
 
-Two independent packages have their own Swift Testing targets in the shared scheme.
+Each local package owns its tests. The root manifest points to those same test directories so
+SwiftPM and VS Code can run the app and both packages together. The `Tinycast` scheme includes
+each package’s test target directly. The root manifest also exposes `TinycastEndToEndTests` for
+discovery. Selecting a UI test runs it in Xcode’s [isolated app](testing.md#end-to-end-ui-tests).
 
 - [CalculatorEngine](../Packages/CalculatorEngine/Package.swift) owns evaluation, number formatting,
   clock formatting, the generated tables and localized answers. The app supplies the clock, calendar,
@@ -370,7 +373,28 @@ Packages/
   CalculatorEngine/    Package.swift, Sources/CalculatorEngine/, Tests/CalculatorEngineTests/
   SyntaxHighlighting/  Package.swift, Sources/SyntaxHighlighting/, Tests/SyntaxHighlightingTests/
 Tests/
-  TinycastTests/    suites grouped by feature or shared area
+  TinycastTests/
+    Features/       one folder per feature, with subfolders for larger areas
+    App/            app composition and shared state
+    DesignSystem/   shared controls, appearance and keyboard focus
+    Migrations/     tests removed with their migration
+    Palette/        palette shell, selection and navigation
+    Platform/       system services and helpers
+    Support/        shared test utilities
+    Fixtures/       bundled test inputs
+  TinycastEndToEndTests/
+    Calculator/     history deletion, cancellation and persistence
+    CustomCommands/ argument entry, confirmation, execution and output
+    DeepLinks/      cold launch, repeated opens and input consent
+    Dictionary/     local lookups and keyboard navigation
+    Emoji/          search, pinning and skin tone rendering
+    Extensions/     launcher fields for a developer extension
+    Notes/          empty state, editing, formatting, switching and cancelling Trash
+    Onboarding/     first-run navigation, completion and relaunch
+    Palette/        selection, visibility, favorites, menus, Escape and Pop to Root Search
+    Quicklinks/     link creation, inline fields and option menus
+    Snippets/       template editing, expansion into Notes, rename and deletion
+    Support/        isolated launches, keyboard actions and Xcode test selection
 Scripts/            data generation, packaging, linting and formatting
 ```
 
