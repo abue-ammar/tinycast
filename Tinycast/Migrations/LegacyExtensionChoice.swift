@@ -2,6 +2,10 @@ import Foundation
 
 /// The question a build without the old extension runtime asks before its cleanup deletes anything.
 struct LegacyExtensionChoice: Sendable {
+    enum Removal: Int, Sendable {
+        case local = 1, localAndICloud
+    }
+
     private static let removalConfirmedKey = "legacyExtensionRemovalConfirmed"
     /// Native extensions are due by then, so the kept release resumes update checks.
     static let updateChecksResume = DateComponents(
@@ -14,7 +18,7 @@ struct LegacyExtensionChoice: Sendable {
     let diskImage: URL
 
     init?(defaults: UserDefaults, support: URL, channel: ReleaseChannel) {
-        guard !defaults.bool(forKey: Self.removalConfirmedKey),
+        guard Self.confirmedRemoval(in: defaults) == nil,
             let version = Self.lastVersion(on: channel)
         else { return nil }
         let installs = LegacyExtensionFiles.installs(in: support)
@@ -29,9 +33,14 @@ struct LegacyExtensionChoice: Sendable {
         diskImage = assets.appending(path: "Tinycast-\(version).dmg")
     }
 
-    /// Persisted, so a cleanup that retries at a later launch never asks again.
-    static func confirmRemoval(in defaults: UserDefaults) {
-        defaults.set(true, forKey: removalConfirmedKey)
+    static func confirmedRemoval(in defaults: UserDefaults) -> Removal? {
+        Removal(rawValue: defaults.integer(forKey: removalConfirmedKey))
+    }
+
+    /// Enabling sync later must never widen the choice shown in the dialog.
+    static func confirmRemoval(in defaults: UserDefaults, includingICloud: Bool) {
+        let removal: Removal = includingICloud ? .localAndICloud : .local
+        defaults.set(removal.rawValue, forKey: removalConfirmedKey)
     }
 
     private static func lastVersion(on channel: ReleaseChannel) -> AppVersion? {

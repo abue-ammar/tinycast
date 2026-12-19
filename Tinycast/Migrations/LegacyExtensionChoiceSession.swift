@@ -100,7 +100,7 @@ final class LegacyExtensionChoiceSession {
     }
 
     private func remove() {
-        LegacyExtensionChoice.confirmRemoval(in: .standard)
+        LegacyExtensionChoice.confirmRemoval(in: .standard, includingICloud: settings.iCloudSyncEnabled)
         relaunch()
     }
 

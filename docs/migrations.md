@@ -63,8 +63,9 @@ per choice, and Quit leading the actions. It stays up when another app is active
   The rewrite also drops the record naming this build as installed, which the older release would
   report as a failed update. A Check for Updates ends the pause, and a later upgrade asks again. A
   failure offers Try Again, the release's disk image or a return to the question.
-- **Remove Extensions** stores `legacyExtensionRemovalConfirmed`, then relaunches into the sweep.
-  The key keeps an interrupted sweep from asking again.
+- **Remove Extensions** saves the choice in `legacyExtensionRemovalConfirmed` before relaunch.
+  With iCloud Sync on, the dialog mentions iCloud and saves `localAndICloud`. Otherwise it saves
+  `local`, even if the user turns sync on later. Both choices survive a retry.
 - **Quit** changes nothing, and the next launch asks again. Development builds never ask.
 
 - Leave the local `extensionsEnabled` preference untouched. If the key is absent, the switch
@@ -91,20 +92,23 @@ per choice, and Quit leading the actions. It stays up when another app is active
   sync files in Caches' `CloudSync/` and Application Support's `CloudSync/Deferred/`. A payload
   can reach disk before `CloudSync/state.json` records it. A shortcut hash alone cannot identify
   a retired command, so only remove shortcuts with a matching key.
-- With iCloud Sync on, a catalog change requests a full fetch. Delete `extensions.*` records,
-  the hashed `settings` record for `extensions.showInLauncher` and verified `launcherShortcuts`
-  records for `extension:` entries. Drop stale uploads and deferred payloads. Save cleaned
-  `launcherLists` favorites in order, including an empty list if necessary. Keep deletes in the
-  ledger until acknowledged. Repeat on late arrivals and when sync is enabled again. This is
-  account-wide. An older Mac may uninstall an extension when it receives the deletion.
+- Drop stale local uploads and deferred payloads. Without iCloud confirmation, including on a Mac
+  with no installs, discard pending migration deletes and ignore retired records. Keep the old
+  commands out of local favorites. Save their keys and positions in the sync state so subsequent
+  edits to other favorites preserve them in iCloud.
+- With iCloud confirmation, the catalog marker requests a full fetch. Delete `extensions.*`
+  records, the hashed `settings` record for `extensions.showInLauncher` and verified
+  `launcherShortcuts` records for `extension:` entries. Save cleaned `launcherLists` favorites in
+  order, including an empty list if necessary. Retry deletes until acknowledged and repeat for
+  late arrivals. An older Mac may uninstall an extension when it receives the deletion.
 
 **Safe to remove when**
 
 Remove the choice and the sweep together, with the release that enables native Store installation
 (planned for late January or early February 2027). After that, a Mac still on 0.22.0 that upgrades
 is not asked: its old extensions stop working and their files stay unused. A Mac skipping all cleanup
-builds can retain local leftovers. Cloud cleanup requires a participating Mac to sync. Old clients
-can publish retired data again after retirement.
+builds can retain local leftovers. Cloud cleanup requires a Mac that confirmed removal from iCloud
+to sync. Old clients can publish retired data again after retirement.
 
 **Remove**
 
@@ -123,9 +127,11 @@ can publish retired data again after retirement.
   and the cleanup write from `Settings/Service/SettingsFileRepository.swift`. Restore ordinary parse-only
   imports. Remove the `extensions.showInLauncher` test input in
   `Tests/TinycastTests/Features/Settings/SettingsFileTests.swift`.
-- [ ] Under `Tinycast/Features/CloudSync/` remove `LegacyExtensionSync.clearDeferred` in
-  `UI/CloudSyncCoordinator.swift`, the catalog marker, retired record branches in `receive`,
-  favorites republish in `merge` and retired delete failure handling in `Service/CloudSyncSession.swift`.
+- [ ] Under `Tinycast/Features/CloudSync/` remove the confirmation lookup and
+  `LegacyExtensionSync.clearDeferred` in `UI/CloudSyncCoordinator.swift`. Remove
+  `removeLegacyExtensions`, the catalog marker, migration setup, retired record branches in
+  `receive`, favorites handling in `merge` and `payload(for:)`, and retired delete failure handling
+  in `Service/CloudSyncSession.swift`. Remove `legacyExtensionFavorites` in `Service/CloudSyncStateStore.swift`.
   Review the deferred upsert selection and inline `key(of:)` in `Service/CloudSyncRecordCodec.swift`
   when only `item(from:)` uses it.
 - [ ] In `CloudSync/Model/SyncLedger.swift` remove `legacyExtensionDeletes` and its decoding,
@@ -145,11 +151,15 @@ which `DialogController` uses too. The native preferences move above has its own
 
 **Verify**
 
-Search for `LegacyExtension`, `legacyExtensionDeletes`, `republishFavorites`,
+Search for `LegacyExtension`, `legacyExtensionDeletes`, `legacyExtensionFavorites`, `republishFavorites`,
 `legacyExtensionRemovalConfirmed`, `remove-legacy-extensions`, `raycastBackupNoticeAcknowledged`,
 `extension-commands.json`, `extensions.showInLauncher` and `extension:`. Review every hit.
 Run the full scheme and lint, then build Release. Check a fresh launch, an upgrade, a relaunch,
 backup restore, sync off and on, and two test Macs including an older client rejoining.
+Choose **Keep Extensions** on one Mac and upgrade another with no local installs. Verify the
+first Mac keeps its synced extensions, shortcuts and favorites after the second edits its favorites.
+Repeat with **Remove Extensions** while sync is off, then turn it on. Only removal confirmed
+with sync on should delete the extensions on the first Mac.
 Confirm unrelated projects and native bundles survive. Retry with a previously locked asset
 and check a deferred payload missing from the index. In both builds, verify that
 `extensionsEnabled` stays on, off or absent across cleanup. In Tinycast Dev, change the switch

@@ -82,18 +82,30 @@ extension MigrationsSuite {
 
         @Test func asksNothingWithoutAnInstallOrARelease() throws {
             #expect(choice(on: .stable) == nil)
+            #expect(LegacyExtensionChoice.confirmedRemoval(in: preferences.defaults) == nil)
             try write("hello.tcext/Contents/Info.plist")
             #expect(choice(on: .stable) == nil)
             try install("linear")
             #expect(choice(on: .development) == nil)
         }
 
-        @Test func confirmedRemovalNeverAsksAgain() throws {
+        @Test(arguments: [true, false])
+        func confirmedRemovalKeepsItsScopeAcrossRelaunch(syncEnabled: Bool) throws {
             try install("linear")
-            LegacyExtensionChoice.confirmRemoval(in: preferences.defaults)
+            let defaults = preferences.defaults
+            LegacyExtensionChoice.confirmRemoval(in: defaults, includingICloud: syncEnabled)
+            defaults.set(!syncEnabled, forKey: "iCloudSyncEnabled")
 
+            let reopened = try #require(UserDefaults(suiteName: preferences.name))
+            let expected: LegacyExtensionChoice.Removal = syncEnabled ? .localAndICloud : .local
+            #expect(LegacyExtensionChoice.confirmedRemoval(in: reopened) == expected)
             #expect(choice(on: .stable) == nil)
             #expect(choice(on: .beta) == nil)
+        }
+
+        @Test func aConfirmationWithoutAScopeOnlyCoversThisMac() {
+            preferences.defaults.set(true, forKey: "legacyExtensionRemovalConfirmed")
+            #expect(LegacyExtensionChoice.confirmedRemoval(in: preferences.defaults) == .local)
         }
     }
 }
