@@ -120,24 +120,37 @@ to sync. Old clients can publish retired data again after retirement.
   `aPostponedRecordSkipsChecksAndForgetsTheInstallUntilItsDate` in `UpdateCheckTests.swift`.
   Delete `MigrationsSuite.swift` if no other migration tests use it.
   Remove the `LegacyExtensionChoice` branch, the `removePreferences` call and the file task from
-  `Tinycast/App/TinycastApp.swift`, and the choice's strings from `Localizable.xcstrings`. The
-  `legacyExtensionRemovalConfirmed` key stays in user defaults, unread.
+  `Tinycast/App/TinycastApp.swift`. The `legacyExtensionRemovalConfirmed` key stays in user
+  defaults, unread.
+- [ ] Remove the keys only the choice uses from `Tinycast/Resources/Localizable.xcstrings`, after a
+  search shows no other use: "Keep your Raycast extensions?", "Sorry, this version of %@ can’t run
+  them. I’m building native Tinycast extensions that are more secure and use less memory.", "Keep
+  Extensions", "Remove Extensions", "Quit", "Keep them to stay on version %@ until native Tinycast
+  extensions arrive.", "Remove them to delete them and their data from this Mac and iCloud.",
+  "Remove them to delete them and their data from this Mac.", "Going back to %@ %@…", "Couldn’t go
+  back to version %@" and "Download %@ %@". Keep "Try Again" and "Back", which other screens use.
 - [ ] Under `Tinycast/Features/` remove the ranking rewrite from `Launcher/Model/LauncherRankingStore.swift`,
   the import filters from `Backup/Service/SettingsBackup+Stores.swift` and `Backup/Service/BackupApplier.swift`,
   and the cleanup write from `Settings/Service/SettingsFileRepository.swift`. Restore ordinary parse-only
   imports. Remove the `extensions.showInLauncher` test input in
   `Tests/TinycastTests/Features/Settings/SettingsFileTests.swift`.
 - [ ] Under `Tinycast/Features/CloudSync/` remove the confirmation lookup and
-  `LegacyExtensionSync.clearDeferred` in `UI/CloudSyncCoordinator.swift`. Remove
-  `removeLegacyExtensions`, the catalog marker, migration setup, retired record branches in
-  `receive`, favorites handling in `merge` and `payload(for:)`, and retired delete failure handling
-  in `Service/CloudSyncSession.swift`. Remove `legacyExtensionFavorites` in `Service/CloudSyncStateStore.swift`.
+  `LegacyExtensionSync.clearDeferred` in `UI/CloudSyncCoordinator.swift`.
+- [ ] In `Service/CloudSyncSession.swift` remove the `legacyExtensionRemoval` init argument,
+  `removeLegacyExtensions`, the catalog marker and the `LegacyExtensionSync.prepare` call, and
+  restore a fixed `static let catalog` built from the sources and synced setting keys. Remove the
+  retired record branches in `receive`, the `legacyExtensionFavorites` reset when the favorites
+  record is deleted, favorites handling in `merge` and retired delete failure handling. Remove
+  `payload(for:)` and let the record builder call `sources[entry.source]?.payload(for:)` again.
+- [ ] Remove `legacyExtensionFavorites` in `Service/CloudSyncStateStore.swift`. A saved
+  `CloudSync/state.json` that still holds it must keep decoding.
   Review the deferred upsert selection and inline `key(of:)` in `Service/CloudSyncRecordCodec.swift`
   when only `item(from:)` uses it.
 - [ ] In `CloudSync/Model/SyncLedger.swift` remove `legacyExtensionDeletes` and its decoding,
   `isEmpty`, `pendingChanges` and `didDelete` contributions, the retired entry filter,
   `deleteLegacyExtension` and `republishFavorites`. Verify the saved ledger still decodes.
-- [ ] Remove the four migration suite rows in `docs/testing.md`, the dialog exception in `docs/ui.md`
+- [ ] Remove the four migration suite rows in `docs/testing.md` and "a postponed record" from its
+  `UpdateCheckTests` row. Remove the dialog exception in `docs/ui.md`
   and the temporary paragraphs in `docs/features/{launcher,settings-file,icloud-sync,backup}.md`.
   Remove empty migration directories and move this entry to the history table with the removal SHA.
 
@@ -147,13 +160,17 @@ Keep the `extensionsEnabled` preference, `extension-command:` entries, native re
 bundles, `DeveloperExtensions/`, `ExtensionData/`, native schedules, snapshots, normal sync retry
 and unknown-source handling. Keep capability grants out of backups and the settings file.
 Keep the standalone importer, custom commands and widgets. Keep `DialogPanel.placeOnCursorScreen`,
-which `DialogController` uses too. The native preferences move above has its own retirement decision.
+which `DialogController` uses too, and `UpdateCheckStore.cacheURL`, the store's default path. The native preferences move above has its own retirement decision.
 
 **Verify**
 
-Search for `LegacyExtension`, `legacyExtensionDeletes`, `legacyExtensionFavorites`, `republishFavorites`,
-`legacyExtensionRemovalConfirmed`, `remove-legacy-extensions`, `raycastBackupNoticeAcknowledged`,
-`extension-commands.json`, `extensions.showInLauncher` and `extension:`. Review every hit.
+Search without case sensitivity for `LegacyExtension`, `republishFavorites`, `postponeChecks`,
+`updateChecksResume`, `remove-legacy-extensions`, `raycastBackupNoticeAcknowledged`,
+`extension-commands.json`, `extensions.showInLauncher`, `extension:` and `Raycast`. The first term
+also finds `legacyExtensionDeletes`, `legacyExtensionFavorites`, `legacyExtensionRemoval` and
+`legacyExtensionRemovalConfirmed`. Review every hit; the Raycast import feature keeps its own.
+Relaunch with a saved `CloudSync/state.json` that still holds `legacyExtensionFavorites` and
+confirm sync resumes.
 Run the full scheme and lint, then build Release. Check a fresh launch, an upgrade, a relaunch,
 backup restore, sync off and on, and two test Macs including an older client rejoining.
 Choose **Keep Extensions** on one Mac and upgrade another with no local installs. Verify the
