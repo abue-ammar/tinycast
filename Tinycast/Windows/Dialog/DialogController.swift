@@ -227,7 +227,7 @@ final class DialogController: NSObject, NSWindowDelegate {
         }
         self.panel = panel
         accessory = request.accessory
-        place(panel)
+        panel.placeOnCursorScreen()
         orderPanel(panel)
         return id
     }
@@ -261,17 +261,6 @@ final class DialogController: NSObject, NSWindowDelegate {
         return hosting
     }
 
-    private func place(_ panel: NSPanel) {
-        guard let visible = NSScreen.underCursor?.visibleFrame else { return }
-        let size = panel.frame.size
-        panel.setFrameOrigin(
-            NSPoint(
-                x: visible.midX - size.width / 2,
-                y: visible.midY - size.height / 2 + visible.height * Self.centerLift))
-    }
-
-    /// Optical centering: an exactly centred dialog reads low, as the palette would.
-    private static let centerLift: CGFloat = 0.08
     // MARK: - NSWindowDelegate
 
     /// After AppKit's own first-responder pick, which a view's focus request can't outlast.

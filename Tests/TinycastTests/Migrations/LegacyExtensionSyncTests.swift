@@ -11,7 +11,7 @@ extension MigrationsSuite {
         private let scratch: ScratchDirectory
         private let defaults: ScratchDefaults
         private let store: CloudSyncStateStore
-        private let session: CloudSyncSession
+        private lazy var session = makeSession(store, removal: .localAndICloud)
         private let favorites: FavoritesStore
         private let lists: LauncherListSyncSource
         private let command = "extension:weather/show"
@@ -33,11 +33,17 @@ extension MigrationsSuite {
             self.favorites = favorites
             self.lists = lists
             self.store = store
-            session = CloudSyncSession(
-                store: store, sources: [lists], isEnabled: { !$0.isOptional }, onEvent: { _ in })
         }
 
         isolated deinit { store.flush() }
+
+        private func makeSession(
+            _ store: CloudSyncStateStore, removal: LegacyExtensionChoice.Removal?
+        ) -> CloudSyncSession {
+            CloudSyncSession(
+                store: store, sources: [lists], legacyExtensionRemoval: removal,
+                isEnabled: { !$0.isOptional }, onEvent: { _ in })
+        }
 
         private func record(
             _ name: String, key: String, data: Data = Data(), date: Date = .now
@@ -45,6 +51,37 @@ extension MigrationsSuite {
             try CloudSyncRecordCodec.record(
                 named: name, systemFields: nil, key: key, payload: data, modifiedAt: date,
                 assetDirectory: scratch.url)
+        }
+
+        @Test(arguments: [false, true])
+        func silentUpgradeAndLocalRemovalLeaveCloudRecordsAlone(removedLocally: Bool) async throws {
+            if removedLocally {
+                LegacyExtensionChoice.confirmRemoval(in: defaults.defaults, includingICloud: false)
+            }
+            defaults.defaults.set(true, forKey: "iCloudSyncEnabled")
+            let session = makeSession(
+                store, removal: LegacyExtensionChoice.confirmedRemoval(in: defaults.defaults))
+            let records = [
+                try record(installation, key: "weather"),
+                try record(SyncSourceID.launcherShortcuts.recordName(for: command), key: command),
+                try record(SyncSourceID.settings.recordName(for: setting), key: setting)
+            ]
+            await session.receive(records, deletions: [])
+            #expect(store.state.ledger.isEmpty)
+            #expect(store.state.deferred.isEmpty)
+        }
+
+        @Test func unconfirmedSessionDiscardsOldDeletesButKeepsUnrelatedChanges() throws {
+            let note = SyncSourceID.notes.recordName(for: "project")
+            store.update { state in
+                state.ledger.deleteLegacyExtension(installation)
+                _ = state.ledger.record(["project": "v1"], of: .notes, now: .now) { _ in true }
+            }
+            store.flush()
+            let reopened = CloudSyncStateStore(directory: scratch.url)
+            defer { reopened.flush() }
+            _ = makeSession(reopened, removal: nil)
+            #expect(reopened.state.ledger.pendingChanges == [note: .save])
         }
 
         @Test func existingAndLateRecordsQueueOnlyTargetedDeletesAndRetryAfterReopening() async throws {
@@ -74,6 +111,7 @@ extension MigrationsSuite {
             #expect(store.state.ledger.pendingChanges == expected)
             store.flush()
             let reopened = CloudSyncStateStore(directory: scratch.url)
+            _ = makeSession(reopened, removal: .localAndICloud)
             #expect(reopened.state.ledger.pendingChanges == expected)
             await session.receive([], deletions: retired)
             #expect(store.state.ledger.pendingChanges.isEmpty)
@@ -113,6 +151,46 @@ extension MigrationsSuite {
                 let file = scratch.url.appending(path: "Deferred/" + name)
                 #expect(!FileManager.default.fileExists(atPath: file.path))
             }
+        }
+
+        @Test func localEditsPreserveCloudOnlyFavoritesAcrossRelaunch() async throws {
+            let session = makeSession(store, removal: nil)
+            let old = "extension:old/run"
+            let mixed = try #require(SyncPayload.encode([command, native, old]))
+            await session.receive([try record(listName, key: "favorites", data: mixed)], deletions: [])
+            #expect(favorites.keys == [native])
+            #expect(store.state.ledger.pendingChanges.isEmpty)
+            store.flush()
+
+            let reopened = CloudSyncStateStore(directory: scratch.url)
+            defer { reopened.flush() }
+            let next = makeSession(reopened, removal: nil)
+            let entry = try #require(reopened.state.ledger.entry(named: listName))
+            favorites.replace(keys: [native, "new"])
+            #expect(await next.payload(for: entry) == SyncPayload.encode([command, native, old, "new"]))
+            favorites.replace(keys: [])
+            #expect(await next.payload(for: entry) == SyncPayload.encode([command, old]))
+
+            let clean = try #require(SyncPayload.encode([native]))
+            await next.receive([try record(listName, key: "favorites", data: clean)], deletions: [])
+            #expect(await next.payload(for: entry) == clean)
+            #expect(reopened.state.ledger.pendingChanges.isEmpty)
+        }
+
+        @Test func aRefetchedMixedListFromTheOldClientDoesNotTriggerAnUpload() throws {
+            let mixed = try #require(SyncPayload.encode([command, native]))
+            let clean = try #require(SyncPayload.encode([native]))
+            store.update { state in
+                _ = state.ledger.receive(
+                    listName, source: .launcherLists, key: "favorites", modifiedAt: .now,
+                    changeTag: "original", systemFields: Data())
+                state.ledger.didApply(listName, localVersion: SyncVersion.of(mixed))
+                LegacyExtensionSync.preserveFavorites(mixed, in: &state, outcome: .unchanged)
+                _ = state.ledger.record(
+                    ["favorites": SyncVersion.of(clean)], of: .launcherLists, now: .now
+                ) { _ in true }
+            }
+            #expect(store.state.ledger.pendingChanges.isEmpty)
         }
 
         @Test(arguments: [true, false])

@@ -14,6 +14,7 @@ final class CloudSyncStateStore {
         /// What this build syncs; a change re-fetches everything older builds skipped.
         var catalog: String?
         var deferred: [String: Deferred] = [:]
+        var legacyExtensionFavorites: [LegacyExtensionSync.Favorite]?
 
         var waitingCategories: Set<SyncCategory> {
             Set(

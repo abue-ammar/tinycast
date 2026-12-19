@@ -2,7 +2,39 @@ import Foundation
 import OSLog
 
 enum LegacyExtensionFiles {
+    struct Install: Hashable, Sendable {
+        let title: String
+        let icon: URL?
+    }
+
+    private struct Manifest {
+        let title: String
+        let icon: String?
+        let scripts: Set<String>
+    }
+
     private static let logger = Logger(subsystem: "com.tinycast", category: "ExtensionCleanup")
+
+    /// The installs `remove` would delete, sorted for display.
+    static func installs(in support: URL) -> [Install] {
+        let root = support.appending(path: "extensions")
+        guard type(of: root) == .typeDirectory else { return [] }
+        return contents(of: root)
+            .compactMap { folder in
+                guard folder.pathExtension.lowercased() != "tcext", type(of: folder) == .typeDirectory,
+                    let manifest = readManifest(
+                        at: folder.appending(path: "package.json"), folder: folder.lastPathComponent)
+                else { return nil }
+                return Install(title: manifest.title, icon: manifest.icon.flatMap { icon($0, in: folder) })
+            }
+            .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
+    /// Icons usually live in `assets/`, but a few manifests point at the extension's root.
+    private static func icon(_ name: String, in folder: URL) -> URL? {
+        [folder.appending(path: "assets").appending(path: name), folder.appending(path: name)]
+            .first { type(of: $0) == .typeRegular }
+    }
 
     static func remove(in support: URL, caches: URL, temporary: URL) {
         if type(of: support) == .typeDirectory {
@@ -58,9 +90,9 @@ enum LegacyExtensionFiles {
 
     private static func removeInstall(in directory: URL) {
         let files = contents(of: directory)
-        guard let manifest = files.first(where: { $0.lastPathComponent == "package.json" }) else { return }
-        let scripts = commandScripts(in: manifest, folder: directory.lastPathComponent)
-        guard !scripts.isEmpty else { return }
+        guard let manifest = files.first(where: { $0.lastPathComponent == "package.json" }),
+            let scripts = readManifest(at: manifest, folder: directory.lastPathComponent)?.scripts
+        else { return }
 
         // A retry needs the manifest and one compiled command until all other files are gone.
         if files.count > 1 {
@@ -77,26 +109,29 @@ enum LegacyExtensionFiles {
         removeItem(manifest)
     }
 
-    private static func commandScripts(in manifest: URL, folder: String) -> Set<String> {
+    private static func readManifest(at manifest: URL, folder: String) -> Manifest? {
         guard type(of: manifest) == .typeRegular,
             let data = try? Data(contentsOf: manifest),
             let package = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
             let name = package["name"] as? String,
             name.replacingOccurrences(of: "/", with: "-") == folder,
             let commands = package["commands"] as? [Any]
-        else { return [] }
+        else { return nil }
         if let platforms = package["platforms"] as? [String],
             !platforms.contains(where: { $0.caseInsensitiveCompare("macOS") == .orderedSame })
         {
-            return []
+            return nil
         }
-        return Set(
+        let scripts = Set(
             commands.compactMap { command -> String? in
                 guard let command = command as? [String: Any], command["title"] is String,
                     let name = command["name"] as? String
                 else { return nil }
                 return name + ".js"
             })
+        guard !scripts.isEmpty else { return nil }
+        return Manifest(
+            title: package["title"] as? String ?? name, icon: package["icon"] as? String, scripts: scripts)
     }
 
     private static func removeIfEmpty(_ directory: URL) {

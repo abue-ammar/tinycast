@@ -82,6 +82,17 @@ final class DialogPanel: NSPanel, AnimatedPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    func placeOnCursorScreen() {
+        guard let visible = NSScreen.underCursor?.visibleFrame else { return }
+        setFrameOrigin(
+            NSPoint(
+                x: visible.midX - frame.width / 2,
+                y: visible.midY - frame.height / 2 + visible.height * Self.centerLift))
+    }
+
+    /// Optical centering: an exactly centred dialog reads low, as the palette would.
+    private static let centerLift: CGFloat = 0.08
+
     func focusFirstTextField() {
         // SwiftUI builds its text fields on first layout, which may not have run by turning key.
         contentView?.layoutSubtreeIfNeeded()
