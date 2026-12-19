@@ -158,6 +158,8 @@ private struct ArgumentField: View {
             .textFieldStyle(.plain)
             .font(metrics.typography.rowTrailing)
             .tint(Theme.Colors.textPrimary)
+            .clipped()
+            .pointerStyle(.horizontalText)
             .onSubmit(onSubmit)
             .modifier(
                 ArgumentFieldChrome(

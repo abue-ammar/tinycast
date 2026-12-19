@@ -936,10 +936,6 @@ struct RootPaletteView: View {
             .opacity(hidesSearchField ? 0 : 1)
             .allowsHitTesting(!hidesSearchField)
             .accessibilityHidden(hidesSearchField)
-            // The frame it publishes is where the panel puts an I-beam; hidden, it owns nowhere.
-            .onChange(of: hidesSearchField) { _, hidden in
-                if hidden { vm.searchFieldFrame = .zero }
-            }
     }
 
     /// Fixed only where something shares the row: the accessory strip, or a screen's own title.
@@ -976,28 +972,8 @@ struct RootPaletteView: View {
 
     /// The one search field — empty it's a drag handle, and any text hands every press to editing.
     private var searchField: some View {
-        @Bindable var vm = vm
-        return TextField("", text: $vm.query)
-            .textFieldStyle(.plain)
-            .font(metrics.typography.searchField)
-            .tint(Theme.Colors.textPrimary)
+        PaletteSearchField(prompt: searchPrompt)
             .focused($searchFocused)
-            // Fills the row's height, so there's no gap above it for topDragStrip to meet.
-            .frame(maxHeight: .infinity)
-            .background(alignment: .leading) {
-                // An IME's marked text leaves `query` empty, so the placeholder would overlap it.
-                if vm.query.isEmpty, !vm.isComposing {
-                    Text(searchPrompt)
-                        .font(metrics.typography.searchField)
-                        .foregroundStyle(Theme.Colors.textTertiary)
-                        .lineLimit(1)
-                        // Never a click target: tapping the placeholder must still land the caret.
-                        .allowsHitTesting(false)
-                }
-            }
-            // The prompt used to carry this; without it the field would be unlabelled.
-            .accessibilityLabel(Text(searchPrompt))
-            .accessibilityIdentifier("palette.search.\(vm.mode.rawValue)")
             // Never branches on query — that tore down the field editor mid-keystroke once.
             .overlay {
                 if settings.paletteDraggable {
@@ -1008,13 +984,6 @@ struct RootPaletteView: View {
                         // A press that never moved was aimed at the field the handle covers.
                         onClick: { searchFocused = true })
                 }
-            }
-            // The panel resolves the pointer against this rather than hit-testing for the field.
-            .onGeometryChange(for: CGRect.self) {
-                $0.frame(in: .global)
-            } action: {
-                // A hidden field takes no caret, so it claims no I-beam region either.
-                vm.searchFieldFrame = hidesSearchField ? .zero : $0
             }
     }
 

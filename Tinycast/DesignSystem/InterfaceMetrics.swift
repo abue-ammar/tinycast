@@ -149,12 +149,6 @@ struct InterfaceMetrics: Equatable, Sendable {
         let scale: CGFloat
 
         var searchFieldSize: CGFloat { scaledPoints(Theme.Typography.searchFieldSize, scale) }
-        var searchField: Font {
-            scale == 1
-                ? Theme.Typography.searchField
-                : .system(size: searchFieldSize, weight: .regular)
-        }
-        /// Isolated because `Theme`'s twin is, not because resolving a font needs main.
         @MainActor var searchFieldNSFont: NSFont {
             scale == 1
                 ? Theme.Typography.searchFieldNSFont

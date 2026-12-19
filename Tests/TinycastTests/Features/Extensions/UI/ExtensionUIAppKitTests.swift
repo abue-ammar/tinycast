@@ -53,6 +53,21 @@ extension ExtensionsSuite.UI {
         }
 
         @MainActor
+        @Test func theSecureEditorStaysWithinItsFieldInTheScrollingForm() throws {
+            let field = ExtensionUI.Form.Field(id: "code", title: "Code", kind: .secureText())
+            try Self.withForm([field], columns: 1, width: 450, metrics: .standard) { host in
+                let window = try #require(host.window)
+                let input = try #require(Self.controls(ofType: NSSecureTextField.self, in: host).first)
+                try #require(window.makeFirstResponder(input))
+                host.layoutSubtreeIfNeeded()
+                let editor = try #require(input.currentEditor() as? NSTextView)
+                let visible = editor.convert(editor.visibleRect, to: input)
+                #expect(!visible.isEmpty)
+                #expect(input.bounds.contains(visible))
+            }
+        }
+
+        @MainActor
         @Test func calendarSegmentsUseTheFormSurface() throws {
             let fields: [ExtensionUI.Form.Field] = [
                 .init(id: "date", title: "Due date", kind: .date(value: "2028-02-29")),
