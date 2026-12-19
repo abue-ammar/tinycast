@@ -47,6 +47,7 @@ private struct DictionaryBlockView: View {
             HStack(alignment: .firstTextBaseline, spacing: metrics.spacing.md) {
                 HStack(alignment: .firstTextBaseline, spacing: metrics.spacing.xxs) {
                     Text(word)
+                        .accessibilityIdentifier("dictionary.headword")
                         .font(metrics.typography.calcResult.weight(.bold))
                     if let homograph {
                         Text(homograph)

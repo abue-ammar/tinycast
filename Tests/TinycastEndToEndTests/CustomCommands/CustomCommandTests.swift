@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 import XCUIAutomation
 
@@ -16,7 +17,8 @@ extension DesktopTests {
                 let browser = desktop.search("customCommands")
                 try browser.requireText("")
                 try #require(!desktop.app.staticTexts["Join words"].exists)
-                try createCommand(desktop)
+                let output = desktop.support.appending(path: "command-output.txt")
+                try createCommand(desktop, output: output)
                 try browser.requireText("")
                 desktop.app.typeText("Join words")
                 try browser.requireText("Join words")
@@ -45,6 +47,7 @@ extension DesktopTests {
                 desktop.key(.escape)
                 try confirm.requireGone()
                 try desktop.app.textViews.firstMatch.requireGone()
+                #expect(!FileManager.default.fileExists(atPath: output.path))
 
                 try await desktop.reopen()
                 try desktop.launch("Join words")
@@ -60,10 +63,11 @@ extension DesktopTests {
                 desktop.key(.return)
                 try confirm.requireGone()
                 try desktop.app.textViews.firstMatch.requireText("North east||South")
+                #expect(try String(contentsOf: output, encoding: .utf8) == "North east||South")
             }
         }
 
-        private func createCommand(_ desktop: Desktop) throws {
+        private func createCommand(_ desktop: Desktop, output: URL) throws {
             desktop.command("n")
             let name = desktop.app.textFields["Command name"]
             try name.requireText("")
@@ -71,7 +75,9 @@ extension DesktopTests {
             try name.requireText("Join words")
             desktop.key(.tab)
             desktop.key(.tab)
-            let script = #"printf '%s|%s|%s' "$@""#
+            // Appending exposes an unintended earlier run even if its output arrived after Escape.
+            let path = output.path.replacingOccurrences(of: "'", with: #"'\''"#)
+            let script = #"printf '%s|%s|%s' "$@" | /usr/bin/tee -a '\#(path)'"#
             desktop.app.typeText(script)
             try desktop.app.textViews["Shell command"].requireText(script)
 

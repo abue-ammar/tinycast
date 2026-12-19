@@ -144,6 +144,50 @@ extension DesktopTests {
             }
         }
 
+        @Test(arguments: Launch.palettes)
+        func renamingKeepsTheFileIdentityUntilDeletionIsConfirmed(_ layout: Launch) async throws {
+            try await EndToEnd.run(
+                layout, preferences: features,
+                prepare: { try writeSnippet("Greeting", template: "Hello there", in: $0) }
+            ) { desktop in
+                try desktop.launch("Search Snippets")
+                let search = desktop.search("snippets")
+                let title = desktop.app.staticTexts["Welcome"]
+                let file = desktop.support.appending(path: "Snippets/Greeting.md")
+                try desktop.app.staticTexts["Greeting"].requireVisible()
+                desktop.command("e")
+                try desktop.app.textViews["Snippet template"].requireText("Hello there")
+                desktop.key(.tab)
+                desktop.command("a")
+                desktop.app.typeText("Welcome")
+                try desktop.app.textFields["Snippet name"].requireText("Welcome")
+                desktop.key(.return, .command)
+                try search.requireText("")
+                try title.requireVisible()
+                try desktop.app.staticTexts["Greeting"].requireGone()
+                // Snippet identity is the path. A rename edits the Markdown front matter in place.
+                let names = try FileManager.default.contentsOfDirectory(
+                    atPath: file.deletingLastPathComponent().path)
+                #expect(names.filter { $0.hasSuffix(".md") } == ["Greeting.md"])
+                #expect(try String(contentsOf: file, encoding: .utf8).contains("Welcome"))
+                try desktop.relaunch()
+                try desktop.launch("Search Snippets")
+                try title.requireVisible()
+                let confirm = desktop.app.buttons["Delete"]
+                try desktop.action("Delete Snippet")
+                try confirm.requireVisible()
+                desktop.key(.escape)
+                try confirm.requireGone()
+                try title.requireVisible()
+                #expect(FileManager.default.fileExists(atPath: file.path))
+                try desktop.action("Delete Snippet")
+                try confirm.requireVisible()
+                desktop.key(.return)
+                try desktop.app.staticTexts["No snippets yet"].requireVisible()
+                #expect(!FileManager.default.fileExists(atPath: file.path))
+            }
+        }
+
         private func writeSnippet(_ name: String, template: String, in support: URL) throws {
             let folder = support.appending(path: "Snippets")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -55,6 +55,12 @@ enum EndToEnd {
 
             let support = home.appending(path: "Library/Application Support/\(bundleID)")
             try files.createDirectory(at: support, withIntermediateDirectories: true)
+            // A fresh cache keeps the exchange rate download out of desktop tests.
+            let cache = home.appending(path: "Library/Caches/\(bundleID)")
+            try files.createDirectory(at: cache, withIntermediateDirectories: true)
+            let rates =
+                #"{"base":"USD","rates":{"BTC":0.00001},"fetchedAt":\#(Date().timeIntervalSinceReferenceDate)}"#
+            try Data(rates.utf8).write(to: cache.appending(path: "currency-rates.json"))
             if launch != .onboarding { try Data().write(to: support.appending(path: "onboarded")) }
             try prepare(support)
 
@@ -72,6 +78,7 @@ enum EndToEnd {
                 "-AppleLanguages", "(en)", "-animationsEnabled", "NO", "-automaticallyCheckForUpdates", "NO",
                 "-clipboardEnabled", "NO", "-iCloudSyncEnabled", "NO", "-fileSearchEnabled", "NO",
                 "-appleShortcutsEnabled", "NO", "-calendarEnabled", "NO",
+                "-favoriteApps", "()", "-hiddenLauncherItems", "()",
                 "-compactMode", launch == .compact ? "YES" : "NO"
             ]
             for (key, value) in preferences { app.launchArguments += ["-\(key)", value] }

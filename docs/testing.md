@@ -98,15 +98,23 @@ xcodebuild test -project Tinycast.xcodeproj -scheme TinycastEndToEnd -destinatio
 
 The `EndToEnd` configuration builds the same app target with Debug behavior, a dedicated
 `com.abueammar.tinycast.dev.e2e` identifier, and no iCloud entitlement. Swift Testing drives
-the app through XCUIAutomation. Each case gets its own temporary home. The runner terminates
-the test app and restores the previous app after each case. macOS can retain defaults for the
-test bundle across homes, so pass any preferences a scenario depends on at launch.
+the app through XCUIAutomation. Each case gets a temporary home with a fresh exchange rate
+cache. Relaunches within a case reuse that home. The runner terminates the test app and restores
+the previous app after each case.
 
-Onboarding starts at Welcome. The other flows start at root search and run in **both compact
-and expanded mode**. They cover Escape and Backspace, menu focus, Pop to Root Search, Notes,
-and argument entry. Snippets paste into a test note. Quicklinks use the test app’s own URL
-scheme. The custom command prints its positional arguments. The extension fixture declares
-fields in a manifest and contains no executable.
+Onboarding starts at Welcome. All palette flows run in **both compact and expanded mode**.
+The tests exercise keyboard focus, menus, argument entry, deep links and Pop to Root Search.
+Relaunch checks cover onboarding, favorites, search visibility, calculation history, emoji
+pins, notes, quicklinks and snippets.
+
+- macOS can retain defaults for the test bundle across homes. Set the preferences a test needs
+  at launch. Use `relaunch(readingSaved:)` to drop a launch override before checking a saved value.
+- Quicklinks and outside links use `tinycast-dev-e2e://`. The custom command prints its arguments
+  and appends them to a file in the temporary home. The extension fixture contains only a manifest.
+- Snippets expand into a test note. The emoji test checks the selected tone without pasting.
+  Notes cancels Move to Trash. The store tests cover actual removal with an injected Trash folder.
+- Tab opens Quick AI with an empty query. A second Tab carries the unsent draft back to search
+  with Clipboard disabled. Define Word uses the Mac’s enabled dictionaries.
 
 Command-Escape needs Accessibility access for **Tinycast Dev E2E**. On a Mac already set up
 for that check, prefix the Xcode command with `TEST_RUNNER_TINYCAST_TEST_COMMAND_ESCAPE=1`

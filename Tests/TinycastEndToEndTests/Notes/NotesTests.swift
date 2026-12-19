@@ -7,6 +7,37 @@ extension DesktopTests {
     @Suite("Notes")
     struct NotesTests {
         @Test(arguments: Launch.palettes)
+        func creatingFromEmptyNotesAndCancellingTrashKeepsTheDraft(_ layout: Launch) async throws {
+            try await EndToEnd.run(layout, preferences: ["notesEnabled": "YES"]) { desktop in
+                try desktop.launch("Show Notes")
+                let empty = desktop.app.staticTexts["No Notes"]
+                try empty.requireVisible()
+                let create = desktop.app.buttons["notes.empty.create"]
+                try create.requireVisible()
+                create.click()
+                try desktop.note.requireText("")
+                try empty.requireGone()
+                desktop.app.typeText("First draft")
+                try desktop.note.requireText("First draft")
+                desktop.command("p")
+                let search = desktop.app.textFields["Search Notes"]
+                try search.requireText("")
+                desktop.app.typeText("First draft")
+                try search.requireText("First draft")
+                try desktop.app.staticTexts["First draft"].firstMatch.requireVisible()
+                desktop.key(.delete, .command)
+                let trash = desktop.app.buttons["Move to Trash"]
+                try trash.requireVisible()
+                desktop.key(.escape)
+                try trash.requireGone()
+                try desktop.note.requireText("First draft")
+                try desktop.relaunch()
+                try desktop.launch("Show Notes")
+                try desktop.note.requireText("First draft")
+            }
+        }
+
+        @Test(arguments: Launch.palettes)
         func formattingUndoRedoAndReopeningKeepTheSameMarkdown(_ layout: Launch) async throws {
             try await EndToEnd.run(
                 layout, preferences: ["notesEnabled": "YES", "notesRendersMarkdown": "YES"]

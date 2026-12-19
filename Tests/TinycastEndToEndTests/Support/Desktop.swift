@@ -22,12 +22,42 @@ struct Desktop {
     }
 
     func launch(_ name: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        try find(name, sourceLocation: sourceLocation)
+        key(.return)
+    }
+
+    func find(_ name: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
         let field = search()
         try field.requireText("", sourceLocation: sourceLocation)
         app.typeText(name)
         try field.requireText(name, sourceLocation: sourceLocation)
         try app.staticTexts[name].requireVisible(sourceLocation: sourceLocation)
+    }
+
+    func button(startingWith title: String) -> XCUIElement {
+        // SwiftUI appends the shortcut keycaps to the button title.
+        app.buttons.matching(NSPredicate(format: "title BEGINSWITH %@ OR label BEGINSWITH %@", title, title))
+            .firstMatch
+    }
+
+    func action(_ title: String, sourceLocation: SourceLocation = #_sourceLocation) throws {
+        command("k")
+        let filter = app.textFields["Search for actions…"]
+        try filter.requireText("", sourceLocation: sourceLocation)
+        app.typeText(title)
+        try filter.requireText(title, sourceLocation: sourceLocation)
+        try button(startingWith: title).requireVisible(sourceLocation: sourceLocation)
         key(.return)
+        try filter.requireGone(sourceLocation: sourceLocation)
+    }
+
+    func relaunch(readingSaved keys: [String] = []) throws {
+        for key in keys {
+            let index = try #require(app.launchArguments.firstIndex(of: "-" + key))
+            app.launchArguments.removeSubrange(index...index + 1)
+        }
+        app.launch()
+        try search().requireText("")
     }
 
     func openHistory() async throws {

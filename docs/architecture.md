@@ -383,13 +383,17 @@ Tests/
     Support/        shared test utilities
     Fixtures/       bundled test inputs
   TinycastEndToEndTests/
-    CustomCommands/ argument entry, confirmation and command output
+    Calculator/     history deletion, cancellation and persistence
+    CustomCommands/ argument entry, confirmation, execution and output
+    DeepLinks/      cold launch, repeated opens and input consent
+    Dictionary/     local lookups and keyboard navigation
+    Emoji/          search, pinning and skin tone rendering
     Extensions/     launcher fields for a developer extension
-    Notes/          editing, formatting, search and switching notes
-    Onboarding/     first-run navigation through the running app
-    Palette/        Escape, menus, navigation and Pop to Root Search
+    Notes/          empty state, editing, formatting, switching and cancelling Trash
+    Onboarding/     first-run navigation, completion and relaunch
+    Palette/        selection, visibility, favorites, menus, Escape and Pop to Root Search
     Quicklinks/     link creation, inline fields and option menus
-    Snippets/       template editing and expansion into Notes
+    Snippets/       template editing, expansion into Notes, rename and deletion
     Support/        isolated launches, keyboard actions and Xcode test selection
 Scripts/            data generation, packaging, linting and formatting
 ```

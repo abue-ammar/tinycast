@@ -134,8 +134,32 @@ extension DesktopTests {
             }
         }
 
-        private func saveLink(_ desktop: Desktop, template: String) throws {
-            let link = "tinycast-dev-e2e://command/create-note?fallbackText=" + template
+        @Test(arguments: Launch.palettes)
+        func aLinkCreatedInTheBrowserAcceptsAnArgumentFromRootAfterRelaunch(_ layout: Launch) async throws {
+            try await EndToEnd.run(layout, preferences: features) { desktop in
+                try desktop.launch("Search Quicklinks")
+                let browser = desktop.search("quicklinks")
+                try browser.requireText("")
+                desktop.command("n")
+                try saveLink(
+                    desktop, command: "calculator-history", template: #"{argument name="Expression"}"#)
+                try browser.requireText("")
+                try desktop.app.staticTexts["Memo link"].requireVisible()
+                try desktop.relaunch()
+                try desktop.find("Memo link")
+                let field = desktop.app.textFields["Expression"]
+                try field.requireText("")
+                desktop.key(.tab)
+                desktop.app.typeText("2+3")
+                try field.requireText("2+3")
+                desktop.key(.return)
+                try desktop.search("calculatorHistory").requireText("2+3")
+                try desktop.app.staticTexts["5"].requireVisible()
+            }
+        }
+
+        private func saveLink(_ desktop: Desktop, command: String = "create-note", template: String) throws {
+            let link = "tinycast-dev-e2e://command/\(command)?fallbackText=" + template
             let field = desktop.app.textViews["Quicklink link"]
             try field.requireText("")
             desktop.app.typeText(link)
