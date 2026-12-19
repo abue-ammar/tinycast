@@ -3,6 +3,10 @@ import Foundation
 /// The question a build without the old extension runtime asks before its cleanup deletes anything.
 struct LegacyExtensionChoice: Sendable {
     private static let removalConfirmedKey = "legacyExtensionRemovalConfirmed"
+    /// Native extensions are due by then, so the kept release resumes update checks.
+    static let updateChecksResume = DateComponents(
+        calendar: Calendar(identifier: .gregorian), timeZone: .gmt, year: 2027, month: 2, day: 1
+    ).date!
 
     let installs: [LegacyExtensionFiles.Install]
     /// The newest release on this channel that still runs them.

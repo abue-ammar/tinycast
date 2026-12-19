@@ -1,9 +1,11 @@
 import AppKit
+import OSLog
 import SwiftUI
 
 /// Runs instead of `TinycastApp`, so nothing has touched the extensions it asks about yet.
 @MainActor
 final class LegacyExtensionChoiceSession {
+    private static let logger = Logger(subsystem: "com.tinycast", category: "ExtensionCleanup")
     private let choice: LegacyExtensionChoice
     private let settings = AppSettings()
     private let appName = Bundle.main.appDisplayName
@@ -82,8 +84,12 @@ final class LegacyExtensionChoiceSession {
             do {
                 let staged = try await installer.prepare(release) { _ in }
                 try installer.install(staged)
-                // 0.22.0's record names this build as installed, so it would report a failed update.
-                try? FileManager.default.removeItem(at: UpdateCheckStore.cacheURL)
+                // Also replaces the record 0.22.0 would report as a failed install of this build.
+                do {
+                    try UpdateCheckStore.postponeChecks(until: LegacyExtensionChoice.updateChecksResume)
+                } catch {
+                    Self.logger.error("Cannot postpone update checks: \(error.localizedDescription)")
+                }
                 self?.relaunch()
             } catch {
                 self?.progress.dismiss()

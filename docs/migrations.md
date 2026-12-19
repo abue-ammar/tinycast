@@ -56,10 +56,13 @@ per choice, and Quit leading the actions. It stays up when another app is active
 
 - **Keep Extensions** installs the channel's last release that runs them (0.22.0 or
   0.22.0-beta.157) through `UpdateInstaller`, with the release signature and code-signing checks of
-  any update. It leaves automatic update checks as the user set them, so the older release keeps
-  offering updates and a later upgrade asks again. It deletes `UpdateCheckStore.cacheURL`, which
-  names this build as installed and would make the older release report a failed update, then
-  relaunches. A failure offers Try Again, the release's disk image or a return to the question.
+  any update. It leaves automatic update checks as the user set them, but rewrites the update-check
+  record with `UpdateCheckStore.postponeChecks` as last checked on
+  `LegacyExtensionChoice.updateChecksResume` (February 1, 2027). The older release then offers no
+  update until that date passes, and Settings → About reads "Last checked in N days" until then.
+  The rewrite also drops the record naming this build as installed, which the older release would
+  report as a failed update. A Check for Updates ends the pause, and a later upgrade asks again. A
+  failure offers Try Again, the release's disk image or a return to the question.
 - **Remove Extensions** stores `legacyExtensionRemovalConfirmed`, then relaunches into the sweep.
   The key keeps an interrupted sweep from asking again.
 - **Quit** changes nothing, and the next launch asks again. Development builds never ask.
@@ -109,6 +112,8 @@ can publish retired data again after retirement.
   `LegacyExtensionSync.swift`, `LegacyExtensionChoice.swift`, `LegacyExtensionChoiceSession.swift` and
   `LegacyExtensionChoiceView.swift`, plus the corresponding four suites in
   `Tests/TinycastTests/Migrations/`. Make `DialogSymbol` in `DialogView.swift` private again.
+  Remove `UpdateCheckStore.postponeChecks` and its test
+  `aPostponedRecordSkipsChecksAndForgetsTheInstallUntilItsDate` in `UpdateCheckTests.swift`.
   Delete `MigrationsSuite.swift` if no other migration tests use it.
   Remove the `LegacyExtensionChoice` branch, the `removePreferences` call and the file task from
   `Tinycast/App/TinycastApp.swift`, and the choice's strings from `Localizable.xcstrings`. The

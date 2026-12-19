@@ -98,6 +98,11 @@ final class UpdateCheckStore {
         return true
     }
 
+    /// Replaces the record with one checked at `date`, so automatic checks wait until it has passed.
+    static func postponeChecks(until date: Date, in fileURL: URL = cacheURL) throws {
+        try JSONEncoder().encode(Cache(lastCheckedAt: date)).write(to: fileURL, options: .atomic)
+    }
+
     func recordInstall(of version: AppVersion) {
         installedVersion = version
         persist()
