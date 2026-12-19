@@ -47,7 +47,8 @@ let package = Package(
                 "ClipboardTextHelper", "DictationHelper"
             ],
             resources: [.copy("Fixtures")]),
-        .testTarget(name: "TinycastEndToEndTests"),
+        .testTarget(
+            name: "TinycastEndToEndTests", exclude: ["TinycastEndToEndTests.entitlements"]),
         .testTarget(
             name: "CalculatorEngineTests", dependencies: ["CalculatorEngine"],
             path: "Packages/CalculatorEngine/Tests/CalculatorEngineTests"),

@@ -8,6 +8,58 @@ extension DesktopTests {
         private let features = ["quicklinksEnabled": "YES", "notesEnabled": "YES"]
 
         @Test(arguments: Launch.palettes)
+        func duplicateNameKeepsTheDraftAndArgumentsStayWithTheirOwnLink(_ layout: Launch) async throws {
+            try await EndToEnd.run(layout, preferences: features) { desktop in
+                let template = #"{argument name="Topic"}"#
+                try desktop.launch("Search Quicklinks")
+                let search = desktop.search("quicklinks")
+                try search.requireText("")
+                desktop.command("n")
+                try saveLink(desktop, template: template)
+                try search.requireText("")
+                desktop.command("n")
+                let draft = "tinycast-dev-e2e://command/create-note?fallbackText=Second-" + template
+                try enterLink(desktop, link: draft)
+                try desktop.app.staticTexts["A quicklink with this name already exists."].requireVisible()
+                try desktop.app.textViews["Quicklink link"].requireText(draft)
+                let name = desktop.app.textFields["Quicklink name"]
+                try name.requireText("Memo link")
+                try name.clickWhenReady()
+                desktop.command("a")
+                desktop.app.typeText("Memo two")
+                try name.requireText("Memo two")
+                desktop.key(.return, .command)
+                try search.requireText("")
+                try desktop.relaunch()
+                try desktop.launch("Search Quicklinks")
+                try search.requireText("")
+                desktop.app.typeText("Memo")
+                try search.requireText("Memo")
+                for title in ["Memo link", "Memo two"] {
+                    let rows = desktop.app.scrollViews.staticTexts.matching(identifier: title)
+                    try rows.firstMatch.requireVisible()
+                    #expect(rows.count == 1)
+                }
+                let topic = desktop.app.textFields["Topic"]
+                try topic.requireText("")
+                desktop.key(.return)
+                desktop.app.typeText("First")
+                try topic.requireText("First")
+                desktop.key(.escape)
+                desktop.key(.downArrow)
+                try topic.requireText("")
+                desktop.key(.return)
+                desktop.app.typeText("Second")
+                try topic.requireText("Second")
+                desktop.key(.escape)
+                desktop.key(.upArrow)
+                try topic.requireText("First")
+                desktop.key(.downArrow)
+                try topic.requireText("Second")
+            }
+        }
+
+        @Test(arguments: Launch.palettes)
         func returnRequiresAValueAndEscapeLeavesTheFieldBeforeClearingRootSearch(
             _ layout: Launch
         ) async throws {
@@ -160,6 +212,11 @@ extension DesktopTests {
 
         private func saveLink(_ desktop: Desktop, command: String = "create-note", template: String) throws {
             let link = "tinycast-dev-e2e://command/\(command)?fallbackText=" + template
+            try enterLink(desktop, link: link)
+            try desktop.app.textViews["Quicklink link"].requireGone()
+        }
+
+        private func enterLink(_ desktop: Desktop, link: String) throws {
             let field = desktop.app.textViews["Quicklink link"]
             try field.requireText("")
             desktop.app.typeText(link)
@@ -168,7 +225,6 @@ extension DesktopTests {
             desktop.app.typeText("Memo link")
             try desktop.app.textFields["Quicklink name"].requireText("Memo link")
             desktop.key(.return, .command)
-            try field.requireGone()
         }
     }
 }

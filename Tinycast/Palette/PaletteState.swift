@@ -176,7 +176,7 @@ final class PaletteState {
         openScreen(frame.mode)
         query = frame.query
         selection = frame.selection
-        restoredSelection = preservingSelection ? frame.selection : nil
+        if preservingSelection || frame.mode == .launcher { preserveSelection() }
         // Not `resetToken`: landing the list again would throw away the selection restored here.
         followToken = UUID()
         return true

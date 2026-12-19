@@ -86,7 +86,8 @@ Use an unlocked macOS session. Xcode may request permission to automate the desk
 - In Xcode, choose the **TinycastEndToEnd** scheme and press ⌘U.
 
 The default SwiftPM run and VS Code’s **Run All Tests** mark UI tests as skipped. Selecting
-the UI target on its own runs each selected case through Xcode and checks its result bundle.
+the UI target on its own runs each selected case through Xcode and checks that its result bundle
+contains the requested test and layout.
 Use the scheme directly for the whole suite so Xcode can build and launch the runner once.
 
 ```sh
@@ -102,16 +103,21 @@ the app through XCUIAutomation. Each case gets a temporary home with a fresh exc
 cache. Relaunches within a case reuse that home. The runner terminates the test app and restores
 the previous app after each case.
 
-Onboarding starts at Welcome. All palette flows run in **both compact and expanded mode**.
-The tests exercise keyboard focus, menus, argument entry, deep links and Pop to Root Search.
-Relaunch checks cover onboarding, favorites, search visibility, calculation history, emoji
-pins, notes, quicklinks and snippets.
+Onboarding starts at Welcome. Shared palette flows run in **both compact and expanded mode**.
+The compact shortcut test runs only in compact mode. The tests cover keyboard focus, mouse clicks,
+menus, argument entry, widgets, deep links and Pop to Root Search. Relaunch checks cover onboarding,
+favorites, search visibility, calculation history, deep-link consent, emoji pins, Notes, quicklinks
+and snippets.
 
 - macOS can retain preferences across temporary homes. The runner clears the dedicated E2E
-  defaults domain before and after each case while the app is stopped. Leave a preference out of
-  the launch arguments when testing that it survives `relaunch()`.
+  defaults domain before and after each case while the app is stopped. Its shared-preference
+  entitlement names only that domain. Leave a preference out of the launch arguments when
+  testing that it survives `relaunch()`.
+- The Settings tests check the child process lifetime and change Emoji through the temporary
+  home's `settings.json`. Verify the controls inside the Settings window in the manual sweep.
 - Quicklinks and outside links use `tinycast-dev-e2e://`. The custom command prints its arguments
-  and appends them to a file in the temporary home. The extension fixture contains only a manifest.
+  and appends them to a file in the temporary home. The extension argument test uses a manifest
+  alone. The [packed Hello test](#packed-hello-extension) drives a running extension.
 - Snippets expand into a test note. The emoji test checks the selected tone without pasting.
   Notes cancels Move to Trash. The store tests cover actual removal with an injected Trash folder.
 - Tab opens Quick AI with an empty query. A second Tab carries the unsent draft back to search
@@ -121,6 +127,12 @@ Command-Escape needs Accessibility access for **Tinycast Dev E2E**. On a Mac alr
 for that check, prefix the Xcode command with `TEST_RUNNER_TINYCAST_TEST_COMMAND_ESCAPE=1`
 or the SwiftPM command with `TINYCAST_TEST_COMMAND_ESCAPE=1` and select the command-Escape test.
 Keep the [physical keyboard check](#manual-regression-sweep) for the system-reserved chord.
+
+The Clipboard History test starts with two rows in the test app’s own database. Live capture is
+opt-in and requires an empty Mac clipboard. Prefix the Xcode command with
+`TEST_RUNNER_TINYCAST_TEST_CLIPBOARD=1` or the SwiftPM command with `TINYCAST_TEST_CLIPBOARD=1`.
+This case puts a unique sample on the Mac’s clipboard. Other clipboard managers can record it.
+The runner removes its sample after the check and leaves any newer copy alone.
 
 Add suites in `Tests/TinycastEndToEndTests/<Feature>/` as nested types in `extension DesktopTests`.
 The parent suite serializes keyboard use and gates desktop access. Follow
@@ -132,7 +144,8 @@ because reopening sooner cancels the reset.
 ### Packed Hello extension
 
 The integration cases in `ExtensionSessionTests`, `ExtensionHostCallTests` and
-`ExtensionSignatureTests` need a packed `hello.tcext`. Run `swift run tinycast pack hello`
+`ExtensionSignatureTests` need a packed `hello.tcext`. The UI case in
+`ExtensionNavigationTests` uses the same bundle. Run `swift run tinycast pack hello`
 in `tinycast-extensions` to create `extensions/hello/.build/hello.tcext`. Pass the absolute
 path as `TINYCAST_TEST_HELLO_BUNDLE` to SwiftPM or `TEST_RUNNER_TINYCAST_TEST_HELLO_BUNDLE`
 to `xcodebuild`. These cases skip when the variable is absent.
@@ -239,7 +252,8 @@ Keep test state separate from the apps you use.
   `Fixtures/` stands in, as `DictationWorkerTests`' worker and `AIProviderTests`' Codex app-server do.
 - **Keyboard focus.** Keep unit-test windows hidden. Send synthetic events directly to a private
   responder or test the routing decision. An offscreen key window can still intercept typing.
-- **Pasteboard:** `NSPasteboard.withUniqueName()`. Never `NSPasteboard.general`.
+- Use `NSPasteboard.withUniqueName()` for **pasteboard** tests. Only the opt-in
+  [Clipboard History UI test](#end-to-end-ui-tests) drives the Mac’s clipboard.
 - **Keychain:** a scope unique to the run, removed on completion.
 
 `NotesEditorTests` exercises native editing with `writeSelection(to:types:)` and

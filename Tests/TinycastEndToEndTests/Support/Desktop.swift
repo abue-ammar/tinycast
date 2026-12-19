@@ -5,6 +5,7 @@ import XCUIAutomation
 @MainActor
 struct Desktop {
     let app: XCUIApplication
+    let home: URL
     let support: URL
 
     func search(_ screen: String = "launcher") -> XCUIElement {
@@ -77,6 +78,12 @@ struct Desktop {
 }
 
 extension XCUIElement {
+    func clickWhenReady(sourceLocation: SourceLocation = #_sourceLocation) throws {
+        try requireVisible(sourceLocation: sourceLocation)
+        try #require(isEnabled, sourceLocation: sourceLocation)
+        click()
+    }
+
     func requireVisible(sourceLocation: SourceLocation = #_sourceLocation) throws {
         if !exists { try #require(waitForExistence(timeout: 4), sourceLocation: sourceLocation) }
     }

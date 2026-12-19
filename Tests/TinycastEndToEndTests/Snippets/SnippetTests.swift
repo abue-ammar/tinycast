@@ -9,6 +9,26 @@ extension DesktopTests {
         private let features = ["snippetsEnabled": "YES", "notesEnabled": "YES"]
 
         @Test(arguments: Launch.palettes)
+        func undoAfterInsertingFromTheMenuKeepsTheTypedText(_ layout: Launch) async throws {
+            try await EndToEnd.run(layout, preferences: features) { desktop in
+                try desktop.launch("Create Snippet")
+                let template = desktop.app.textViews["Snippet template"]
+                try template.requireText("")
+                desktop.app.typeText("Hello")
+                try template.requireText("Hello")
+                try desktop.button(startingWith: "Insert Placeholder").clickWhenReady()
+                try desktop.button(startingWith: "{date}").clickWhenReady()
+                try template.requireText("Hello{date}")
+                desktop.command("z")
+                try template.requireText("Hello")
+                desktop.command("z", shift: true)
+                try template.requireText("Hello{date}")
+                desktop.app.typeText("!")
+                try template.requireText("Hello{date}!")
+            }
+        }
+
+        @Test(arguments: Launch.palettes)
         func createEditCancelAndExpandFromSearchIntoTheOriginalNote(_ layout: Launch) async throws {
             try await EndToEnd.run(layout, preferences: features) { desktop in
                 try desktop.launch("Create Note")

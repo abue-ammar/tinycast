@@ -150,10 +150,11 @@ An extension action can finish its command with the palette still open. `returnT
 prepares a fresh root and can restore the last launcher frame's query with the caret at the end.
 It leaves the window and its close timer alone.
 
-`pop()` bumps `followToken` rather than `resetToken`: the reset token exists to land a list afresh,
-which would throw away the very selection being restored. The native editors opt into
-`pop(preservingSelection: true)` so `restoredSelection` also carries that row through the mode and query
-observers. Clipboard edits call `preserveSelection()` after clearing a query or type filter that hides
+`pop()` bumps `followToken` so the list follows the restored selection. On a return to the launcher,
+`restoredSelection` keeps the saved row through the mode and query observers. For example, backing
+out of Define Word keeps that fallback selected below the calculator card. Native editors also
+preserve the row in their browsers with `pop(preservingSelection: true)`.
+Clipboard edits call `preserveSelection()` after clearing a query or type filter that hides
 the edited row, so both observers keep that row selected. Typing a new query, changing the clipboard
 filter or opening a fresh screen clears it. Other filters keep their screen's own landing row.
 

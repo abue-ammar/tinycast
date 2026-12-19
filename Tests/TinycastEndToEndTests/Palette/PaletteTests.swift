@@ -6,6 +6,69 @@ extension DesktopTests {
     @Suite("Palette")
     struct PaletteTests {
         @Test(arguments: Launch.palettes)
+        func clickingOutsideEmptyActionsConsumesOnlyTheFirstClick(_ layout: Launch) async throws {
+            try await EndToEnd.run(layout) { desktop in
+                try desktop.find("Calculator History")
+                desktop.command("k")
+                let filter = desktop.app.textFields["Search for actions…"]
+                try filter.requireText("")
+                desktop.app.typeText("zzzzzzzzzz")
+                try desktop.app.staticTexts["No Results"].requireVisible()
+                desktop.key(.return)
+                try filter.requireText("zzzzzzzzzz")
+                let menu = desktop.app.buttons["palette.menu"]
+                let about = desktop.button(startingWith: "About Tinycast")
+                try menu.clickWhenReady()
+                try filter.requireGone()
+                try about.requireGone()
+                try desktop.search().requireText("Calculator History")
+                try menu.clickWhenReady()
+                try about.requireVisible()
+                desktop.key(.escape)
+                try about.requireGone()
+                desktop.command("a")
+                desktop.app.typeText("new search")
+                try desktop.search().requireText("new search")
+            }
+        }
+
+        @Test func compactShortcutsSkipDisabledCommandsAndGiveTypingBackToSearch() async throws {
+            let preferences = [
+                "emojiEnabled": "YES", "quicklinksEnabled": "YES",
+                "compactBarCommands":
+                    #"("command:search-emoji","command:search-files","command:search-quicklinks")"#
+            ]
+            try await EndToEnd.run(.compact, preferences: preferences) { desktop in
+                let search = desktop.search()
+                let emoji = desktop.app.buttons["Search Emoji & Symbols"]
+                let links = desktop.app.buttons["Search Quicklinks"]
+                try links.requireVisible()
+                try desktop.app.buttons["Search Files"].requireGone()
+                desktop.key(.rightArrow)
+                try #require(emoji.isSelected)
+                desktop.key(.rightArrow)
+                try #require(links.isSelected)
+                desktop.key(.rightArrow)
+                try #require(links.isSelected)
+                desktop.key(.downArrow)
+                try desktop.search("quicklinks").requireText("")
+                desktop.key(.escape)
+                try links.requireVisible()
+                let y = search.frame.midY
+                desktop.key(.rightArrow)
+                try #require(emoji.isSelected)
+                desktop.app.typeText("2+2")
+                try search.requireText("2+2")
+                try desktop.app.staticTexts["4"].requireVisible()
+                #expect(abs(search.frame.midY - y) <= 1)
+                desktop.key(.escape)
+                try search.requireText("")
+                try links.clickWhenReady()
+                try desktop.search("quicklinks").requireText("")
+            }
+        }
+
+        @Test(arguments: Launch.palettes)
         func escapeClearsSearchBeforeClosing(_ layout: Launch) async throws {
             try await checkRootEscape(layout, behavior: "navigateBackOrClose")
         }

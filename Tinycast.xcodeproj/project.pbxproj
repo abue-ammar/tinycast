@@ -91,6 +91,13 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		335B93B35A744C7399316D73 /* Exceptions for "TinycastEndToEndTests" folder in "TinycastEndToEndTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				TinycastEndToEndTests.entitlements,
+			);
+			target = 305D13FF966B2AD3AF293B50 /* TinycastEndToEndTests */;
+		};
 		4687DBEC47AE7DF728C39DE3 /* Exceptions for "ClipboardTextHelper" folder in "TinycastTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -194,6 +201,9 @@
 		};
 		B8755381794EEEF097A83D55 /* TinycastEndToEndTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				335B93B35A744C7399316D73 /* Exceptions for "TinycastEndToEndTests" folder in "TinycastEndToEndTests" target */,
+			);
 			explicitFileTypes = {
 			};
 			explicitFolders = (
@@ -1117,6 +1127,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 816B7042740F0446E4EF3FD7 /* Tinycast.xcconfig */;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Tests/TinycastEndToEndTests/TinycastEndToEndTests.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (

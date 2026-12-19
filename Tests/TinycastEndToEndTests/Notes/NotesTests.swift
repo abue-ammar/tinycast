@@ -93,6 +93,8 @@ extension DesktopTests {
                 desktop.key(.escape)
                 try search.requireGone()
                 try editor.requireText("South")
+                desktop.app.typeText("!")
+                try editor.requireText("South!")
                 desktop.command("p")
                 try search.requireText("")
                 desktop.app.typeText("North")
@@ -101,6 +103,17 @@ extension DesktopTests {
                 desktop.key(.return)
                 try search.requireGone()
                 try editor.requireText("North")
+                desktop.key(.rightArrow, .command)
+                desktop.app.typeText("?")
+                try editor.requireText("North?")
+                desktop.command("z")
+                try editor.requireText("North")
+                desktop.command("p")
+                try search.requireText("")
+                desktop.app.typeText("South")
+                try search.requireText("South")
+                desktop.key(.return)
+                try editor.requireText("South!")
                 desktop.key(.escape)
                 try editor.requireGone()
             }
@@ -121,32 +134,64 @@ extension DesktopTests {
                 desktop.key(.escape)
                 try find.requireGone()
                 try editor.requireText("One two one")
+                desktop.key(.rightArrow, .command)
+                desktop.app.typeText("!")
+                try editor.requireText("One two one!")
                 desktop.key(.escape)
                 try editor.requireGone()
             }
         }
 
+        private let formatting = [
+            "notesEnabled": "YES", "notesRendersMarkdown": "YES", "notesShowsFormattingBar": "YES"
+        ]
+
+        @Test(arguments: Launch.palettes)
+        func theFormattingShortcutAndButtonPersistExpansionAcrossLaunches(_ layout: Launch) async throws {
+            try await EndToEnd.run(layout, preferences: formatting) { desktop in
+                try desktop.launch("Create Note")
+                try desktop.note.requireText("")
+                desktop.app.typeText("North")
+                let toggle = desktop.app.buttons["Formatting"]
+                let heading = desktop.app.buttons["Heading"]
+                try toggle.requireText("Collapsed")
+                try heading.requireGone()
+                desktop.app.typeKey("t", modifierFlags: [.command, .option])
+                try toggle.requireText("Expanded")
+                try heading.requireVisible()
+                try desktop.relaunch()
+                try desktop.launch("Show Notes")
+                try desktop.note.requireText("North")
+                try toggle.requireText("Expanded")
+                try heading.requireVisible()
+                try toggle.clickWhenReady()
+                try toggle.requireText("Collapsed")
+                try heading.requireGone()
+                try desktop.relaunch()
+                try desktop.launch("Show Notes")
+                try toggle.requireText("Collapsed")
+                try heading.requireGone()
+            }
+        }
+
         @Test(arguments: Launch.palettes)
         func escapeClosesTheHeadingMenuWithoutApplyingAnEdit(_ layout: Launch) async throws {
-            try await EndToEnd.run(
-                layout, preferences: ["notesEnabled": "YES", "notesShowsFormattingBar": "YES"]
-            ) { desktop in
+            var preferences = formatting
+            preferences["notesFormattingBarExpanded"] = "YES"
+            try await EndToEnd.run(layout, preferences: preferences) { desktop in
                 try desktop.launch("Create Note")
                 let editor = desktop.note
                 try editor.requireText("")
                 desktop.app.typeText("North")
                 let heading = desktop.app.buttons["Heading"]
-                if !heading.exists { desktop.app.typeKey("t", modifierFlags: [.command, .option]) }
-                try heading.requireVisible()
-                heading.click()
+                try heading.clickWhenReady()
                 let level = desktop.app.buttons["Heading 2"]
                 try level.requireVisible()
                 desktop.key(.escape)
                 try level.requireGone()
                 try editor.requireText("North")
-                heading.click()
-                try level.requireVisible()
-                level.click()
+                try heading.clickWhenReady()
+                try level.clickWhenReady()
                 try editor.requireText("## North")
                 desktop.command("z")
                 try editor.requireText("North")

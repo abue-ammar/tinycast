@@ -23,6 +23,8 @@ enum Launch: String, Sendable {
 enum EndToEnd {
     static let bundleID = "com.abueammar.tinycast.dev.e2e"
     static let testCommandEscape = ProcessInfo.processInfo.environment["TINYCAST_TEST_COMMAND_ESCAPE"] == "1"
+    static let testClipboard = ProcessInfo.processInfo.environment["TINYCAST_TEST_CLIPBOARD"] == "1"
+    static let helloPath = ProcessInfo.processInfo.environment["TINYCAST_TEST_HELLO_BUNDLE"]
 
     static var isSelected: Bool {
         #if SWIFT_PACKAGE
@@ -78,13 +80,14 @@ enum EndToEnd {
             }
             app.launchArguments = [
                 "-AppleLanguages", "(en)", "-animationsEnabled", "NO", "-automaticallyCheckForUpdates", "NO",
-                "-clipboardEnabled", "NO", "-iCloudSyncEnabled", "NO", "-fileSearchEnabled", "NO",
+                "-iCloudSyncEnabled", "NO", "-fileSearchEnabled", "NO",
                 "-appleShortcutsEnabled", "NO", "-calendarEnabled", "NO",
                 "-compactMode", launch == .compact ? "YES" : "NO"
             ]
+            if preferences["clipboardEnabled"] == nil { app.launchArguments += ["-clipboardEnabled", "NO"] }
             for (key, value) in preferences { app.launchArguments += ["-\(key)", value] }
             app.launch()
-            let desktop = Desktop(app: app, support: support)
+            let desktop = Desktop(app: app, home: home, support: support)
             if launch != .onboarding {
                 try desktop.search().requireText("")
                 let menu = app.buttons["palette.menu"]
@@ -101,7 +104,8 @@ enum EndToEnd {
     #if SWIFT_PACKAGE
         @concurrent
         private static func runInXcode(_ launch: Launch) async throws {
-            let id = try #require(Test.current?.id)
+            let test = try #require(Test.current)
+            let id = test.id
             let path = ([id.moduleName] + id.nameComponents).joined(separator: "/")
             let files = FileManager.default
             let bundle = files.temporaryDirectory.appending(path: "\(UUID().uuidString).xcresult")
@@ -126,14 +130,34 @@ enum EndToEnd {
             try await execute(
                 "/usr/bin/xcrun",
                 [
-                    "xcresulttool", "get", "test-results", "summary", "--path", bundle.path
+                    "xcresulttool", "get", "test-results", "tests", "--path", bundle.path
                 ], output: output)
-            let result = try JSONDecoder().decode(Summary.self, from: Data(contentsOf: report))
-            #expect(result.passedTests == 1, "Expected Xcode to run \(path)")
+            let result = try JSONDecoder().decode(Report.self, from: Data(contentsOf: report))
+            let cases = result.testNodes.flatMap(\.cases)
+            try #require(cases.count == 1, "Expected Xcode to run \(path)")
+            let run = cases[0]
+            #expect(run.nodeIdentifier == id.nameComponents.joined(separator: "/"))
+            #expect(run.result == "Passed")
+            if test.isParameterized {
+                let arguments = (run.children ?? []).filter { $0.nodeType == "Arguments" }
+                #expect(arguments.map(\.name) == [".\(launch.rawValue)"])
+            }
         }
 
-        private struct Summary: Decodable {
-            let passedTests: Int
+        private struct Report: Decodable {
+            let testNodes: [Node]
+
+            struct Node: Decodable {
+                let nodeType: String
+                let name: String
+                let nodeIdentifier: String?
+                let result: String?
+                let children: [Node]?
+
+                var cases: [Self] {
+                    nodeType == "Test Case" ? [self] : (children ?? []).flatMap(\.cases)
+                }
+            }
         }
 
         private static func execute(
@@ -146,6 +170,8 @@ enum EndToEnd {
                 var environment = ProcessInfo.processInfo.environment
                 environment["TEST_RUNNER_TINYCAST_UI_LAYOUT"] = launch.rawValue
                 if testCommandEscape { environment["TEST_RUNNER_TINYCAST_TEST_COMMAND_ESCAPE"] = "1" }
+                if testClipboard { environment["TEST_RUNNER_TINYCAST_TEST_CLIPBOARD"] = "1" }
+                if let helloPath { environment["TEST_RUNNER_TINYCAST_TEST_HELLO_BUNDLE"] = helloPath }
                 process.environment = environment
             }
             process.standardOutput = output

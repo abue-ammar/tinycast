@@ -10,7 +10,10 @@ extension DesktopTests {
         func editingAndLeavingAnArgumentPreservesTheDraftUntilTheSearchChanges(_ layout: Launch) async throws
         {
             try await EndToEnd.run(
-                layout, preferences: ["extensionsEnabled": "YES", "extensionDeveloperMode": "YES"],
+                layout,
+                preferences: [
+                    "extensionsEnabled": "YES", "extensionDeveloperMode": "YES", "popToRootTimeout": "90"
+                ],
                 prepare: Self.installManifest
             ) { desktop in
                 let search = desktop.search()
@@ -20,7 +23,7 @@ extension DesktopTests {
                 let token = desktop.app.secureTextFields["Token"]
                 try topic.requireText("")
                 try mode.requireText("Brief")
-                try token.requireVisible()
+                try token.requireText("")
                 desktop.key(.return)
                 desktop.app.typeText("Sample")
                 try topic.requireText("Sample")
@@ -35,10 +38,27 @@ extension DesktopTests {
                 try mode.requireText("Full")
                 desktop.key(.tab)
                 desktop.app.typeText("example")
+                try #require(token.hasSecureInput)
                 desktop.key(.escape)
                 try search.requireText("Draft inspector")
                 try topic.requireText("Sample")
                 try mode.requireText("Full")
+                try #require(token.hasSecureInput)
+                desktop.command("w")
+                try search.requireGone()
+                try await desktop.reopen()
+                try search.requireText("Draft inspector")
+                try topic.requireText("")
+                try mode.requireText("Brief")
+                try token.requireText("")
+                desktop.key(.return)
+                desktop.app.typeText("Second")
+                try topic.requireText("Second")
+                desktop.key(.tab)
+                desktop.key(.tab)
+                desktop.app.typeText("example")
+                try #require(token.hasSecureInput)
+                desktop.key(.escape)
                 desktop.key(.escape)
                 try search.requireText("")
                 desktop.app.typeText("Draft inspector")
@@ -72,4 +92,8 @@ extension DesktopTests {
                 to: resources.appending(path: "extension.json"), atomically: true, encoding: .utf8)
         }
     }
+}
+
+private extension XCUIElement {
+    var hasSecureInput: Bool { (value as? String)?.isEmpty == false }
 }

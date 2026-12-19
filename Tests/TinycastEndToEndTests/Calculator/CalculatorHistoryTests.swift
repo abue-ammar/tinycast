@@ -7,6 +7,24 @@ extension DesktopTests {
     @Suite("Calculator History")
     struct CalculatorHistoryTests {
         @Test(arguments: Launch.palettes)
+        func chainingAppendsToTheAnswerAndSavesTheOriginalOnce(_ layout: Launch) async throws {
+            try await EndToEnd.run(layout) { desktop in
+                desktop.app.typeText("2+2")
+                try desktop.app.staticTexts["4"].requireVisible()
+                desktop.key(.return, .command)
+                desktop.app.typeText("*3")
+                try desktop.search().requireText("4*3")
+                try desktop.app.staticTexts["12"].requireVisible()
+                try desktop.relaunch()
+                try desktop.launch("Calculator History")
+                let entries = desktop.app.staticTexts.matching(identifier: "2+2")
+                try entries.firstMatch.requireVisible()
+                #expect(entries.count == 1)
+                try desktop.app.staticTexts["4*3"].requireGone()
+            }
+        }
+
+        @Test(arguments: Launch.palettes)
         func deleteOneCancelClearThenClearTheRemainingEntries(_ layout: Launch) async throws {
             try await EndToEnd.run(layout, prepare: Self.writeHistory) { desktop in
                 try desktop.launch("Calculator History")

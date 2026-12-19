@@ -98,11 +98,13 @@ extension PaletteSuite {
             #expect(state.query == "clipboard")
             #expect(state.selection == 3)
             #expect(!state.canGoBack, "the restored screen is the root again")
-            #expect(state.restoredSelection == nil, "only editors restore a row")
+            #expect(state.restoredSelection == 3)
 
             #expect(!state.pop(), "a root has nowhere left to go")
             #expect(state.mode == .launcher, "a refused back step leaves the screen untouched")
             #expect(state.query == "clipboard")
+            state.query = "files"
+            #expect(state.restoredSelection == nil)
         }
 
         @Test func disablingEmojiClosesThePickerAndSkipsItOnTheWayBack() {
