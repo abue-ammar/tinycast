@@ -337,7 +337,8 @@ html:has(#site-menu[open]) {
    gradients derive from the brand color tokens above. */
 @layer components {
   /* A dot grid that fades out from the top, so the hero has texture without
-     noise. Tint-based, so the dots are ink on Light and light on Dark. */
+     noise. Tint-based, so the dots are ink on Light and light on Dark. The fade
+     is a fixed depth, so it ends at the same height whatever the layer's size. */
   .bg-grid {
     background-image: radial-gradient(
       circle,
@@ -347,7 +348,7 @@ html:has(#site-menu[open]) {
     background-size: 28px 28px;
     background-position: center top;
     mask-image: radial-gradient(
-      ellipse 70% 60% at 50% 0%,
+      ellipse 70% 24rem at 50% 0%,
       #000 45%,
       transparent
     );

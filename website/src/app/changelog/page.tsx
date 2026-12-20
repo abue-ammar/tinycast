@@ -25,8 +25,14 @@ export default async function ChangelogPage() {
   return (
     <>
       <Nav />
-      <main className="mx-auto max-w-7xl px-4 pb-24 pt-12 sm:px-10 sm:pt-20">
-        <Changelog releases={releases} />
+      <main className="relative">
+        <div
+          aria-hidden="true"
+          className="bg-grid pointer-events-none absolute inset-x-0 top-0 h-96"
+        />
+        <div className="relative mx-auto max-w-7xl px-4 pb-24 pt-12 sm:px-10 sm:pt-20">
+          <Changelog releases={releases} />
+        </div>
       </main>
       <Footer />
       <ScrollTop />

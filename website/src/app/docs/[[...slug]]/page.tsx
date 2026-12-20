@@ -16,6 +16,7 @@ import {
   DocsPageOutline,
   DocsPageToc,
 } from "../../../components/docs-page-outline";
+import { Footer } from "../../../components/footer";
 import { Nav } from "../../../components/nav";
 import { ThemeToggle } from "../../../components/ui/theme-toggle";
 import { ogImage, site } from "../../../data/site";
@@ -68,6 +69,7 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
         </DocsPage>
         <DocsPageToc />
       </div>
+      <Footer />
     </TOCProvider>
   );
 }
