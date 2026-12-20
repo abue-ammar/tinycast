@@ -16,14 +16,11 @@ export function DocsSearchButton() {
     <button
       type="button"
       onClick={() => setOpenSearch(true)}
-      className="-ml-3 flex h-11 w-[calc(100%+0.75rem)] shrink-0 items-center gap-2.5 rounded-full pr-4 pl-2.5 text-subheading text-fg-muted shadow-line transition-[color,box-shadow] hover:text-fg hover:shadow-line-hover md:h-8 md:gap-2 md:pr-3 md:text-small"
+      className="-ml-3 flex h-8 w-[calc(100%+0.75rem)] shrink-0 items-center gap-2 rounded-xl pr-3 pl-2.5 text-small text-fg-muted shadow-line transition-[color,box-shadow] hover:text-fg hover:shadow-line-hover"
     >
       <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden="true" />
       Search docs
-      <span
-        aria-hidden="true"
-        className="ml-auto hidden gap-1 text-caption md:flex"
-      >
+      <span aria-hidden="true" className="ml-auto flex gap-1 text-caption">
         {hotKey.map(({ display }, index) => (
           <kbd key={index} className="font-sans">
             {display}
@@ -34,12 +31,25 @@ export function DocsSearchButton() {
   );
 }
 
-function revealHeading(nav: HTMLElement) {
-  const heading = nav.querySelector<HTMLElement>('[aria-current="location"]');
-  if (!heading || !heading.offsetHeight) return;
-  const top = heading.offsetTop - nav.scrollTop;
-  if (top < 0 || top + heading.offsetHeight > nav.clientHeight - 16) {
-    nav.scrollTop = heading.offsetTop - nav.clientHeight / 2;
+// The sidebar scrolls its own list; the phone menu scrolls as a whole.
+function scrollerOf(element: HTMLElement) {
+  for (
+    let node: HTMLElement | null = element;
+    node;
+    node = node.parentElement
+  ) {
+    if (/auto|scroll/.test(getComputedStyle(node).overflowY)) return node;
+  }
+  return null;
+}
+
+function revealHeading(list: HTMLElement) {
+  const heading = list.querySelector<HTMLElement>('[aria-current="location"]');
+  const scroller = scrollerOf(list);
+  if (!heading?.offsetHeight || !scroller) return;
+  const top = heading.offsetTop - scroller.scrollTop;
+  if (top < 0 || top + heading.offsetHeight > scroller.clientHeight - 16) {
+    scroller.scrollTop = heading.offsetTop - scroller.clientHeight / 2;
   }
 }
 
@@ -53,8 +63,7 @@ function ArticleHeadings() {
   const headings = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    const nav = headings.current?.closest("nav");
-    if (nav) revealHeading(nav);
+    if (headings.current) revealHeading(headings.current);
   }, [active]);
 
   if (!toc.length) return null;
@@ -117,11 +126,10 @@ export function DocsNavigation() {
   const path = useTreePath();
 
   useLayoutEffect(() => {
-    const container = nav.current;
-    const active = container?.querySelector<HTMLElement>(
-      '[aria-current="page"]',
-    );
-    if (!container || !active) return;
+    const list = nav.current;
+    const container = list && scrollerOf(list);
+    const active = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !container || !active) return;
     const observer = new ResizeObserver(() => {
       if (!container.clientHeight) return;
       const section =
@@ -131,10 +139,11 @@ export function DocsNavigation() {
         active.offsetTop - section.offsetTop > container.clientHeight / 3
           ? active.previousElementSibling
           : section;
-      const inset = parseFloat(getComputedStyle(container).paddingTop);
+      const first = list.firstElementChild;
+      const inset = first instanceof HTMLElement ? first.offsetTop : 0;
       container.scrollTop =
         start instanceof HTMLElement ? start.offsetTop - inset : 0;
-      revealHeading(container);
+      revealHeading(list);
     });
     observer.observe(container);
     return () => observer.disconnect();
@@ -144,7 +153,7 @@ export function DocsNavigation() {
     <nav
       ref={nav}
       aria-label="Documentation"
-      className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-8 pb-10 text-menu [scrollbar-width:none] mask-y-from-[calc(100%-1rem)] sm:px-10 md:-mx-1 md:px-1 md:pt-7 md:pb-8 md:text-small md:leading-tight"
+      className="flex-1 px-6 pb-10 text-menu sm:px-10 md:relative md:-mx-1 md:min-h-0 md:overflow-y-auto md:overscroll-contain md:px-1 md:pt-7 md:pb-8 md:text-small md:leading-tight md:[scrollbar-width:none] md:mask-t-from-[calc(100%-0.5rem)] md:mask-b-from-[calc(100%-1rem)]"
     >
       {root.children.map((node) => (
         <NavigationItem key={node.$id} node={node} />

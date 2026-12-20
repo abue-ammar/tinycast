@@ -10,6 +10,7 @@ import { useSearchContext } from "fumadocs-ui/contexts/search";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { sidebarNav, site } from "../data/site";
+import { SupportIcon } from "./ui/icon";
 import { Link } from "./ui/link";
 import { SiteBrand } from "./ui/site-brand";
 
@@ -23,7 +24,7 @@ const menuButton =
 
 export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
   const linkClass = docsMenu
-    ? "py-1 transition-colors hover:text-fg-muted"
+    ? "-my-2 flex items-center gap-1.5 py-2 transition-colors hover:text-fg-muted"
     : "py-4 transition-colors hover:text-fg aria-[current]:text-fg";
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -98,13 +99,13 @@ export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
           </button>
         </div>
         {open && (
-          <>
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-width:none]">
             <nav
               aria-label="Sections"
               className={
                 docsMenu
-                  ? "flex shrink-0 justify-between px-6 pt-6 pb-7 text-small sm:px-10"
-                  : "flex flex-col overflow-y-auto px-5 py-5 text-menu leading-8 tracking-tight text-fg-muted sm:px-10"
+                  ? "flex shrink-0 justify-between px-6 py-4 text-small sm:px-10"
+                  : "flex flex-col px-5 py-5 text-menu leading-8 tracking-tight text-fg-muted sm:px-10"
               }
             >
               {menuLinks.map(({ label, href }) => (
@@ -120,12 +121,15 @@ export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
                   }
                   className={linkClass}
                 >
+                  {docsMenu && href === site.support && (
+                    <SupportIcon size={14} className="text-violet-bright" />
+                  )}
                   {label}
                 </Link>
               ))}
             </nav>
             {docsMenu}
-          </>
+          </div>
         )}
       </dialog>
     </div>
