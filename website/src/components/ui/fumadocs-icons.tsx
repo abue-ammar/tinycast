@@ -16,6 +16,7 @@ import {
   Moon02Icon,
   PencilEdit02Icon,
   Search01Icon,
+  SidebarLeft01Icon,
   Sun03Icon,
   Tick02Icon,
   TranslateIcon,
@@ -55,7 +56,7 @@ export const LinkIcon = hugeicon(Link02Icon);
 export const Moon = hugeicon(Moon02Icon);
 export const Search = hugeicon(Search01Icon);
 export const SearchIcon = Search;
-export { DocsSidebarCollapseIcon as SidebarIcon } from "../docs-nav-buttons";
+export const SidebarIcon = hugeicon(SidebarLeft01Icon);
 export const Sun = hugeicon(Sun03Icon);
 export const Text = hugeicon(LeftToRightListBulletIcon);
 export const TextIcon = Text;

@@ -31,6 +31,7 @@ export const site = {
   community: {
     discord: "https://discord.gg/v2Eeb4QQy3",
   },
+  docs: "/docs",
   roadmap: "/roadmap",
   changelog: "/changelog",
   support: "/support",
@@ -49,7 +50,7 @@ export const hero = {
 } as const;
 
 export const sidebarNav = [
-  { label: "Docs", href: "/docs" },
+  { label: "Docs", href: site.docs },
   { label: "Roadmap", href: site.roadmap },
   { label: "Changelog", href: site.changelog },
 ] as const;

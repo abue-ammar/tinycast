@@ -1,14 +1,11 @@
-import {
-  ArrowUpRight01Icon,
-  BookOpen01Icon,
-  Download02Icon,
-} from "@hugeicons/core-free-icons";
+import { ArrowUpRight01Icon, Download02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { brewInstallCommand, hero, site } from "../data/site";
 import { latestVersion } from "../lib/version";
 import { Badges } from "./badges";
 import { Button } from "./ui/button";
 import { CommandLine } from "./ui/command-line";
+import { SupportIcon } from "./ui/icon";
 import { Link } from "./ui/link";
 
 export async function Hero() {
@@ -80,7 +77,7 @@ export async function Hero() {
           </div>
 
           <div
-            className="blur-in mt-6 flex flex-wrap items-center gap-3"
+            className="blur-in mt-6 flex flex-wrap items-center gap-3 max-[22rem]:gap-2 max-[22rem]:[&>a]:px-2.5"
             style={{ animationDelay: "240ms" }}
           >
             <Button
@@ -98,13 +95,13 @@ export async function Hero() {
               Download for Mac
             </Button>
             <Button
-              href="/docs"
+              href={site.support}
               variant="outline"
               size="md"
               className="rounded-xl"
             >
-              <HugeiconsIcon icon={BookOpen01Icon} size={15} aria-hidden="true" />
-              Docs
+              <SupportIcon size={15} className="text-violet-bright" />
+              Support
             </Button>
           </div>
 

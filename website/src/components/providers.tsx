@@ -1,10 +1,12 @@
 "use client";
 
+import { RootProvider } from "fumadocs-ui/provider/next";
+import dynamic from "next/dynamic";
 import { ThemeProvider } from "next-themes";
 import type { ReactNode } from "react";
 
-// Only the theme is global. Fumadocs' RootProvider is mounted by the docs layout
-// and the site nav, the two places that use its search and drawer.
+const SearchDialog = dynamic(() => import("./search-dialog"));
+
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider
@@ -13,7 +15,12 @@ export function Providers({ children }: { children: ReactNode }) {
       enableSystem
       disableTransitionOnChange
     >
-      {children}
+      <RootProvider
+        search={{ SearchDialog, preload: false }}
+        theme={{ enabled: false }}
+      >
+        {children}
+      </RootProvider>
     </ThemeProvider>
   );
 }
