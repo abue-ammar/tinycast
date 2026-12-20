@@ -71,7 +71,7 @@ function ArticleHeadings() {
   return (
     <div
       ref={headings}
-      className="pb-1 text-title md:text-label md:leading-tight"
+      className="pb-1 text-title md:text-label md:leading-tight xl:hidden"
     >
       {toc.map(({ url, title, depth }) => (
         <a
