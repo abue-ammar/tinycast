@@ -1,7 +1,7 @@
 import "../index.css";
 
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, IBM_Plex_Mono, Inter } from "next/font/google";
 import localFont from "next/font/local";
 import { Providers } from "../components/providers";
 import { ogImage, pageTitle, site, summary } from "../data/site";
@@ -9,9 +9,11 @@ import { ogImage, pageTitle, site, summary } from "../data/site";
 // next/font self-hosts these at build time and generates a metric-matched
 // fallback for each, so there is no third-party request and no layout shift.
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist" });
-const geistMono = Geist_Mono({
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const plexMono = IBM_Plex_Mono({
   subsets: ["latin"],
-  variable: "--font-geist-mono",
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
 });
 // The heading face. Apple's licence does not cover serving it; the owner chose to anyway.
 const sfRounded = localFont({
@@ -81,7 +83,7 @@ export default function RootLayout({
     // against the incoming page and you land part-way down the new one.
     <html
       lang="en"
-      className={`dark ${geist.variable} ${geistMono.variable} ${sfRounded.variable}`}
+      className={`dark ${geist.variable} ${inter.variable} ${plexMono.variable} ${sfRounded.variable}`}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >

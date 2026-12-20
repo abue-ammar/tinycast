@@ -118,16 +118,16 @@ html:has(#site-menu[open]) {
   /* ── Typography ──────────────────────────────────────────────────────── */
   /* Supplied by next/font in app/layout.tsx, which self-hosts each face and
      generates its own metric-matched fallback — so no @font-face here. */
-  /* Apple devices get SF Pro; everyone else gets Geist rather than their OS face. */
+  /* Inter on every platform, so the body reads the same everywhere. */
   --font-sans:
-    -apple-system, BlinkMacSystemFont, var(--font-geist), "Segoe UI", Roboto,
+    var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     sans-serif;
   /* Self-hosted first so every platform renders the same rounded headings. */
   --font-rounded:
     var(--font-sf-rounded), ui-rounded, "SF Pro Rounded", var(--font-geist),
     sans-serif;
   --font-mono:
-    var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
+    var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, Monaco,
     Consolas, monospace;
 
   /* Named roles for the marketing page, added *alongside* Tailwind's default
