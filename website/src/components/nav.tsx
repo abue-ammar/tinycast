@@ -1,7 +1,7 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { StarIcon } from "@hugeicons/core-free-icons";
+import { HistoryIcon, StarIcon } from "@hugeicons/core-free-icons";
 import type { ReactNode } from "react";
-import { nav, site } from "../data/site";
+import { site } from "../data/site";
 import { cn } from "../lib/cn";
 import { starCount } from "../lib/version";
 import { DocsSearchButton, DocsSidebarButton } from "./docs-nav-buttons";
@@ -13,29 +13,22 @@ import { Link } from "./ui/link";
 import { SiteBrand } from "./ui/site-brand";
 import { StarCount } from "./ui/star-count";
 
+const navLinkClass =
+  "flex h-8 items-center gap-1.5 rounded-full px-2 text-small text-fg-muted transition-colors hover:bg-tint/5 hover:text-fg sm:px-2.5";
+
 // One thin bar on a hairline, see-through over the hero and glass once the page
 // scrolls. Phones get the docs bar's search and drawer, so both bars match.
 export function Nav() {
   return (
     <SiteMenuProvider>
-      <NavFrame
-        sections={
-          <nav
-            aria-label="Sections"
-            className="hidden items-center gap-5 md:flex"
-          >
-            {nav.map((item) => (
-              <Link
-                key={item.label}
-                href={item.href}
-                className="text-small text-fg-muted transition-colors hover:text-fg"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-        }
-      >
+      <NavFrame>
+        <Link
+          href={site.changelog}
+          className={cn(navLinkClass, "max-md:hidden")}
+        >
+          <HugeiconsIcon icon={HistoryIcon} size={18} aria-hidden="true" />
+          Changelog
+        </Link>
         <SupportLink />
         <GitHubLink />
         <DiscordLink className="max-md:hidden" />
@@ -54,11 +47,9 @@ export function Nav() {
 // z-30 keeps it under the search dialog and the menu drawer.
 export function NavFrame({
   className,
-  sections,
   children,
 }: {
   className?: string;
-  sections?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -70,11 +61,13 @@ export function NavFrame({
     >
       <div className="mx-auto flex h-12 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-10">
         <SiteBrand />
-        {sections}
         {/* Pulls the last icon's inner padding out, so the edges match the logo's. */}
-        <div className="-mr-2 ml-auto flex items-center md:gap-0.5">
+        <nav
+          aria-label="Main"
+          className="-mr-2 ml-auto flex items-center md:gap-0.5"
+        >
           {children}
-        </div>
+        </nav>
       </div>
     </header>
   );
@@ -86,7 +79,7 @@ export function SupportLink() {
       href={site.support}
       aria-label="Support Tinycast"
       title="Support Tinycast"
-      className="flex h-8 items-center gap-1.5 rounded-full px-2 text-small text-fg-muted transition-colors hover:bg-tint/5 hover:text-fg sm:px-2.5"
+      className={navLinkClass}
     >
       <SupportIcon size={18} className="text-violet-bright" />
       <span className="hidden sm:inline">Support</span>

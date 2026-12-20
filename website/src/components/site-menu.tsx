@@ -4,11 +4,10 @@ import {
   SidebarDrawerContent,
   SidebarDrawerOverlay,
   SidebarProvider,
-  useSidebar,
 } from "fumadocs-ui/components/sidebar/base";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { nav } from "../data/site";
+import { sidebarNav } from "../data/site";
 import { DocsProvider } from "./docs-provider";
 import { Link } from "./ui/link";
 
@@ -25,12 +24,6 @@ function withoutTrailingSlash(path: string) {
   return path.length > 1 ? path.replace(/\/$/, "") : path;
 }
 
-// The provider closes the drawer when the path changes, which an anchor on this page never does.
-function isSamePageAnchor(href: string, pathname: string) {
-  const [path, hash] = href.split("#");
-  return hash !== undefined && (path || "/") === pathname;
-}
-
 // Search and the drawer state live in Fumadocs' providers, the same ones the docs layout mounts.
 export function SiteMenuProvider({ children }: { children: ReactNode }) {
   return (
@@ -42,8 +35,6 @@ export function SiteMenuProvider({ children }: { children: ReactNode }) {
 
 export function SiteMenuDrawer({ banner }: { banner: ReactNode }) {
   const pathname = withoutTrailingSlash(usePathname());
-  const { setOpen } = useSidebar();
-  const close = () => setOpen(false);
 
   return (
     <>
@@ -51,14 +42,11 @@ export function SiteMenuDrawer({ banner }: { banner: ReactNode }) {
       <SidebarDrawerContent aria-label="Menu" className={drawerClass}>
         <div className="flex flex-col gap-3 p-4 pb-2">{banner}</div>
         <nav aria-label="Sections" className="flex flex-col gap-0.5 p-4">
-          {nav.map((item) => (
+          {sidebarNav.map((item) => (
             <Link
               key={item.label}
               href={item.href}
               data-active={item.href === pathname}
-              onClick={
-                isSamePageAnchor(item.href, pathname) ? close : undefined
-              }
               className={itemClass}
             >
               {item.label}

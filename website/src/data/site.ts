@@ -31,6 +31,7 @@ export const site = {
   community: {
     discord: "https://discord.gg/v2Eeb4QQy3",
   },
+  changelog: "/changelog",
   support: "/support",
 } as const;
 
@@ -43,13 +44,12 @@ export const hero = {
   },
   sub: "A native, open source launcher for your Mac. It needs no account and sends no telemetry.",
   // The mono line under the buttons. Each fact is stated in the docs.
-  facts: ["Under 100 MB of memory", "Zero dependencies", "Free & open source"],
+  facts: ["Under 100 MB RAM usage", "Zero dependencies", "Free & open source"],
 } as const;
 
-export const nav = [
-  { label: "Features", href: "/#features" },
+export const sidebarNav = [
   { label: "Docs", href: "/docs" },
-  { label: "Changelog", href: "/changelog" },
+  { label: "Changelog", href: site.changelog },
 ] as const;
 
 // The hero's line. Every other channel lives in docs/install.md, which is
