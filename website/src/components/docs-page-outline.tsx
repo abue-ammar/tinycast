@@ -2,8 +2,14 @@
 
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useActiveAnchor, useTOCItems } from "fumadocs-ui/components/toc";
+import {
+  TOCScrollArea,
+  useActiveAnchor,
+  useTOCItems,
+} from "fumadocs-ui/components/toc";
+import { TOCItem, TOCItems } from "fumadocs-ui/components/toc/default";
 import { useRef, useState } from "react";
+import { TextIcon } from "./ui/fumadocs-icons";
 
 const ringSize = 16;
 const ringStroke = 1.5;
@@ -42,6 +48,27 @@ function ProgressRing({ value }: { value: number }) {
   );
 }
 
+export function DocsPageToc() {
+  const toc = useTOCItems();
+  if (!toc.length) return null;
+
+  return (
+    <div className="sticky top-12 hidden h-[calc(100dvh-3rem)] w-50 flex-col justify-self-end pt-10 pb-2 [grid-area:toc] xl:flex">
+      <h3 className="inline-flex items-center gap-1.5 font-sans text-small text-fg-muted">
+        <TextIcon className="size-4" />
+        On this page
+      </h3>
+      <TOCScrollArea>
+        <TOCItems>
+          {toc.map((item) => (
+            <TOCItem key={item.url} item={item} />
+          ))}
+        </TOCItems>
+      </TOCScrollArea>
+    </div>
+  );
+}
+
 // The phone's stand-in for the sidebar's heading list: where you are, and how far through the page.
 export function DocsPageOutline({ title }: { title: string }) {
   const toc = useTOCItems();
@@ -76,19 +103,19 @@ export function DocsPageOutline({ title }: { title: string }) {
         id="page-outline"
         popover="auto"
         onToggle={(event) => setOpen(event.newState === "open")}
-        className="inset-x-0 top-22 m-0 max-h-[50dvh] w-full overflow-y-auto overscroll-contain border-b border-border bg-canvas px-4 py-2 text-small text-fg sm:px-10"
+        className="inset-x-0 top-22 m-0 max-h-[50dvh] w-full flex-col border-b border-border bg-canvas px-4 open:flex sm:px-10"
       >
-        {toc.map(({ url, title, depth }) => (
-          <a
-            key={url}
-            href={url}
-            aria-current={url === `#${active}` ? "location" : undefined}
-            onClick={() => list.current?.hidePopover()}
-            className={`block py-2 text-fg-muted transition-colors hover:text-fg aria-[current]:text-fg ${depth > 2 ? "pl-4" : ""}`}
-          >
-            {title}
-          </a>
-        ))}
+        <TOCScrollArea>
+          <TOCItems>
+            {toc.map((item) => (
+              <TOCItem
+                key={item.url}
+                item={item}
+                onClick={() => list.current?.hidePopover()}
+              />
+            ))}
+          </TOCItems>
+        </TOCScrollArea>
       </div>
     </div>
   );

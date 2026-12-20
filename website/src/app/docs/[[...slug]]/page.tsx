@@ -12,7 +12,10 @@ import {
   DocsNavigation,
   DocsSearchButton,
 } from "../../../components/docs-navigation";
-import { DocsPageOutline } from "../../../components/docs-page-outline";
+import {
+  DocsPageOutline,
+  DocsPageToc,
+} from "../../../components/docs-page-outline";
 import { Nav } from "../../../components/nav";
 import { ThemeToggle } from "../../../components/ui/theme-toggle";
 import { ogImage, site } from "../../../data/site";
@@ -33,7 +36,7 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
       <Nav docs />
       <DocsPageOutline title={page.data.title} />
       {/* The side columns share what's left, so the article sits centred once the sidebar fits. */}
-      <div className="mx-auto max-w-7xl md:grid md:grid-cols-[minmax(14.5rem,1fr)_minmax(0,48rem)_minmax(0,1fr)] md:items-start md:px-10 md:[grid-template-areas:'sidebar_main_.']">
+      <div className="mx-auto max-w-7xl md:grid md:grid-cols-[minmax(14.5rem,1fr)_minmax(0,48rem)_minmax(0,1fr)] md:items-start md:px-10 md:[grid-template-areas:'sidebar_main_toc'] xl:grid-cols-[minmax(14.5rem,1fr)_minmax(0,48rem)_minmax(14.5rem,1fr)]">
         <aside className="sticky top-12 hidden h-[calc(100dvh-3rem)] w-50 flex-col pt-10 pb-4 md:flex">
           <DocsSearchButton />
           <DocsNavigation />
@@ -63,6 +66,7 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
             <MDX components={getMDXComponents()} />
           </DocsBody>
         </DocsPage>
+        <DocsPageToc />
       </div>
     </TOCProvider>
   );
