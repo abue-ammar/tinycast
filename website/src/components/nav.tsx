@@ -7,8 +7,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { site } from "../data/site";
 import { starCount } from "../lib/version";
-import { DocsNavigation } from "./docs-navigation";
-import { ThemeToggle } from "./ui/theme-toggle";
+import { DocsSearchButton, DocsSidebarButton } from "./docs-nav-buttons";
 import { SiteMenu } from "./site-menu";
 import { DiscordLogo, GitHubLogo } from "./ui/icon";
 import { iconButtonClass } from "./ui/icon-button";
@@ -19,9 +18,11 @@ import { StarCount } from "./ui/star-count";
 const navLinkClass =
   "hidden h-8 items-center gap-1.5 rounded-full px-2.5 text-small text-fg-muted transition-colors hover:bg-tint/5 hover:text-fg md:flex";
 
-export function Nav({ docs = false }: { docs?: boolean }) {
+export function Nav({ className = "" }: { className?: string }) {
   return (
-    <header className="header-veil sticky top-0 z-30 border-b border-border">
+    <header
+      className={`header-veil sticky top-0 z-30 border-b border-border ${className}`}
+    >
       <div className="mx-auto flex h-12 max-w-7xl items-center px-4 sm:px-10">
         <SiteBrand />
         <nav
@@ -43,24 +44,27 @@ export function Nav({ docs = false }: { docs?: boolean }) {
           <GitHubLink />
           <DiscordLink className="max-md:hidden" />
         </nav>
-        <SiteMenu docsMenu={docs && <MobileDocsMenu />} />
+        <SiteMenu />
       </div>
     </header>
   );
 }
 
-function MobileDocsMenu() {
+// The docs' phone bar: the site bar's layout, set inside the Fumadocs layout to open its drawer.
+export function DocsNav({ className = "" }: { className?: string }) {
   return (
-    <>
-      <DocsNavigation />
-      <div className="sticky bottom-0 flex shrink-0 items-center justify-between bg-canvas px-6 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-linear-to-t before:from-canvas sm:px-10">
-        <div className="-ml-2 flex items-center gap-2">
+    <header
+      className={`header-veil sticky top-0 z-30 border-b border-border ${className}`}
+    >
+      <div className="flex h-12 items-center px-4 sm:px-10">
+        <SiteBrand />
+        <div className="ml-auto flex items-center max-md:[&>a]:h-11">
           <GitHubLink />
-          <DiscordLink />
+          <DocsSearchButton />
+          <DocsSidebarButton />
         </div>
-        <ThemeToggle className="-mr-1.5 [&>button]:size-8" />
       </div>
-    </>
+    </header>
   );
 }
 

@@ -8,9 +8,9 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useSearchContext } from "fumadocs-ui/contexts/search";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { sidebarNav, site } from "../data/site";
-import { SupportIcon } from "./ui/icon";
+import { barMenuButtonClass, barSearchButtonClass } from "./ui/icon-button";
 import { Link } from "./ui/link";
 import { SiteBrand } from "./ui/site-brand";
 
@@ -19,13 +19,7 @@ const menuLinks = [
   { label: "Support", href: site.support },
 ] as const;
 
-const menuButton =
-  "-mr-2.5 flex size-11 items-center justify-center text-fg-muted transition-colors hover:text-fg";
-
-export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
-  const linkClass = docsMenu
-    ? "-my-2 flex items-center gap-1.5 py-2 transition-colors hover:text-fg-muted"
-    : "py-4 transition-colors hover:text-fg aria-[current]:text-fg";
+export function SiteMenu() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const { open: searching, setOpenSearch } = useSearchContext();
@@ -52,7 +46,7 @@ export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
         type="button"
         aria-label="Search docs"
         aria-haspopup="dialog"
-        className="flex h-11 w-9 items-center justify-center text-fg-muted transition-colors hover:text-fg max-[22rem]:w-8"
+        className={barSearchButtonClass}
         onClick={() => setOpenSearch(true)}
       >
         <HugeiconsIcon icon={Search01Icon} size={18} aria-hidden="true" />
@@ -63,7 +57,7 @@ export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
         aria-controls="site-menu"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={menuButton}
+        className={barMenuButtonClass}
         onClick={() => {
           dialog.current?.showModal();
           setOpen(true);
@@ -92,7 +86,7 @@ export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
           <button
             type="button"
             aria-label="Close the menu"
-            className={menuButton}
+            className={barMenuButtonClass}
             onClick={close}
           >
             <HugeiconsIcon icon={Cancel01Icon} size={21} />
@@ -102,11 +96,7 @@ export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
           <div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-width:none]">
             <nav
               aria-label="Sections"
-              className={
-                docsMenu
-                  ? "flex shrink-0 justify-between px-6 py-4 text-small sm:px-10"
-                  : "flex flex-col px-5 py-5 text-menu leading-8 tracking-tight text-fg-muted sm:px-10"
-              }
+              className="flex flex-col px-5 py-5 text-menu leading-8 tracking-tight text-fg-muted sm:px-10"
             >
               {menuLinks.map(({ label, href }) => (
                 <Link
@@ -119,16 +109,12 @@ export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
                         ? "location"
                         : undefined
                   }
-                  className={linkClass}
+                  className="py-4 transition-colors hover:text-fg aria-[current]:text-fg"
                 >
-                  {docsMenu && href === site.support && (
-                    <SupportIcon size={14} className="text-violet-bright" />
-                  )}
                   {label}
                 </Link>
               ))}
             </nav>
-            {docsMenu}
           </div>
         )}
       </dialog>

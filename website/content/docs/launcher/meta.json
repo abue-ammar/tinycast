@@ -1,5 +1,6 @@
 {
   "title": "Launcher",
+  "defaultOpen": true,
   "pages": [
     "index",
     "widgets",

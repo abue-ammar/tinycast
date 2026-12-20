@@ -8,6 +8,25 @@ html:has(#site-menu[open]) {
   overflow: hidden;
 }
 
+/* The docs drawer's own top row holds only a close button; DocsDrawerHeader draws the header. */
+#nd-docs-layout #nd-sidebar-mobile > div:first-child > div:first-child {
+  display: none;
+}
+
+/* The docs grid offsets its sticky rows by this; our phone header is the site nav's 48px. */
+@media (width < 48rem) {
+  #nd-docs-layout {
+    --fd-header-height: --spacing(12);
+  }
+}
+
+/* On desktop the site header sits above the docs grid, which offsets its sticky columns by this. */
+@media (width >= 48rem) {
+  #nd-docs-layout {
+    --fd-banner-height: --spacing(12);
+  }
+}
+
 /*
  * Tinycast design tokens — the single source of truth for the site.
  * Components must only use sizes, colors, and shadows defined here; Tailwind's
