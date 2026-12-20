@@ -18,7 +18,9 @@ export async function latestVersion(): Promise<string> {
       data && typeof data === "object" && "tag_name" in data
         ? String((data as { tag_name: unknown }).tag_name)
         : "";
-    return tag || site.fallbackVersion;
+    return tag.localeCompare(site.fallbackVersion, "en", { numeric: true }) > 0
+      ? tag
+      : site.fallbackVersion;
   } catch {
     // A build must not fail because GitHub is unreachable or rate-limiting.
     return site.fallbackVersion;

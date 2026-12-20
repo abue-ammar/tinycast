@@ -1,5 +1,5 @@
 import { HugeiconsIcon } from "@hugeicons/react";
-import { HistoryIcon, StarIcon } from "@hugeicons/core-free-icons";
+import { HistoryIcon, Route01Icon, StarIcon } from "@hugeicons/core-free-icons";
 import type { ReactNode } from "react";
 import { site } from "../data/site";
 import { cn } from "../lib/cn";
@@ -22,6 +22,10 @@ export function Nav() {
   return (
     <SiteMenuProvider>
       <NavFrame>
+        <Link href={site.roadmap} className={cn(navLinkClass, "max-md:hidden")}>
+          <HugeiconsIcon icon={Route01Icon} size={18} aria-hidden="true" />
+          Roadmap
+        </Link>
         <Link
           href={site.changelog}
           className={cn(navLinkClass, "max-md:hidden")}
@@ -95,7 +99,7 @@ export async function GitHubLink() {
       href={site.repo}
       target="_blank"
       rel="noreferrer"
-      aria-label={stars ? undefined : "View source on GitHub"}
+      aria-label="View source on GitHub"
       title="View source on GitHub"
       className={
         stars
@@ -105,7 +109,7 @@ export async function GitHubLink() {
     >
       <GitHubLogo size={18} />
       {stars && (
-        <span className="inline-flex items-center gap-1 font-mono text-caption">
+        <span className="inline-flex items-center gap-1 font-mono text-caption max-[22rem]:hidden">
           <HugeiconsIcon icon={StarIcon} size={12} aria-hidden="true" />
           <StarCount initial={stars} />
         </span>

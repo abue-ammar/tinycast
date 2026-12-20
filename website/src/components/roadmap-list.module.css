@@ -1,0 +1,31 @@
+.crossed {
+  color: var(--tc-fg-muted);
+  /* One continuous stroke across inline fragments, even when the label wraps. */
+  background: linear-gradient(
+    179.8deg,
+    transparent calc(50% - 0.8px),
+    currentColor calc(50% - 0.5px) calc(50% + 0.5px),
+    transparent calc(50% + 0.8px)
+  ) left center / 100% 100% no-repeat;
+}
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  li:not([data-drawn]) .tick {
+    stroke-dashoffset: 1.1;
+  }
+
+  li:not([data-drawn]) .crossed {
+    color: var(--tc-fg);
+    background-size: 0% 100%;
+  }
+
+  li[data-drawn] .tick {
+    transition: stroke-dashoffset 200ms cubic-bezier(0.65, 0, 0.35, 1) var(--delay);
+  }
+
+  li[data-drawn] .crossed {
+    transition:
+      background-size 260ms var(--ease-glide) calc(var(--delay) + 145ms),
+      color 220ms ease-out calc(var(--delay) + 145ms);
+  }
+}

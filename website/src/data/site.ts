@@ -23,14 +23,15 @@ export const site = {
   // The R2 bucket behind cdn.tinycast.dev. Anything over Workers' 25 MiB
   // per-asset cap lives here instead of `public/` — see website/README.md.
   cdn: "https://cdn.tinycast.dev",
-  // Shown only until the build-time release lookup resolves, and if it fails.
-  fallbackVersion: "v0.19.1",
+  // Keep the last known stable release when GitHub is unavailable or returns stale data.
+  fallbackVersion: "v0.22.0",
   platform: "macOS 26+",
   license: "AGPL-3.0",
   licenseUrl: "https://github.com/abue-ammar/tinycast/blob/main/LICENSE",
   community: {
     discord: "https://discord.gg/v2Eeb4QQy3",
   },
+  roadmap: "/roadmap",
   changelog: "/changelog",
   support: "/support",
 } as const;
@@ -49,6 +50,7 @@ export const hero = {
 
 export const sidebarNav = [
   { label: "Docs", href: "/docs" },
+  { label: "Roadmap", href: site.roadmap },
   { label: "Changelog", href: site.changelog },
 ] as const;
 
