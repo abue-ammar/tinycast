@@ -1,11 +1,8 @@
 "use client";
 
 import {
-  BookOpen01Icon,
   Cancel01Icon,
-  HistoryIcon,
   Menu09Icon,
-  Route01Icon,
   Search01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -13,7 +10,6 @@ import { useSearchContext } from "fumadocs-ui/contexts/search";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { sidebarNav, site } from "../data/site";
-import { SupportIcon } from "./ui/icon";
 import { Link } from "./ui/link";
 import { SiteBrand } from "./ui/site-brand";
 
@@ -21,18 +17,13 @@ const menuLinks = [
   ...sidebarNav,
   { label: "Support", href: site.support },
 ] as const;
-const sectionIcons = {
-  Docs: BookOpen01Icon,
-  Roadmap: Route01Icon,
-  Changelog: HistoryIcon,
-};
 
 const menuButton =
   "-mr-2.5 flex size-11 items-center justify-center text-fg-muted transition-colors hover:text-fg";
 
 export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
   const linkClass = docsMenu
-    ? "relative flex flex-col items-center gap-1 py-2 text-fg-muted transition-colors hover:text-fg aria-[current]:text-violet-bright aria-[current]:after:absolute aria-[current]:after:bottom-0 aria-[current]:after:h-0.5 aria-[current]:after:w-6 aria-[current]:after:rounded-full aria-[current]:after:bg-current"
+    ? "py-1 transition-colors hover:text-fg-muted"
     : "py-4 transition-colors hover:text-fg aria-[current]:text-fg";
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -112,8 +103,8 @@ export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
               aria-label="Sections"
               className={
                 docsMenu
-                  ? "grid grid-cols-4 px-4 pt-2 pb-4 text-label max-[23rem]:px-2 max-[23rem]:text-caption sm:px-10"
-                  : "flex flex-col overflow-y-auto px-5 py-5 text-[1.375rem] leading-8 tracking-tight text-fg-muted sm:px-10"
+                  ? "flex shrink-0 justify-between px-6 pt-6 pb-7 text-small sm:px-10"
+                  : "flex flex-col overflow-y-auto px-5 py-5 text-menu leading-8 tracking-tight text-fg-muted sm:px-10"
               }
             >
               {menuLinks.map(({ label, href }) => (
@@ -129,17 +120,6 @@ export function SiteMenu({ docsMenu }: { docsMenu?: ReactNode }) {
                   }
                   className={linkClass}
                 >
-                  {docsMenu &&
-                    (label === "Support" ? (
-                      <SupportIcon size={20} />
-                    ) : (
-                      <HugeiconsIcon
-                        icon={sectionIcons[label]}
-                        size={20}
-                        strokeWidth={1.8}
-                        aria-hidden="true"
-                      />
-                    ))}
                   {label}
                 </Link>
               ))}

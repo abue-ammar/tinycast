@@ -49,19 +49,33 @@ export function Nav({ docs = false }: { docs?: boolean }) {
   );
 }
 
+const menuFooterLink = "transition-colors hover:text-fg";
+
 function MobileDocsMenu() {
   return (
     <>
-      <div className="px-4 pb-3 sm:px-10">
+      <div className="px-6 sm:px-10">
         <DocsSearchButton />
       </div>
       <DocsNavigation />
-      <div className="flex shrink-0 items-center justify-between border-t border-border px-5 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-10">
-        <div className="-ml-2 flex items-center gap-2 [&>a]:h-10 [&>a]:min-w-10">
-          <GitHubLink />
-          <DiscordLink />
-        </div>
-        <ThemeToggle className="-mr-2 [&>button]:size-10" />
+      <div className="flex shrink-0 items-center gap-6 px-6 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-small text-fg-muted sm:px-10">
+        <a
+          href={site.repo}
+          target="_blank"
+          rel="noreferrer"
+          className={menuFooterLink}
+        >
+          GitHub
+        </a>
+        <a
+          href={site.community.discord}
+          target="_blank"
+          rel="noreferrer"
+          className={menuFooterLink}
+        >
+          Discord
+        </a>
+        <ThemeToggle className="-mr-2 ml-auto [&>button]:size-10" />
       </div>
     </>
   );

@@ -12,6 +12,7 @@ import {
   DocsNavigation,
   DocsSearchButton,
 } from "../../../components/docs-navigation";
+import { DocsPageOutline } from "../../../components/docs-page-outline";
 import { Nav } from "../../../components/nav";
 import { ThemeToggle } from "../../../components/ui/theme-toggle";
 import { ogImage, site } from "../../../data/site";
@@ -30,11 +31,13 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
   return (
     <TOCProvider toc={page.data.toc} single>
       <Nav docs />
-      <div className="mx-auto flex max-w-7xl items-start gap-8 md:px-10 lg:gap-16 xl:gap-24">
-        <aside className="sticky top-12 hidden h-[calc(100dvh-3rem)] w-48 shrink-0 flex-col gap-5 pt-10 pb-4 md:flex lg:w-56">
+      <DocsPageOutline title={page.data.title} />
+      {/* The side columns share what's left, so the article sits centred once the sidebar fits. */}
+      <div className="mx-auto max-w-7xl md:grid md:grid-cols-[minmax(14.5rem,1fr)_minmax(0,48rem)_minmax(0,1fr)] md:items-start md:px-10 md:[grid-template-areas:'sidebar_main_.']">
+        <aside className="sticky top-12 hidden h-[calc(100dvh-3rem)] w-50 flex-col pt-10 pb-4 md:flex">
           <DocsSearchButton />
           <DocsNavigation />
-          <div className="flex items-center justify-between text-small text-fg-muted">
+          <div className="flex items-center justify-between pt-3 text-small text-fg-muted">
             Appearance
             <ThemeToggle />
           </div>
@@ -43,7 +46,7 @@ export default async function Page(props: PageProps<"/docs/[[...slug]]">) {
           full={page.data.full}
           tableOfContent={{ enabled: false }}
           tableOfContentPopover={{ enabled: false }}
-          className="min-w-0 max-w-3xl text-fg md:mx-0 md:px-0 md:pt-10 xl:px-0 xl:pt-10"
+          className="min-w-0 text-fg md:mx-0 md:px-0 md:pt-10 xl:px-0 xl:pt-10"
         >
           <DocsTitle>{page.data.title}</DocsTitle>
           <DocsDescription className="mb-4">

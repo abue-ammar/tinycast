@@ -1,11 +1,12 @@
-import { sidebarNav, site } from "../data/site";
+import { site } from "../data/site";
 import { latestVersion } from "../lib/version";
 import { Logo } from "./ui/icon";
 import { Link } from "./ui/link";
 import { ThemeToggle } from "./ui/theme-toggle";
 
 const links = [
-  ...sidebarNav,
+  { label: "Docs", href: site.docs },
+  { label: "Changelog", href: site.changelog },
   { label: "GitHub", href: site.repo },
   { label: "Discord", href: site.community.discord },
   { label: "Support", href: site.support },
@@ -20,7 +21,7 @@ export async function Footer() {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-5 sm:px-10">
         <nav
           aria-label="Footer"
-          className="grid w-full grid-cols-3 items-center justify-between gap-x-5 gap-y-2 min-[28rem]:flex sm:order-2 sm:ml-auto sm:w-auto"
+          className="flex w-full items-center justify-between gap-x-5 sm:order-2 sm:ml-auto sm:w-auto"
         >
           {links.map((link) => (
             <Link

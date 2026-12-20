@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown01Icon, Search01Icon } from "@hugeicons/core-free-icons";
+import { Search01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import type { Node } from "fumadocs-core/page-tree";
 import { useActiveAnchor, useTOCItems } from "fumadocs-ui/components/toc";
@@ -16,7 +16,7 @@ export function DocsSearchButton() {
     <button
       type="button"
       onClick={() => setOpenSearch(true)}
-      className="flex h-11 w-full items-center gap-2 rounded-full px-4 text-body text-fg-muted shadow-line transition-[color,box-shadow] hover:text-fg hover:shadow-line-hover md:h-9 md:px-3 md:text-small"
+      className="-ml-3 flex h-11 w-[calc(100%+0.75rem)] shrink-0 items-center gap-2.5 rounded-full pr-4 pl-2.5 text-subheading text-fg-muted shadow-line transition-[color,box-shadow] hover:text-fg hover:shadow-line-hover md:h-8 md:gap-2 md:pr-3 md:text-small"
     >
       <HugeiconsIcon icon={Search01Icon} size={16} aria-hidden="true" />
       Search docs
@@ -43,6 +43,10 @@ function revealHeading(nav: HTMLElement) {
   }
 }
 
+// The branch lines are sized in em so one set of rules fits the phone menu and the sidebar.
+const branch =
+  "relative block py-[0.3em] text-fg-muted transition-colors hover:text-fg aria-[current]:text-fg before:absolute before:inset-y-0 before:left-[0.3em] before:border-l before:border-tint/25 last:before:bottom-auto last:before:h-[calc(0.3em+0.5lh)] after:absolute after:top-[calc(0.3em+0.5lh)] after:left-[0.3em] after:w-[0.6em] after:border-t after:border-tint/25";
+
 function ArticleHeadings() {
   const toc = useTOCItems();
   const active = useActiveAnchor();
@@ -56,14 +60,16 @@ function ArticleHeadings() {
   if (!toc.length) return null;
 
   return (
-    <div ref={headings} className="mb-2 ml-1.5">
+    <div
+      ref={headings}
+      className="pb-1 text-title md:text-label md:leading-tight"
+    >
       {toc.map(({ url, title, depth }) => (
         <a
           key={url}
           href={url}
           aria-current={url === `#${active}` ? "location" : undefined}
-          className="relative block py-1.5 pl-5 text-body text-fg-muted transition-colors before:absolute before:top-1/2 before:left-0 before:w-3 before:border-t before:border-tint/25 after:absolute after:inset-y-0 after:left-0 after:border-l after:border-tint/25 last:after:bottom-1/2 hover:text-fg aria-[current]:text-violet-bright md:py-1 md:pl-4 md:text-label md:before:w-2"
-          style={depth > 2 ? { paddingLeft: "2rem" } : undefined}
+          className={`${branch} ${depth > 2 ? "pl-[2.5em]" : "pl-[1.5em]"}`}
         >
           {title}
         </a>
@@ -74,31 +80,21 @@ function ArticleHeadings() {
 
 function NavigationItem({ node }: { node: Node }) {
   const path = useTreePath();
-  const active = path.includes(node);
 
   if (node.type === "folder") {
     return (
-      <details className="group mt-6 md:mt-5" open={active || node.defaultOpen}>
-        <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-body font-semibold text-fg md:gap-1.5 md:py-1.5 md:text-small [&::-webkit-details-marker]:hidden">
-          <HugeiconsIcon
-            icon={ArrowDown01Icon}
-            aria-hidden="true"
-            size={16}
-            strokeWidth={2}
-            className="-rotate-90 text-fg-muted transition-transform group-open:rotate-0"
-          />
-          {node.name}
-        </summary>
-        <div className="pl-6 md:pl-5.5">
-          {node.index && <NavigationItem node={node.index} />}
-          {node.children.map((child) => (
-            <NavigationItem key={child.$id} node={child} />
-          ))}
-        </div>
-      </details>
+      <div className="mt-9 md:mt-7">
+        <h2 className="pb-3 font-sans text-fg-subtle">{node.name}</h2>
+        {node.index && <NavigationItem node={node.index} />}
+        {node.children.map((child) => (
+          <NavigationItem key={child.$id} node={child} />
+        ))}
+      </div>
     );
   }
   if (node.type === "separator") return <p>{node.name}</p>;
+
+  const active = path.includes(node);
 
   return (
     <>
@@ -106,7 +102,7 @@ function NavigationItem({ node }: { node: Node }) {
         href={node.url}
         prefetch={false}
         aria-current={active ? "page" : undefined}
-        className="block py-2 text-subheading text-fg-muted transition-colors hover:text-fg aria-[current]:font-medium aria-[current]:text-fg md:py-1 md:text-small"
+        className="block py-1 text-fg-muted transition-colors hover:text-fg aria-[current]:text-fg"
       >
         {node.name}
       </Link>
@@ -128,13 +124,16 @@ export function DocsNavigation() {
     if (!container || !active) return;
     const observer = new ResizeObserver(() => {
       if (!container.clientHeight) return;
-      const section = active.closest("details")?.querySelector("summary");
+      const section =
+        active.parentElement?.querySelector<HTMLElement>(":scope > h2");
       const start =
         section &&
         active.offsetTop - section.offsetTop > container.clientHeight / 3
           ? active.previousElementSibling
           : section;
-      container.scrollTop = start instanceof HTMLElement ? start.offsetTop : 0;
+      const inset = parseFloat(getComputedStyle(container).paddingTop);
+      container.scrollTop =
+        start instanceof HTMLElement ? start.offsetTop - inset : 0;
       revealHeading(container);
     });
     observer.observe(container);
@@ -145,7 +144,7 @@ export function DocsNavigation() {
     <nav
       ref={nav}
       aria-label="Documentation"
-      className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-8 [scrollbar-width:none] mask-b-from-[calc(100%-1rem)] sm:px-10 md:-mx-1 md:px-1 md:pt-0"
+      className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-8 pb-10 text-menu [scrollbar-width:none] mask-y-from-[calc(100%-1rem)] sm:px-10 md:-mx-1 md:px-1 md:pt-7 md:pb-8 md:text-small md:leading-tight"
     >
       {root.children.map((node) => (
         <NavigationItem key={node.$id} node={node} />
