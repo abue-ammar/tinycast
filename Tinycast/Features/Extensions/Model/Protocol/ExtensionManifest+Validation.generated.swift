@@ -20,6 +20,7 @@ nonisolated extension ExtensionManifest {
         case dropdownWithoutOptions(preference: String)
         case noCommands
         case intervalOnViewCommand(command: String)
+        case invalidWidgetCommand(command: String)
         case intervalTooShort(command: String)
         case tooManyArguments(command: String)
         case duplicateArgumentName(command: String, name: String)
@@ -139,6 +140,18 @@ nonisolated extension ExtensionManifest {
             }
             issues += Self.preferenceIssues(command.preferences ?? [], path: "\(path).preferences")
             issues += Self.argumentIssues(for: command, path: "\(path).arguments")
+            if let widget = command.widget {
+                if command.mode != .view
+                    || command.arguments?.contains(where: {
+                        $0.isRequired && $0.defaultValue == nil
+                    }) == true
+                {
+                    issues.append(.invalidWidgetCommand(command: command.name))
+                }
+                if widget.interval.seconds < Interval.minimum.seconds {
+                    issues.append(.intervalTooShort(command: command.name))
+                }
+            }
             guard let interval = command.interval else { continue }
             if command.mode == .view {
                 issues.append(.intervalOnViewCommand(command: command.name))

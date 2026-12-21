@@ -307,7 +307,7 @@ final class AppCore {
             dialogs.presentDeviceCode(code, at: url, onCancel: onCancel)
         }
     ) { [weak self] id in
-        self?.extensionCoordinator.clearMenuBarSnapshots(for: id)
+        self?.extensionCoordinator.clearSnapshots(for: id)
     }
     @ObservationIgnored private lazy var extensionClipboard = ExtensionClipboard(
         pasteboard: .general, directory: AppPaths.caches().appending(path: "ExtensionClipboard"))
@@ -934,6 +934,7 @@ final class AppCore {
         track({ _ = $0.aiEnabled }, reproject: { $0.aiChatCoordinator.applyEnabled() })
         track({ _ = $0.aiEnabled }, reproject: { $0.planUsageCoordinator.applyEnabled() })
         track({ _ = $0.widgetLayout }) { core in
+            core.extensionCoordinator.applyWidgets()
             core.widgets.layoutChanged()
             core.planUsageCoordinator.applyEnabled()
         }

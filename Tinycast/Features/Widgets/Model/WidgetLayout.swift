@@ -1,10 +1,45 @@
 import Foundation
 
-enum LauncherWidget: String, CaseIterable, Identifiable, Sendable, Codable {
+enum LauncherWidget: RawRepresentable, Identifiable, Hashable, Sendable, Codable {
     case weather, flightTracker, agenda, worldClocks, notes, aiUsage, chatSessions, nowPlaying, network,
         memory, cpu
+    case extensionCommand(ExtensionCommandID)
+
+    static let builtIns: [Self] = [
+        .weather, .flightTracker, .agenda, .worldClocks, .notes, .aiUsage, .chatSessions,
+        .nowPlaying, .network, .memory, .cpu
+    ]
 
     var id: Self { self }
+
+    init?(rawValue: String) {
+        if let builtIn = Self.builtIns.first(where: { $0.rawValue == rawValue }) {
+            self = builtIn
+        } else if let id = ExtensionCommandID(entryID: rawValue),
+            [id.extensionID, id.command].allSatisfy({ $0.wholeMatch(of: /[a-z0-9]+(-[a-z0-9]+)*/) != nil })
+        {
+            self = .extensionCommand(id)
+        } else {
+            return nil
+        }
+    }
+
+    var rawValue: String {
+        switch self {
+        case .weather: "weather"
+        case .flightTracker: "flightTracker"
+        case .agenda: "agenda"
+        case .worldClocks: "worldClocks"
+        case .notes: "notes"
+        case .aiUsage: "aiUsage"
+        case .chatSessions: "chatSessions"
+        case .nowPlaying: "nowPlaying"
+        case .network: "network"
+        case .memory: "memory"
+        case .cpu: "cpu"
+        case .extensionCommand(let id): id.entryID
+        }
+    }
 
     var isGraph: Bool {
         switch self {
@@ -26,6 +61,7 @@ enum LauncherWidget: String, CaseIterable, Identifiable, Sendable, Codable {
         case .network: String(localized: "Network")
         case .memory: String(localized: "Memory Usage")
         case .cpu: String(localized: "CPU Usage")
+        case .extensionCommand(let id): id.path
         }
     }
 }
@@ -45,6 +81,15 @@ struct WidgetLayout: Codable, Equatable, Sendable {
     var zones = ["Europe/London", "Asia/Tokyo", "America/New_York"]
 
     var visible: [Slot] { hidden ? [] : slots }
+
+    func availableWidgets(_ available: (ExtensionCommandID) -> Bool) -> Self {
+        var layout = self
+        for slot in slots {
+            guard case .extensionCommand(let id) = slot.kind, !available(id) else { continue }
+            layout.remove(slot.kind)
+        }
+        return layout
+    }
 
     static func valid(_ layout: Self) -> Bool {
         let slots = layout.slots

@@ -50,7 +50,7 @@ struct LauncherScreen: PaletteScreen {
 
     func move(_ delta: Int, axis: PaletteAxis, from selection: Int) -> Int? {
         guard axis == .horizontal, selection == 0, let selectedWidget else { return nil }
-        vm.selectedWidget = core.settings.widgetLayout.adjacent(to: selectedWidget, by: delta)
+        vm.selectedWidget = core.widgets.layout.adjacent(to: selectedWidget, by: delta)
         return 0
     }
 
@@ -113,7 +113,7 @@ struct LauncherScreen: PaletteScreen {
         self.meetingCount = pinsFavorites ? ordered.meetingCount : 0
         self.suggestionCount = pinsFavorites ? ordered.suggestionCount : 0
         self.matchCount = matchCount
-        widgetSlots = vm.query.isEmpty ? core.settings.widgetLayout.visible : []
+        widgetSlots = vm.query.isEmpty ? core.widgets.layout.visible : []
         if let calc {
             leadCard = .calc(calc)
         } else if let color {

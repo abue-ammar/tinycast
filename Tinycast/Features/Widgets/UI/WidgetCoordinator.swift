@@ -28,7 +28,17 @@ final class WidgetCoordinator {
     isolated deinit { playbackCommand?.cancel() }
 
     var settings: AppSettings { core.settings }
-    var layout: WidgetLayout { settings.widgetLayout }
+    var layout: WidgetLayout {
+        settings.widgetLayout.availableWidgets { core.extensionCoordinator.widgets[$0] != nil }
+    }
+
+    func extensionWidget(_ id: ExtensionCommandID) -> ExtensionWidgetSession? {
+        core.extensionCoordinator.widgets[id]
+    }
+
+    func title(for kind: LauncherWidget) -> String {
+        kind.title(in: core.extensionCoordinator)
+    }
     var player: PlayerService.State { playback.state }
 
     struct NotesSource: Equatable, Sendable {
@@ -267,7 +277,7 @@ final class WidgetCoordinator {
         case .agenda: return span == 3 ? 1 : columns * 2
         case .aiUsage: return count > 4 ? columns * 2 : min(4, span / 2)
         case .notes, .chatSessions: return columns * 2
-        case .worldClocks: return columns * 3
+        case .worldClocks, .extensionCommand: return columns * 3
         default: return 1
         }
     }
@@ -279,6 +289,7 @@ final class WidgetCoordinator {
         case .weather: count = forecast?.remaining(at: Date()).count ?? 0
         case .agenda: count = agenda.count
         case .worldClocks: count = layout.zones.count
+        case .extensionCommand(let id): count = extensionWidget(id)?.snapshot?.rows.count ?? 0
         case .notes: count = layout.hideTitles ? 0 : notes.count
         case .chatSessions: count = layout.hideTitles ? 0 : chats.count
         case .aiUsage: count = usage.count

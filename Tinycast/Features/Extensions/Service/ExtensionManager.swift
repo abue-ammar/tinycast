@@ -81,7 +81,8 @@ final class ExtensionManager {
     ) -> ExtensionSession? {
         guard isEnabled,
             let declaration = bundle.manifest.commands.first(where: { $0.name == command }),
-            declaration.missingArgument(in: arguments) == nil
+            declaration.missingArgument(in: arguments) == nil,
+            reason != .widget || (declaration.widget != nil && declaration.mode == .view)
         else { return nil }
         #if DEBUG
             if bundle.origin == .developer, !isDeveloperModeOn { return nil }
@@ -185,6 +186,7 @@ final class ExtensionManager {
         let automationTargets = bundle.manifest.automationTargets ?? []
         let session = ExtensionSession(
             extensionID: bundle.id, executable: bundle.executableURL, start: start,
+            stopTimeout: reason == .widget ? .seconds(1) : .seconds(30),
             timeLimit: reason == .user ? nil : Self.unwatchedTimeLimit,
             presentToast: showsUI ? hostCalls.presentToast : nil,
             perform: { [hostCalls] in
@@ -213,7 +215,7 @@ final class ExtensionManager {
     /// Nobody watches these; a menu the user opened is theirs, so its actions may touch the screen.
     private static func isBackground(_ reason: ExtensionWire.Start.Reason) -> Bool {
         switch reason {
-        case .launch, .schedule, .command: true
+        case .launch, .schedule, .command, .widget: true
         case .user, .menuOpened: false
         }
     }
