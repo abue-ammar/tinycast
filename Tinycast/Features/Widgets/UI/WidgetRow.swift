@@ -166,8 +166,8 @@ private struct WidgetCard: View {
 
     @ViewBuilder
     private var content: some View {
-        if widgets.setup(for: kind) != nil {
-            WidgetPlaceholder(kind: kind, detail: widgets.primaryTitle(kind))
+        if let setup = widgets.setup(for: kind) {
+            WidgetPlaceholder(kind: kind, status: setup.status)
         } else {
             switch kind {
             case .extensionCommand(let id):
@@ -234,26 +234,5 @@ private struct WidgetPager: View {
         .buttonStyle(.plain)
         .accessibilityLabel(forward ? Text("Next Page") : Text("Previous Page"))
         .accessibilityValue(Text(verbatim: "\(page + 1) / \(count)"))
-    }
-}
-
-struct WidgetPlaceholder: View {
-    @Environment(WidgetCoordinator.self) private var widgets
-    @Environment(\.metrics) private var metrics
-    let kind: LauncherWidget
-    let detail: String
-
-    var body: some View {
-        HStack(spacing: metrics.spacing.md) {
-            IconTile(symbol: kind.symbol, tint: kind.tint)
-                .frame(width: metrics.size.rowIcon, height: metrics.size.rowIcon)
-            VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
-                Text(widgets.title(for: kind)).fontWeight(.medium)
-                Text(detail).foregroundStyle(.secondary).font(metrics.typography.keyCap)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .onTapGesture { widgets.activate(kind) }
     }
 }

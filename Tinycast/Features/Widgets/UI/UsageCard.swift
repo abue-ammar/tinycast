@@ -8,7 +8,7 @@ struct UsageCard: View {
         let all = widgets.usage
         let readings = widgets.visible(all, for: .aiUsage)
         if readings.isEmpty {
-            WidgetPlaceholder(kind: .aiUsage, detail: widgets.usageMessage)
+            WidgetPlaceholder(kind: .aiUsage, status: widgets.usageStatus)
         } else {
             Button {
                 widgets.activate(.aiUsage)

@@ -31,16 +31,20 @@ struct ExtensionWidgetCard: View {
                 .accessibilityHint(timestamp)
                 .help(timestamp)
             } else {
-                WidgetPlaceholder(kind: kind, detail: message)
+                WidgetPlaceholder(kind: kind, status: status)
             }
         }
         .onChange(of: active, initial: true) { session.setVisible(active) }
         .onDisappear { session.setVisible(false) }
     }
 
-    private var message: String {
-        if session.failed { return String(localized: "Couldn't refresh") }
-        return session.snapshot == nil ? String(localized: "Loading…") : String(localized: "No Results")
+    private var status: WidgetStatus {
+        let title = widgets.title(for: kind)
+        if session.failed {
+            return WidgetStatus(title: title, detail: String(localized: "Couldn't refresh"))
+        }
+        guard session.snapshot != nil else { return .loading(title) }
+        return WidgetStatus(title: title, detail: String(localized: "Nothing here yet"))
     }
 
     private func updated(_ date: Date) -> String {

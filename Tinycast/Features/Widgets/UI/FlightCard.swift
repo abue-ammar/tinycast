@@ -20,23 +20,30 @@ struct FlightCard: View {
             .accessibilityHint(widgets.primaryTitle(.flightTracker))
             .help(summary.description)
         } else {
-            WidgetPlaceholder(kind: .flightTracker, detail: widgets.flightMessage)
-                .accessibilityHint(widgets.primaryTitle(.flightTracker))
-                .help(
-                    [widgets.flightNumber?.rawValue, widgets.flightMessage].compactMap { $0 }.joined(
-                        separator: " · "))
+            let status = widgets.flightStatus
+            WidgetPlaceholder(
+                kind: .flightTracker, status: status,
+                help: widgets.flightNumber.map { $0.rawValue + " · " + status.title }
+            )
+            .accessibilityHint(widgets.primaryTitle(.flightTracker))
         }
     }
 }
 
 extension WidgetCoordinator {
-    var flightMessage: String {
-        guard flightNumber != nil else { return String(localized: "No flight added") }
+    var flightStatus: WidgetStatus {
+        guard let number = flightNumber else { return .addFlight }
         switch flight?.result {
-        case .notFound: return String(localized: "Flight not found")
-        case .unavailable: return String(localized: "Flight updates unavailable")
-        case .rateLimited: return String(localized: "Try again later")
-        default: return String(localized: "Looking up flight…")
+        case .notFound:
+            return WidgetStatus(
+                title: String(localized: "Flight not found"),
+                detail: String(localized: "Check the flight number"))
+        case .unavailable:
+            return .retry(String(localized: "Flight updates unavailable"))
+        case .rateLimited:
+            return WidgetStatus(title: String(localized: "Try again later"), detail: number.rawValue)
+        default:
+            return .loading(String(localized: "Looking up flight…"), detail: number.rawValue)
         }
     }
 }

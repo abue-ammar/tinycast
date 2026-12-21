@@ -32,7 +32,7 @@ struct AgendaCard: View {
     var body: some View {
         let meetings = widgets.visible(widgets.agenda, for: .agenda)
         if meetings.isEmpty {
-            WidgetPlaceholder(kind: .agenda, detail: widgets.agendaEmptyTitle)
+            WidgetPlaceholder(kind: .agenda, status: widgets.agendaStatus)
         } else {
             let narrow = widgets.capacity(.agenda) == 1
             WidgetColumns(items: meetings, rows: 2) { meeting in
@@ -131,13 +131,12 @@ struct RecentItemsCard: View {
             let items = widgets.notes
             let folder = widgets.notesFolder
             if widgets.notesLoading {
-                WidgetPlaceholder(kind: kind, detail: String(localized: "Loading…"))
+                WidgetPlaceholder(kind: kind, status: .loading(kind.title))
             } else if widgets.notesFailed {
-                WidgetPlaceholder(kind: kind, detail: String(localized: "Retry"))
-            } else if items.isEmpty || widgets.layout.hideTitles {
                 WidgetPlaceholder(
-                    kind: kind,
-                    detail: items.isEmpty ? String(localized: "No notes") : items.count.formatted())
+                    kind: kind, status: WidgetStatus(title: kind.title, detail: String(localized: "Retry")))
+            } else if let status = status(count: items.count) {
+                WidgetPlaceholder(kind: kind, status: status)
             } else {
                 WidgetColumns(items: widgets.visible(items, for: kind), rows: 2) { note in
                     Button {
@@ -149,10 +148,8 @@ struct RecentItemsCard: View {
             }
         } else {
             let items = widgets.chats
-            if items.isEmpty || widgets.layout.hideTitles {
-                WidgetPlaceholder(
-                    kind: kind,
-                    detail: items.isEmpty ? String(localized: "No conversations") : items.count.formatted())
+            if let status = status(count: items.count) {
+                WidgetPlaceholder(kind: kind, status: status)
             } else {
                 WidgetColumns(items: widgets.visible(items, for: kind), rows: 2) { chat in
                     Button {
@@ -165,6 +162,10 @@ struct RecentItemsCard: View {
                 }
             }
         }
+    }
+
+    private func status(count: Int) -> WidgetStatus? {
+        .recent(kind, count: count, hideTitles: widgets.layout.hideTitles)
     }
 
     private func row(_ title: String, date: Date, replying: Bool) -> some View {

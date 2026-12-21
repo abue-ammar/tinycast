@@ -35,7 +35,7 @@ struct FlightDetailsView: View {
                 .padding(.vertical, metrics.spacing.lg)
             } else {
                 EmptyResults(
-                    text: widgets.flightMessage, detail: number?.rawValue,
+                    text: widgets.flightStatus.title, detail: number?.rawValue,
                     systemImage: LauncherWidget.flightTracker.symbol)
             }
         }
