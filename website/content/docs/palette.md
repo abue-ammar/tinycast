@@ -138,6 +138,10 @@ either end. From Search, press <kbd>↓</kbd> for the first result or <kbd>↑</
 <kbd>return</kbd> opens that item. Typing from any shortcut starts a search. **Expanded** always
 shows the full list.
 
+To open Compact with a row of [widgets](/docs/launcher/widgets) below Search, turn on
+**Settings → Widgets → Show Widgets in Compact Mode**. This hides the shortcut buttons
+while the row is visible. Your shortcuts stay saved.
+
 **Settings → General → Compact Shortcuts** appears when Compact is selected. Add, change, remove
 and reorder up to four shortcuts, or remove them all for a search-only bar. The defaults are Clipboard
 History, Emoji & Symbols, Search Files and Search Quicklinks. You can also choose Search Snippets,

@@ -11,6 +11,82 @@ extension DesktopTests {
             "favoriteApps": #"("command:calculator-history","command:search-quicklinks")"#
         ]
 
+        private func widgetPreferences(_ slots: String, compact: Bool = false) -> [String: String] {
+            let widget = """
+                {"slots":[\(slots)],"hidden":false,"hideTitles":false,"zones":["UTC"]}
+                """
+            var preferences = favorites
+            let bytes = widget.utf8.map { String(format: "%02x", $0) }.joined()
+            preferences["widgetLayout"] = "<\(bytes)>"
+            if compact {
+                preferences["showWidgetsInCompactMode"] = "YES"
+                preferences["compactBarCommands"] = #"("command:search-quicklinks")"#
+            }
+            return preferences
+        }
+
+        @Test func compactWidgetsKeepSearchAnchoredThroughActionsAndResults() async throws {
+            let slots = #"{"kind":"weather","span":6},{"kind":"flightTracker","span":6}"#
+            let preferences = widgetPreferences(slots, compact: true)
+            try await EndToEnd.run(.compact, preferences: preferences) { desktop in
+                let search = desktop.search()
+                let weather = desktop.app.descendants(matching: .any)["Weather"]
+                let menu = desktop.app.buttons["palette.menu"]
+                let history = desktop.app.staticTexts["Calculator History"]
+                try weather.requireVisible()
+                try desktop.app.buttons["Search Quicklinks"].requireGone()
+                try history.requireGone()
+                let y = search.frame.midY
+                let viewport = desktop.app.scrollViews.firstMatch
+                try viewport.requireVisible()
+                #expect(viewport.frame.contains(search.frame))
+                #expect(abs(viewport.frame.maxY - weather.frame.maxY - 8) <= 1)
+                try #require(weather.frame.minY > search.frame.maxY)
+                desktop.key(.upArrow)
+                desktop.command("k")
+                try desktop.button(startingWith: "Choose City").requireVisible()
+                desktop.key(.escape)
+                desktop.key(.rightArrow)
+                desktop.command("k")
+                try desktop.button(startingWith: "Add a Flight").requireVisible()
+                desktop.key(.escape)
+                try menu.requireGone()
+                desktop.key(.downArrow)
+                try history.requireVisible()
+                try menu.requireVisible()
+                #expect(abs(search.frame.midY - y) <= 1)
+                desktop.key(.escape)
+                try history.requireGone()
+                try weather.requireVisible()
+                desktop.app.typeText("2+2")
+                try search.requireText("2+2")
+                try desktop.app.staticTexts["4"].requireVisible()
+                try weather.requireGone()
+                #expect(abs(search.frame.midY - y) <= 1)
+                desktop.key(.escape)
+                try search.requireText("")
+                try weather.requireVisible()
+                try menu.requireGone()
+                #expect(viewport.frame.contains(search.frame))
+            }
+        }
+
+        @Test func removingTheLastCompactWidgetRestoresTheSavedShortcuts() async throws {
+            let slots = #"{"kind":"weather","span":12}"#
+            let preferences = widgetPreferences(slots, compact: true)
+            try await EndToEnd.run(.compact, preferences: preferences) { desktop in
+                let weather = desktop.app.descendants(matching: .any)["Weather"]
+                try weather.requireVisible()
+                weather.rightClick()
+                try desktop.button(startingWith: "Remove Widget").clickWhenReady()
+                try weather.requireGone()
+                try desktop.app.buttons["Search Quicklinks"].requireVisible()
+                desktop.key(.rightArrow)
+                desktop.key(.return)
+                try desktop.search("quicklinks").requireText("")
+            }
+        }
+
         @Test(arguments: Launch.palettes)
         func rightClickTargetsTheClickedRowInsteadOfTheFirstFavorite(_ layout: Launch) async throws {
             try await EndToEnd.run(layout, preferences: favorites) { desktop in
@@ -31,12 +107,7 @@ extension DesktopTests {
 
         @Test(arguments: Launch.palettes)
         func reorderingUnderAWidgetPreservesSelectionAndNumberedShortcuts(_ layout: Launch) async throws {
-            let widget = """
-                {"slots":[{"kind":"worldClocks","span":12}],"hidden":false,"hideTitles":false,"zones":["UTC"]}
-                """
-            var preferences = favorites
-            let bytes = widget.utf8.map { String(format: "%02x", $0) }.joined()
-            preferences["widgetLayout"] = "<\(bytes)>"
+            let preferences = widgetPreferences(#"{"kind":"worldClocks","span":12}"#)
             try await EndToEnd.run(layout, preferences: preferences) { desktop in
                 desktop.key(.upArrow)
                 let clock = desktop.button(startingWith: "Copy Time")

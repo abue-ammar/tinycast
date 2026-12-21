@@ -69,6 +69,7 @@ struct InterfaceMetrics: Equatable, Sendable {
         var headerPadding: CGFloat { scaledPoints(Theme.Size.headerPadding, scale) }
         /// Derived, not scaled: the compact bar must stay exactly the header in symmetric slack.
         var compactHeight: CGFloat { headerHeight + headerPadding * 2 }
+        var widgetRowHeight: CGFloat { scaledPoints(Theme.Size.widgetRowHeight, scale) }
         var bottomBarHeight: CGFloat { scaledPoints(Theme.Size.bottomBarHeight, scale) }
         var textAreaUnit: CGFloat { scaledPoints(Theme.Size.textAreaUnit, scale) }
         var barButtonHeight: CGFloat { scaledPoints(Theme.Size.barButtonHeight, scale) }

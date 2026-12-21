@@ -63,6 +63,20 @@ extension WidgetsSuite {
             #expect(palette.selectedWidget == nil)
         }
 
+        @MainActor @Test func compactWidgetsAreOptInAndLeaveShortcutsIntact() throws {
+            let scratch = try ScratchDefaults("compact-widgets")
+            let settings = AppSettings(defaults: scratch.defaults, domain: scratch.name)
+            settings.compactBarCommands = [.searchQuicklinks]
+            let binding = SettingsFileBinding(
+                .showWidgetsInCompactMode, settings, \.showWidgetsInCompactMode)
+            #expect(binding.read() == .bool(false))
+            #expect(binding.write(.bool(true)).isEmpty)
+            let reopened = AppSettings(defaults: scratch.defaults, domain: scratch.name)
+            #expect(reopened.showWidgetsInCompactMode)
+            #expect(reopened.compactBarCommands == [.searchQuicklinks])
+            #expect(SyncSettingScope.category(of: .showWidgetsInCompactMode) == .windowMode)
+        }
+
         @MainActor @Test func layoutAndLocalWeatherPlaceSurviveRelaunch() throws {
             let scratch = try ScratchDefaults("widget-layout")
             let settings = AppSettings(defaults: scratch.defaults, domain: scratch.name)

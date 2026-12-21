@@ -2,8 +2,8 @@
 
 ## Invariants
 
-- The expanded launcher shows one optional row only for an empty query. An empty or hidden layout
-  consumes no space. The compact bar keeps its dimensions and its shortcut buttons.
+- Widgets occupy one row when the query is empty. Compact mode can show the same row under Search.
+  An empty or hidden layout consumes no space and restores the compact shortcut buttons.
 - The row has one selection index. Its selected card is identified by kind. The normal landing
   target is the first result after the row, including a due Join Meeting. If widgets are the only
   content, they take selection.
@@ -25,6 +25,10 @@ removing distribute the width equally. Moving and replacing carry the slot width
 **Replace** asks which slot to reuse. **Undo** restores the previous arrangement in the pane.
 Turning off **Show Widgets** preserves the layout.
 
+**Show Widgets in Compact Mode** defaults to off. With the switch on and at least one visible
+card, the launcher opens with Search and the widget row. Search keeps keyboard focus. The
+shortcut buttons return in their saved order when the switch is off or no cards are visible.
+
 Widths use twelve tracks. Valid arrangements, including permutations, are `12`, `6+6`, `4+8`,
 `3+9`, `4+4+4`, `3+3+6` and `3+3+3+3`. The launcher uses a 64 pt row at standard interface size.
 The layout, title privacy and clock zones travel together in preferences, backups, window-mode
@@ -39,12 +43,12 @@ Music on Return. Hiding titles keeps the count on Notes and AI Chat Sessions.
 
 | Input | Behavior |
 | --- | --- |
-| ↑ from compact Search | Expand onto the first card. A selected compact shortcut keeps its own navigation. |
+| ↑ from compact Search | Select the first card. The shortcut bar expands to reveal it. An already visible row stays in place. |
 | ↓ from Compact | Expand onto the ordinary result or run the selected compact shortcut. |
 | Fresh ↑ from the first ordinary result | Select the widgets. Holding ↑ stops at the first ordinary result. |
 | ← and → on a widget | Select adjacent cards and stop at the ends. |
 | ↓ on a widget | Select the first ordinary result. |
-| Return and ⌘K | Run the footer action or search the selected card’s actions. Right-click selects a card and opens its actions. |
+| Return and ⌘K | Run the selected card’s primary action or search its actions. Right-click selects a card and opens its actions. |
 | ⇧⌘↑ and ⇧⌘↓ | Move through the selected card’s pages. Hover over the dots and click the upper or lower arrow to go back or forward. Scrolling moves the launcher list. |
 | ⌘+ or ⌘= and ⌘− | Change width when the selected card has a larger or smaller size available. |
 | ⌘1 through ⌘0 | Launch the existing favorite in that position. |

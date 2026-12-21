@@ -60,16 +60,18 @@ struct WidgetStrip<Content: View>: View {
                 }
             }
         }
-        .frame(height: metrics.scaled(64))
+        .frame(height: metrics.size.widgetRowHeight)
     }
 }
 
 struct WidgetRow: View {
     @Environment(WidgetCoordinator.self) private var widgets
     @Environment(PaletteState.self) private var palette
+    @Environment(\.metrics) private var metrics
     @State private var onScreen = false
     @State private var asleep = false
     let slots: [WidgetLayout.Slot]
+    let compact: Bool
     let selected: LauncherWidget?
     let onActions: (LauncherWidget) -> Void
 
@@ -87,9 +89,11 @@ struct WidgetRow: View {
         let flight = kinds.contains(.flightTracker) ? widgets.flightNumber : nil
         let center = NSWorkspace.shared.notificationCenter
         WidgetStrip(slots: slots) { slot in
-            WidgetCard(slot: slot, selected: selected == slot.kind, active: active)
-                .contentShape(Rectangle())
-                .onRightClick { onActions(slot.kind) }
+            WidgetCard(
+                slot: slot, selected: selected == slot.kind, active: active, shape: shape(for: slot.kind)
+            )
+            .contentShape(Rectangle())
+            .onRightClick { onActions(slot.kind) }
         }
         .onScrollVisibilityChange(threshold: 0.05) { onScreen = $0 }
         .onReceive(center.publisher(for: NSWorkspace.willSleepNotification)) { _ in asleep = true }
@@ -117,6 +121,16 @@ struct WidgetRow: View {
         }
     }
 
+    private func shape(for kind: LauncherWidget) -> UnevenRoundedRectangle {
+        let radius = metrics.radius.row
+        let outer = compact ? metrics.radius.panel - metrics.spacing.md : radius
+        return UnevenRoundedRectangle(
+            topLeadingRadius: radius,
+            bottomLeadingRadius: slots.first?.kind == kind ? outer : radius,
+            bottomTrailingRadius: slots.last?.kind == kind ? outer : radius,
+            topTrailingRadius: radius, style: .continuous)
+    }
+
     private struct Load<Source: Equatable>: Equatable {
         let source: Source?
         let revision: Int
@@ -130,10 +144,10 @@ private struct WidgetCard: View {
     let slot: WidgetLayout.Slot
     let selected: Bool
     let active: Bool
+    let shape: UnevenRoundedRectangle
     private var kind: LauncherWidget { slot.kind }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: metrics.radius.row, style: .continuous)
         let count = widgets.pageCount(kind)
         HStack(spacing: metrics.spacing.xs) {
             content

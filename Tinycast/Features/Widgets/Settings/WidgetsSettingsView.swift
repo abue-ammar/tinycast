@@ -44,6 +44,11 @@ struct WidgetsSettingsView: View {
                         .toggleStyle(.switch)
                     }
                 }
+                Toggle(isOn: $settings.showWidgetsInCompactMode) {
+                    Text("Show Widgets in Compact Mode")
+                    Text("When search is empty, widgets replace the shortcut buttons.")
+                }
+                .toggleStyle(.switch)
                 if !layout.slots.isEmpty {
                     WidgetStrip(slots: layout.slots) { slot in
                         WidgetSample(

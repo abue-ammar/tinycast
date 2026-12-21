@@ -78,6 +78,7 @@ extension BackupSuite {
             ("fileSearchRemovedDefaultPatterns", .fileSearchRemovedDefaultPatterns),
             ("notesEnabled", .notesEnabled),
             ("compactBarCommands", .compactBarCommands),
+            ("showWidgetsInCompactMode", .showWidgetsInCompactMode),
             ("notesRendersMarkdown", .notesRendersMarkdown),
             ("notesShowsFormattingBar", .notesShowsFormattingBar),
             ("notesShowsInMenuBar", .notesShowsInMenuBar),

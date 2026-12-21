@@ -44,6 +44,7 @@ enum SettingsFileSchema {
         case .iconStyle: return bind(settings, \.iconStyle)
         case .interfaceSize: return bind(settings, \.interfaceSize)
         case .compactMode: return bind(settings, \.compactMode)
+        case .showWidgetsInCompactMode: return bind(settings, \.showWidgetsInCompactMode)
         case .widgetLayout: return bind(settings, \.widgetLayout)
         case .widgetFlight: return bind(settings, \.widgetFlight)
         case .compactBarCommands:
