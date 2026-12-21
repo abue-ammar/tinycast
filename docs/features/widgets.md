@@ -25,9 +25,11 @@ removing distribute the width equally. Moving and replacing carry the slot width
 **Replace** asks which slot to reuse. **Undo** restores the previous arrangement in the pane.
 Turning off **Show Widgets** preserves the layout.
 
-**Show Widgets in Compact Mode** defaults to off. With the switch on and at least one visible
-card, the launcher opens with Search and the widget row. Search keeps keyboard focus. The
-shortcut buttons return in their saved order when the switch is off or no cards are visible.
+**Show Widgets in Compact Mode** defaults to off. In Expanded mode, the switch is disabled
+and keeps its saved value. The hint opens **General** and highlights **Window mode**.
+With the switch on and at least one visible card, the compact launcher opens with Search and
+the widget row. Search keeps keyboard focus. The shortcut buttons return in their saved order
+when the switch is off or no cards are visible.
 
 Widths use twelve tracks. Valid arrangements, including permutations, are `12`, `6+6`, `4+8`,
 `3+9`, `4+4+4`, `3+3+6` and `3+3+3+3`. The launcher uses a 64 pt row at standard interface size.

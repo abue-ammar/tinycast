@@ -71,7 +71,11 @@ extension WidgetsSuite {
                 .showWidgetsInCompactMode, settings, \.showWidgetsInCompactMode)
             #expect(binding.read() == .bool(false))
             #expect(binding.write(.bool(true)).isEmpty)
+            settings.compactMode = false
             let reopened = AppSettings(defaults: scratch.defaults, domain: scratch.name)
+            #expect(!reopened.compactMode)
+            #expect(reopened.showWidgetsInCompactMode)
+            reopened.compactMode = true
             #expect(reopened.showWidgetsInCompactMode)
             #expect(reopened.compactBarCommands == [.searchQuicklinks])
             #expect(SyncSettingScope.category(of: .showWidgetsInCompactMode) == .windowMode)

@@ -6,9 +6,11 @@ description: Choose up to four widgets to show above your launcher results.
 Run **Manage Widgets** or open **Settings → Widgets**. In the **Widget Gallery**, click **Add**
 under the widget you want. The previews use sample data.
 
-To see your widgets as soon as you open the [compact launcher](/docs/palette#appearance),
-turn on **Show Widgets in Compact Mode** in **Settings → Widgets**. Your widgets appear below
-the search field. Your shortcut buttons return when you turn this off or hide the widgets.
+To show widgets below search in the [compact launcher](/docs/palette#appearance), turn on
+**Show Widgets in Compact Mode** in **Settings → Widgets**. If the switch is dimmed, click
+the link below it, choose **Compact** under **Window mode**, then click **Back**.
+Tinycast remembers your choice when you switch modes. Your shortcut buttons return when
+you turn off the switch or hide the widgets.
 
 Press <kbd>↑</kbd> in the empty search field to select the first widget or <kbd>↓</kbd> to
 go straight to the results. In **Expanded** mode, widgets appear above the results.
