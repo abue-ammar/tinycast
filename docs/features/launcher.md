@@ -620,8 +620,7 @@ Shortcuts. See [apple-shortcuts.md](apple-shortcuts.md).
 
 ## Extension commands
 
-The [Raycast extension cleanup](../migrations.md#legacy-extension-removal) preserves the current
-**Enable Extensions** setting on this Mac. If the user has never set it, it stays off.
+**Enable Extensions** is local to this Mac and defaults to off.
 Release and public beta show only **Coming Soon** in Settings → Extensions. Settings search
 offers the pane itself. Tinycast Dev keeps the controls, search results and live logs described below.
 

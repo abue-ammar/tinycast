@@ -377,7 +377,6 @@ Tests/
     Features/       one folder per feature, with subfolders for larger areas
     App/            app composition and shared state
     DesignSystem/   shared controls, appearance and keyboard focus
-    Migrations/     tests removed with their migration
     Palette/        palette shell, selection and navigation
     Platform/       system services and helpers
     Support/        shared test utilities

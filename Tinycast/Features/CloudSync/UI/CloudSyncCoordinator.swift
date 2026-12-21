@@ -68,7 +68,6 @@ final class CloudSyncCoordinator {
     func appIndexDidScan() {
         guard !isReady else { return }
         isReady = true
-        LegacyExtensionSync.clearDeferred(in: store)
         applyEnabled()
     }
 
@@ -167,7 +166,6 @@ final class CloudSyncCoordinator {
             CloudSyncAvailability.registerForPushes()
             let session = CloudSyncSession(
                 store: store, sources: sources,
-                legacyExtensionRemoval: LegacyExtensionChoice.confirmedRemoval(in: .standard),
                 isEnabled: { [weak self] in self?.includes($0) ?? false },
                 onEvent: { [weak self] in self?.handle($0) })
             self.session = session

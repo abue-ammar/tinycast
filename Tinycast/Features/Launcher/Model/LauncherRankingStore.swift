@@ -46,11 +46,7 @@ final class LauncherRankingStore {
     init(fileURL: URL? = nil, now: @escaping () -> Date = Date.init) {
         self.fileURL = fileURL ?? Self.defaultFileURL()
         self.now = now
-        let stored = Self.stored(at: self.fileURL)
-        visits = Self.live(stored, at: now())
-        if stored.keys.contains(where: LegacyExtensionMigration.isEntry) {
-            replace(LegacyExtensionMigration.keepingCurrent(visits))
-        }
+        visits = Self.live(Self.stored(at: self.fileURL), at: now())
     }
 
     /// Adopts a table another process wrote.

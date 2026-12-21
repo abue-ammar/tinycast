@@ -13,7 +13,7 @@ extension ExtensionsSuite.Installation {
             preferences: ["city": .text("Dhaka"), "short": .bool(true)], isPinned: true,
             menuBarCommands: ["clock"], backgroundRefresh: ["sync": true])
 
-        private var fileURL: URL { InstalledExtensionStore.recordsURL(in: scratch.url) }
+        private var fileURL: URL { scratch.url.appending(path: "extensions.json") }
 
         init() throws {
             scratch = try ScratchDirectory("installed-extensions")
@@ -45,24 +45,6 @@ extension ExtensionsSuite.Installation {
         @Test func aSavedRecordIsReadBackByTheNextStore() throws {
             try makeStore().save(record, secrets: [:], for: "weather")
             #expect(makeStore().records == ["weather": record])
-        }
-
-        @Test func movesExistingDeveloperRecordsOnFirstOpen() throws {
-            let old = scratch.url.appending(path: "installed-extensions.json")
-            try JSONEncoder().encode(["weather": record]).write(to: old)
-            #expect(makeStore().record(for: "weather") == record)
-            #expect(fileURL.lastPathComponent == "extensions.json")
-            #expect(!FileManager.default.fileExists(atPath: old.path))
-            #expect(makeStore().record(for: "weather") == record)
-        }
-
-        @Test func existingDestinationWinsWithoutOverwritingEitherFile() throws {
-            try makeStore().save(record, for: "weather")
-            let old = scratch.url.appending(path: "installed-extensions.json")
-            let data = try JSONEncoder().encode(["other": record])
-            try data.write(to: old)
-            #expect(makeStore().records == ["weather": record])
-            #expect(try Data(contentsOf: old) == data)
         }
 
         @Test func aSecretGoesToTheKeychainAndNeverToTheFile() throws {

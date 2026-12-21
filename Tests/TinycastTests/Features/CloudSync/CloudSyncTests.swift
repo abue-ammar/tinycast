@@ -66,19 +66,64 @@ struct CloudSyncTests {
         #expect(edited.pending == .save)
     }
 
-    @Test func loadingDropsOnlyARetiredSourceAndCategory() throws {
+    @Test @MainActor func loadingSyncStateKeepsDeviceAndPendingEditsAcrossSchemaChanges() throws {
+        let scratch = try ScratchDirectory("sync-state")
         let record = SyncSourceID.notes.recordName(for: "kept.md")
         let stored = Data(
             """
-            {"entries": {"\(record)": {"source": "notes", "key": "kept.md", "modifiedAt": 0},
-                         "retired.x": {"source": "retired", "key": "x", "modifiedAt": 0}},
-             "joined": ["notes", "retired"]}
+            {
+                "deviceID": "this-mac", "devices": {}, "deferred": {}, "retiredField": [{"key": "x"}],
+                "ledger": {
+                    "entries": {
+                        "\(record)": {
+                            "source": "notes", "key": "kept.md", "modifiedAt": 0, "version": "v1", "pending": "save"
+                        },
+                        "retired.x": {"source": "retired", "key": "x", "modifiedAt": 0}
+                    },
+                    "joined": ["notes", "retired"], "retiredDeletes": ["retired.x"]
+                }
+            }
             """.utf8)
-        let ledger = try JSONDecoder().decode(SyncLedger.self, from: stored)
+        try stored.write(to: scratch.url.appending(path: "state.json"))
+        let state = CloudSyncStateStore(directory: scratch.url).state
+        #expect(state.deviceID == "this-mac")
+        let ledger = state.ledger
         let kept = try #require(ledger.entry(named: record))
         #expect(kept.key == "kept.md")
         #expect(ledger.entry(named: "retired.x") == nil)
         #expect(ledger.joined == [.notes])
+        #expect(ledger.pendingChanges == [record: .save])
+    }
+
+    @Test @MainActor func unknownRecordsLeaveSyncedFavoritesInOrderWithoutAnUpload() async throws {
+        let scratch = try ScratchDirectory("sync-favorites")
+        let preferences = try ScratchDefaults("sync-favorites")
+        let favorites = FavoritesStore(defaults: preferences.defaults)
+        let source = LauncherListSyncSource(
+            favorites: favorites, fallbacks: FallbackStore(defaults: preferences.defaults),
+            entryKeys: { SyncEntryKey(snippetFolder: scratch.url, homeDirectory: scratch.url) })
+        let store = CloudSyncStateStore(directory: scratch.url)
+        let session = CloudSyncSession(
+            store: store, sources: [source], isEnabled: { _ in true }, onEvent: { _ in })
+        let command = ExtensionCommandID(extensionID: "hello", command: "greet")
+        let keys = ["com.apple.finder", command.entryID, "com.apple.Safari"]
+        let payload = try #require(SyncPayload.encode(keys))
+        let name = source.id.recordName(for: "favorites")
+        let list = try CloudSyncRecordCodec.record(
+            named: name, systemFields: nil, key: "favorites", payload: payload, modifiedAt: start,
+            assetDirectory: scratch.url)
+        let unknown = try CloudSyncRecordCodec.record(
+            named: "extensions.unknown", systemFields: nil, key: "hello", payload: Data(), modifiedAt: start,
+            assetDirectory: scratch.url)
+
+        await session.receive([unknown, list], deletions: [])
+        store.flush()
+        let restored = CloudSyncStateStore(directory: scratch.url).state
+        #expect(favorites.keys == keys)
+        #expect(restored.ledger.entries.count == 1)
+        #expect(restored.ledger.entry(named: name)?.version == SyncVersion.of(payload))
+        #expect(restored.ledger.pendingChanges.isEmpty)
+        #expect(restored.deferred.isEmpty)
     }
 
     @Test func anEmptySnapshotDoesNotDeleteSettingsThisMacNeverHeld() {

@@ -21,9 +21,7 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
   can't use keeps the current one and is reported; an unknown key is reported and ignored; invalid JSON
   applies nothing. An invalid record in a list is skipped and reported, and the rest still apply. A
   record's field left out or of the wrong type keeps its value, and `null` clears it.
-- **Ordinary imports preserve hand formatting.** The temporary exception is
-  [legacy extension removal](../migrations.md#legacy-extension-removal), which rewrites an
-  imported file containing either retired extension switch. A disabled mirror stays untouched.
+- **Imports preserve hand formatting.** Tinycast reads the file without rewriting it.
 - **Content and machine state never enter it.** Notes, snippets, custom commands, quicklinks, MCP
   servers and AI connections stay where they are (the file can say which folder notes and snippets
   live in, never what is in them), as do the palette's position, the shortcuts and aliases of
