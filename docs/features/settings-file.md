@@ -29,6 +29,9 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
 
 ## Layout
 
+`appearance.showWidgetsInCompactMode` defaults to `false`. Set it to `true` to show the
+configured row below Search in Compact mode. The shortcut list stays saved.
+
 `appearance.widgets` holds the [launcher widget row](widgets.md). The example places Agenda
 between Weather and World Clocks. A valid object includes all four fields. Cards have unique
 identifiers and widths in twelfths. Use an empty array to clear the row or set `hidden` to keep

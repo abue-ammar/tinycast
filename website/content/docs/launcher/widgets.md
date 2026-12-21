@@ -6,9 +6,15 @@ description: Choose up to four widgets to show above your launcher results.
 Run **Manage Widgets** or open **Settings → Widgets**. In the **Widget Gallery**, click **Add**
 under the widget you want. The previews use sample data.
 
-In [Compact mode](/docs/palette#appearance), press <kbd>↑</kbd> in the empty search field to see
-your widgets or <kbd>↓</kbd> to go straight to the results. In **Expanded** mode, the widgets
-appear when you open the launcher. Typing hides them until you clear the search.
+To show widgets below search in the [compact launcher](/docs/palette#appearance), turn on
+**Show Widgets in Compact Mode** in **Settings → Widgets**. If the switch is dimmed, click
+the link below it, choose **Compact** under **Window mode**, then click **Back**.
+Tinycast remembers your choice when you switch modes. Your shortcut buttons return when
+you turn off the switch or hide the widgets.
+
+Press <kbd>↑</kbd> in the empty search field to select the first widget or <kbd>↓</kbd> to
+go straight to the results. In **Expanded** mode, widgets appear above the results.
+Typing hides them until you clear the search.
 
 ## Arrange the row
 
@@ -64,7 +70,7 @@ miss for 24 hours. Each Mac has its own flight number.
 From the first result, press <kbd>↑</kbd> to select the widget row. Use <kbd>←</kbd> and
 <kbd>→</kbd> to move between widgets and <kbd>↓</kbd> to return to the results.
 
-The bottom of the launcher shows what <kbd>return</kbd> does. On **World Clocks**, it names
+The bottom of the expanded launcher shows what <kbd>return</kbd> does. On **World Clocks**, it names
 the city whose time you'll copy. Press <kbd>⌘</kbd><kbd>K</kbd> to pick another city.
 
 Dots on the right mean there's more to see. Hover over them to reveal the arrows, or press

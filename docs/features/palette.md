@@ -256,8 +256,8 @@ With an empty query, the optional [widget row](widgets.md) precedes the
 
 ## The compact bar
 
-Compact is the default window mode; a stored choice of Expanded is kept. It is the launcher with an
-empty query, drawn as glass shapes over a bare window: the header row in a capsule, then one round
+Compact is the default window mode. A stored choice of Expanded is kept. By default the empty
+launcher draws glass shapes over a bare window, with the header row in a capsule and one round
 button per configured `AppSettings.compactBarCommands` entry whose feature
 `AppIndex.isCommandEnabled` reports on. General settings shows **Compact Shortcuts** only
 when Compact is selected: an ordered list of zero to four unique commands, with add, replace,
@@ -290,16 +290,23 @@ The compact bar lays `panelScrim` over its capsule and buttons through a mask th
 reveal, as the expanded panel lays it over its glass; the selected button stays out of the mask so
 its tint reads undimmed.
 
+**Show Widgets in Compact Mode** replaces the capsule and buttons with a short panel when
+the widget row has visible cards. `PalettePresentation` gives the window and its SwiftUI content
+the same layout. `LauncherList` keeps the row mounted as ↓ reveals results. The short panel
+reserves the header height in its content and ignores the top safe area so the scroll fade
+sees a row that fits. ↑ selects the first card in place. The Actions menu opens below the
+short panel and stays inside the visible display.
+
 At expanded launcher root, Escape clears both the query and `forceExpanded`, so one press returns
-to the bar whether typing or ↓ expanded it, since the bar is compact's resting state; another closes.
+to the configured compact view whether typing or ↓ expanded it. Another press closes the launcher.
 Menus and argument fields still take precedence, and sub-screen navigation keeps its own behavior.
 A summon clears `forceExpanded` whenever the field is empty, so a launcher Pop to Root Search
-restores still opens as the bar; a kept query or screen restores expanded as before.
+restores still opens in compact mode. A kept query or screen restores expanded as before.
 
-The glass is a background of the header, not a wrapper around it: the field keeps its one structural
-position, and a container never paints its merged glass over the row. While compact the row is
+On the shortcut bar, the glass sits behind the header so the field keeps its one structural
+position and the container never paints its merged glass over the row. The row is
 narrowed to the capsule, and so is the top drag strip, so neither reaches under a button. The dialog
-dimming is skipped while compact, since the window between the shapes is transparent and a dimming
+dimming is skipped on the shortcut bar, since the window between the shapes is transparent and a dimming
 layer would fill it. See [ui.md](../ui.md#panel-structure) for the shapes and the reveal.
 
 ## Window placement
@@ -307,7 +314,7 @@ layer would fill it. See [ui.md](../ui.md#panel-structure) for the shapes and th
 `PaletteWindowController` resolves the visible content anchor (left edge + top edge) **once per summon** and reuses it
 for every compact↔expanded resize, so only the height changes and the top edge never drifts. The
 anchor is dropped on hide, so the next summon re-resolves for wherever the user is then.
-The compact window adds a four-point transparent drawing margin for the native glass rim.
+Only the shortcut bar adds a four-point transparent drawing margin for the native glass rim.
 Its content remains at the same anchor; dragging and snapping convert back to that visible anchor.
 
 All of the arithmetic lives in `PalettePlacement`, which is CoreGraphics-only and takes every screen

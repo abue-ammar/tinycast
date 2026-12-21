@@ -25,6 +25,10 @@ struct CompactShortcutsSection: View {
             .disabled(settings.compactBarCommands.count >= CommandID.compactBarLimit)
         } header: {
             SettingsSectionHeader(.generalCompactShortcuts)
+        } footer: {
+            if settings.showWidgetsInCompactMode, !settings.widgetLayout.visible.isEmpty {
+                Text("Turn off “Show Widgets in Compact Mode” in Widgets to see these shortcuts.")
+            }
         }
     }
 

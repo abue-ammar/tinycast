@@ -146,7 +146,7 @@ final class AppCore {
             }))
 
     @ObservationIgnored private(set) lazy var paletteCoordinator = PaletteCoordinator(
-        palette: palette, settings: settings, appIndex: appIndex,
+        palette: palette, settings: settings, widgets: widgets, appIndex: appIndex,
         fileSearch: fileSearch, menuSearch: menuSearch, windowSwitch: windowSwitch,
         windowController: windowController)
     /// Its own window and lifecycle: neither coordinator shows or closes the other's surface.

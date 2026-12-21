@@ -286,7 +286,8 @@ enum SettingsSearchCatalog {
             pane: .widgets,
             keywords: [
                 "weather", "clocks", "agenda", "memory", "network", "cpu", "now playing",
-                "flight number", LauncherWidget.flightTracker.title, "flight tracker"
+                "flight number", LauncherWidget.flightTracker.title, "flight tracker",
+                String(localized: "Show Widgets in Compact Mode"), "compact mode"
             ])
     ]
 

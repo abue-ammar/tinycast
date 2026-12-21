@@ -78,7 +78,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             // Re-resolve the anchor now, then hold it so resizes never move the window.
             anchor = nil
             // Size and place before ordering front, so a compact summon never flashes.
-            positionPanel(panel, collapsed: core.paletteCoordinator.paletteIsCollapsed)
+            positionPanel(panel)
             // Flush first-mount layout off-screen, so the safe-area settle isn't visible.
             panel.contentView?.layoutSubtreeIfNeeded()
             core.inputSourceSwitcher.beginSession(
@@ -518,26 +518,24 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     }
 
     /// Resize to the given state, top edge anchored; applied even while hidden.
-    func applyCollapsed(_ collapsed: Bool) {
+    func syncPaletteSize() {
         guard let panel else { return }
-        positionPanel(panel, collapsed: collapsed)
+        positionPanel(panel)
     }
 
     /// A new width invalidates the placement the cached anchor encoded, so re-resolve it.
     func applyInterfaceSize() {
-        guard let panel else { return }
         anchor = nil
-        positionPanel(panel, collapsed: core.paletteCoordinator.paletteIsCollapsed)
+        syncPaletteSize()
     }
 
     /// Size to height and place against the session anchor, so the list grows downward.
-    private func positionPanel(_ panel: NSPanel, collapsed: Bool) {
+    private func positionPanel(_ panel: NSPanel) {
         guard let anchor = resolveAnchor() else { return }
-        let size = metrics.size
-        let height = collapsed ? size.compactHeight : size.panelHeight
-        renderingOutset = collapsed ? Theme.Size.paletteGlassOutset : 0
-        let frame = PalettePlacement.frame(
-            at: anchor, size: CGSize(width: size.panelWidth, height: height), outset: renderingOutset)
+        let presentation = core.paletteCoordinator.presentation
+        let size = CGSize(width: metrics.size.panelWidth, height: presentation.height(in: metrics))
+        renderingOutset = presentation.renderingOutset
+        let frame = PalettePlacement.frame(at: anchor, size: size, outset: renderingOutset)
         panel.setFrame(frame, display: true)
     }
 

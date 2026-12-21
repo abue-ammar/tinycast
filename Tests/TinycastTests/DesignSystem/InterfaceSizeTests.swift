@@ -71,6 +71,7 @@ extension DesignSystemSuite {
             Length("size.searchFieldMinWidth", \.size.searchFieldMinWidth, Theme.Size.searchFieldMinWidth),
             Length("size.headerPadding", \.size.headerPadding, Theme.Size.headerPadding),
             Length("size.compactHeight", \.size.compactHeight, Theme.Size.compactHeight),
+            Length("size.widgetRowHeight", \.size.widgetRowHeight, Theme.Size.widgetRowHeight),
             Length("size.bottomBarHeight", \.size.bottomBarHeight, Theme.Size.bottomBarHeight),
             Length("size.textAreaUnit", \.size.textAreaUnit, Theme.Size.textAreaUnit),
             Length("size.barButtonHeight", \.size.barButtonHeight, Theme.Size.barButtonHeight),

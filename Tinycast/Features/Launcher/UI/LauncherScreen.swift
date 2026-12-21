@@ -42,10 +42,7 @@ struct LauncherScreen: PaletteScreen {
     var landingSelection: Int { WidgetNavigation.landing(hasWidgets: hasWidgets, count: rows.count) }
 
     var selectedWidget: LauncherWidget? {
-        if let selected = vm.selectedWidget, widgetSlots.contains(where: { $0.kind == selected }) {
-            return selected
-        }
-        return widgetSlots.first?.kind
+        core.paletteCoordinator.presentation.selectedWidget(vm.selectedWidget, in: widgetSlots)
     }
 
     func move(_ delta: Int, axis: PaletteAxis, from selection: Int) -> Int? {
@@ -554,6 +551,7 @@ struct LauncherScreen: PaletteScreen {
             suggestionCount: suggestionCount,
             matchCount: matchCount,
             scroll: scroll,
+            widgetsOnly: core.paletteCoordinator.presentation == .compactWidgets,
             widgetSlots: widgetSlots,
             selectedWidget: selection == 0 ? selectedWidget : nil,
             onWidgetActions: { kind in

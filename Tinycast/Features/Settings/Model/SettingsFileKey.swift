@@ -16,6 +16,7 @@ enum SettingsFileKey: String, CaseIterable, Sendable {
     case iconStyle = "appearance.iconStyle"
     case interfaceSize = "appearance.interfaceSize"
     case compactMode = "appearance.compactMode"
+    case showWidgetsInCompactMode = "appearance.showWidgetsInCompactMode"
     case widgetLayout = "appearance.widgets"
     case widgetFlight = "appearance.widgetFlight"
     case compactBarCommands = "appearance.compactBarCommands"

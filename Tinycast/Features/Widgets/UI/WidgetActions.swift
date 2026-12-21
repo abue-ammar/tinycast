@@ -163,12 +163,12 @@ extension WidgetCoordinator {
     func resizeSelected(by step: Int) -> Bool {
         let palette = core.palette
         let layout = self.layout
-        guard palette.mode == .launcher, !core.paletteCoordinator.paletteIsCollapsed, !palette.menuOpen,
+        guard palette.mode == .launcher, !palette.menuOpen,
             !palette.isComposing, palette.query.isEmpty, palette.selection == 0,
-            let first = layout.visible.first?.kind, !layout.sizes.isEmpty,
+            let kind = core.paletteCoordinator.presentation.selectedWidget(
+                palette.selectedWidget, in: layout.visible), !layout.sizes.isEmpty,
             layout.slots.count == settings.widgetLayout.slots.count
         else { return false }
-        let kind = palette.selectedWidget ?? first
         if let size = layout.size(for: kind, step: step) { settings.widgetLayout.resize(kind, to: size) }
         return true
     }

@@ -41,6 +41,7 @@ struct SettingsBackup: Codable {
         var calcNumberStyle: String?
         var interfaceSize: String?
         var compactMode: Bool?
+        var showWidgetsInCompactMode: Bool?
         var widgetLayout: WidgetLayout?
         var compactBarCommands: [String]?
         var searchScopes: [String]?

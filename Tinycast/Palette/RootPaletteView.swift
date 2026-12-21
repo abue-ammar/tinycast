@@ -46,10 +46,16 @@ struct RootPaletteView: View {
     @State private var scroll = ScrollIntent(kind: .top)
     @State private var compactSelection = CompactBarSelection()
 
-    /// Compact vs. full; the source of truth is on `AppCore`, so the two can't disagree.
-    private var isCollapsed: Bool { core.paletteCoordinator.paletteIsCollapsed }
+    private var presentation: PalettePresentation { core.paletteCoordinator.presentation }
+    private var isCollapsed: Bool { presentation != .expanded }
 
-    private var renderingOutset: CGFloat { isCollapsed ? Theme.Size.paletteGlassOutset : 0 }
+    private var canActOnSelection: Bool {
+        switch presentation {
+        case .expanded: true
+        case .compactBar: false
+        case .compactWidgets: vm.selection == 0 && vm.selectedWidget != nil
+        }
+    }
 
     private var screen: any PaletteScreen {
         switch vm.mode {
@@ -322,6 +328,8 @@ struct RootPaletteView: View {
         // Resolve the screen once per render, so the flat index can't drift from the rows.
         let screen = screen
         let count = screen.rows.count
+        let bareWindow = presentation == .compactBar
+        let renderingOutset = presentation.renderingOutset
         let sel = vm.clampedSelection(rowCount: count)
         let canAct = count > 0 || screen.actsWithoutRows
         let pillLabel = canAct && screen.hasPrimaryAction(at: sel) ? screen.primaryActionTitle : nil
@@ -330,7 +338,7 @@ struct RootPaletteView: View {
         return keyHandlers(
             stateObservers(
                 Group {
-                    if isCollapsed {
+                    if bareWindow {
                         Color.clear
                     } else {
                         screen.body(selection: sel, scroll: scroll)
@@ -358,14 +366,14 @@ struct RootPaletteView: View {
                 )
                 // The window's frame is the size source, so the glass and clip stay matched.
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .background(isCollapsed ? .clear : Theme.Colors.panelScrim)
+                .background(bareWindow ? .clear : Theme.Colors.panelScrim)
                 // Square, as rounded glass feathers its edge; the clip alone cuts a crisp corner.
                 .background {
-                    Color.clear.glassEffect(isCollapsed ? .identity : .regular, in: Rectangle())
+                    Color.clear.glassEffect(bareWindow ? .identity : .regular, in: Rectangle())
                 }
                 .overlay {
                     Theme.Colors.dialogDimming
-                        .opacity(core.isDimmingPaletteForDialog && !isCollapsed ? 1 : 0)
+                        .opacity(core.isDimmingPaletteForDialog && !bareWindow ? 1 : 0)
                         .allowsHitTesting(false)
                 }
                 .animation(
@@ -377,7 +385,7 @@ struct RootPaletteView: View {
                 // Also the window's shape: without it, macOS shadows the default window outline.
                 .clipShape(
                     RoundedRectangle(
-                        cornerRadius: isCollapsed ? 0 : metrics.radius.panel, style: .continuous
+                        cornerRadius: bareWindow ? 0 : metrics.radius.panel, style: .continuous
                     )
                     .inset(by: -renderingOutset)))
         )
@@ -393,7 +401,7 @@ struct RootPaletteView: View {
             let previous = vm.selection
             vm.selection = new.selection(after: old, at: previous, count: count)
             guard !old.isPoppedToRoot else { return }
-            if previous == 0 || vm.selectedWidget != nil {
+            if (previous == 0 && !isCollapsed) || vm.selectedWidget != nil {
                 vm.selectedWidget = new.card(after: old, selected: vm.selectedWidget)
             }
             scroll = ScrollIntent(kind: .follow)
@@ -538,8 +546,8 @@ struct RootPaletteView: View {
                 focusPendingArgument()
             }
             .modifier(SearchFieldHiding(hidden: hidesSearchField, apply: applySearchFieldHiding))
-            // Several paths flip `paletteIsCollapsed`, so resize the window to match.
-            .onChange(of: core.paletteCoordinator.paletteIsCollapsed) {
+            .onChange(of: presentation) {
+                if widgetActions != nil { closeMenus() }
                 resetCompactSelection()
                 core.paletteCoordinator.syncPaletteSize()
             }
@@ -558,17 +566,17 @@ struct RootPaletteView: View {
                 }
                 // Marked text owns these keys: an IME drives its candidate window with them.
                 if vm.isComposing { return .ignored }
+                if pageWidget(1, modifiers: press.modifiers) { return .handled }
                 if isCollapsed {
-                    if compactSelection.command != nil {
+                    if presentation == .compactBar, compactSelection.command != nil {
                         activateCompactSelection()
                         return .handled
                     }
-                    // The compact bar shows no selection, so Down reveals the list's first row.
                     vm.selection = screen.landingSelection
+                    scroll = ScrollIntent(kind: .top)
                     core.paletteCoordinator.expandFromCompact()
                     return .handled
                 }
-                if pageWidget(1, modifiers: press.modifiers) { return .handled }
                 return moveVertically(1)
             }
             .onKeyPress(keys: [.upArrow], phases: [.down, .repeat]) { press in
@@ -578,22 +586,27 @@ struct RootPaletteView: View {
                     return .handled
                 }
                 if vm.isComposing { return .ignored }
+                if pageWidget(-1, modifiers: press.modifiers) { return .handled }
                 let bare = press.modifiers.isDisjoint(with: [.command, .control, .option, .shift])
                 if isCollapsed {
+                    let slots = core.widgets.layout.visible
                     guard
                         WidgetNavigation.canEnter(
                             query: vm.query,
-                            hasWidgets: !core.widgets.layout.visible.isEmpty, bare: bare,
+                            hasWidgets: !slots.isEmpty, bare: bare,
                             repeated: press.phase == .repeat,
                             shortcutSelected: compactSelection.command != nil)
                     else { return .ignored }
-                    vm.selectedWidget = nil
+                    if presentation == .compactWidgets {
+                        vm.selectedWidget = vm.selectedWidget ?? slots.first?.kind
+                    } else {
+                        vm.selectedWidget = nil
+                        core.paletteCoordinator.expandFromCompact()
+                    }
                     vm.selection = 0
                     scroll = ScrollIntent(kind: .top)
-                    core.paletteCoordinator.expandFromCompact()
                     return .handled
                 }
-                if pageWidget(-1, modifiers: press.modifiers) { return .handled }
                 if vm.mode == .launcher, vm.query.isEmpty, !core.widgets.layout.visible.isEmpty,
                     vm.selection == 1, !bare || press.phase == .repeat
                 {
@@ -627,10 +640,13 @@ struct RootPaletteView: View {
                     activateMenuItem(menuSelection)
                     return .handled
                 }
-                if isCollapsed, !command, !option {
+                if presentation == .compactBar, !command, !option {
                     guard !vm.isComposing else { return .ignored }
                     activateCompactSelection()
                     return .handled
+                }
+                if presentation == .compactWidgets, !canActOnSelection {
+                    return vm.isComposing ? .ignored : .handled
                 }
                 if vm.showsForm { return .ignored }
                 let screen = screen
@@ -692,8 +708,7 @@ struct RootPaletteView: View {
                 guard press.modifiers.contains(.command),
                     ASCIIKeyboardLayout.matches(press.key, character: "k")
                 else { return .ignored }
-                // The Actions menu has no anchor in the compact bar, so swallow ⌘K there.
-                guard !isCollapsed else { return .handled }
+                guard canActOnSelection else { return .handled }
                 let screen = screen
                 guard !screen.rows.isEmpty || screen.actsWithoutRows else { return .handled }
                 // ⌘K opens exactly what the footer advertises, never a menu it doesn't offer.
@@ -759,7 +774,7 @@ struct RootPaletteView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Behind the row, which a glass container would otherwise paint over.
             .background(alignment: .topLeading) {
-                if isCollapsed {
+                if presentation == .compactBar {
                     CompactBar(
                         commands: compactCommands, selection: compactSelection.command,
                         onRun: runCompactCommand, onSettled: { hostWindow?.invalidateShadow() })
@@ -779,10 +794,11 @@ struct RootPaletteView: View {
 
     private func resetCompactSelection() {
         compactSelection.command = nil
+        if isCollapsed { vm.selectedWidget = nil }
     }
 
     private func moveCompactSelection(_ step: Int, modifiers: EventModifiers = []) -> Bool {
-        guard isCollapsed, vm.query.isEmpty, !vm.isComposing, !menuOpen,
+        guard presentation == .compactBar, vm.query.isEmpty, !vm.isComposing, !menuOpen,
             modifiers.isDisjoint(with: [.command, .control, .option, .shift])
         else { return false }
         compactSelection.move(by: step, commands: compactCommands)
@@ -795,15 +811,15 @@ struct RootPaletteView: View {
     }
 
     private func runCompactCommand(_ command: CommandID) {
-        guard isCollapsed, vm.isVisible, compactCommands.contains(command) else { return }
+        guard presentation == .compactBar, vm.isVisible, compactCommands.contains(command) else { return }
         withTransaction(\.disablesAnimations, true) {
             core.launcherCoordinator.runCommand(command)
         }
     }
 
-    /// Where the compact capsule ends beside its buttons; nil while expanded.
+    /// Where the compact capsule ends beside its buttons.
     private var compactCapsuleWidth: CGFloat? {
-        guard isCollapsed else { return nil }
+        guard presentation == .compactBar else { return nil }
         return CompactBarGeometry(metrics: metrics, count: compactCommands.count)
             .capsuleWidth(revealed: true)
     }
@@ -888,7 +904,8 @@ struct RootPaletteView: View {
             }
             if isCollapsed { UpdatePill() }
             // The slack above and below, so the pill stays concentric with the capsule.
-            headerGutter(width: isCollapsed ? metrics.size.headerPadding : metrics.spacing.md * 2)
+            headerGutter(
+                width: presentation == .compactBar ? metrics.size.headerPadding : metrics.spacing.md * 2)
         }
         // Identical metrics in both states, so typing can't move the search bar.
         .frame(height: metrics.size.headerHeight)
@@ -1381,6 +1398,11 @@ struct RootPaletteView: View {
     private var menuCorner: MenuPanelCorner? {
         switch openMenu {
         case .app: .bottomLeading
+        case .actions where presentation == .compactWidgets:
+            .belowControl(
+                CGRect(
+                    x: 0, y: 0, width: metrics.size.panelWidth - metrics.spacing.md,
+                    height: presentation.height(in: metrics)))
         case .actions: .bottomTrailing
         case .argumentOptions: .belowHeaderTrailing
         case .inputOptions(let corner): corner
@@ -1576,7 +1598,7 @@ struct RootPaletteView: View {
     private func installHeaderArrowHandler(in window: NSWindow?) {
         guard let panel = window as? PalettePanel else { return }
         panel.onHeaderFieldBoundaryArrow = { boundary in
-            if isCollapsed {
+            if presentation == .compactBar {
                 return moveCompactSelection(boundary == .leading ? -1 : 1)
             }
             guard !menuOpen, !vm.isComposing else { return false }
@@ -1661,7 +1683,6 @@ struct RootPaletteView: View {
     }
 
     private func activateSelection() {
-        guard !isCollapsed else { return }
         // An unfilled field blocks the launch; focus it instead of acting on a half-typed row.
         if let incomplete = headerAccessory?.firstIncompleteField {
             argumentFocused = incomplete

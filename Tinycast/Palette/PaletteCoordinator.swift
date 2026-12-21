@@ -5,6 +5,7 @@ import AppKit
 final class PaletteCoordinator {
     private let palette: PaletteState
     private let settings: AppSettings
+    private let widgets: WidgetCoordinator
     private let appIndex: AppIndex
     private let fileSearch: FileSearchSession
     private let menuSearch: MenuSearchSession
@@ -18,6 +19,7 @@ final class PaletteCoordinator {
     init(
         palette: PaletteState,
         settings: AppSettings,
+        widgets: WidgetCoordinator,
         appIndex: AppIndex,
         fileSearch: FileSearchSession,
         menuSearch: MenuSearchSession,
@@ -26,6 +28,7 @@ final class PaletteCoordinator {
     ) {
         self.palette = palette
         self.settings = settings
+        self.widgets = widgets
         self.appIndex = appIndex
         self.fileSearch = fileSearch
         self.menuSearch = menuSearch
@@ -105,8 +108,10 @@ final class PaletteCoordinator {
             navigate(to: mode)
         }
         if let query { palette.query = query }
-        // A restored empty field has nothing to keep open, so compact mode summons the bar again.
-        if !windowController.isVisible, queryIsBlank { palette.forceExpanded = false }
+        // A restored empty field reopens in the user's compact layout.
+        if !windowController.isVisible, palette.query.allSatisfy(\.isWhitespace) {
+            palette.forceExpanded = false
+        }
         // Before the show: `targetApp` must still name the app in front, and no row may pop in.
         onScreenOpening?(palette.mode)
         windowController.show()
@@ -151,15 +156,11 @@ final class PaletteCoordinator {
         windowController.popToRootNow()
     }
 
-    var paletteIsCollapsed: Bool {
-        settings.compactMode
-            && !palette.forceExpanded
-            && palette.mode == .launcher
-            && queryIsBlank
-    }
-
-    private var queryIsBlank: Bool {
-        palette.query.trimmingCharacters(in: .whitespaces).isEmpty
+    var presentation: PalettePresentation {
+        .resolve(
+            compactMode: settings.compactMode, mode: palette.mode,
+            forceExpanded: palette.forceExpanded, query: palette.query,
+            showCompactWidgets: settings.showWidgetsInCompactMode && !widgets.layout.visible.isEmpty)
     }
 
     func expandFromCompact() {
@@ -167,7 +168,7 @@ final class PaletteCoordinator {
     }
 
     func syncPaletteSize() {
-        windowController.applyCollapsed(paletteIsCollapsed)
+        windowController.syncPaletteSize()
     }
 
     // MARK: - Dragging

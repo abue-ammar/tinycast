@@ -32598,6 +32598,58 @@
         }
       }
     },
+    "Choose Compact in General → Window mode to enable this option." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle unter „Allgemein → Fenstermodus“ die Option „Kompakt“, um diese Einstellung zu aktivieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige «Compacto» en General → Modo de ventana para activar esta opción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez « Compact » dans Général → Présentation du lanceur pour activer cette option."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このオプションを有効にするには、「一般」→「ウインドウモード」で「コンパクト」を選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 옵션을 활성화하려면 일반 → 윈도우 모드에서 간소화를 선택하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha “Compacto” em Geral → Modo de janela para ativar esta opção."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы включить эту настройку, выберите «Компактный» в разделе «Основные → Режим окна»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“通用 → 窗口模式”中选择“紧凑”以启用此选项。"
+          }
+        }
+      }
+    },
     "Choose File…" : {
       "localizations" : {
         "de" : {
@@ -109989,6 +110041,58 @@
         }
       }
     },
+    "Show Widgets in Compact Mode" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets im kompakten Modus anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar widgets en modo compacto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les widgets en mode compact"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンパクトモードでウィジェットを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "간소화 모드에서 위젯 보기"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar widgets no modo compacto"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать виджеты в компактном режиме"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在紧凑模式下显示小组件"
+          }
+        }
+      }
+    },
     "Show animations" : {
       "localizations" : {
         "de" : {
@@ -131380,6 +131484,58 @@
         }
       }
     },
+    "Turn off “Show Widgets in Compact Mode” in Widgets to see these shortcuts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deaktiviere unter „Widgets“ die Option „Widgets im kompakten Modus anzeigen“, um diese Kurzbefehle zu sehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para ver estos atajos, desactiva «Mostrar widgets en modo compacto» en Widgets."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour voir ces raccourcis, désactivez « Afficher les widgets en mode compact » dans Widgets."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらのショートカットを表示するには、「ウィジェット」で「コンパクトモードでウィジェットを表示」をオフにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 단축키를 보려면 위젯에서 ‘간소화 모드에서 위젯 보기’를 끄세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para ver estes atalhos, desative “Mostrar widgets no modo compacto” em Widgets."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы увидеть эти команды, отключите «Показывать виджеты в компактном режиме» в разделе «Виджеты»."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "若要显示这些快捷操作，请在“小组件”中关闭“在紧凑模式下显示小组件”。"
+          }
+        }
+      }
+    },
     "Turn on Apple Intelligence in System Settings to chat on device." : {
       "localizations" : {
         "de" : {
@@ -136572,6 +136728,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有会议 App 能处理链接时。"
+          }
+        }
+      }
+    },
+    "When search is empty, widgets replace the shortcut buttons." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei leerem Suchfeld erscheinen Widgets anstelle der Kurzbefehle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando el campo de búsqueda está vacío, los widgets sustituyen a los botones de los atajos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand le champ de recherche est vide, les widgets remplacent les boutons de raccourci."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索欄が空のときは、ショートカットボタンの代わりにウィジェットが表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검색창이 비어 있으면 단축키 버튼 대신 위젯이 표시됩니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando o campo de busca está vazio, os widgets substituem os botões de atalho."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда поле поиска пустое, вместо кнопок команд отображаются виджеты."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索框为空时，小组件会替代快捷操作按钮。"
           }
         }
       }
