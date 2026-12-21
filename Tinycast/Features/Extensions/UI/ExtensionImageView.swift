@@ -7,7 +7,7 @@ extension EnvironmentValues {
 
 struct ExtensionImageView: View {
     enum SymbolStyle {
-        case tile, glyph, control
+        case tile, result, glyph, control
     }
 
     @Environment(\.colorScheme) private var colorScheme
@@ -42,16 +42,17 @@ struct ExtensionImageView: View {
             if let bundle {
                 picture(
                     image.animated == true
-                        ? .file(path, root: bundle.assetsURL)
+                        ? .media(.file(path, root: bundle.assetsURL))
                         : .asset(bundle.assetsURL.appending(path: path)))
             }
         case .dataFile(let path):
-            if let bundle { picture(.file(path, root: bundle.dataFolder)) }
+            if let bundle { picture(.media(.file(path, root: bundle.dataFolder))) }
         case .deferred(let key):
             if let bundle { picture(.deferred(key, root: bundle.dataFolder)) }
         case .remote(let url):
             if let bundle {
-                picture(.remote(url, extensionID: bundle.id, permissions: bundle.manifest.permissions))
+                picture(
+                    .media(.remote(url, extensionID: bundle.id, permissions: bundle.manifest.permissions)))
             }
         case .fileIcon(let path):
             Image(nsImage: NSWorkspace.shared.icon(forFile: path))
@@ -67,7 +68,9 @@ struct ExtensionImageView: View {
         switch symbolStyle {
         case .tile:
             IconTile(symbol: name, tint: SettingsTab.extensions.tint, extent: IconCache.appIconBody)
-        case .glyph:
+        case .result where tint == nil:
+            ResultRowSymbol(name: name)
+        case .glyph, .result:
             SymbolImage(name: name, size: side, fitsBounds: true)
                 .foregroundStyle(tint ?? Theme.Colors.textPrimary)
         case .control:
@@ -156,41 +159,37 @@ extension ExtensionUI.Image {
 
 struct ExtensionMarkdownImage: View {
     @Environment(\.metrics) private var metrics
-    let url: URL
-    let altText: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let image: MarkdownImage
     let bundle: ExtensionBundle?
 
     var body: some View {
-        if let source {
-            let height = metrics.scaled(Theme.Size.extensionMarkdownImageHeight)
+        if let source = image.source(in: bundle) {
+            let side = (image.height ?? image.width).map { CGFloat($0) }
+            let height = metrics.scaled(side ?? Theme.Size.extensionMarkdownImageHeight)
             GeometryReader { geometry in
+                let width = min(
+                    geometry.size.width,
+                    image.width.map { metrics.scaled(CGFloat($0)) } ?? geometry.size.width)
                 ExtensionPicture(
-                    source: source, revision: nil, size: CGSize(width: geometry.size.width, height: height),
-                    contentMode: .fit, tint: nil, altText: altText, showsPlaceholder: true,
-                    animated: false, loadImage: nil, tracksScrollVisibility: true)
+                    source: .media(source), revision: nil, size: CGSize(width: width, height: height),
+                    contentMode: .fit, tint: image.color, altText: image.altText, showsPlaceholder: true,
+                    animated: Motion.isEnabled && !reduceMotion, loadImage: nil, tracksScrollVisibility: true
+                )
+                .frame(maxWidth: .infinity)
             }
             .frame(height: height)
-        } else if let altText {
+        } else if let altText = image.altText {
             Text(verbatim: altText)
         }
-    }
-
-    private var source: ExtensionPicture.Source? {
-        guard let bundle else { return nil }
-        if url.scheme?.lowercased() == "https" {
-            return .remote(url, extensionID: bundle.id, permissions: bundle.manifest.permissions)
-        }
-        guard url.scheme == nil, url.host() == nil else { return nil }
-        return .file(url.path(percentEncoded: false), root: bundle.assetsURL)
     }
 }
 
 private struct ExtensionPicture: View {
     enum Source: Equatable {
         case asset(URL)
-        case file(String, root: URL)
+        case media(ExtensionDataImage.Source)
         case deferred(String, root: URL)
-        case remote(URL, extensionID: String, permissions: [ExtensionPermission])
     }
 
     private struct Request: Equatable {
@@ -270,9 +269,10 @@ private struct ExtensionPicture: View {
             guard !Task.isCancelled else { return }
             result = (request, picture.map(Image.init(nsImage:)))
             return
-        case .file(let path, let root):
-            frames = await ExtensionDataImage.load(
-                path, in: root, maxPixel: request.maxPixel, animated: request.animated)
+        case .media(let source):
+            frames = await source.load(
+                remoteImages: remoteImages, maxPixel: request.maxPixel, revision: request.revision,
+                animated: request.animated)
         case .deferred(let key, let root):
             if let path = await loadImage?(key), !Task.isCancelled {
                 frames = await ExtensionDataImage.load(
@@ -280,10 +280,6 @@ private struct ExtensionPicture: View {
             } else {
                 frames = nil
             }
-        case .remote(let url, let extensionID, let permissions):
-            frames = await remoteImages?.load(
-                url, extensionID: extensionID, permissions: permissions, revision: request.revision,
-                maxPixel: request.maxPixel, animated: request.animated)
         }
         guard !Task.isCancelled else { return }
         guard let frames else {

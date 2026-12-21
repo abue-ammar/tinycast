@@ -98,14 +98,15 @@ struct ExtensionScreenView: View {
     ) -> some View {
         GeometryReader { geometry in
             let divider = Theme.Size.hairline
+            let listWidth = metrics.size.clipboardListWidth
             let sideBySide =
-                geometry.size.width >= metrics.size.extensionPreviewPaneMinimumWidth * 2 + divider
+                geometry.size.width >= listWidth + divider + metrics.size.extensionPreviewPaneMinimumWidth
             let layout =
                 sideBySide
                 ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
             layout {
                 rows.frame(
-                    width: sideBySide ? (geometry.size.width - divider) / 2 : nil,
+                    width: sideBySide ? listWidth : nil,
                     height: sideBySide ? nil : max(0, (geometry.size.height - divider) / 2))
                 Rectangle()
                     .fill(Theme.Colors.separator)

@@ -33,10 +33,13 @@ enum MarkdownBlock: Equatable, Sendable {
     }
 
     /// One span's inline Markdown, parsed once here so what is drawn and what find counts agree.
-    static func inline(_ source: String, sourcePositions: Bool = false) -> AttributedString {
+    static func inline(
+        _ source: String, sourcePositions: Bool = false, references: [String: String] = [:]
+    ) -> AttributedString {
+        let definitions = Document.definitions(for: source, in: references)
         let pieces = MarkdownMath.pieces(of: source)
         guard pieces.contains(where: { $0 != .text(source) }) else {
-            return markdown(source, sourcePositions: sourcePositions)
+            return markdown(source, sourcePositions: sourcePositions, definitions: definitions)
         }
         var masked = ""
         var standIns: [Character: StandIn] = [:]
@@ -59,15 +62,19 @@ enum MarkdownBlock: Equatable, Sendable {
             standIns[key] = standIn
             masked.append(key)
         }
-        return restoring(standIns, in: markdown(masked, sourcePositions: sourcePositions))
+        return restoring(
+            standIns, in: markdown(masked, sourcePositions: sourcePositions, definitions: definitions))
     }
 
-    private static func markdown(_ source: String, sourcePositions: Bool) -> AttributedString {
+    private static func markdown(
+        _ source: String, sourcePositions: Bool, definitions: String
+    ) -> AttributedString {
         var options = AttributedString.MarkdownParsingOptions()
-        options.interpretedSyntax = .inlineOnlyPreservingWhitespace
+        options.interpretedSyntax = definitions.isEmpty ? .inlineOnlyPreservingWhitespace : .full
         options.failurePolicy = .returnPartiallyParsedIfPossible
         options.appliesSourcePositionAttributes = sourcePositions
-        return (try? AttributedString(markdown: source, options: options))
+        let input = definitions.isEmpty ? source : source + definitions
+        return (try? AttributedString(markdown: input, options: options))
             ?? AttributedString(source)
     }
 
@@ -119,12 +126,42 @@ enum MarkdownBlock: Equatable, Sendable {
         var reader = MarkdownReader(lines: text.components(separatedBy: "\n"), endsMidStream: midStream)
         return reader.blocks()
     }
+
+    /// A complete document can resolve later definitions and underlines without reflowing a stream.
+    struct Document {
+        let blocks: [MarkdownBlock]
+        let references: [String: String]
+
+        init(_ markdown: String) {
+            let text = markdown.replacingOccurrences(of: "\r\n", with: "\n")
+            var reader = MarkdownReader(
+                lines: text.components(separatedBy: "\n"), endsMidStream: false, references: [:])
+            blocks = reader.blocks()
+            references = reader.references ?? [:]
+        }
+
+        /// Foundation needs the definitions in the input. Only repeat the ones this span can use.
+        fileprivate static func definitions(for source: String, in references: [String: String]) -> String {
+            guard !references.isEmpty, source.contains("[") else { return "" }
+            var included: Set<String> = []
+            var definitions = ""
+            for match in source.matches(of: /\[([^\[\]]+)\]/) {
+                let key = match.1.lowercased()
+                if let definition = references[key], included.insert(key).inserted {
+                    definitions += "\n\n" + definition
+                }
+            }
+            return definitions
+        }
+    }
 }
 
 private struct MarkdownReader {
     let lines: [String]
     /// These lines run to where a reply still streaming currently ends.
     let endsMidStream: Bool
+    /// Nil for replies, where a later line must not reinterpret already visible prose.
+    var references: [String: String]?
     var index = 0
 
     /// Past the last text of a reply still streaming, where an open equation may yet close.
@@ -143,6 +180,11 @@ private struct MarkdownReader {
         var blocks: [MarkdownBlock] = []
         while let line = peek() {
             if line.isBlankLine {
+                index += 1
+            } else if references != nil, MarkdownLine.codeIndent(line) != nil {
+                blocks.append(indentedCode())
+            } else if references != nil, let key = MarkdownLine.reference(line) {
+                if references?[key] == nil { references?[key] = line }
                 index += 1
             } else if let fence = MarkdownLine.fence(line) {
                 blocks.append(code(fence))
@@ -182,6 +224,22 @@ private struct MarkdownReader {
         if peek() != nil { index += 1 }
         while body.last?.isBlankLine == true { body.removeLast() }
         return .code(language: fence.language, text: body.joined(separator: "\n"))
+    }
+
+    private mutating func indentedCode() -> MarkdownBlock {
+        var body: [String] = []
+        while let line = peek() {
+            if let indent = MarkdownLine.codeIndent(line) {
+                body.append(String(line.dropFirst(indent)))
+            } else if line.isBlankLine {
+                body.append("")
+            } else {
+                break
+            }
+            index += 1
+        }
+        while body.last?.isBlankLine == true { body.removeLast() }
+        return .code(language: nil, text: body.joined(separator: "\n"))
     }
 
     /// `$$` or `\[` opening a line; unclosed, a stray one stays a paragraph showing its source.
@@ -227,8 +285,14 @@ private struct MarkdownReader {
             }
             index += 1
         }
-        var reader = MarkdownReader(lines: inner, endsMidStream: isAtStreamEnd)
-        return .quote(reader.blocks())
+        return .quote(nested(inner))
+    }
+
+    private mutating func nested(_ lines: [String]) -> [MarkdownBlock] {
+        var reader = MarkdownReader(lines: lines, endsMidStream: isAtStreamEnd, references: references)
+        let blocks = reader.blocks()
+        references = reader.references
+        return blocks
     }
 
     private mutating func table() -> MarkdownBlock? {
@@ -279,8 +343,7 @@ private struct MarkdownReader {
             body.append(MarkdownLine.dedent(line, by: marker.contentIndent))
             index += 1
         }
-        var reader = MarkdownReader(lines: body, endsMidStream: isAtStreamEnd)
-        var blocks = reader.blocks()
+        var blocks = nested(body)
         guard case .paragraph(let text) = blocks.first, let task = MarkdownLine.taskBox(text) else {
             return .init(blocks: blocks, checked: nil)
         }
@@ -292,6 +355,10 @@ private struct MarkdownReader {
     private mutating func paragraph() -> MarkdownBlock? {
         var body: [String] = []
         while let line = peek(), !line.isBlankLine {
+            if references != nil, !body.isEmpty, let level = MarkdownLine.underline(line) {
+                index += 1
+                return .heading(level: level, text: body.joined(separator: "\n"))
+            }
             if !body.isEmpty, MarkdownLine.startsBlock(line, interrupting: true) || startsTable() {
                 break
             }
@@ -310,6 +377,36 @@ private struct MarkdownReader {
 
 /// Pure line classification: everything the reader has to recognise before it can consume a block.
 private enum MarkdownLine {
+    static func codeIndent(_ line: String) -> Int? {
+        var spaces = 0
+        for character in line {
+            if character == "\t" { return spaces + 1 }
+            guard character == " " else { return nil }
+            spaces += 1
+            if spaces == 4 { return spaces }
+        }
+        return nil
+    }
+
+    static func underline(_ line: String) -> Int? {
+        let indent = line.indent
+        guard indent <= 3, let first = line.dropFirst(indent).first, first == "=" || first == "-" else {
+            return nil
+        }
+        let body = line.trimmingCharacters(in: .whitespaces)
+        guard body.allSatisfy({ $0 == first }) else { return nil }
+        return first == "=" ? 1 : 2
+    }
+
+    static func reference(_ line: String) -> String? {
+        guard line.contains("]:"),
+            let match = line.wholeMatch(of: /[ ]{0,3}\[([^\[\]]+)\]:\s*(?:<[^>]+>|\S+)(?:\s+"[^"]*")?\s*/)
+        else {
+            return nil
+        }
+        return match.1.lowercased()
+    }
+
     struct Fence {
         let character: Character
         let length: Int

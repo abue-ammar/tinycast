@@ -4,6 +4,7 @@ struct MarkdownTableView: View {
 
     @Environment(\.metrics) private var metrics
     let table: MarkdownBlock.Table
+    let bundle: ExtensionBundle?
 
     var body: some View {
         Grid(
@@ -12,7 +13,7 @@ struct MarkdownTableView: View {
         ) {
             GridRow {
                 ForEach(Array(table.header.enumerated()), id: \.offset) { column, cell in
-                    Text(MarkdownInline.attributed(cell, metrics))
+                    MarkdownText(source: cell, bundle: bundle)
                         .font(metrics.typography.sectionHeader)
                         .foregroundStyle(Theme.Colors.textSecondary)
                         .gridColumnAlignment(alignment(at: column))
@@ -28,7 +29,7 @@ struct MarkdownTableView: View {
             ForEach(Array(table.rows.enumerated()), id: \.offset) { _, row in
                 GridRow {
                     ForEach(Array(row.enumerated()), id: \.offset) { _, cell in
-                        Text(MarkdownInline.attributed(cell, metrics))
+                        MarkdownText(source: cell, bundle: bundle)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

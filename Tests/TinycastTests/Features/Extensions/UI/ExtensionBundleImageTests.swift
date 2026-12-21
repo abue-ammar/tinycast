@@ -150,6 +150,34 @@ extension ExtensionsSuite.UI {
             #expect(!ExtensionDataImage.allowsDownload(http, permissions: [.network]))
         }
 
+        @Test func markdownImagesRespectTheBundlesNetworkPermission() async throws {
+            let (url, cache) = try artworkFixture(cacheControl: "max-age=60")
+            defer { ArtworkFixture.remove(url) }
+            let image = try #require(MarkdownImage(tag: #"<img src="\#(url.absoluteString)" height="16">"#))
+            let source = try #require(image.source(in: Self.bundle))
+            #expect(await source.load(remoteImages: cache, maxPixel: 16) == nil)
+            #expect(ArtworkFixture.requests(for: url) == 0)
+        }
+
+        @Test func markdownAssetsStayInsideTheBundle() async throws {
+            let scratch = try ScratchDirectory("markdown-assets")
+            let bundle = ExtensionBundle(
+                url: scratch.url, location: scratch.url, manifest: Self.bundle.manifest, origin: .store,
+                iconStamp: 0)
+            try FileManager.default.createDirectory(at: bundle.assetsURL, withIntermediateDirectories: true)
+            let outside = bundle.assetsURL.deletingLastPathComponent().appending(path: "outside.png")
+            try Self.writePNG(width: 32, to: outside)
+            try FileManager.default.copyItem(at: outside, to: bundle.assetsURL.appending(path: "inside.png"))
+            let picture = try #require(MarkdownImage(tag: #"<img src="inside.png?width=16" />"#))
+            let inside = try #require(picture.source(in: bundle))
+            let frames = try #require(await inside.load(remoteImages: nil, maxPixel: 16))
+            #expect(frames.first?.image.width == 16)
+            let traversal = try #require(MarkdownImage(tag: #"<img src="../outside.png" />"#))
+            let source = try #require(traversal.source(in: bundle))
+            #expect(await source.load(remoteImages: nil, maxPixel: 16) == nil)
+            #expect(MarkdownImage(outside, altText: nil).source(in: bundle) == nil)
+        }
+
         @Test func remoteArtworkReusesACompletedPreviewAndKeepsVariantsSeparate() async throws {
             let (url, cache) = try artworkFixture(cacheControl: "max-age=600")
             defer { ArtworkFixture.remove(url) }

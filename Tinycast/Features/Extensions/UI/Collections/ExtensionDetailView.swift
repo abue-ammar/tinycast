@@ -8,9 +8,64 @@ struct ExtensionDetailView: View {
     let openQuickLook: (() -> Void)?
     var restoredOffset: CGFloat?
     var noteScroll: ((CGFloat) -> Void)?
+    @State private var showsInformation = true
+
+    var body: some View {
+        GeometryReader { geometry in
+            let placement = Placement(detail, width: geometry.size.width, metrics: metrics)
+            HStack(spacing: 0) {
+                document(placement)
+                if placement == .sidebar {
+                    Rectangle().fill(Theme.Colors.separator).frame(width: Theme.Size.hairline)
+                        .accessibilityHidden(true)
+                    pane { metadata }.frame(width: metrics.scaled(Theme.Size.extensionMetadataWidth))
+                }
+            }
+        }
+        // The same limit as an extension's own `open` call.
+        .environment(
+            \.openURL,
+            OpenURLAction { $0.scheme?.lowercased() == "https" ? .systemAction : .discarded })
+    }
+
+    enum Placement {
+        case single, sidebar, disclosure
+
+        init(_ detail: ExtensionUI.Detail, width: CGFloat, metrics: InterfaceMetrics) {
+            guard detail.metadata?.isEmpty == false, !detail.markdown.allSatisfy(\.isWhitespace) else {
+                self = .single
+                return
+            }
+            let remaining = width - metrics.scaled(Theme.Size.extensionMetadataWidth) - Theme.Size.hairline
+            self = remaining >= metrics.size.extensionPreviewPaneMinimumWidth ? .sidebar : .disclosure
+        }
+    }
 
     @ViewBuilder
-    var body: some View {
+    private func document(_ placement: Placement) -> some View {
+        let content = pane {
+            if let openQuickLook {
+                BarButton(action: openQuickLook) {
+                    Text("Quick Look").font(metrics.typography.bar)
+                }
+            }
+            if !detail.markdown.isEmpty {
+                let document = MarkdownBlock.Document(detail.markdown)
+                MarkdownView(blocks: document.blocks, bundle: bundle)
+                    .environment(\.markdownReferences, document.references)
+                    .font(metrics.typography.rowTitle)
+            }
+            switch placement {
+            case .single: metadata
+            case .disclosure:
+                DisclosureGroup(isExpanded: $showsInformation) {
+                    metadata.padding(.top, metrics.spacing.sm)
+                } label: {
+                    Text("Information").font(metrics.typography.sectionHeader)
+                }
+            case .sidebar: EmptyView()
+            }
+        }
         if let noteScroll {
             content.modifier(ExtensionScrollOffset(restore: restoredOffset, noteOffset: noteScroll))
         } else {
@@ -18,37 +73,30 @@ struct ExtensionDetailView: View {
         }
     }
 
-    private var content: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: metrics.spacing.lg) {
-                if let openQuickLook {
-                    BarButton(action: openQuickLook) {
-                        Text("Quick Look").font(metrics.typography.bar)
-                    }
-                }
-                if let metadata = detail.metadata {
-                    ForEach(metadata.indices, id: \.self) { index in
-                        ExtensionDetailMetadata(field: metadata[index], bundle: bundle, loadImage: loadImage)
-                    }
-                }
-                if !detail.markdown.isEmpty {
-                    MarkdownView(blocks: MarkdownBlock.parse(detail.markdown), bundle: bundle)
-                        .font(metrics.typography.rowTitle)
+    @ViewBuilder
+    private var metadata: some View {
+        if let fields = detail.metadata, !fields.isEmpty {
+            VStack(alignment: .leading, spacing: metrics.spacing.md) {
+                ForEach(fields.indices, id: \.self) { index in
+                    ExtensionDetailMetadata(field: fields[index], bundle: bundle, loadImage: loadImage)
                 }
             }
-            .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, metrics.spacing.xxl)
-            .padding(.top, metrics.spacing.md)
-            .padding(.bottom, metrics.spacing.xxl)
-            .hideNativeScrollers()
+        }
+    }
+
+    private func pane(@ViewBuilder content: () -> some View) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: metrics.spacing.lg, content: content)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, metrics.spacing.xxl)
+                .padding(.top, metrics.spacing.md)
+                .padding(.bottom, metrics.spacing.xxl)
+                .hideNativeScrollers()
         }
         .edgeDissolve()
         .thinScrollbar()
-        // The same limit as an extension's own `open` call.
-        .environment(
-            \.openURL,
-            OpenURLAction { $0.scheme?.lowercased() == "https" ? .systemAction : .discarded })
     }
 }
 
