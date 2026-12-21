@@ -274,6 +274,27 @@ Source: `Palette/PalettePanel.swift`, `Palette/RootPaletteView.swift`.
 
 ---
 
+## Extension documents and list previews
+
+Lists with a preview use the same `clipboardListWidth` as Quicklinks and Snippets. The subtitle
+sits under the title. The preview takes the remaining width. When the preview would be narrower
+than `extensionPreviewPaneMinimumWidth`, it moves below the list.
+
+Detail shows the document and metadata in separate scrolling panes when both fit. Back restores
+the document position. In narrow panes, **Information** follows the document and can be collapsed.
+Metadata without a document uses the full width.
+
+Extension Markdown shares Chat's syntax colours and native equation layout. A complete document
+also recognizes underlined headings, indented code and link definitions. Simple Mermaid chains
+like `graph LR; A[Build] --> B[Test]` render inside the code card. Copy Code always copies the source.
+Other diagrams stay in the card as text.
+
+Use `![Status](status.png?width=16&height=16)` for an inline badge. Small pictures up to 160 × 32
+points can share a line with text. A picture on its own line uses a separate block. The optional
+`tint` uses an extension colour name or a URL-encoded hex colour. A standalone `<img>` with quoted
+`src`, `alt`, `width` and `height` attributes follows the same asset and HTTPS permission checks.
+Block images respect Reduce Motion. Inline badges use a still frame.
+
 ## Notes panel
 
 Source: `Features/Notes/UI/`.

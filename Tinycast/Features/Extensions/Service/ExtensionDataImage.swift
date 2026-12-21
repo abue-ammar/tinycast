@@ -4,6 +4,25 @@ import Synchronization
 import UniformTypeIdentifiers
 
 nonisolated enum ExtensionDataImage {
+    enum Source: Equatable, Sendable {
+        case file(String, root: URL)
+        case remote(URL, extensionID: String, permissions: [ExtensionPermission])
+
+        @MainActor
+        func load(
+            remoteImages: RemoteCache?, maxPixel: Int, revision: Int? = nil, animated: Bool = false
+        ) async -> [Frame]? {
+            switch self {
+            case .file(let path, let root):
+                await ExtensionDataImage.load(path, in: root, maxPixel: maxPixel, animated: animated)
+            case .remote(let url, let extensionID, let permissions):
+                await remoteImages?.load(
+                    url, extensionID: extensionID, permissions: permissions, revision: revision,
+                    maxPixel: maxPixel, animated: animated)
+            }
+        }
+    }
+
     struct Frame: Sendable {
         let image: CGImage
         let duration: Duration
@@ -370,5 +389,16 @@ extension ExtensionDataImage {
             }
             return preview.frames
         }
+    }
+}
+
+extension MarkdownImage {
+    func source(in bundle: ExtensionBundle?) -> ExtensionDataImage.Source? {
+        guard let bundle else { return nil }
+        if url.scheme?.lowercased() == "https" {
+            return .remote(url, extensionID: bundle.id, permissions: bundle.manifest.permissions)
+        }
+        guard url.scheme == nil, url.host() == nil else { return nil }
+        return .file(url.path(percentEncoded: false), root: bundle.assetsURL)
     }
 }

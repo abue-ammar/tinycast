@@ -36,6 +36,7 @@ private struct MarkdownBlockView: View {
         case .heading(let level, let text):
             MarkdownText(source: text, bundle: bundle)
                 .font(MarkdownInline.headingFont(level, metrics))
+                .accessibilityAddTraits(.isHeader)
         case .paragraph(let text):
             MarkdownText(source: text, bundle: bundle)
         case .bulletList(let items):
@@ -47,34 +48,19 @@ private struct MarkdownBlockView: View {
         case .quote(let blocks):
             MarkdownQuoteView(blocks: blocks, bundle: bundle)
         case .table(let table):
-            MarkdownTableView(table: table)
+            MarkdownTableView(table: table, bundle: bundle)
         case .math(let formula):
-            Text(formula.source)
+            ViewThatFits(in: .horizontal) {
+                MarkdownInline.typeset([.formula(formula)], metrics).fixedSize()
+                Text(verbatim: formula.source).font(metrics.typography.code)
+            }
+            .frame(maxWidth: .infinity)
         case .pendingMath:
             EmptyView()
         case .rule:
             Rectangle()
                 .fill(Theme.Colors.separator)
                 .frame(height: Theme.Size.hairline)
-        }
-    }
-}
-
-private struct MarkdownText: View {
-    @Environment(\.metrics) private var metrics
-    let source: String
-    let bundle: ExtensionBundle?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: metrics.spacing.sm) {
-            ForEach(Array(MarkdownInline.parts(source, metrics).enumerated()), id: \.offset) { _, part in
-                switch part {
-                case .text(let text):
-                    Text(text).fixedSize(horizontal: false, vertical: true)
-                case .image(let url, let altText):
-                    ExtensionMarkdownImage(url: url, altText: altText, bundle: bundle)
-                }
-            }
         }
     }
 }

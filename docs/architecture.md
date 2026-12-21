@@ -103,7 +103,7 @@ discovery. Selecting a UI test runs it in Xcode’s [isolated app](testing.md#en
   clock formatting, the generated tables and localized answers. The app supplies the clock, calendar,
   regional preferences and rate snapshot. It also owns history and network access.
 - [SyntaxHighlighting](../Packages/SyntaxHighlighting/Package.swift) returns token kinds and UTF-16
-  ranges for a code block. Chat chooses the colours and renders the text.
+  ranges for a code block. Chat and extension previews share the app's `MarkdownSyntax` colours.
 
 ## Single-owner core
 

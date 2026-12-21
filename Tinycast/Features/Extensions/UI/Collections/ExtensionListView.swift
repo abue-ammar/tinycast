@@ -64,6 +64,7 @@ struct ExtensionListView: View {
                         case .item(let item, let index):
                             ExtensionListRow(
                                 item: item, bundle: bundle, showsImage: showsImages,
+                                showsPreview: list.showsPreview == true,
                                 selected: index == selection, loadImage: loadImage
                             )
                             .selectionFrame(index == selection)
@@ -106,6 +107,7 @@ private struct ExtensionListRow: View {
     let item: ExtensionUI.List.Item
     let bundle: ExtensionBundle?
     let showsImage: Bool
+    let showsPreview: Bool
     let selected: Bool
     let loadImage: (String) async -> String?
     @State private var hovered = false
@@ -119,15 +121,26 @@ private struct ExtensionListRow: View {
     var body: some View {
         HStack(spacing: metrics.spacing.lg) {
             if showsImage { icon }
-            Text(item.title)
-                .font(metrics.typography.rowTitle)
-                .lineLimit(1)
+            if showsPreview {
+                VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
+                    title
+                    if let subtitle = item.subtitle {
+                        Text(subtitle)
+                            .font(metrics.typography.rowTrailing)
+                            .foregroundStyle(Theme.Colors.textTertiary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                }
                 .layoutPriority(1)
-            if let subtitle = item.subtitle {
-                Text(subtitle)
-                    .font(metrics.typography.rowTrailing)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            } else {
+                title.layoutPriority(1)
+                if let subtitle = item.subtitle {
+                    Text(subtitle)
+                        .font(metrics.typography.rowTrailing)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
             Spacer(minLength: metrics.spacing.lg)
             if let accessories = item.accessories, !accessories.isEmpty {
@@ -152,12 +165,17 @@ private struct ExtensionListRow: View {
         .armedHover($hovered)
     }
 
+    private var title: some View {
+        Text(item.title).font(metrics.typography.rowTitle).lineLimit(1)
+    }
+
     @ViewBuilder
     private var icon: some View {
         let side = metrics.size.resultRowIcon
         if let image = item.image {
             ExtensionImageView(
-                image: image, bundle: bundle, side: side, symbolStyle: .tile, loadImage: loadImage)
+                image: image, bundle: bundle, side: side, symbolStyle: showsPreview ? .result : .tile,
+                loadImage: loadImage)
         } else {
             Color.clear.frame(width: side, height: side)
         }
