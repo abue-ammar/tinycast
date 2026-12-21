@@ -26,5 +26,5 @@ None.
 
 | Migration | Added (date and commit) | Removed (date and commit) |
 | --- | --- | --- |
-| Developer extension preferences | 2026-12-19 `7a4d6d198455` | 2026-12-21 (this commit) |
-| Legacy extension removal | 2026-12-19 `7a4d6d198455` | 2026-12-21 (this commit) |
+| Developer extension preferences | 2026-12-19 `7a4d6d198455` | 2026-12-21 `cfbb8b68d834` |
+| Legacy extension removal | 2026-12-19 `7a4d6d198455` | 2026-12-21 `cfbb8b68d834` |
