@@ -23,6 +23,8 @@ struct AIConnectionEditorPanel: View {
     @State private var error: String?
 
     private let modelDiscovery = AIModelDiscoveryService()
+    private static let modelRowHeight: CGFloat = 51
+    private static let visibleModelRows = 5
 
     private struct HeaderDraft: Identifiable, Equatable {
         let id = UUID()
@@ -107,8 +109,10 @@ struct AIConnectionEditorPanel: View {
 
                 headersSection
 
+                let presentation = discovery.presentation(
+                    query: modelQuery, excluding: Set(connection.models))
                 Section {
-                    modelDiscoveryContent
+                    modelDiscoveryContent(presentation.results)
                 } header: {
                     HStack {
                         Text("Models")
@@ -121,14 +125,9 @@ struct AIConnectionEditorPanel: View {
                         }
                     }
                 } footer: {
-                    Text(
-                        """
-                        Search the models available to this key and add one or more. Exact model \
-                        IDs remain available when discovery is unsupported.
-                        """
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    modelFooter(presentation.footer)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
             .formStyle(.grouped)
@@ -145,7 +144,7 @@ struct AIConnectionEditorPanel: View {
             }
             .padding(Theme.Spacing.dialogInset)
         }
-        .frame(width: 620, height: 540)
+        .frame(width: 620, height: 620)
         .settingsEditorPanelSurface()
         .task(id: discoveryRevision) {
             try? await Task.sleep(for: .milliseconds(450))
@@ -207,7 +206,23 @@ struct AIConnectionEditorPanel: View {
     }
 
     @ViewBuilder
-    private var modelDiscoveryContent: some View {
+    private func modelFooter(_ footer: ModelDiscoveryState.Footer?) -> some View {
+        switch footer {
+        case .available(let count):
+            Text("\(count) models available")
+        case .filtered(let count, let total):
+            Text("\(count) of \(total) models")
+        case .allAdded:
+            Text("All models added")
+        case .manualEntry:
+            Text("Enter a model ID manually.")
+        case nil:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private func modelDiscoveryContent(_ results: AIModelDiscovery.SearchResults?) -> some View {
         switch discovery {
         case .waitingForKey:
             ForEach(connection.models, id: \.self) { model in selectedModelRow(model) }
@@ -226,11 +241,7 @@ struct AIConnectionEditorPanel: View {
             }
         case .loaded(let models):
             ForEach(connection.models, id: \.self) { model in selectedModelRow(model) }
-            if models.isEmpty {
-                Label("No compatible text models were returned.", systemImage: "info.circle")
-                    .foregroundStyle(.secondary)
-                manualModelField
-            } else {
+            if let results {
                 editorField("Find a model") {
                     TextField(
                         "Find a model", text: $modelQuery,
@@ -239,9 +250,12 @@ struct AIConnectionEditorPanel: View {
                     .settingsEditorTextField()
                     .onSubmit { addExactMatch(from: models) }
                 }
-                modelSearchResults(models)
+                modelSearchResults(results, in: models)
+            } else {
+                Label("No compatible text models were returned.", systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
             }
-        case .failed(let message, let allowsManualEntry):
+        case .failed(let message, _):
             LabeledContent {
                 Button("Try Again") { discoveryRevision += 1 }
             } label: {
@@ -251,14 +265,16 @@ struct AIConnectionEditorPanel: View {
             ForEach(connection.models, id: \.self) { model in
                 selectedModelRow(model)
             }
-            if allowsManualEntry { manualModelField }
         }
+        if discovery.allowsManualEntry { manualModelField }
     }
 
     @ViewBuilder
-    private func modelSearchResults(_ models: [AIModelDiscovery.Model]) -> some View {
-        let query = modelQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        let matches = matchingModels(in: models)
+    private func modelSearchResults(
+        _ results: AIModelDiscovery.SearchResults, in models: [AIModelDiscovery.Model]
+    ) -> some View {
+        let query = results.query
+        let matches = results.matches
         let isQueryAdded = connection.models.contains {
             $0.caseInsensitiveCompare(query) == .orderedSame
         }
@@ -266,42 +282,62 @@ struct AIConnectionEditorPanel: View {
         let offersTypedID =
             !query.isEmpty && !isQueryAdded
             && AIModelDiscovery.exactMatch(models, query: query) == nil
-        if query.isEmpty {
-            Text("Type a model or company name. \(models.count) models available.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } else if matches.isEmpty && isQueryAdded {
+        if matches.isEmpty && isQueryAdded {
             Label("This model is already added.", systemImage: "checkmark.circle")
                 .foregroundStyle(.secondary)
-        } else if matches.isEmpty {
+        } else if matches.isEmpty && results.availableCount > 0 {
             Label("No available model matches this key.", systemImage: "magnifyingglass")
                 .foregroundStyle(.secondary)
         }
-        ForEach(matches) { model in
-            Button {
-                addModel(model)
-            } label: {
-                HStack(spacing: Theme.Spacing.md) {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                        Text(model.name)
-                        if model.name != model.id {
-                            Text(model.id)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
+        if !matches.isEmpty {
+            let visibleRows = min(matches.count, Self.visibleModelRows)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(matches) { model in
+                        availableModelRow(model)
+                            .overlay(alignment: .bottom) {
+                                if model.id != matches.last?.id { Divider() }
+                            }
                     }
-                    Spacer()
-                    Image(systemName: "plus.circle")
-                        .foregroundStyle(.secondary)
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Add \(model.name)")
+            .frame(height: CGFloat(visibleRows) * Self.modelRowHeight)
+            .scrollBounceBehavior(.basedOnSize)
+            .id(query)
+            .listRowInsets(.vertical, 0)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Available models")
         }
         if offersTypedID {
             Button("Use “\(query)” anyway") { addModel(query) }
         }
+    }
+
+    private func availableModelRow(_ model: AIModelDiscovery.Model) -> some View {
+        Button {
+            addModel(model)
+        } label: {
+            HStack(spacing: Theme.Spacing.md) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text(model.name)
+                    if model.name != model.id {
+                        Text(model.id)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .lineLimit(1)
+                .truncationMode(.middle)
+                Spacer()
+                Image(systemName: "plus.circle")
+                    .foregroundStyle(.secondary)
+            }
+            .frame(height: Self.modelRowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(model.id)
+        .accessibilityLabel("Add \(model.name)")
     }
 
     private var manualModelField: some View {
@@ -392,13 +428,6 @@ struct AIConnectionEditorPanel: View {
             ? String(localized: "Search by model or company") : String(localized: "Search available models")
     }
 
-    private func matchingModels(
-        in models: [AIModelDiscovery.Model]
-    ) -> [AIModelDiscovery.Model] {
-        AIModelDiscovery.search(
-            models, query: modelQuery, excluding: Set(connection.models), limit: 12)
-    }
-
     private func addExactMatch(from models: [AIModelDiscovery.Model]) {
         guard let match = AIModelDiscovery.exactMatch(models, query: modelQuery) else { return }
         addModel(match)
@@ -461,10 +490,9 @@ struct AIConnectionEditorPanel: View {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            let catalogError = error as? AIModelDiscovery.DiscoveryError
+            let catalogError = error as? AIModelDiscovery.DiscoveryError ?? .unavailable
             discovery = .failed(
-                catalogError?.errorDescription
-                    ?? String(localized: "The provider could not load models. Enter one manually."),
+                catalogError.localizedDescription,
                 allowsManualEntry: catalogError != .rejectedKey)
         }
     }
@@ -524,11 +552,4 @@ struct AIConnectionEditorPanel: View {
         }
         error = onSave(connection, key, requestHeaders, target.isNew)
     }
-}
-
-private enum ModelDiscoveryState: Equatable {
-    case waitingForKey
-    case loading
-    case loaded([AIModelDiscovery.Model])
-    case failed(String, allowsManualEntry: Bool)
 }
