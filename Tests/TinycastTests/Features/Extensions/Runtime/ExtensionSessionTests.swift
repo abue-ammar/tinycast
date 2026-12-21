@@ -1247,6 +1247,51 @@ extension ExtensionsSuite.Runtime {
             #expect(calls == [.copy(text: "idle")])
         }
 
+        @Test func cancellingAWidgetDiscardsItsFinalFrame() async throws {
+            let run = session(running: try await stubExecutable(), command: "late-widget", reason: .widget)
+            var replies: [ExtensionUI.Widget?] = []
+            run.onWidget = { replies.append($0) }
+            try run.launch()
+            run.invalidate()
+            await ends(run)
+            #expect(replies == [nil])
+        }
+
+        @Test(arguments: ["oversized-widget", "duplicate-widget"])
+        func malformedWidgetFramesCannotPublishRows(_ command: String) async throws {
+            let run = session(running: try await stubExecutable(), command: command, reason: .widget)
+            var replies: [ExtensionUI.Widget?] = []
+            run.onWidget = { replies.append($0) }
+            try run.launch()
+            await ends(run)
+            #expect(replies == [nil])
+            #expect(run.ui == nil)
+        }
+
+        @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
+        func packedWidgetPublishesOnceAndReleasesItsWorker() async throws {
+            let bundle = try ExtensionBundle.load(at: HelloBundle.url(), origin: .store)
+            let command = try #require(bundle.manifest.commands.first { $0.name == "browse-tasks" })
+            let interval = try #require(command.widget?.interval)
+            let worker = session(running: bundle.executableURL, command: command.name, reason: .widget)
+            let widget = ExtensionWidgetSession(bundle: bundle, interval: interval) {
+                do {
+                    try worker.launch()
+                    return worker
+                } catch {
+                    Issue.record(error)
+                    return nil
+                }
+            }
+            widget.setVisible(true)
+            await ends(worker)
+            #expect(worker.ui == nil)
+            #expect(widget.snapshot?.rows.map(\.title) == (1...6).map { "Sample Task \($0)" })
+            #expect(widget.run == nil)
+            #expect(!widget.failed)
+            widget.setVisible(false)
+        }
+
         // MARK: Against the packed hello
 
         @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))

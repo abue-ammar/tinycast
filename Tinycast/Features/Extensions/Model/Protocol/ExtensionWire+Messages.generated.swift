@@ -7,6 +7,7 @@ nonisolated extension ExtensionWire {
             case user
             case menuOpened = "menu-opened"
             case schedule
+            case widget
             case launch
             /// Another command of the extension launched it in the background.
             case command
@@ -301,9 +302,11 @@ nonisolated extension ExtensionWire {
     /// The HUD shows only when the user started the command.
     public struct Finish: Codable, Sendable, Equatable {
         public let hud: String?
+        public let widget: ExtensionUI.Widget?
 
-        public init(hud: String? = nil) {
+        public init(hud: String? = nil, widget: ExtensionUI.Widget? = nil) {
             self.hud = hud
+            self.widget = widget
         }
     }
 

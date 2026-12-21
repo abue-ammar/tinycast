@@ -583,7 +583,7 @@ struct RootPaletteView: View {
                     guard
                         WidgetNavigation.canEnter(
                             query: vm.query,
-                            hasWidgets: !settings.widgetLayout.visible.isEmpty, bare: bare,
+                            hasWidgets: !core.widgets.layout.visible.isEmpty, bare: bare,
                             repeated: press.phase == .repeat,
                             shortcutSelected: compactSelection.command != nil)
                     else { return .ignored }
@@ -594,7 +594,7 @@ struct RootPaletteView: View {
                     return .handled
                 }
                 if pageWidget(-1, modifiers: press.modifiers) { return .handled }
-                if vm.mode == .launcher, vm.query.isEmpty, !settings.widgetLayout.visible.isEmpty,
+                if vm.mode == .launcher, vm.query.isEmpty, !core.widgets.layout.visible.isEmpty,
                     vm.selection == 1, !bare || press.phase == .repeat
                 {
                     return .handled
@@ -1581,7 +1581,7 @@ struct RootPaletteView: View {
             }
             guard !menuOpen, !vm.isComposing else { return false }
             if vm.mode == .launcher, vm.selection == 0, vm.query.isEmpty,
-                !settings.widgetLayout.visible.isEmpty
+                !core.widgets.layout.visible.isEmpty
             {
                 return moveHorizontally(boundary == .leading ? -1 : 1, modifiers: [])
             }

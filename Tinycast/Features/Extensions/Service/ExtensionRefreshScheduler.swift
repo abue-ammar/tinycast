@@ -42,13 +42,23 @@ final class ExtensionRefreshScheduler {
         }
     }
 
+    static func remaining(
+        _ interval: ExtensionManifest.Interval, since last: Date, now: Date
+    ) -> Duration {
+        let elapsed = max(0, now.timeIntervalSince(last))
+        guard elapsed < Double(interval.seconds) else { return .zero }
+        return .seconds(interval.seconds) - .seconds(elapsed)
+    }
+
     /// The first wait counts from the last refresh, so a relaunch doesn't restart a long interval.
     private func repeating(
         _ id: ExtensionCommandID, every interval: ExtensionManifest.Interval
     ) -> Task<Void, Never> {
         let period = Duration.seconds(interval.seconds)
-        let elapsed = snapshots.lastRefresh(of: id).map { now().timeIntervalSince($0) } ?? 0
-        let first = period - .seconds(min(max(elapsed, 0), Double(interval.seconds)))
+        let first =
+            snapshots.lastRefresh(of: id).map {
+                Self.remaining(interval, since: $0, now: now())
+            } ?? period
         return Task { [weak self, wait] in
             var delay = first
             while !Task.isCancelled {

@@ -60,6 +60,7 @@ extension WidgetCoordinator {
             return tab == .widgets ? String(localized: "Choose City") : tab.title
         }
         switch kind {
+        case .extensionCommand: return title(for: kind)
         case .weather:
             if weatherFailed { return String(localized: "Retry") }
             return capacity(kind) == 1 ? String(localized: "Next Hour") : String(localized: "Next Page")
@@ -97,6 +98,9 @@ extension WidgetCoordinator {
                 tab, revealing: kind == .flightTracker ? .section(.widgetsFlightTracker) : nil)
         }
         switch kind {
+        case .extensionCommand(let id):
+            guard core.extensionCoordinator.widgetTarget(id) != nil else { return }
+            core.extensionCoordinator.run(id)
         case .weather:
             if weatherFailed { retryLoad(kind) } else { page(kind, by: 1) }
         case .flightTracker: performFlightAction(flightAction)
@@ -159,9 +163,11 @@ extension WidgetCoordinator {
 
     func resizeSelected(by step: Int) -> Bool {
         let palette = core.palette
+        let layout = self.layout
         guard palette.mode == .launcher, !core.paletteCoordinator.paletteIsCollapsed, !palette.menuOpen,
             !palette.isComposing, palette.query.isEmpty, palette.selection == 0,
-            let first = layout.visible.first?.kind, !layout.sizes.isEmpty
+            let first = layout.visible.first?.kind, !layout.sizes.isEmpty,
+            layout.slots.count == settings.widgetLayout.slots.count
         else { return false }
         let kind = palette.selectedWidget ?? first
         if let size = layout.size(for: kind, step: step) { settings.widgetLayout.resize(kind, to: size) }
@@ -176,6 +182,7 @@ extension WidgetCoordinator {
         let place: WeatherPlace?
         let flight: FlightNumber?
         let player: PlayerService.Target?
+        let widgetSession: ObjectIdentifier?
     }
 
     func menuSource(_ kind: LauncherWidget) -> MenuSource {
@@ -184,11 +191,18 @@ extension WidgetCoordinator {
             folder: kind == .notes ? notesFolder : nil,
             place: kind == .weather ? settings.weatherPlace : nil,
             flight: kind == .flightTracker ? flightNumber : nil,
-            player: kind == .nowPlaying ? player.target : nil)
+            player: kind == .nowPlaying ? player.target : nil,
+            widgetSession: widgetSessionID(kind))
+    }
+
+    private func widgetSessionID(_ kind: LauncherWidget) -> ObjectIdentifier? {
+        guard case .extensionCommand(let id) = kind else { return nil }
+        return extensionWidget(id).map(ObjectIdentifier.init)
     }
 
     func actions(_ kind: LauncherWidget) -> PopoverMenuContent {
         let source = menuSource(kind)
+        let layout = source.layout
         let snapshot = kind == .nowPlaying ? player : .idle
         let flightTarget = kind == .flightTracker ? flightAction : nil
         var items: [PopoverMenuItem] = []
@@ -219,6 +233,11 @@ extension WidgetCoordinator {
         }
         if source.setup == nil {
             switch kind {
+            case .extensionCommand(let id):
+                let label =
+                    extensionWidget(id)?.failed == true
+                    ? String(localized: "Retry") : String(localized: "Refresh")
+                add(label, "arrow.clockwise") { self.extensionWidget(id)?.refresh() }
             case .flightTracker:
                 if flightTarget != .retry {
                     add(String(localized: "Refresh"), "arrow.clockwise") { self.refreshFlight() }
@@ -277,17 +296,19 @@ extension WidgetCoordinator {
             self.showSettings()
         }
         if let index = layout.index(of: kind) {
-            if index > 0 {
+            let stored = settings.widgetLayout
+            if index > 0, let left = stored.index(of: layout.slots[index - 1].kind) {
                 add(String(localized: "Move Left"), "arrow.left") {
-                    self.settings.widgetLayout.move(kind, to: index - 1)
+                    self.settings.widgetLayout.move(kind, to: left)
                 }
             }
-            if index + 1 < layout.slots.count {
+            if index + 1 < layout.slots.count, let right = stored.index(of: layout.slots[index + 1].kind) {
                 add(String(localized: "Move Right"), "arrow.right") {
-                    self.settings.widgetLayout.move(kind, to: index + 1)
+                    self.settings.widgetLayout.move(kind, to: right)
                 }
             }
-            for width in layout.sizes where width != layout.slots[index].span {
+            for width in layout.sizes
+            where layout.slots.count == stored.slots.count && width != layout.slots[index].span {
                 let grow = width == layout.size(for: kind, step: 1)
                 let shrink = width == layout.size(for: kind, step: -1)
                 add(
@@ -299,6 +320,6 @@ extension WidgetCoordinator {
             }
         }
         add(String(localized: "Remove Widget"), "minus.circle") { self.settings.widgetLayout.remove(kind) }
-        return PopoverMenuContent(header: kind.title, items: items)
+        return PopoverMenuContent(header: title(for: kind), items: items)
     }
 }

@@ -320,6 +320,11 @@ for (let message = receive(); message; message = receive()) {
             render(2, "two");
             render(1, "one");
             request(1, { type: "read-clipboard" });
+        } else if (mode === "oversized-widget" || mode === "duplicate-widget") {
+            const row = {id: "one", title: "First"};
+            const rows = mode === "oversized-widget" ? Array(13).fill(row) : [row, row];
+            send({type: "finish", widget: {rows}});
+            process.exit(0);
         } else if (mode === "finish") {
             send({ type: "finish", hud: "Finished" });
         } else if (mode === "background-return") {
@@ -500,6 +505,7 @@ for (let message = receive(); message; message = receive()) {
             break;
         }
         if (isPaged() && latePage) page(latePage, ["stopped"]);
+        if (mode === "late-widget") send({type: "finish", widget: {rows: [{id: "late", title: "Late"}]}});
         if (mode === "farewell") render(2, "after stop");
         if (mode === "invalidated") {
             render(2, "late private title");

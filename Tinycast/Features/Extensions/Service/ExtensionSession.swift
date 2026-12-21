@@ -88,6 +88,7 @@ final class ExtensionSession {
     @ObservationIgnored var popScreen: (() -> Bool)?
     @ObservationIgnored var clearQuery: ((_ action: UUID) -> Bool)?
     @ObservationIgnored var returnToLauncher: ((_ action: UUID, _ clearQuery: Bool) -> Bool)?
+    @ObservationIgnored var onWidget: ((ExtensionUI.Widget?) -> Void)?
     @ObservationIgnored var onFinish: ((_ hud: String?) -> Void)?
     @ObservationIgnored var onActionFailure: (() -> Void)?
     /// Once, whichever way the session ends.
@@ -276,7 +277,7 @@ final class ExtensionSession {
             guard !isInvalidated, screenToken == screen?.token, acceptsActionCalls else { return }
             onActionFailure?()
         case .render(let render):
-            guard !isInvalidated, state != .gone, render.revision > revision,
+            guard start.reason != .widget, !isInvalidated, state != .gone, render.revision > revision,
                 render.screenToken == screen?.token
             else { return }
             let previous = ui
@@ -286,7 +287,11 @@ final class ExtensionSession {
         case .finish(let finish):
             guard state == .running else { return }
             releaseResultToast()
-            onFinish?(finish.hud)
+            if start.reason == .widget {
+                finishWidget(finish.widget)
+            } else {
+                onFinish?(finish.hud)
+            }
             stop(.closed)
         }
     }
@@ -541,6 +546,12 @@ final class ExtensionSession {
         link?.send(.reply(ExtensionWire.Reply(id: requestID, result: result)))
     }
 
+    private func finishWidget(_ widget: ExtensionUI.Widget?) {
+        let receive = onWidget
+        onWidget = nil
+        receive?(widget)
+    }
+
     private func end() {
         guard state != .gone else { return }
         state = .gone
@@ -555,6 +566,7 @@ final class ExtensionSession {
         limitTimer?.cancel()
         killTimer?.cancel()
         onUIChange?(ui)
+        finishWidget(nil)
         onGone?()
     }
 

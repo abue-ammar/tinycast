@@ -14,6 +14,7 @@ final class ExtensionCoordinator {
     private(set) var entries: [AppEntry] = []
     private(set) var bundles: [String: ExtensionBundle] = [:]
     private(set) var shown: Shown?
+    private(set) var widgets: [ExtensionCommandID: ExtensionWidgetSession] = [:]
     let remoteImages = ExtensionDataImage.RemoteCache()
 
     private let settings: AppSettings
@@ -195,6 +196,9 @@ final class ExtensionCoordinator {
         core.favorites.remove(keys: entryIDs)
         core.visibility.removeItemKeys(entryIDs)
         core.aliases.removeKeys(entryIDs)
+        for id in ids where settings.widgetLayout.index(of: .extensionCommand(id)) != nil {
+            settings.widgetLayout.remove(.extensionCommand(id))
+        }
         core.extensionSnapshots.remove(extensionID: bundle.id)
     }
 
@@ -353,7 +357,7 @@ final class ExtensionCoordinator {
         closeScreen()
     }
 
-    // MARK: - Menu bar and background
+    // MARK: - Menu bar, launcher widgets and background
 
     func saveSettings(_ record: ExtensionRecord, secrets: [String: String], for id: String) throws {
         let installed = core.installedExtensions
@@ -369,14 +373,15 @@ final class ExtensionCoordinator {
         try installed.save(record, secrets: secrets, for: id)
         guard changed else { return }
         core.extensions.invalidate(id)
-        clearMenuBarSnapshots(for: id)
+        clearSnapshots(for: id)
         applyBackground()
         for (command, item) in statusItems where command.extensionID == id {
             item.refresh(.launch)
         }
     }
 
-    func clearMenuBarSnapshots(for id: String) {
+    func clearSnapshots(for id: String) {
+        for (command, widget) in widgets where command.extensionID == id { widget.invalidate() }
         core.extensionSnapshots.invalidateMenuBars(for: id)
         for (command, item) in statusItems where command.extensionID == id { item.clearSnapshot() }
     }
@@ -423,6 +428,55 @@ final class ExtensionCoordinator {
             if id != userCommand { item.refresh(.launch) }
         }
         scheduler.schedule(refreshed)
+        applyWidgets()
+    }
+
+    var widgetIDs: [ExtensionCommandID] {
+        bundles.values.sorted { $0.id < $1.id }.flatMap { bundle in
+            bundle.manifest.commands.compactMap { command in
+                guard command.widget != nil else { return nil }
+                let id = ExtensionCommandID(extensionID: bundle.id, command: command.name)
+                return widgetTarget(id) == nil ? nil : id
+            }
+        }
+    }
+
+    func applyWidgets() {
+        let slots = settings.widgetLayout.visible
+        for (id, widget) in widgets
+        where !slots.contains(where: { $0.kind == .extensionCommand(id) })
+            || widgetTarget(id)?.bundle != widget.bundle
+        {
+            widget.setVisible(false)
+            widget.invalidate()
+            widgets[id] = nil
+        }
+        for slot in slots {
+            guard case .extensionCommand(let id) = slot.kind, widgets[id] == nil,
+                let target = widgetTarget(id), let widget = target.command.widget
+            else { continue }
+            widgets[id] = ExtensionWidgetSession(
+                bundle: target.bundle, interval: widget.interval
+            ) { [weak self] in
+                guard let self, widgetTarget(id)?.bundle == target.bundle,
+                    settings.widgetLayout.visible.contains(where: { $0.kind == slot.kind })
+                else { return nil }
+                return runWithoutScreen(id, reason: .widget)
+            }
+        }
+    }
+
+    func widgetTarget(
+        _ id: ExtensionCommandID
+    ) -> (bundle: ExtensionBundle, command: ExtensionManifest.Command)? {
+        #if DEBUG
+            guard let target = launchTarget(for: id), target.command.mode == .view,
+                target.command.widget != nil
+            else { return nil }
+            return target
+        #else
+            return nil
+        #endif
     }
 
     func updateCountdowns() {

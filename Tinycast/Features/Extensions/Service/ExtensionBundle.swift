@@ -97,6 +97,12 @@ struct ExtensionBundle: Sendable, Equatable {
         hasReadableNames(manifest.preferences.map(\.name)) && hasReadableNames(manifest.commands.map(\.name))
             && manifest.commands.allSatisfy { command in
                 let arguments = command.arguments ?? []
+                if let widget = command.widget {
+                    guard command.mode == .view, command.interval == nil,
+                        widget.interval.seconds >= ExtensionManifest.Interval.minimum.seconds,
+                        command.missingArgument(in: [:]) == nil
+                    else { return false }
+                }
                 return arguments.count <= ExtensionManifest.Command.maximumArguments
                     && hasReadableNames(arguments.map(\.name))
                     && hasReadableNames((command.preferences ?? []).map(\.name))

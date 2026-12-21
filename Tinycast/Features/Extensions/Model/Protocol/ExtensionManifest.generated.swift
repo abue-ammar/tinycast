@@ -110,12 +110,21 @@ nonisolated extension ExtensionManifest {
             }
         }
 
+        public struct Widget: Codable, Sendable, Equatable {
+            public let interval: Interval
+
+            public init(interval: Interval) {
+                self.interval = interval
+            }
+        }
+
         public static let maximumArguments = 3
 
         public let name: String
         public let title: String
         public let mode: Mode
         public let interval: Interval?
+        public let widget: Widget?
         public let arguments: [Argument]?
         public let preferences: [Preference]?
         public let keywords: [String]?
@@ -125,11 +134,12 @@ nonisolated extension ExtensionManifest {
         public init(
             name: String, title: String, mode: Mode, interval: Interval? = nil, arguments: [Argument]? = nil,
             preferences: [Preference]? = nil, keywords: [String]? = nil, subtitle: String? = nil,
-            icon: String? = nil
+            icon: String? = nil, widget: Widget? = nil
         ) {
             self.name = name
             self.title = title
             self.mode = mode
+            self.widget = widget
             self.interval = interval
             self.arguments = arguments
             self.preferences = preferences

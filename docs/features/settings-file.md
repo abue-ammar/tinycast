@@ -49,7 +49,10 @@ city locally in Settings.
 ```
 
 The other identifiers are `flightTracker`, `notes`, `aiUsage`, `chatSessions`, `nowPlaying`, `network`, `memory` and
-`cpu`. Invalid or incomplete arrangements leave the existing layout intact.
+`cpu`. Tinycast Dev also accepts `extension-command:<extension-id>/<command-name>` for a view
+command that offers a widget. For example, use `extension-command:hello/browse-tasks` for
+[Hello’s sample list](widgets.md#extension-lists-in-tinycast-dev). The layout cannot enable
+Extensions. Invalid or incomplete arrangements leave the existing layout intact.
 
 `appearance.widgetFlight` holds a flight number such as `"BA282"`. Use `null` to clear it.
 The number stays out of backups and iCloud Sync. Only a visible Flight Tracker requests data.

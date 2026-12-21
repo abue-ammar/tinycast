@@ -68,9 +68,9 @@ extension WidgetsSuite {
         @Test func allElevenOrderedWidthsRoundTrip() throws {
             var layout = WidgetLayout()
             #expect(layout.visible.isEmpty)
-            #expect(LauncherWidget.allCases.count == 11)
+            #expect(LauncherWidget.builtIns.count == 11)
             var shapes = Set<[Int]>()
-            for kind in LauncherWidget.allCases.prefix(4) {
+            for kind in LauncherWidget.builtIns.prefix(4) {
                 layout.add(kind)
                 shapes.insert(layout.slots.map(\.span))
                 for slot in layout.slots {
@@ -112,6 +112,30 @@ extension WidgetsSuite {
             #expect(layout.adjacent(to: .network, by: -1) == .network)
             #expect(layout.adjacent(to: .network, by: 1) == .memory)
             #expect(layout.adjacent(to: .weather, by: 1) == .weather)
+        }
+
+        @Test func extensionSlotsUseStableCommandIDsAndKeepBuiltInSpellings() throws {
+            let id = ExtensionCommandID(extensionID: "sample", command: "show-builds")
+            let widget = LauncherWidget.extensionCommand(id)
+            var layout = WidgetLayout()
+            layout.add(.worldClocks)
+            layout.add(widget)
+            layout.move(widget, to: 0)
+            layout.resize(widget, to: 4)
+            let data = try JSONEncoder().encode(layout)
+            let saved = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            let slots = try #require(saved["slots"] as? [[String: Any]])
+            #expect(slots.compactMap { $0["kind"] as? String } == [id.entryID, "worldClocks"])
+            #expect(try JSONDecoder().decode(WidgetLayout.self, from: data) == layout)
+            #expect(WidgetLayout(settingsJSON: layout.settingsJSON) == layout)
+            #expect(layout.availableWidgets { $0 == id } == layout)
+            let disabled = layout.availableWidgets { _ in false }
+            #expect(disabled.visible == [.init(kind: .worldClocks, span: 12)])
+            #expect(layout.visible.map(\.span) == [4, 8])
+            #expect(LauncherWidget(rawValue: "extension-command:sample/") == nil)
+            #expect(LauncherWidget(rawValue: "extension-command:../bad") == nil)
+            layout.remove(.worldClocks)
+            #expect(layout.availableWidgets { _ in false }.visible.isEmpty)
         }
 
         @Test func rejectCorruptWidthsDuplicateCardsAndUnknownZones() {
