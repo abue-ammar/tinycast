@@ -87,9 +87,10 @@ final class WidgetCoordinator {
 
     var now: Date { core.meetingClock.now }
 
-    var agendaEmptyTitle: String {
-        core.calendarCoordinator.cardedMeeting == nil
-            ? String(localized: "No upcoming events") : String(localized: "No other meetings")
+    var agendaStatus: WidgetStatus {
+        guard core.calendarCoordinator.cardedMeeting != nil else { return .noEvents }
+        return WidgetStatus(
+            title: LauncherWidget.agenda.title, detail: String(localized: "No other meetings"))
     }
 
     var agenda: [MeetingEvent] {
@@ -130,9 +131,11 @@ final class WidgetCoordinator {
 
     var hasUsageProvider: Bool { !core.planUsageCoordinator.availableProviders.isEmpty }
 
-    var usageMessage: String {
-        if usageLoading { return String(localized: "Checking usage…") }
-        return hasUsageProvider ? String(localized: "Couldn't read usage") : String(localized: "Connect")
+    var usageStatus: WidgetStatus {
+        if usageLoading {
+            return .loading(LauncherWidget.aiUsage.title, detail: String(localized: "Checking usage…"))
+        }
+        return hasUsageProvider ? .retry(String(localized: "Couldn't read usage")) : .noUsage
     }
 
     private var usageLoading: Bool {
@@ -140,13 +143,14 @@ final class WidgetCoordinator {
             || core.planUsage.entries.values.contains(where: \.isRefreshing)
     }
 
-    func setup(for widget: LauncherWidget) -> SettingsTab? {
+    func setup(for widget: LauncherWidget) -> (tab: SettingsTab, status: WidgetStatus)? {
         switch widget {
-        case .agenda where !settings.calendarEnabled || core.calendarStore.access != .granted: .calendar
-        case .notes where !settings.notesEnabled: .notes
-        case .aiUsage, .chatSessions: settings.aiEnabled ? nil : .ai
-        case .weather where settings.weatherPlace == nil: .widgets
-        case .flightTracker where settings.widgetFlight == nil: .widgets
+        case .agenda where !settings.calendarEnabled: (.calendar, .calendarOff)
+        case .agenda where core.calendarStore.access != .granted: (.calendar, .calendarAccess)
+        case .notes where !settings.notesEnabled: (.notes, .notesOff)
+        case .aiUsage, .chatSessions: settings.aiEnabled ? nil : (.ai, .aiOff)
+        case .weather where settings.weatherPlace == nil: (.widgets, .chooseCity)
+        case .flightTracker where settings.widgetFlight == nil: (.widgets, .addFlight)
         default: nil
         }
     }

@@ -31,6 +31,10 @@ The layout, title privacy and clock zones travel together in preferences, backup
 sync and [settings.json](settings-file.md#layout). Choose the weather city and flight number
 separately on each Mac.
 
+Empty cards show a status above a prompt, with the widget’s icon in the top-right corner.
+Loading messages omit the icon. Idle Now Playing shows a play symbol on the left and opens
+Music on Return. Hiding titles keeps the count on Notes and AI Chat Sessions.
+
 ## Keyboard and pointer
 
 | Input | Behavior |
@@ -167,7 +171,8 @@ scratch content.
    because the accessibility label can be correct even when displayed text is clipped.
 3. Try all three graphs. Compare rates and memory with Activity Monitor over the same interval.
    Verify idle work stops while hidden, including after sleep. Check the gap on resuming.
-4. Check the row and gallery in Light and Dark at all interface sizes. Replace a fourth card,
+4. Check the row and gallery in Light and Dark at all interface sizes. At 25% width, check
+   that the status clears the corner icon and hover to read the full text. Replace a fourth card,
    undo, hide and restore the row, then relaunch. Hover over the first and last cards near a
    display edge. Check that labels stay on screen, including long track names and multi-line
    details. Move between controls and dismiss the launcher. Check for lingering tags and repeat

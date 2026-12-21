@@ -68,10 +68,10 @@ struct WeatherCard: View {
             .monospacedDigit()
             .accessibilityHint(widgets.primaryTitle(.weather))
             .help("Updated \(updated)")
+        } else if widgets.weatherFailed {
+            WidgetPlaceholder(kind: .weather, status: .retry(String(localized: "Weather unavailable")))
         } else {
-            WidgetPlaceholder(
-                kind: .weather,
-                detail: widgets.weatherFailed ? String(localized: "Retry") : String(localized: "Loading…"))
+            WidgetPlaceholder(kind: .weather, status: .loading(LauncherWidget.weather.title))
         }
     }
 

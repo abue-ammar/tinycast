@@ -11,9 +11,12 @@ struct PlayerCard: View {
             PlaybackContent(track: track, active: active, span: span, artwork: widgets.playback.artwork) {
                 widgets.performPlayerAction(state, $0)
             }
-        } else if state != .loading {
-            let detail = [state.target?.player.name, widgets.primaryTitle(.nowPlaying)].compactMap { $0 }
-            WidgetPlaceholder(kind: .nowPlaying, detail: detail.joined(separator: " · "))
+        } else if state == .idle {
+            WidgetPlaceholder(kind: .nowPlaying, status: .idle)
+        } else if let target = state.target {
+            WidgetPlaceholder(
+                kind: .nowPlaying,
+                status: WidgetStatus(title: target.player.name, detail: widgets.primaryTitle(.nowPlaying)))
         }
     }
 }
