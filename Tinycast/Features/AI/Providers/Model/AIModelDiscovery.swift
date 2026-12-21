@@ -42,22 +42,13 @@ enum AIModelDiscovery {
         var errorDescription: String? {
             switch self {
             case .malformedResponse:
-                return String(
-                    localized: """
-                        The provider returned an unreadable model list. Enter a model ID manually.
-                        """)
+                return String(localized: "The provider returned an unreadable model list.")
             case .rejectedKey:
                 return String(localized: "The API key was rejected. Check it and try again.")
             case .unavailable:
-                return String(
-                    localized: """
-                        The provider could not load models right now. Try again or enter one manually.
-                        """)
+                return String(localized: "The provider could not load models right now.")
             case .unsupported:
-                return String(
-                    localized: """
-                        This endpoint does not expose a model list. Enter a model ID manually.
-                        """)
+                return String(localized: "This endpoint does not expose a model list.")
             }
         }
     }
@@ -126,24 +117,32 @@ enum AIModelDiscovery {
         }
     }
 
+    struct SearchResults {
+        let query: String
+        let availableCount: Int
+        let matches: [Model]
+    }
+
     static func search(
-        _ models: [Model], query: String, excluding: Set<String> = [], limit: Int = 12
-    ) -> [Model] {
+        _ models: [Model], query: String, excluding: Set<String> = []
+    ) -> SearchResults {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty, limit > 0 else { return [] }
-        return models.enumerated()
+        let available = models.filter { !excluding.contains($0.id) }
+        guard !query.isEmpty else {
+            return SearchResults(query: query, availableCount: available.count, matches: available)
+        }
+        let matches = available.enumerated()
             .filter {
-                !excluding.contains($0.element.id)
-                    && ($0.element.id.localizedCaseInsensitiveContains(query)
-                        || $0.element.name.localizedCaseInsensitiveContains(query))
+                $0.element.id.localizedCaseInsensitiveContains(query)
+                    || $0.element.name.localizedCaseInsensitiveContains(query)
             }
             .sorted {
                 let left = searchRank($0.element, query: query)
                 let right = searchRank($1.element, query: query)
                 return left == right ? $0.offset < $1.offset : left < right
             }
-            .prefix(limit)
             .map(\.element)
+        return SearchResults(query: query, availableCount: available.count, matches: matches)
     }
 
     static func exactMatch(_ models: [Model], query: String) -> Model? {
@@ -302,6 +301,40 @@ enum AIModelDiscovery {
         }
 
         let models: [Model]
+    }
+}
+
+enum ModelDiscoveryState: Equatable {
+    case waitingForKey
+    case loading
+    case loaded([AIModelDiscovery.Model])
+    case failed(String, allowsManualEntry: Bool)
+
+    var allowsManualEntry: Bool {
+        switch self {
+        case .loaded(let models): models.isEmpty
+        case .failed(_, let allowed): allowed
+        case .waitingForKey, .loading: false
+        }
+    }
+
+    enum Footer: Equatable {
+        case available(Int)
+        case filtered(Int, of: Int)
+        case allAdded
+        case manualEntry
+    }
+
+    func presentation(
+        query: String, excluding selected: Set<String>
+    ) -> (results: AIModelDiscovery.SearchResults?, footer: Footer?) {
+        guard case .loaded(let models) = self, !models.isEmpty else {
+            return (nil, allowsManualEntry ? .manualEntry : nil)
+        }
+        let results = AIModelDiscovery.search(models, query: query, excluding: selected)
+        if results.availableCount == 0 { return (results, .allAdded) }
+        if results.query.isEmpty { return (results, .available(results.availableCount)) }
+        return (results, .filtered(results.matches.count, of: results.availableCount))
     }
 }
 

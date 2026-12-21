@@ -393,9 +393,15 @@ the HTTP token set, a name repeated in any case, and a value with a line break o
 
 Each connection has an ordered, deduplicated list of exact model identifiers. While its editor is open,
 Tinycast asks the configured provider for the models available to the entered key and uses the result
-for search-as-you-type completion and validation. It never renders the whole provider catalog at once;
-selected models stay visible and search shows at most twelve additions. Discovery is debounced,
-cacheless and never persists the typed key. On Google's own endpoint, discovery uses Gemini's native
+for browsing, search-as-you-type completion and validation. An empty search lists unselected models
+in provider order. The results scroll independently below the search field and show at most five
+rows at a time. Changing the query returns to the first match. Selected models stay above the
+search field. The footer counts unselected models, shows how many match during search and says
+when all models have been added. If the provider returns no usable list and allows manual entry,
+the footer explains how to add a model by ID.
+
+Discovery is debounced, cacheless and never persists the typed key. On Google's own
+endpoint, discovery uses Gemini's native
 model list and keeps entries that advertise `generateContent`. If a model omits
 `supportedGenerationMethods`, discovery skips just that entry.
 

@@ -10699,6 +10699,274 @@
         }
       }
     },
+    "%lld of %lld models" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld von %2$#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld Modell"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld Modellen"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %2$#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld model"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld models"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld de modelos"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld modelo"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld modelos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld sur %2$#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld de modèles"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld modèle"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld modèles"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モデル %2$#@n@中 %1$lld 個"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld 個"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모델 %2$#@n@ 중 %1$lld개"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld개"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld de modelos"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld modelo"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld modelos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld из %2$#@n@"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "few" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld моделей"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld моделей"
+                    }
+                  },
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld модели"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld модели"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %2$#@n@，匹配 %1$lld 个"
+          },
+          "substitutions" : {
+            "n" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%lld 个模型"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld of %lld models in the model picker" : {
       "localizations" : {
         "de" : {
@@ -21149,6 +21417,58 @@
         }
       }
     },
+    "All models added" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Modelle hinzugefügt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los modelos añadidos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les modèles ajoutés"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのモデルを追加済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 모델 추가됨"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os modelos adicionados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все модели добавлены"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已添加所有模型"
+          }
+        }
+      }
+    },
     "Allow Calendar Access…" : {
       "localizations" : {
         "de" : {
@@ -26480,6 +26800,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 的自动化"
+          }
+        }
+      }
+    },
+    "Available models" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbare Modelle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelos disponibles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèles disponibles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "利用可能なモデル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용 가능한 모델"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelos disponíveis"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступные модели"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可用模型"
           }
         }
       }
@@ -52094,6 +52466,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请输入要打开的链接。"
+          }
+        }
+      }
+    },
+    "Enter a model ID manually." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib eine Modell-ID manuell ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce un identificador de modelo manualmente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez un identifiant de modèle manuellement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モデルIDを手動で入力してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모델 ID를 직접 입력하십시오."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insira um ID de modelo manualmente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите ID модели вручную."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请手动输入模型 ID。"
           }
         }
       }
@@ -105414,58 +105838,6 @@
         }
       }
     },
-    "Search the models available to this key and add one or more. Exact model IDs remain available when discovery is unsupported." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durchsuche die für diesen Schlüssel verfügbaren Modelle und füge eines oder mehrere hinzu. Exakte Modell-IDs bleiben verfügbar, wenn die Erkennung nicht unterstützt wird."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Busca los modelos disponibles para esta clave y añade uno o varios. Puedes seguir usando los identificadores exactos de modelo cuando no se admita su detección."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recherchez les modèles disponibles pour cette clé et ajoutez-en un ou plusieurs. Les ID de modèle exacts restent disponibles lorsque la détection n’est pas prise en charge."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このキーで利用可能なモデルを検索して、1つ以上追加します。検出に対応していない場合でも、正確なモデルIDを使用できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이 키로 사용할 수 있는 모델을 검색하여 하나 이상 추가하십시오. 검색이 지원되지 않는 경우에도 정확한 모델 ID를 사용할 수 있습니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Busque os modelos disponíveis para esta chave e adicione um ou mais. Os IDs exatos de modelo continuam disponíveis quando a descoberta não é compatível."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Найдите модели, доступные для этого ключа, и добавьте одну или несколько. Точные ID моделей доступны, если обнаружение не поддерживается."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索此密钥可用的模型并添加一个或多个。在不支持发现功能时，仍可使用确切的模型 ID。"
-          }
-        }
-      }
-    },
     "Search windows, or type an app to add…" : {
       "localizations" : {
         "de" : {
@@ -120448,106 +120820,54 @@
         }
       }
     },
-    "The provider could not load models right now. Try again or enter one manually." : {
+    "The provider could not load models right now." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Anbieter konnte gerade keine Modelle laden. Versuche es erneut oder gib eines manuell ein."
+            "value" : "Der Anbieter konnte gerade keine Modelle laden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El proveedor no puede cargar los modelos ahora. Vuelve a intentarlo o introduce uno manualmente."
+            "value" : "El proveedor no puede cargar los modelos ahora."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le fournisseur ne peut pas charger les modèles pour le moment. Réessayez ou saisissez-en un manuellement."
+            "value" : "Le fournisseur ne peut pas charger les modèles pour le moment."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "プロバイダがモデルを読み込めませんでした。もう一度お試しいただくか、手動で入力してください。"
+            "value" : "プロバイダがモデルを読み込めませんでした。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "지금은 제공업체에서 모델을 불러올 수 없습니다. 다시 시도하거나 직접 입력하십시오."
+            "value" : "지금은 제공업체에서 모델을 불러올 수 없습니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O provedor não pôde carregar os modelos agora. Tente novamente ou insira um manualmente."
+            "value" : "O provedor não pôde carregar os modelos agora."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Провайдер сейчас не может загрузить модели. Повторите попытку или введите модель вручную."
+            "value" : "Провайдер сейчас не может загрузить модели."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "该提供商目前无法载入模型。请重试，或手动输入一个。"
-          }
-        }
-      }
-    },
-    "The provider could not load models. Enter one manually." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Anbieter konnte keine Modelle laden. Gib eines manuell ein."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El proveedor no pudo cargar los modelos. Introduce uno manualmente."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de récupérer les modèles du fournisseur. Saisissez un identifiant de modèle manuellement."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "プロバイダがモデルを読み込めませんでした。手動で入力してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "제공업체에서 모델을 불러올 수 없습니다. 직접 입력하십시오."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O provedor não pôde carregar os modelos. Insira um manualmente."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Провайдер не смог загрузить модели. Введите модель вручную."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "该提供商无法载入模型。请手动输入一个。"
+            "value" : "该提供商目前无法载入模型。"
           }
         }
       }
@@ -120708,54 +121028,54 @@
         }
       }
     },
-    "The provider returned an unreadable model list. Enter a model ID manually." : {
+    "The provider returned an unreadable model list." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Anbieter hat eine unlesbare Modellliste zurückgegeben. Gib eine Modell-ID manuell ein."
+            "value" : "Der Anbieter hat eine unlesbare Modellliste zurückgegeben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El proveedor devolvió una lista de modelos ilegible. Introduce un identificador de modelo manualmente."
+            "value" : "El proveedor devolvió una lista de modelos ilegible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le fournisseur a renvoyé une liste de modèles illisible. Saisissez un identifiant de modèle manuellement."
+            "value" : "Le fournisseur a renvoyé une liste de modèles illisible."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "プロバイダから読み取れないモデルリストが返されました。モデルIDを手動で入力してください。"
+            "value" : "プロバイダから読み取れないモデルリストが返されました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "제공업체가 읽을 수 없는 모델 목록을 반환했습니다. 모델 ID를 직접 입력하십시오."
+            "value" : "제공업체가 읽을 수 없는 모델 목록을 반환했습니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O provedor retornou uma lista de modelos ilegível. Insira um ID de modelo manualmente."
+            "value" : "O provedor retornou uma lista de modelos ilegível."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Провайдер вернул нечитаемый список моделей. Введите ID модели вручную."
+            "value" : "Провайдер вернул нечитаемый список моделей."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "该提供商返回了无法读取的模型列表。请手动输入模型 ID。"
+            "value" : "该提供商返回了无法读取的模型列表。"
           }
         }
       }
@@ -124762,54 +125082,54 @@
         }
       }
     },
-    "This endpoint does not expose a model list. Enter a model ID manually." : {
+    "This endpoint does not expose a model list." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Endpunkt stellt keine Modellliste bereit. Gib eine Modell-ID manuell ein."
+            "value" : "Dieser Endpunkt stellt keine Modellliste bereit."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este punto de conexión no ofrece una lista de modelos. Introduce un identificador de modelo manualmente."
+            "value" : "Este punto de conexión no ofrece una lista de modelos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce point de terminaison ne fournit pas de liste de modèles. Saisissez un identifiant de modèle manuellement."
+            "value" : "Ce point de terminaison ne fournit pas de liste de modèles."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このエンドポイントはモデルリストを公開していません。モデルIDを手動で入力してください。"
+            "value" : "このエンドポイントはモデルリストを公開していません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 엔드포인트는 모델 목록을 제공하지 않습니다. 모델 ID를 직접 입력하십시오."
+            "value" : "이 엔드포인트는 모델 목록을 제공하지 않습니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este endpoint não fornece uma lista de modelos. Insira um ID de modelo manualmente."
+            "value" : "Este endpoint não fornece uma lista de modelos."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Этот адрес сервера не предоставляет список моделей. Введите ID модели вручную."
+            "value" : "Этот адрес сервера не предоставляет список моделей."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此端点不提供模型列表。请手动输入模型 ID。"
+            "value" : "此端点不提供模型列表。"
           }
         }
       }
@@ -131277,184 +131597,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入 @slug 来指定某个服务器。聊天会在首次调用工具前询问你。"
-          }
-        }
-      }
-    },
-    "Type a model or company name. %lld models available." : {
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Gib einen Modell- oder Firmennamen ein. %lld Modell verfügbar."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Gib einen Modell- oder Firmennamen ein. %lld Modelle verfügbar."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Type a model or company name. %lld model available."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Type a model or company name. %lld models available."
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Escribe el nombre de un modelo o una empresa. %lld modelos disponibles."
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Escribe el nombre de un modelo o una empresa. %lld modelo disponible."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Escribe el nombre de un modelo o una empresa. %lld modelos disponibles."
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Saisissez un nom de modèle ou d’entreprise. %lld modèles disponibles."
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Saisissez un nom de modèle ou d’entreprise. %lld modèle disponible."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Saisissez un nom de modèle ou d’entreprise. %lld modèles disponibles."
-                }
-              }
-            }
-          }
-        },
-        "ja" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "モデル名または会社名を入力してください。%lld個のモデルが利用可能です。"
-                }
-              }
-            }
-          }
-        },
-        "ko" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "모델 또는 회사 이름을 입력하십시오. %lld개의 모델을 사용할 수 있습니다."
-                }
-              }
-            }
-          }
-        },
-        "pt" : {
-          "variations" : {
-            "plural" : {
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Digite o nome de um modelo ou empresa. %lld modelos disponíveis."
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Digite o nome de um modelo ou empresa. %lld modelo disponível."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Digite o nome de um modelo ou empresa. %lld modelos disponíveis."
-                }
-              }
-            }
-          }
-        },
-        "ru" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Введите название модели или компании. Доступны %lld модели."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Введите название модели или компании. Доступно %lld моделей."
-                }
-              },
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Введите название модели или компании. Доступна %lld модель."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Введите название модели или компании. Доступно %lld модели."
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "variations" : {
-            "plural" : {
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "输入模型或公司名称。有 %lld 个可用模型。"
-                }
-              }
-            }
           }
         }
       }

@@ -176,26 +176,62 @@ extension AISuite.AIProviderTests {
 
     // MARK: Model search
 
-    @Test func anEmptySearchNeverRendersTheCompleteCatalog() {
-        #expect(AIModelDiscovery.search(CatalogFixtures.searchable, query: "").isEmpty)
+    @Test func modelFooterTracksAvailableMatchesAndSelection() {
+        let models = CatalogFixtures.searchable
+        let state = ModelDiscoveryState.loaded(models)
+        let selected: Set<String> = ["openai/gpt-small", "manual-id"]
+        #expect(state.presentation(query: "  ", excluding: selected).footer == .available(3))
+        #expect(state.presentation(query: "gpt", excluding: selected).footer == .filtered(1, of: 3))
+        #expect(state.presentation(query: "other", excluding: selected).footer == .filtered(0, of: 3))
+
+        let all = Set(models.map(\.id))
+        #expect(state.presentation(query: "", excluding: all).footer == .allAdded)
+        #expect(state.presentation(query: "alias", excluding: all).footer == .allAdded)
+        #expect(!state.allowsManualEntry)
+        let remaining = state.presentation(query: "", excluding: all.subtracting(["google/gemini"]))
+        #expect(remaining.footer == .available(1))
+    }
+
+    @Test(arguments: [
+        (ModelDiscoveryState.waitingForKey, false),
+        (.loading, false),
+        (.failed("Rejected", allowsManualEntry: false), false),
+        (.failed("Unsupported", allowsManualEntry: true), true),
+        (.loaded([]), true)
+    ])
+    func manualEntryHintAppearsOnlyWithTheField(_ state: ModelDiscoveryState, _ allowed: Bool) {
+        let presentation = state.presentation(query: "gpt", excluding: [])
+        #expect(state.allowsManualEntry == allowed)
+        #expect(presentation.results == nil)
+        #expect(presentation.footer == (allowed ? .manualEntry : nil))
+    }
+
+    @Test(arguments: ["", "  ", "gemini"])
+    func browsingAndSearchIncludeEveryUnselectedMatch(_ query: String) {
+        let models = (0..<53).map { AIModelDiscovery.Model(id: "gemini-\($0)", name: "Gemini") }
+        let results = AIModelDiscovery.search(models, query: query, excluding: ["gemini-1"])
+        #expect(results.availableCount == 52)
+        #expect(results.matches == models.filter { $0.id != "gemini-1" })
     }
 
     @Test func aProviderNameFindsItsModelsInProviderOrder() {
         #expect(
-            AIModelDiscovery.search(CatalogFixtures.searchable, query: "openai").map(\.id)
+            AIModelDiscovery.search(CatalogFixtures.searchable, query: "openai").matches.map(\.id)
                 == ["openai/gpt-small", "openai/gpt-large"])
     }
 
     @Test func anExactDisplayNameMatchRanksFirst() {
         #expect(
-            AIModelDiscovery.search(CatalogFixtures.searchable, query: "GPT Large").first?.id
+            AIModelDiscovery.search(CatalogFixtures.searchable, query: "GPT Large").matches.first?.id
                 == "openai/gpt-large")
     }
 
-    @Test func searchExcludesSelectedModelsAndCapsVisibleResults() {
+    @Test func searchCountsOnlyUnselectedCatalogEntriesBeforeFiltering() {
         let found = AIModelDiscovery.search(
-            CatalogFixtures.searchable, query: "gpt", excluding: ["openai/gpt-small"], limit: 1)
-        #expect(found.map(\.id) == ["openai/gpt-large"])
+            CatalogFixtures.searchable, query: " gpt ", excluding: ["openai/gpt-small", "manual-id"])
+        #expect(found.availableCount == 3)
+        #expect(found.query == "gpt")
+        #expect(found.matches.map(\.id) == ["openai/gpt-large"])
     }
 
     @Test(arguments: [
