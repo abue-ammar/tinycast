@@ -4,8 +4,15 @@
 
 @source "../node_modules/fumadocs-ui/dist/**/*.js";
 
-html:has(#site-menu[open]) {
+body:has(#site-menu[open], #nd-sidebar-mobile[data-state="open"]) {
   overflow: hidden;
+}
+
+#site-menu,
+#nd-sidebar-mobile {
+  width: 100%;
+  max-width: none;
+  border-inline-start: 0;
 }
 
 /* The docs drawer's own top row holds only a close button; DocsDrawerHeader draws the header. */
@@ -560,7 +567,8 @@ html:has(#site-menu[open]) {
   }
   *,
   *::before,
-  *::after {
+  *::after,
+  *::backdrop {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;

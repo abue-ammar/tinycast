@@ -10,9 +10,10 @@ import { useSearchContext } from "fumadocs-ui/contexts/search";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { sidebarNav, site } from "../data/site";
+import { cn } from "../lib/cn";
 import { barMenuButtonClass, barSearchButtonClass } from "./ui/icon-button";
 import { Link } from "./ui/link";
-import { SiteBrand } from "./ui/site-brand";
+import { menuHeaderClass, SiteBrand } from "./ui/site-brand";
 
 const menuLinks = [
   ...sidebarNav,
@@ -21,7 +22,8 @@ const menuLinks = [
 
 export function SiteMenu() {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<"closed" | "open" | "closing">("closed");
+  const open = state !== "closed";
   const { open: searching, setOpenSearch } = useSearchContext();
   const pathname = usePathname().replace(/\/$/, "");
 
@@ -60,7 +62,7 @@ export function SiteMenu() {
         className={barMenuButtonClass}
         onClick={() => {
           dialog.current?.showModal();
-          setOpen(true);
+          setState("open");
         }}
       >
         <HugeiconsIcon
@@ -74,20 +76,34 @@ export function SiteMenu() {
         ref={dialog}
         id="site-menu"
         aria-label="Menu"
-        onClose={() => setOpen(false)}
+        onClose={() => setState("closed")}
+        onCancel={(event) => {
+          event.preventDefault();
+          setState("closing");
+        }}
+        onAnimationEnd={(event) => {
+          if (state === "closing" && event.target === event.currentTarget)
+            close();
+        }}
         onClick={(event) => {
           if (event.target instanceof Element && event.target.closest("a"))
             close();
         }}
-        className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none flex-col overflow-hidden bg-canvas text-fg open:flex backdrop:bg-canvas"
+        className={cn(
+          "fixed inset-0 m-0 h-dvh max-h-none flex-col overflow-hidden bg-canvas text-fg open:flex",
+          "backdrop:bg-transparent backdrop:backdrop-blur-xs",
+          state === "closing"
+            ? "animate-fd-sidebar-out backdrop:animate-fd-fade-out"
+            : "animate-fd-sidebar-in backdrop:animate-fd-fade-in",
+        )}
       >
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4 sm:px-10">
+        <div className={menuHeaderClass}>
           <SiteBrand />
           <button
             type="button"
             aria-label="Close the menu"
             className={barMenuButtonClass}
-            onClick={close}
+            onClick={() => setState("closing")}
           >
             <HugeiconsIcon icon={Cancel01Icon} size={21} />
           </button>
