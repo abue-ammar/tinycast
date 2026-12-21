@@ -9,10 +9,6 @@ export and again on import: **Settings & Shortcuts**, **Clipboard History**, **S
 travels is listed below them under **Not Included**, each with its reason, so no feature looks
 forgotten.
 
-The extension enable switch stays on this Mac. During
-[legacy extension removal](../migrations.md#legacy-extension-removal), restoring an older
-backup discards retired extension entries in launcher lists, aliases and learning.
-
 ## Invariants
 
 - **`SettingsBackup`'s mirror is hand-written, and reflection is never the fix.** `AppSettingsKey` owns
@@ -23,11 +19,9 @@ backup discards retired extension entries in launcher lists, aliases and learnin
 - **`snippetsEnabled` is excluded, and that is a security control.** It doubles as consent to keystroke
   listening, so an imported file must not be able to grant it. A `Mirror` or a macro is the wrong
   answer: neither can be read to check what is covered.
-- **A flag that grants a capability is never carried by a backup**, whether it is excluded from
-  `SettingsBackupCoverage` like `snippetsEnabled` or kept out of `AppSettings` entirely. Importing a
-  config must not be able to grant something the user never granted. `FallbackStore` is the second
-  case: its order and checkboxes live on their own `UserDefaults` keys precisely so an import cannot
-  arm **Run Shell Command** in someone's launcher. This change adds _content_, never a capability.
+- **A backup cannot grant a capability.** `SettingsBackupCoverage` excludes `snippetsEnabled` and
+  `extensionsEnabled`. `FallbackStore` keeps its order and checkboxes on separate `UserDefaults`
+  keys outside `AppSettings`, so an import cannot enable **Run Shell Command** in the launcher.
 - **A ticked category applies only its own fields.** Import reads every JSON file back through
   `slice(for:)`, so a crafted `settings.json` that also names custom commands cannot restore them
   unless **Custom Commands** is ticked and `confirmExecutableImport` is answered. `BackupArchiveTests`

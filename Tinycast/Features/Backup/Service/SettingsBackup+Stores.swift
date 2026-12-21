@@ -164,21 +164,17 @@ extension SettingsBackup {
             summary.setup.insert(.hyperKey)
         }
         if let favoriteApps {
-            let keys = LegacyExtensionMigration.keepingCurrent(favoriteApps)
-            core.favorites.replace(keys: keys)
-            summary.favorites += keys.count
+            core.favorites.replace(keys: favoriteApps)
+            summary.favorites += favoriteApps.count
         }
         if hiddenLauncherItems != nil || hiddenLauncherKinds != nil {
-            let items = LegacyExtensionMigration.keepingCurrent(
-                hiddenLauncherItems ?? Array(core.visibility.hiddenItemKeys))
-            let kinds = (hiddenLauncherKinds ?? Array(core.visibility.disabledKinds)).filter {
-                $0 != "extensionCommand"
-            }
+            let items = hiddenLauncherItems ?? Array(core.visibility.hiddenItemKeys)
+            let kinds = hiddenLauncherKinds ?? Array(core.visibility.disabledKinds)
             core.visibility.replace(hiddenItems: items, disabledKinds: kinds)
             summary.hiddenItems += items.count
         }
         if let launcherAliases {
-            core.aliases.replace(LegacyExtensionMigration.keepingCurrent(launcherAliases))
+            core.aliases.replace(launcherAliases)
             // Counted after the store, which drops blanks the file may carry.
             summary.aliases += core.aliases.aliases.count
         }

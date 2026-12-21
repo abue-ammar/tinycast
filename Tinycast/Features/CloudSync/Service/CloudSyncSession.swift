@@ -17,8 +17,10 @@ final class CloudSyncSession: CKSyncEngineDelegate {
     private static let logger = Logger(subsystem: "com.tinycast", category: "CloudSync")
 
     /// Everything this build syncs; when it grows, older builds' skipped records are fetched again.
-    private let catalog: String
-    private let removeLegacyExtensions: Bool
+    private static let catalog = SyncVersion.of(
+        Data(
+            (SyncSourceID.allCases.map(\.rawValue) + SyncSettingScope.syncedKeys).joined(separator: ",").utf8)
+    )
 
     private let store: CloudSyncStateStore
     private let sources: [SyncSourceID: any SyncSource]
@@ -35,18 +37,12 @@ final class CloudSyncSession: CKSyncEngineDelegate {
 
     init(
         store: CloudSyncStateStore, sources: [any SyncSource],
-        legacyExtensionRemoval: LegacyExtensionChoice.Removal?,
         isEnabled: @escaping (SyncCategory) -> Bool, onEvent: @escaping (Event) -> Void
     ) {
         self.store = store
         self.sources = Dictionary(uniqueKeysWithValues: sources.map { ($0.id, $0) })
-        removeLegacyExtensions = legacyExtensionRemoval == .localAndICloud
         self.isEnabled = isEnabled
         self.onEvent = onEvent
-        var keys = SyncSourceID.allCases.map(\.rawValue) + SyncSettingScope.syncedKeys
-        if removeLegacyExtensions { keys.append(LegacyExtensionSync.catalogKey) }
-        catalog = SyncVersion.of(Data(keys.joined(separator: ",").utf8))
-        LegacyExtensionSync.prepare(store, removeFromCloud: removeLegacyExtensions)
     }
 
     // MARK: Lifecycle
@@ -90,7 +86,7 @@ final class CloudSyncSession: CKSyncEngineDelegate {
         let enabled = Set(SyncCategory.allCases.filter(isEnabled))
         store.update { state in
             state.ledger.join(enabled)
-            state.catalog = catalog
+            state.catalog = Self.catalog
         }
         isJoining = false
         await syncAll()
@@ -212,26 +208,16 @@ final class CloudSyncSession: CKSyncEngineDelegate {
             guard CloudSyncRecordCodec.schemaVersion(of: record) <= CloudSyncRecordCodec.schemaVersion else {
                 return await pauseForUpdate()
             }
-            let name = record.recordID.recordName
-            if LegacyExtensionSync.isRecord(record) {
-                guard removeLegacyExtensions else { continue }
-                store.update { $0.ledger.deleteLegacyExtension(name) }
-                if store.state.deferred[name] != nil { superseded.insert(name) }
-                queue(name, .delete)
-                continue
-            }
             guard let item = CloudSyncRecordCodec.item(from: record), accepts(item.source, item.key) else {
                 continue
             }
+            let name = record.recordID.recordName
             var outcome = SyncLedger.Incoming.apply
             store.update { state in
                 outcome = state.ledger.receive(
                     name, source: item.source, key: item.key, modifiedAt: item.modifiedAt,
                     changeTag: record.recordChangeTag,
                     systemFields: CloudSyncRecordCodec.systemFields(of: record))
-                if !removeLegacyExtensions, name == LegacyExtensionSync.favoritesRecord {
-                    LegacyExtensionSync.preserveFavorites(item.payload, in: &state, outcome: outcome)
-                }
             }
             if outcome != .unchanged, store.state.deferred[name] != nil { superseded.insert(name) }
             switch outcome {
@@ -241,19 +227,12 @@ final class CloudSyncSession: CKSyncEngineDelegate {
             }
         }
         for name in deletions {
-            if store.state.ledger.legacyExtensionDeletes.contains(name) {
-                store.update { $0.ledger.didDelete(name) }
-                continue
-            }
             guard let source = SyncSourceID(recordName: name) else { continue }
             if name == SyncSourceID.device.recordName(for: store.state.deviceID) {
                 return onEvent(.stopped(.removedElsewhere))
             }
             var outcome = SyncLedger.Deletion.ignore
-            store.update { state in
-                outcome = state.ledger.receiveDeletion(name)
-                if name == LegacyExtensionSync.favoritesRecord { state.legacyExtensionFavorites = nil }
-            }
+            store.update { outcome = $0.ledger.receiveDeletion(name) }
             if let deferred = store.state.deferred[name], outcome != .ignore || !deferred.isDeletion {
                 superseded.insert(name)
             }
@@ -291,7 +270,6 @@ final class CloudSyncSession: CKSyncEngineDelegate {
     ) async {
         let id = source.id
         var changes = arrivals
-        let cleanedFavorites = LegacyExtensionSync.cleanFavorites(in: &changes, source: id)
         let identical = Set(changes.upserts.filter { local[$0.key] == SyncVersion.of($0.value) }.keys)
         changes.upserts = changes.upserts.filter { !identical.contains($0.key) }
         let unrecorded = Set(
@@ -315,15 +293,9 @@ final class CloudSyncSession: CKSyncEngineDelegate {
                 if state.deferred[name] == nil { state.ledger.didApply(name, localVersion: reread?[key]) }
             }
         }
-        if removeLegacyExtensions, let name = cleanedFavorites, store.state.deferred[name] == nil,
-            deferred.isEmpty
-        {
-            store.update { $0.ledger.republishFavorites(name) }
-            requeue(name)
-        }
         deferArrivals(
             SyncChanges(
-                upserts: arrivals.upserts.filter { deferred.contains($0.key) },
+                upserts: changes.upserts.filter { deferred.contains($0.key) },
                 deletions: arrivals.deletions.intersection(deferred)),
             of: id)
         onEvent(.ledgerChanged)
@@ -376,7 +348,7 @@ final class CloudSyncSession: CKSyncEngineDelegate {
         store.update { entry = $0.ledger.willSend(name) }
         guard
             let entry, entry.pending == .save, syncEngine === engine,
-            let payload = await payload(for: entry), syncEngine === engine,
+            let payload = await sources[entry.source]?.payload(for: entry.key), syncEngine === engine,
             let record = try? CloudSyncRecordCodec.record(
                 named: name, systemFields: entry.systemFields, key: entry.key, payload: payload,
                 modifiedAt: entry.modifiedAt, assetDirectory: assetDirectory)
@@ -385,14 +357,6 @@ final class CloudSyncSession: CKSyncEngineDelegate {
             return nil
         }
         return record
-    }
-
-    func payload(for entry: SyncLedger.Entry) async -> Data? {
-        guard let data = await sources[entry.source]?.payload(for: entry.key) else { return nil }
-        guard entry.source == .launcherLists, entry.key == LegacyExtensionSync.favorites,
-            let retained = store.state.legacyExtensionFavorites
-        else { return data }
-        return LegacyExtensionSync.restoring(retained, to: data)
     }
 
     private func handleSent(_ sent: CKSyncEngine.Event.SentRecordZoneChanges) async {
@@ -406,10 +370,6 @@ final class CloudSyncSession: CKSyncEngineDelegate {
             for (id, error) in sent.failedRecordDeletes where error.code == .unknownItem {
                 state.ledger.didDelete(id.recordName)
             }
-        }
-        for (id, error) in sent.failedRecordDeletes
-        where store.state.ledger.legacyExtensionDeletes.contains(id.recordName) {
-            fail(error)
         }
         for record in sent.savedRecords {
             try? FileManager.default.removeItem(
@@ -444,7 +404,7 @@ final class CloudSyncSession: CKSyncEngineDelegate {
     // MARK: Helpers
 
     private var needsJoin: Bool {
-        store.state.catalog != catalog
+        store.state.catalog != Self.catalog
             || SyncCategory.allCases.contains { isEnabled($0) && !store.state.ledger.joined.contains($0) }
     }
 

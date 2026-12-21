@@ -156,28 +156,6 @@ extension UpdatesSuite {
             #expect(scenario.store(running: installed).takeInstallReport() == nil)
         }
 
-        @Test func aPostponedRecordSkipsChecksAndForgetsTheInstallUntilItsDate() async throws {
-            let scenario = try Scenario()
-            scenario.store().recordInstall(of: try #require(AppVersion("1.1.0")))
-            let resume = Date.now.addingTimeInterval(3 * 86_400)
-            try UpdateCheckStore.postponeChecks(until: resume, in: scenario.file)
-            let store = scenario.store()
-            defer { store.stop() }
-            var waits = scenario.waits.stream.makeAsyncIterator()
-
-            #expect(store.lastCheckedAt == resume)
-            #expect(store.takeInstallReport() == nil)
-            store.start(after: .zero)
-            let pump = try #require(store.pump)
-            defer { pump.cancel() }
-            try #require(await waits.next()).wake.yield(())
-            let next = try #require(await waits.next())
-
-            #expect(next.delay == .seconds(12 * 3600))
-            #expect(scenario.fetches.count == 0)
-            #expect(store.update == nil)
-        }
-
         private enum InstallOutcome: Sendable {
             case installed, notInstalled, superseded
 
