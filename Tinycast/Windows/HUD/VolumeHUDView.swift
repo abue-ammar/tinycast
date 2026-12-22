@@ -1,51 +1,59 @@
 import SwiftUI
 
 struct VolumeHUDView: View {
-    let state: VolumeState
+    let state: VolumeHUDState
+    @Environment(\.metrics) private var metrics
 
     var body: some View {
-        VStack(spacing: Theme.Spacing.lg) {
-            SymbolImage(
-                name: VolumeLevel.symbol(level: state.level, muted: state.muted),
-                size: Theme.Size.dialogIcon
-            )
-            .foregroundStyle(Color.primary)
-            HStack(spacing: Theme.Spacing.md) {
-                GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        Capsule()
-                            .fill(Theme.Colors.controlSurface)
-                        Capsule()
-                            .fill(Theme.Colors.textPrimary.opacity(state.muted ? 0.35 : 0.85))
-                            .frame(width: geometry.size.width * fill)
-                    }
-                }
-                .frame(height: Theme.Size.volumeTrackHeight)
-                // Muted prints the word: the bar is empty, and a number would contradict it.
-                Text(
-                    state.muted
-                        ? String(localized: "Muted") : VolumeLevel.percentage(state.level, locale: .current)
+        VStack(spacing: metrics.spacing.lg) {
+            switch state.audio {
+            case .output(let level, let muted):
+                SymbolImage(
+                    name: VolumeLevel.symbol(level: level, muted: muted), size: metrics.size.dialogIcon
                 )
-                .font(Theme.Typography.rowTrailing)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .monospacedDigit()
-                .frame(width: Theme.Size.volumeReadout, alignment: .trailing)
+                .foregroundStyle(Color.primary)
+                outputLevel(level, muted: muted)
+            case .microphone(let muted):
+                SymbolImage(
+                    name: muted ? SystemActionCatalog.action(id: .toggleMicrophoneMute).sfSymbol : "mic.fill",
+                    size: metrics.size.dialogIcon
+                )
+                .foregroundStyle(muted ? Theme.Colors.destructive : Color.primary)
+                .accessibilityHidden(true)
+                Text(muted ? String(localized: "Microphone Muted") : String(localized: "Microphone Unmuted"))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
         }
-        // Asymmetric: side padding costs far more on a 200pt box than a 420pt dialog.
-        .padding(.vertical, Theme.Spacing.xxl)
-        .padding(.horizontal, Theme.Spacing.xl)
-        .frame(width: Theme.Size.hudWidth, height: Theme.Size.hudHeight)
+        .font(metrics.typography.rowTrailing)
+        .foregroundStyle(Theme.Colors.textSecondary)
+        .padding(.vertical, metrics.spacing.xxl)
+        .padding(.horizontal, metrics.spacing.xl)
+        .frame(width: metrics.size.hudWidth, height: metrics.size.hudHeight)
         .background(Theme.Colors.panelScrim)
         .background(GlassEffectView())
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.dialog, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: metrics.radius.dialog, style: .continuous))
         .panelEntrance()
-        // A repeat command slides the bar to its new value instead of cutting to it.
-        .animation(.easeOut(duration: Theme.Duration.exit), value: state.level)
-        .animation(.easeOut(duration: Theme.Duration.exit), value: state.muted)
+        .animation(.easeOut(duration: Theme.Duration.exit), value: state.audio)
     }
 
-    private var fill: CGFloat {
-        state.muted ? 0 : VolumeLevel.clamped(state.level)
+    private func outputLevel(_ level: Double, muted: Bool) -> some View {
+        let fill = muted ? 0 : VolumeLevel.clamped(level)
+        return HStack(spacing: metrics.spacing.md) {
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Theme.Colors.controlSurface)
+                    Capsule()
+                        .fill(Theme.Colors.textPrimary.opacity(muted ? 0.35 : 0.85))
+                        .frame(width: geometry.size.width * fill)
+                }
+            }
+            .frame(height: metrics.size.volumeTrackHeight)
+            // Muted prints the word: the bar is empty, and a number would contradict it.
+            Text(muted ? String(localized: "Muted") : VolumeLevel.percentage(level, locale: .current))
+                .monospacedDigit()
+                .frame(width: metrics.size.volumeReadout, alignment: .trailing)
+        }
     }
 }

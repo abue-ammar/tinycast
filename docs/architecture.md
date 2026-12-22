@@ -206,7 +206,7 @@ read and a menu of hosted rows are AppKit's to own.
   standalone `Open Camera` command. See [features/camera.md](features/camera.md) and
   [features/calendar.md](features/calendar.md).
 - **HUDs** are separate, because a dialog asks and a HUD reports: `MessageHUDController` (the pill) and
-  `VolumeHUDController` (the level box), both over a shared `HUDPresenter` that owns the
+  `VolumeHUDController` (volume and microphone mute), both over a shared `HUDPresenter` that owns the
   one-at-a-time, auto-dismiss and fade policy. See [ui.md](ui.md#dialogs--hud).
 
 `NSAlert` is never used, and that is load-bearing. Appearance is a setting: `AppCore.applyAppearance()`

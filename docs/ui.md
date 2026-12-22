@@ -64,7 +64,10 @@ These are the things that quietly break the look if changed. Preserve them unles
   Set `allowsToolTipsWhenApplicationIsInactive` during setup on nonactivating panels that need
   help tags. The palette, Notes, dialogs and Camera opt in so hovering works while another app
   is active. Keep labels short and update them with the action, such as Play or Pause.
-- **A transient readout is a HUD, not a dialog.** `VolumeHUDController`'s box is volume and mute only, since that one needs an actual level and number; the room just entered is `RoomHUDController`'s pill, which names its subject; every other success or info confirmation goes through `MessageHUDController`'s pill, whose leading glyph _is_ its `DialogTone`. The message pill has no subject to name, so the icon rule above does not apply to it, and that mapping stays file-scoped so nothing can reach for it when building a `DialogRequest`. A new HUD means a new controller, not a second shape bolted onto an existing one.
+- **Use a HUD for transient feedback.** `VolumeHUDController` shows output volume, output mute and
+  microphone mute in the same box. `RoomHUDController` names the room just entered. Other confirmations
+  use `MessageHUDController`'s pill. Its leading glyph represents the `DialogTone`, so the mapping
+  stays local to the pill. Give a new HUD shape its own controller.
 - **Glass is for floating controls, with dialogs as the deliberate modal exception.** The action capsule, menu circle and `PopoverMenu` use it inside the palette; dialogs apply one system `.glassEffect(.regular)` to their root surface. Dialog buttons stay matte so their roles remain legible. Every HUD keeps the lighter `panelScrim` → `GlassEffectView()` → `clipShape` recipe.
 
 ---
@@ -583,7 +586,7 @@ alike.
   which the action-derived icon now owns.
   `MessageHUDController.show(message:tone:)` (the pill; see below) takes the same `DialogTone` for its
   status dot, so the pill and the dialogs speak one tint vocabulary even though they render it
-  differently. `AppCore` derives a system action's tone from `SystemActionFeedback.isNoOp`, so
+  differently. `SystemActionCoordinator` uses the `isNoOp` flag in `SystemActionFeedback.message`, so
   "Trash Emptied" reads `.success` and "Trash Is Already Empty" reads `.neutral`, rather than every
   pill defaulting to the same green dot regardless of whether anything happened.
 - **Button role.** `DialogAction.Role` colors the label: a default `.standard` action uses
@@ -643,22 +646,14 @@ alike.
 - **`VolumeSlider`** uses SwiftUI's native `Slider`, paired with a monospaced-digit percentage in the
   same `volumeReadout 38` slot the HUD uses, so the row does not resize between `0%` and `100%`.
   Pointer interaction stays native; the arrows still walk the 5% grid through `DialogPanel`.
-- **`VolumeHUDController`'s box** is the readout for the volume/mute commands, since macOS only
-  draws its own HUD for real media keys and a CoreAudio change would otherwise be silent. It exists
-  because a level needs an actual bar and number, not a one-line message: speaker glyph
-  (`dialogIcon 32`, neutral `Color.primary`; a level isn't a success/warning statement), the bar, then
-  the level as monospaced text beside it, in a fixed `volumeReadout 38` slot so the track can't resize
-  as the number runs 0% → 100%, the same trick `VolumeSlider` uses, since the two now read as one
-  control in two places. That slot is measured, not guessed: 38 is the widest string it ever holds
-  ("Muted", 36pt in `rowTrailing`) plus a hair, because every point of slack is subtracted straight off
-  the track. Fixed `hudWidth 200 × hudHeight 100`, with **asymmetric padding** (`xxl` 20 vertical,
-  `xl` 12 horizontal), since 20pt of side padding costs a fifth of a 200pt box where the same token on
-  a 420pt dialog costs a twentieth, and the bar is the content here.
-  Muted prints `Muted`, not `0%`: the bar is already empty, so a
-  number would either contradict it or hide the level the user comes back to. Auto-dismisses after
-  `Duration.volumeHUD` (1.6s); a repeat command updates the shared `VolumeState` and calls
-  `HUDPresenter.extend()`, so the bar slides to its new value in place instead of replaying the
-  entrance.
+- **`VolumeHUDController`** shows speaker and microphone feedback in one panel. At the default
+  interface size the panel measures 200 × 100 points with 20 points of vertical padding and
+  12 points on each side. Both use a 32-point symbol. Output volume shows a speaker above a
+  level bar. The fixed `volumeReadout` slot matches `VolumeSlider` and keeps the track steady
+  as the percentage changes. Output mute empties the bar and displays `Muted`.
+  Microphone mute uses a red slashed mic above `Microphone Muted`. Unmuting shows a plain
+  mic above `Microphone Unmuted`. A repeat updates `VolumeHUDState` in place and calls
+  `HUDPresenter.extend()` to restart the 1.6-second dismissal timer.
 - **`MessageHUDController`'s pill** is every _other_ transient
   confirmation: Custom Commands and Snippets confirming a run, and every system action whose effect
   is invisible (`Trash Emptied`, `Hidden Files Shown`, `Bluetooth Off`). One capsule shape, sized to

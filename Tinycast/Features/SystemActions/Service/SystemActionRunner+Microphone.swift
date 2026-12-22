@@ -27,7 +27,9 @@ extension SystemActionRunner {
             set: { AudioObjectSetPropertyData($0, $1, $2, $3, $4, $5) })
     }
 
-    nonisolated static func toggleMicrophoneMute(audio: AudioProperties = .system) async throws -> Bool {
+    @concurrent static func toggleMicrophoneMute(
+        audio: AudioProperties = .system
+    ) async throws -> SystemActionFeedback.Audio {
         var deviceAddress = AudioObjectPropertyAddress(
             mSelector: kAudioHardwarePropertyDefaultInputDevice,
             mScope: kAudioObjectPropertyScopeGlobal,
@@ -63,14 +65,14 @@ extension SystemActionRunner {
 
         // CoreAudio applies property writes asynchronously, so feedback waits for the device.
         for _ in 0..<10 {
-            if try microphoneMuted(on: device, audio: audio) == muted { return muted }
+            if try microphoneMuted(on: device, audio: audio) == muted { return .microphone(muted: muted) }
             try await Task.sleep(for: .milliseconds(50))
         }
         guard try microphoneMuted(on: device, audio: audio) == muted else {
             throw SystemActionFailure(
                 String(localized: "The microphone did not confirm the mute change. Try again."))
         }
-        return muted
+        return .microphone(muted: muted)
     }
 
     nonisolated private static var microphoneMuteAddress: AudioObjectPropertyAddress {

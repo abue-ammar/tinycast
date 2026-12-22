@@ -541,22 +541,16 @@ lands on 40% and down on 30%, and repeated presses stay on round numbers. Steppi
 line matters for devices that store a level slightly off the one set (45.1% for 45%): stepping from
 the read-back level alone would aim at the same line again and never move.
 
-An action whose effect is invisible reports back through a pill (`MessageHUDController`, the same one
-Custom Commands and Snippets confirm through) rather than finishing silently:
-`SystemActionRunner.run` returns a `SystemActionFeedback` naming the state it landed in
-(`Trash Emptied`, `Hidden Files Shown`, `Dark Appearance`, `Bluetooth Off`, `3 Disks Ejected`), and
-`AppCore` shows it with a `DialogTone` derived from the feedback's `isNoOp` flag: `.success` when
-something actually changed, `.neutral` when there was nothing to do, shown as the glyph trailing the
-message rather than a per-action icon, since the message already names the state. Actions that are
-their own confirmation, such as Show Desktop, Hide Others,
-Quit All and the power actions, return nothing. Output volume and mute stay on the
-palette's own box HUD, since that one has an actual level and number to show, not just a message.
+`SystemActionCoordinator` routes `SystemActionFeedback.audio` to the volume HUD and
+`.message` to the same pill that confirms Custom Commands and Snippets. The pill shows
+`.success` for a change such as `Trash Emptied` and `.neutral` when `isNoOp` is true.
+Show Desktop, Hide Others, Quit All and the power actions need no additional feedback.
 
 **Toggle Microphone Mute** reads the current default macOS input device on each activation and
 toggles its native CoreAudio input mute control without changing input gain or output audio.
 It is available in Settings › System Actions with the same global hotkey recorder as output mute.
-CoreAudio work runs off-main, and the message pill reports `Microphone Muted` or
-`Microphone Unmuted` only once the device confirms the requested state. Repeated activations are
+CoreAudio work runs off-main. Once the device confirms the change, the volume HUD shows a
+microphone and the label `Microphone Muted` or `Microphone Unmuted`. Repeated activations are
 ignored while a change is pending. An absent input device, unavailable or externally controlled mute,
 or an unconfirmed write reports a failure rather than claiming the microphone was muted.
 
