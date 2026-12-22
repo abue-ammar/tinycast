@@ -82,11 +82,11 @@ enum CalcScience {
                     payload: .value(display: text, copyText: CalcFormatter.copyText(number) + unit))
             }
             guard let solved = solve(query.replacingCharacters(in: range, with: literal)),
-                solved.isActionable
+                solved.isActionable || !solved.rateFeeds.isEmpty
             else { return .some(nil) }
             return CalcResult(
                 expression: query, sourceBadge: name, targetBadge: solved.targetBadge,
-                payload: solved.payload, canChain: solved.canChain)
+                payload: solved.payload, canChain: solved.canChain, rateFeeds: solved.rateFeeds)
         }
         return nil
     }

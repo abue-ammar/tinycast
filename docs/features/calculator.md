@@ -17,9 +17,9 @@ tables. The app owns `CalcMemo`, the rate store, region monitoring, history and 
   only at presentation: the card, the actions header, a history row, the pasteboard. No grammar,
   tokenizer rule or formatter learns about locales, and `CalculatorHistoryStore` stores canonical
   text, so history re-renders in whatever format is chosen later.
-- **`CalcEngine.evaluate` never fetches**: it takes a finished `CurrencyRates?`, nil meaning no
-  snapshot has landed yet. `CurrencyRateStore` owns the fetch and the cacheless `.ephemeral` session,
-  and `CurrencyFeed` (pure, so `CurrencyTests` covers it) turns the payloads into that snapshot.
+- **`CalcEngine.evaluate` never fetches.** It takes `CurrencyRates` with independent fiat and crypto
+  snapshots. `CurrencyConverter` records the feeds each conversion needs, even when a quote is missing.
+  `CurrencyRateStore` owns network access and caching. `CurrencyFeed` decodes the responses.
 - **The time-zone table is Foundation's, never generated and never hand-listed.**
   `TimeZone.knownTimeZoneIdentifiers` already carries the whole IANA database, so `CalcTimeZone`
   builds its city index from that on first use rather than shipping a copy that would rot every time
@@ -812,10 +812,9 @@ the `BTC1K` prefix split, `parseConversion`, typed arithmetic) works on them unc
 inserted **after** the generated nouns, so a ticker outranks one: `1 sol` is Solana while `soles` and
 `pen` still reach the Peruvian sol. That is the only word the two tables both claim.
 
-`CalcCurrency.satoshi` is the one denomination. `SATS` is a fixed split of BTC, 100,000,000 to the
-coin, so `CurrencyRates.rate(for:)` prices it off BTC's rate instead of reading the table. It stays out
-of `crypto`, so the fetch never asks for it, and any snapshot that prices BTC prices sats too: `1 eth
-to sats`, `10000 sats to usd`. Only `sats` names it, since `sat` is already Saturday.
+`CalcCurrency.satoshi` represents 100,000,000 satoshis per bitcoin. `CurrencyConverter` handles
+`BTC` ↔ `SATS` locally and uses Bitcoin's price for conversions to other currencies. The feed never
+receives a request for `SATS`. Only `sats` names it, since `sat` is already Saturday.
 
 Order is the whole disambiguation story. Currency runs **after** the unit path, so a query both sides
 of which are compatible units stays a measurement: `10 pounds to kg` is weight, `10 pounds to euros`
@@ -857,45 +856,38 @@ keeps its currency.
 
 ### Exchange rates
 
-The fetch runs on a private **cacheless** `URLSession` (`.ephemeral`, `urlCache = nil`) rather than
-`URLSession.shared`, so `currency-rates.json` stays the only copy on disk. The feed serves the table
-`Cache-Control: public, max-age=…`, so the shared session would keep a second copy in the on-disk
-`URLCache` that deleting the snapshot doesn't touch.
+`CurrencyConverter` records the feeds used by a calculation in `CalcResult.rateFeeds`. This works
+for comparisons and compound units such as `25 USD/hr to EUR/hr` as well as money answers.
+`$10 + $5`, `$100 * 3%` and `1 btc to sats` need no prices. An amount on its own still converts
+to the Mac's currency.
 
-Tinycast fetches fiat rates from `tinycast.dev/api/v1/currencies` and cryptocurrency prices
-from `tinycast.dev/api/v1/currencies/crypto`. The `symbols` query parameter lists the coin codes
-supported by the calculator.
+The launcher and Calculator History share `CalculatorCard`. A visible card that needs a rate asks
+`CalculatorCoordinator` to load it. `CurrencyRateStore` reads its cache on first use, off the main
+actor. A fresh quote answers immediately. For missing or expired rates, the card shows progress
+and offers no copy or chaining actions. Changing the query or hiding the palette cancels the
+200 ms wait before a request starts. Requests already running are shared by feed.
 
-Rates come from `CurrencyRateStore` (`Features/Calculator/`, owned by `AppCore`), which issues two
-requests concurrently: the fiat table, keyed `<base><code>` with the base's own row omitted, and the
-coin table, which quotes the **inverse**: one coin priced in the base. `CurrencyFeed` folds both
-into the single units-per-base map `CurrencyRates` stores, inverting the coins on the way in and
-merging them last so a symbol both feeds quote takes the coin feed's own price. One flat table means
-`convert(_:from:to:)` cross-rates fiat against crypto with no special case anywhere downstream.
+The store uses a private `.ephemeral` session with `urlCache = nil`. Neither endpoint receives the
+query or amount.
 
-The fiat half is required; the coins are best-effort. A run that misses them still answers for the
-session but is **not** written to disk, and retries in **30 minutes** rather than waiting out the day.
-Both halves of that follow from the store scheduling off the newest _whole_ snapshot rather than off
-whatever `rates` currently holds: a partial one answers without resetting the clock, so it can neither
-park the loop for a day nor be reloaded at launch as though it were complete.
+- `tinycast.dev/api/v1/currencies` returns fiat rates keyed by base and target. The base is worth 1.
+- `tinycast.dev/api/v1/currencies/crypto` gets the fixed list in `CurrencyFeed.cryptoCodes` and
+  returns coin prices in the base currency. The decoder inverts them to units per base.
 
-The same rule absorbs a cached snapshot written before crypto existed. It still prices fiat, so it is
-served rather than discarded, but it counts as no age at all, so the store re-fetches immediately
-instead of trusting a `fetchedAt` that says the table is hours fresh. `CurrencyFeed.pricesCoins` is
-that test, and it is sound only because a partial snapshot is never persisted.
+A coin-to-coin conversion or a conversion between a coin and the crypto feed's base needs only
+crypto. Other mixed conversions use both tables with a matching base. A successful download
+remains available if the other feed fails. A missing code in a downloaded table reports
+`No exchange rate for <CODE>.`
 
-The table is cached at `~/Library/Caches/<bundle-id>/currency-rates.json` and refreshed every 24h.
-The feed republishes about once a day, so a tighter interval would cost requests without returning
-newer numbers. Age is measured from the persisted `fetchedAt`, not from launch, so relaunching
-Tinycast never re-fetches a snapshot that is still fresh; a cold start with a same-day cache makes
-zero requests. Offline, the last snapshot keeps answering; with no snapshot at all the card says so
-rather than guessing, and a currency the feed doesn't quote reports `No exchange rate for <CODE>.`
-A money answer sets `CalcResult.isCurrency`, so its card shows when the snapshot was fetched and a
-small refresh button. `CurrencyRateStore.refresh()` fetches at once without touching the pump, which
-re-measures age from `completedAt` whenever it wakes.
-The store hands `CalcEngine.evaluate` a finished `CurrencyRates` value; the engine never fetches,
-which is what keeps it Foundation-only and testable. `CalcMemo` keys its memo on the snapshot's
-`fetchedAt` and the region currency, so either changing re-evaluates without diffing every rate.
+The store saves both tables and their last failures in one atomic file at
+`~/Library/Caches/<bundle-id>/currency-rates.json`. Each table is fresh for 24 hours from its
+own download. The card shows the oldest download it used. A failed request makes any saved
+rates available with their date. Without a saved quote the card reports the failure. The next
+query after 30 minutes can retry that feed, even across relaunches. Manual refresh bypasses
+both intervals. There is no timer or launch request.
+
+`CalcMemo` keys its one result on the query, number format, region and both available download
+dates. Withholding an expired table also removes its date from the key.
 
 Money rounds to two decimals (`CalcFormatter.currency`), widening to four significant digits below a
 cent, in _plain_ notation, deliberately not `%g`, so `1 IDR to USD` reads `0.00005539 USD` rather

@@ -11,7 +11,7 @@ enum CalcStatistics {
             let call =
                 [.ident(statistic.function), .op(.open)] + items.joined(separator: [.comma]) + [.op(.close)]
             guard let value = CalcExpressionParser.value(call) else { return nil }
-            return .phrase(query, .quantity(value), target: statistic.badge, isCurrency: value.isCurrency)
+            return .phrase(query, .quantity(value), target: statistic.badge)
         }
         return nil
     }

@@ -20,7 +20,16 @@ commits, so cite its pull request rather than a branch commit.
 
 ## Active migrations
 
-None.
+### Combined exchange-rate cache
+
+| Field | Details |
+| --- | --- |
+| Added | 2026-12-23, [#2152](https://github.com/abue-ammar/tinycast/issues/2152) |
+| Purpose | On the first conversion, read an existing flat `currency-rates.json` in the bundle cache. Use its date for fiat and for crypto if it contains coin prices. The next download or failed attempt saves independent entries. |
+| Safe to remove when | A release has written separate entries and users who skipped it can redownload rates on their next online conversion. Until then, keep the old table available offline. |
+| Remove | In `Tinycast/Features/Calculator/CurrencyRateStore.swift`, remove the `combined` fallback in `read(_:)`. Remove `Snapshot.pricesCoins` from `Packages/CalculatorEngine/Sources/CalculatorEngine/Currency/CurrencyFeed.swift` and `existingDownloadsKeepWorkingOffline` from `Tests/TinycastTests/Features/Calculator/CurrencyRateStoreTests.swift`. |
+| Keep | The per-feed cache, file path, failure timestamps and rate conversion tests. |
+| Verify | Search for `pricesCoins` and `existingDownloadsKeepWorkingOffline`. Run `CurrencyRateStoreTests` and `CurrencyTests` with the normal full checks. |
 
 ## Removed migrations
 

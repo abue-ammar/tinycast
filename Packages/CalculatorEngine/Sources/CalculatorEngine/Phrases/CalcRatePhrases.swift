@@ -34,8 +34,7 @@ enum CalcRatePhrases {
             let total = CalcExpressionParser.value(grouped(parts[0]) + [.op(.multiply)] + grouped(parts[1]))
         else { return nil }
         return .phrase(
-            query, .quantity(total), target: String(localized: "Total", bundle: .module),
-            isCurrency: total.isCurrency)
+            query, .quantity(total), target: String(localized: "Total", bundle: .module))
     }
 
     // MARK: - Transfers
@@ -112,6 +111,6 @@ enum CalcRatePhrases {
         return .phrase(
             query, .value(display: display + suffix, copyText: copyText + suffix),
             target: String(localized: "Rate", bundle: .module),
-            canChain: false, isCurrency: amount.isCurrency)
+            canChain: false)
     }
 }

@@ -6,42 +6,39 @@ extension AppCore {
     var calcNumberFormat: CalcNumberFormat { regionNumberFormat.format(for: settings.calcNumberStyle) }
 }
 
-/// One-deep memo over `CalcEngine.evaluate`, keyed on the rate snapshot's `fetchedAt`.
 @MainActor
 enum CalcMemo {
-    private struct Cache {
+    private struct Key: Equatable {
         let query: String
-        let stamp: Date?
+        let fiatDate: Date?
+        let cryptoDate: Date?
         let region: String?
         let format: CalcNumberFormat
-        let result: CalcResult?
     }
 
-    private static var cache: Cache?
+    private static var memo = Memo<Key, CalcResult?>()
 
-    /// The answer stays canonical, so history keeps one spelling whatever the format becomes.
-    static func evaluate(_ query: String, rates: CurrencyRates?, format: CalcNumberFormat) -> CalcResult? {
-        let region = RegionCurrency.code
-        if let cache, cache.query == query, cache.stamp == rates?.fetchedAt, cache.region == region,
-            cache.format == format
-        {
-            return cache.result
+    static func evaluate(_ query: String, rates: CurrencyRates, format: CalcNumberFormat) -> CalcResult? {
+        let key = Key(
+            query: query, fiatDate: rates.fiat?.fetchedAt, cryptoDate: rates.crypto?.fetchedAt,
+            region: RegionCurrency.code, format: format)
+        return memo.value(for: key) {
+            CalcEngine.evaluate(
+                query, now: Date(), calendar: .current, rates: rates, region: key.region, format: format)
         }
-        let result = CalcEngine.evaluate(
-            query, now: Date(), calendar: .current, rates: rates, region: region, format: format)
-        cache = Cache(query: query, stamp: rates?.fetchedAt, region: region, format: format, result: result)
-        return result
     }
 }
 
 struct CalculatorCard: View {
     @Environment(\.metrics) private var metrics
     @Environment(AppCore.self) private var core
+    @Environment(CurrencyRateStore.self) private var currencyRates
     let result: CalcResult
     let selected: Bool
 
     var body: some View {
         let result = core.calcNumberFormat.localized(result)
+        let status = result.rateFeeds.isEmpty ? nil : currencyRates.status(for: result.rateFeeds)
         return Group {
             switch result.payload {
             case .value(let display, _):
@@ -59,10 +56,14 @@ struct CalculatorCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             case .error(let message):
                 HStack(spacing: metrics.spacing.md) {
-                    Image(systemName: "exclamationmark.triangle")
-                        .symbolRenderingMode(.hierarchical)
-                    Text(message)
-                        .lineLimit(1)
+                    if status == .loading {
+                        RatesLoading(result: result)
+                    } else {
+                        Image(systemName: "exclamationmark.triangle")
+                            .symbolRenderingMode(.hierarchical)
+                        Text(message)
+                            .lineLimit(1)
+                    }
                 }
                 .font(.body)
                 .foregroundStyle(.secondary)
@@ -72,36 +73,65 @@ struct CalculatorCard: View {
         .padding(.horizontal, metrics.spacing.xl)
         .padding(.vertical, metrics.spacing.xxxl)
         .overlay(alignment: .bottomTrailing) {
-            if result.isCurrency { RatesFreshness() }
+            if let status, status != .loading {
+                RatesFreshness(feeds: result.rateFeeds, status: status)
+            }
         }
         .leadCard(selected: selected)
     }
 }
 
-private struct RatesFreshness: View {
-    @Environment(\.metrics) private var metrics
-    @Environment(CurrencyRateStore.self) private var currencyRates
-    @State private var hovered = false
+private struct RatesLoading: View {
+    @Environment(AppCore.self) private var core
+    @Environment(PaletteState.self) private var palette
+    let result: CalcResult
 
     var body: some View {
-        if let fetchedAt = currencyRates.rates?.fetchedAt {
-            HStack(spacing: metrics.spacing.xs) {
-                Text("Updated \(fetchedAt, formatter: Self.formatter)")
-                Button(
-                    "Refresh Exchange Rates", systemImage: "arrow.clockwise", action: currencyRates.refresh
-                )
-                .labelStyle(.iconOnly)
-                .buttonStyle(.plain)
-                .symbolEffect(.rotate, options: .repeat(.continuous), isActive: currencyRates.isRefreshing)
-                .foregroundStyle(hovered ? .secondary : .tertiary)
-                .onHover { hovered = $0 }
-                .help("Refresh Exchange Rates")
+        let request = palette.isVisible && !palette.isComposing ? result : nil
+        ProgressView()
+            .controlSize(.small)
+            .task(id: request) {
+                guard let request else { return }
+                await core.calculatorCoordinator.loadRatesIfNeeded(request.rateFeeds)
             }
-            .font(metrics.typography.compactKeyCap)
-            .foregroundStyle(.tertiary)
-            .padding(.trailing, metrics.spacing.lg)
-            .padding(.bottom, metrics.spacing.md)
+        Text("Fetching exchange rates…")
+            .lineLimit(1)
+    }
+}
+
+private struct RatesFreshness: View {
+    @Environment(\.metrics) private var metrics
+    @Environment(AppCore.self) private var core
+    @Environment(CurrencyRateStore.self) private var currencyRates
+    @State private var hovered = false
+    let feeds: Set<CurrencyFeed>
+    let status: CurrencyRateStore.Status
+
+    var body: some View {
+        HStack(spacing: metrics.spacing.xs) {
+            switch status {
+            case .updated(let date):
+                Text("Updated \(date, formatter: Self.formatter)")
+            case .saved(let date):
+                Text("Using rates from \(date, formatter: Self.formatter)")
+                    .foregroundStyle(.secondary)
+            case .unavailable, .loading:
+                EmptyView()
+            }
+            Button("Refresh Exchange Rates", systemImage: "arrow.clockwise") {
+                core.calculatorCoordinator.refreshRates(feeds)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.plain)
+            .symbolEffect(.rotate, options: .repeat(.continuous), isActive: currencyRates.isRefreshing(feeds))
+            .foregroundStyle(hovered ? .secondary : .tertiary)
+            .onHover { hovered = $0 }
+            .help("Refresh Exchange Rates")
         }
+        .font(metrics.typography.compactKeyCap)
+        .foregroundStyle(.tertiary)
+        .padding(.trailing, metrics.spacing.lg)
+        .padding(.bottom, metrics.spacing.md)
     }
 
     @MainActor private static let formatter: DateFormatter = {

@@ -486,7 +486,6 @@ final class AppCore {
             if settings.extensionsEnabled { extensionCoordinator.applySettings() }
             extensionClipboard.startCleanup()
             emojiCoordinator.applyEnabled()
-            currencyRates.start()
             updateChecker.onUpdateAvailable = { [weak self] in self?.updateCoordinator.offer($0) }
             updateCoordinator.applyAutomaticChecking()
             supportReminders.onDue = { [weak self] in self?.supportCoordinator.presentIfDue() }

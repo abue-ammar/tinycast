@@ -2,7 +2,7 @@ import Foundation
 
 enum CalcQuantity {
     static func evaluate(
-        _ tokens: [CalcToken], query: String, rates: CurrencyRates?, region: String? = nil,
+        _ tokens: [CalcToken], query: String, rates: CurrencyRates, region: String? = nil,
         preserveStandaloneUnit: Bool = false
     ) -> CalcResult? {
         if tokens.count == 1, case .intLiteral = tokens[0] { return nil }
@@ -14,13 +14,23 @@ enum CalcQuantity {
             return nil
         }
 
-        var parser = CalcExpressionParser(tokens: split.expressionTokens, rates: rates)
-        guard let value = parser.parse() else {
-            guard let message = parser.issue else { return nil }
-            return CalcResult(expression: query, payload: .error(message: message))
-        }
+        var parser = CalcExpressionParser(
+            tokens: split.expressionTokens, currency: CurrencyConverter(rates: rates))
+        let result = evaluate(
+            &parser, query: query, target: split.targetName, region: region,
+            preserveStandaloneUnit: preserveStandaloneUnit)
+        if let issue = parser.issue { return CalcResult(expression: query, payload: .error(message: issue)) }
+        return parser.currency.result(result, for: query)
+    }
+
+    private static func evaluate(
+        _ parser: inout CalcExpressionParser, query: String, target: String?, region: String?,
+        preserveStandaloneUnit: Bool
+    ) -> CalcResult? {
+        let tokens = parser.tokens
+        guard let value = parser.parse() else { return nil }
         if parser.dimensionCount == 0, !value.isBoolean {
-            guard split.targetName == nil,
+            guard target == nil,
                 parser.operationCount > 0 || (!preserveStandaloneUnit && tokens.count > 1)
             else { return nil }
             return CalcResult(
@@ -29,41 +39,24 @@ enum CalcQuantity {
                 targetBadge: String(localized: "Result", bundle: .module), payload: .number(value.effective))
         }
         if value.isBoolean {
-            guard split.targetName == nil else { return nil }
+            guard target == nil else { return nil }
             let text = value.amount == 0 ? "false" : "true"
             return CalcResult(
-                expression: expressionText(split.expressionTokens),
+                expression: expressionText(tokens),
                 sourceBadge: String(localized: "Expression", bundle: .module),
                 targetBadge: String(localized: "Boolean", bundle: .module),
                 payload: .value(display: text, copyText: text),
                 canChain: false)
         }
 
-        if parser.usedCurrency && !parser.usedCurrencyRate {
-            guard let rates else {
-                return CalcResult(
-                    expression: query,
-                    payload: .error(
-                        message: String(
-                            localized: "Exchange rates unavailable — check your connection.", bundle: .module)
-                    ))
-            }
-            if let code = parser.currencyCodes.first(where: { rates.rate(for: $0) == nil }) {
-                return CalcResult(
-                    expression: query,
-                    payload: .error(
-                        message: String(localized: "No exchange rate for \(code).", bundle: .module)))
-            }
-        }
-
-        if let targetName = split.targetName {
+        if let targetName = target {
             if targetName == "timespan" || targetName == "duration" {
                 guard case .unit(let unit) = value.kind, unit.category == .time else { return nil }
                 let seconds = value.amount * unit.factor
                 guard seconds.isFinite else { return nil }
                 let text = CalcFormatter.timespan(seconds)
                 return CalcResult(
-                    expression: expressionText(split.expressionTokens),
+                    expression: expressionText(tokens),
                     sourceBadge: parser.operationCount == 0
                         ? unit.name : String(localized: "Expression", bundle: .module),
                     targetBadge: String(localized: "Timespan", bundle: .module),
@@ -74,7 +67,7 @@ enum CalcQuantity {
                     let text = CalcMixedUnits.format(value.amount, from: unit, into: pair)
                 else { return nil }
                 return CalcResult(
-                    expression: expressionText(split.expressionTokens),
+                    expression: expressionText(tokens),
                     sourceBadge: parser.operationCount == 0
                         ? unit.name : String(localized: "Expression", bundle: .module),
                     targetBadge: unit.category == .time
@@ -82,25 +75,22 @@ enum CalcQuantity {
                         : String(localized: "\(pair.larger.name) and \(pair.smaller.name)", bundle: .module),
                     payload: .value(display: text, copyText: text))
             }
-            guard let output = parser.converted(value, to: targetName) else {
-                guard let message = parser.issue else { return nil }
-                return CalcResult(expression: query, payload: .error(message: message))
-            }
-            return convertedResult(output, expression: expressionText(split.expressionTokens))
+            guard let output = parser.converted(value, to: targetName) else { return nil }
+            return convertedResult(output, expression: expressionText(tokens))
         }
 
         switch value.kind {
         case .scalar:
             guard parser.operationCount > 0 else { return nil }
             return CalcResult(
-                expression: expressionText(split.expressionTokens),
+                expression: expressionText(tokens),
                 sourceBadge: String(localized: "Expression", bundle: .module),
                 targetBadge: String(localized: "Result", bundle: .module),
                 payload: .number(value.effective))
         case .unit(let unit):
             // A bare `50cm` auto-converts below; with an operator the typed units are kept.
             if !preserveStandaloneUnit, parser.operationCount == 0, parser.dimensionCount == 1,
-                case .ident(let finalName)? = split.expressionTokens.last,
+                case .ident(let finalName)? = tokens.last,
                 CalcUnits.byName[finalName] != nil
             {
                 return nil
@@ -110,22 +100,22 @@ enum CalcQuantity {
             }
             if !preserveStandaloneUnit,
                 let rate = regionRate(
-                    split.expressionTokens, unit: unit, value: value, parser: &parser, region: region)
+                    tokens, unit: unit, value: value, parser: &parser, region: region)
             {
                 return rate
             }
             return measurementResult(
-                value.amount, unit: unit, expression: expressionText(split.expressionTokens))
+                value.amount, unit: unit, expression: expressionText(tokens))
         case .currency(let definition):
             guard parser.operationCount == 0 else {
                 return currencyResult(
                     value.amount, definition: definition,
-                    expression: expressionText(split.expressionTokens))
+                    expression: expressionText(tokens))
             }
             let expression = "\(CalcFormatter.display(value.amount)) \(definition.code)"
             // A bare amount names no target, so the Mac's own currency becomes one once it's typed.
             guard !preserveStandaloneUnit, let target = regionTarget(region, from: definition),
-                let output = rates?.convert(value.amount, from: definition.code, to: target.code)
+                let output = parser.currency.convert(value.amount, from: definition, to: target)
             else {
                 return currencyResult(value.amount, definition: definition, expression: expression)
             }
@@ -195,8 +185,7 @@ enum CalcQuantity {
         CalcResult(
             expression: expression,
             sourceBadge: sourceBadge, targetBadge: definition.name,
-            payload: .money(amount, code: definition.code),
-            isCurrency: true)
+            payload: .money(amount, code: definition.code))
     }
 
     static func convertUnit(_ amount: Double, from: UnitDef, to: UnitDef) -> Double {
