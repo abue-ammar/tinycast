@@ -7,7 +7,7 @@ final class VolumeHUDController {
     private let presenter = HUDPresenter(
         anchor: .heightFraction(bottomFraction), dwell: Theme.Duration.volumeHUD,
         screen: { .underCursor })
-    private let state = VolumeHUDView.State()
+    private let state = VolumeHUDState()
 
     init(settings: AppSettings) {
         self.settings = settings

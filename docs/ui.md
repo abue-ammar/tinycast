@@ -652,7 +652,7 @@ alike.
   level bar. The fixed `volumeReadout` slot matches `VolumeSlider` and keeps the track steady
   as the percentage changes. Output mute empties the bar and displays `Muted`.
   Microphone mute uses a red slashed mic above `Microphone Muted`. Unmuting shows a plain
-  mic above `Microphone Unmuted`. A repeat updates `VolumeHUDView.State` in place and calls
+  mic above `Microphone Unmuted`. A repeat updates `VolumeHUDState` in place and calls
   `HUDPresenter.extend()` to restart the 1.6-second dismissal timer.
 - **`MessageHUDController`'s pill** is every _other_ transient
   confirmation: Custom Commands and Snippets confirming a run, and every system action whose effect

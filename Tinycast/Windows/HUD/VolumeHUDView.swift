@@ -1,13 +1,7 @@
 import SwiftUI
 
 struct VolumeHUDView: View {
-    @MainActor
-    @Observable
-    final class State {
-        var audio: SystemActionFeedback.Audio = .output(level: 0, muted: false)
-    }
-
-    let state: State
+    let state: VolumeHUDState
     @Environment(\.metrics) private var metrics
 
     var body: some View {

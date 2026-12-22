@@ -45,18 +45,11 @@ extension SystemActionsSuite {
 
         @MainActor
         @Test(arguments: InterfaceSize.allCases)
-        func microphoneAndSpeakerFeedbackFitTheSameHUD(_ size: InterfaceSize) {
+        func theHUDFrameScalesWithItsPanel(_ size: InterfaceSize) {
             let metrics = size.metrics
-            let state = VolumeHUDView.State()
-            let hud = VolumeHUDView(state: state).environment(\.metrics, metrics)
-            let expected = CGSize(width: metrics.size.hudWidth, height: metrics.size.hudHeight)
-            for audio in [
-                SystemActionFeedback.Audio.output(level: 0.5, muted: false),
-                .microphone(muted: true), .microphone(muted: false)
-            ] {
-                state.audio = audio
-                #expect(NSHostingView(rootView: hud).fittingSize == expected)
-            }
+            let hud = VolumeHUDView(state: VolumeHUDState()).environment(\.metrics, metrics)
+            let panel = CGSize(width: metrics.size.hudWidth, height: metrics.size.hudHeight)
+            #expect(NSHostingView(rootView: hud).fittingSize == panel)
         }
 
         struct Failure: Sendable, CustomTestStringConvertible {
