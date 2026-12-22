@@ -82,7 +82,10 @@ extension ColorValue {
         if bytes[end] == UInt8(ascii: ")"), isLetter(bytes[start]) {
             return parseFunctional(text[start...end])
         }
-        guard isHex(bytes[end]), bytes[start] == UInt8(ascii: "#") || length == 6 else { return nil }
+        guard isHex(bytes[end]),
+            bytes[start] == UInt8(ascii: "#")
+                || (length == 6 && bytes[start...end].contains(where: isLetter))
+        else { return nil }
         return parseHex(text[start...end].trimmingPrefix("#"))
     }
 
