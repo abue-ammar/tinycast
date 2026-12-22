@@ -65,9 +65,10 @@ after 1.6 seconds.
 **Eject All Disks** ejects external and removable drives, including a hard drive connected through a
 dock. It never ejects internal or network volumes.
 
-**Toggle Microphone Mute** changes the default input device's own mute setting. If your microphone
-doesn't support software mute, or its mute control is managed externally, Tinycast explains why it
-couldn't change it.
+**Toggle Microphone Mute** changes the default input device's own mute setting. The volume indicator
+briefly shows a red slashed microphone when you mute and a plain microphone when you unmute.
+If your microphone doesn't support software mute, or its mute control is managed externally,
+Tinycast explains why it couldn't change it.
 
 When you run **Hide All Apps Except Frontmost** or **Quit All Applications** from a shortcut with the
 palette closed, they act on the app that's actually in front. Quit All Applications leaves Finder and

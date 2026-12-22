@@ -1,13 +1,11 @@
 import Foundation
 
-/// The live level behind the slider and bar, published so a repeat refreshes in place.
+@MainActor
 @Observable
 final class VolumeState {
     var level: Double
-    var muted: Bool
 
-    init(level: Double, muted: Bool = false) {
+    init(level: Double) {
         self.level = level
-        self.muted = muted
     }
 }

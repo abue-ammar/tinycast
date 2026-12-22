@@ -1,5 +1,6 @@
 import CoreAudio
 import Foundation
+import SwiftUI
 import Synchronization
 import Testing
 
@@ -31,15 +32,31 @@ extension SystemActionsSuite {
         ])
         func aToggleConfirmsOnTheDefaultInput(_ toggle: Toggle) async throws {
             let microphone = FakeMicrophone(toggle.microphone)
-            let muted = try await SystemActionRunner.toggleMicrophoneMute(audio: microphone.properties)
+            let feedback = try await SystemActionRunner.toggleMicrophoneMute(audio: microphone.properties)
             let state = microphone.state
-            #expect(muted == toggle.muted)
+            #expect(feedback == .microphone(muted: toggle.muted))
             #expect(state.muted == (toggle.muted ? 1 : 0))
             #expect(state.writes == [toggle.muted ? 1 : 0])
             #expect(state.defaultLookups == 1)
             #expect(!state.controlDevices.isEmpty)
             #expect(state.controlDevices.allSatisfy { $0 == toggle.device })
             #expect(!state.touchedAnotherProperty)
+        }
+
+        @MainActor
+        @Test(arguments: InterfaceSize.allCases)
+        func microphoneAndSpeakerFeedbackFitTheSameHUD(_ size: InterfaceSize) {
+            let metrics = size.metrics
+            let state = VolumeHUDView.State()
+            let hud = VolumeHUDView(state: state).environment(\.metrics, metrics)
+            let expected = CGSize(width: metrics.size.hudWidth, height: metrics.size.hudHeight)
+            for audio in [
+                SystemActionFeedback.Audio.output(level: 0.5, muted: false),
+                .microphone(muted: true), .microphone(muted: false)
+            ] {
+                state.audio = audio
+                #expect(NSHostingView(rootView: hud).fittingSize == expected)
+            }
         }
 
         struct Failure: Sendable, CustomTestStringConvertible {

@@ -64,10 +64,13 @@ final class SystemActionCoordinator {
                 feedback = try await SystemActionRunner.run(action.id, previousApp: previousApp)
             }
             if Self.showsVolumeFeedback.contains(action.id) {
-                let state = try SystemActionRunner.outputState()
-                volumeHUD.show(level: state.level, muted: state.muted)
-            } else if let feedback {
-                core.showMessage(feedback.title, tone: feedback.isNoOp ? .neutral : .success)
+                feedback = .audio(try SystemActionRunner.outputState())
+            }
+            switch feedback {
+            case .audio(let audio): volumeHUD.show(audio)
+            case .message(let title, let isNoOp):
+                core.showMessage(title, tone: isNoOp ? .neutral : .success)
+            case nil: break
             }
         } catch let failure as SystemActionFailure {
             await presentFailure(action: action, failure: failure)

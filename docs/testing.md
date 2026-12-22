@@ -1071,11 +1071,13 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   from the launcher and a global hotkey
 - Empty Trash confirms while Finder's "Show warning before emptying the Trash" is on, and runs
   without a dialog once it is off
-- Volume actions show the volume HUD; everything else shows the message pill
-- Toggle Microphone Mute works from the launcher and a global hotkey with the palette closed;
-  its pill reports Microphone Muted / Microphone Unmuted, input audio follows that state, and input
-  gain and output audio stay unchanged. Switch the default input and repeat; an unavailable or
-  externally controlled mute reports failure. Rapid repeats while a change is pending are ignored
+- Switch between volume and microphone commands before the HUD fades. The same panel switches
+  between a speaker with a level bar and a microphone with a label. Check all three interface sizes
+- Toggle Microphone Mute works from the launcher and a global hotkey with the palette closed.
+  The HUD shows a red slashed mic for `Microphone Muted` and a plain mic for `Microphone Unmuted`.
+  Input audio follows that state. Input gain and output audio stay unchanged.
+  Switch the default input and repeat. An unavailable or externally controlled mute reports failure.
+  Rapid repeats while a change is pending are ignored
 - Holding a bound hotkey does **not** stack dialogs
 - Lock Screen locks from a global hotkey with the palette closed, including a Hyper-key binding
 - Window commands move the window you were last in; cycle-on-repeat steps ½ → ⅓ → ⅔
