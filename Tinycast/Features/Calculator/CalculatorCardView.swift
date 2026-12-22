@@ -55,25 +55,13 @@ struct CalculatorCard: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             case .error(let message):
-                HStack(spacing: metrics.spacing.md) {
-                    if status == .loading {
-                        RatesLoading(result: result)
-                    } else {
-                        Image(systemName: "exclamationmark.triangle")
-                            .symbolRenderingMode(.hierarchical)
-                        Text(message)
-                            .lineLimit(1)
-                    }
-                }
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
+                CalculatorMessage(message: message, result: result, status: status)
             }
         }
         .padding(.horizontal, metrics.spacing.xl)
         .padding(.vertical, metrics.spacing.xxxl)
         .overlay(alignment: .bottomTrailing) {
-            if let status, status != .loading {
+            if let status, !status.isPending {
                 RatesFreshness(feeds: result.rateFeeds, status: status)
             }
         }
@@ -81,21 +69,37 @@ struct CalculatorCard: View {
     }
 }
 
-private struct RatesLoading: View {
+private struct CalculatorMessage: View {
+    @Environment(\.metrics) private var metrics
     @Environment(AppCore.self) private var core
     @Environment(PaletteState.self) private var palette
+    let message: String
     let result: CalcResult
+    let status: CurrencyRateStore.Status?
 
     var body: some View {
-        let request = palette.isVisible && !palette.isComposing ? result : nil
-        ProgressView()
-            .controlSize(.small)
-            .task(id: request) {
-                guard let request else { return }
-                await core.calculatorCoordinator.loadRatesIfNeeded(request.rateFeeds)
+        let request = status?.isPending == true && palette.isVisible && !palette.isComposing ? result : nil
+        HStack(spacing: metrics.spacing.md) {
+            switch status {
+            case .checkingCache:
+                EmptyView()
+            case .loading:
+                ProgressView().controlSize(.small)
+                Text("Fetching exchange rates…")
+            default:
+                Image(systemName: "exclamationmark.triangle")
+                    .symbolRenderingMode(.hierarchical)
+                Text(message)
             }
-        Text("Fetching exchange rates…")
-            .lineLimit(1)
+        }
+        .lineLimit(1)
+        .font(.body)
+        .foregroundStyle(.secondary)
+        .frame(maxWidth: .infinity)
+        .task(id: request) {
+            guard let request else { return }
+            await core.calculatorCoordinator.loadRatesIfNeeded(request.rateFeeds)
+        }
     }
 }
 
@@ -115,7 +119,7 @@ private struct RatesFreshness: View {
             case .saved(let date):
                 Text("Using rates from \(date, formatter: Self.formatter)")
                     .foregroundStyle(.secondary)
-            case .unavailable, .loading:
+            case .unavailable, .checkingCache, .loading:
                 EmptyView()
             }
             Button("Refresh Exchange Rates", systemImage: "arrow.clockwise") {

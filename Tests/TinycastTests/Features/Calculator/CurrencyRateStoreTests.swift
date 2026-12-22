@@ -1,5 +1,6 @@
 import CalculatorEngine
 import Foundation
+import Observation
 import Testing
 
 @testable import Tinycast
@@ -17,6 +18,7 @@ struct CurrencyRateStoreTests {
         var date = Date(timeIntervalSince1970: 1_800_000_000)
         var calls: [CurrencyFeed] = []
         var responses: [CurrencyFeed: Data] = [.fiat: fiat, .crypto: crypto]
+        var failures: [CurrencyFeed: URLError.Code] = [:]
         var network: ControlledWaits?
 
         init() throws {
@@ -28,8 +30,10 @@ struct CurrencyRateStoreTests {
         ) -> CurrencyRateStore {
             CurrencyRateStore(fileURL: fileURL, now: { self.date }, wait: wait) { feed in
                 self.calls.append(feed)
-                try? await self.network?.suspend(for: .zero)
-                return self.responses[feed]
+                try await self.network?.suspend(for: .zero)
+                if let code = self.failures[feed] { throw URLError(code) }
+                guard let data = self.responses[feed] else { throw URLError(.badServerResponse) }
+                return data
             }
         }
     }
@@ -72,12 +76,50 @@ struct CurrencyRateStoreTests {
         #expect(fixture.calls == [.fiat, .crypto, .fiat])
     }
 
-    @Test func anUnavailableFeedStaysQuietAcrossRestartsUntilTheNextEligibleQuery() async {
-        fixture.responses[.fiat] = nil
+    @Test(.timeLimit(.minutes(1)))
+    func preparingTheCacheMakesFreshRatesAvailableBeforeTheFirstQuery() async throws {
+        let store = fixture.makeStore()
+        await store.refresh([.fiat])
+        let reopened = fixture.makeStore()
+        let statuses = Observations { reopened.status(for: [.fiat]) }
+        reopened.prepareCache()
+        for await status in statuses where status != .checkingCache { break }
+        try Task.checkCancellation()
+        let result = try #require(CalcMemo.evaluate("10 USD to EUR", rates: reopened.rates, format: .english))
+        #expect(result.isActionable)
+        #expect(reopened.status(for: [.crypto]) == .loading)
+        #expect(fixture.calls == [.fiat])
+    }
+
+    @Test func aQueryDuringTheCacheReadSkipsTheDownloadForFreshRates() async throws {
+        let store = fixture.makeStore()
+        await store.refresh([.fiat])
+        let reopened = fixture.makeStore { _ in Issue.record("A cache hit should skip the request delay") }
+        reopened.prepareCache()
+        let query = "10 USD to EUR"
+        let first = try #require(CalcMemo.evaluate(query, rates: reopened.rates, format: .english))
+        #expect(!first.isActionable)
+        #expect(reopened.status(for: first.rateFeeds) == .checkingCache)
+        await reopened.refresh(first.rateFeeds)
+        #expect(reopened.status(for: first.rateFeeds) == .updated(fixture.date))
+        #expect(CalcMemo.evaluate(query, rates: reopened.rates, format: .english)?.isActionable == true)
+        #expect(fixture.calls == [.fiat])
+    }
+
+    @Test(arguments: [
+        (URLError.Code.notConnectedToInternet, 60.0),
+        (.timedOut, 1800.0),
+        (.badServerResponse, 1800.0)
+    ])
+    func anUnavailableFeedStaysQuietAcrossRestartsUntilTheNextEligibleQuery(
+        _ error: URLError.Code, _ delay: TimeInterval
+    ) async {
+        fixture.failures[.fiat] = error
         let store = fixture.makeStore()
         await store.refresh([.fiat])
         #expect(store.status(for: [.fiat]) == .unavailable)
-        fixture.date.addTimeInterval(30 * 60 - 1)
+        fixture.failures[.fiat] = nil
+        fixture.date.addTimeInterval(delay - 1)
         let reopened = fixture.makeStore()
         await reopened.refresh([.fiat])
         #expect(reopened.status(for: [.fiat]) == .unavailable)
@@ -85,10 +127,32 @@ struct CurrencyRateStoreTests {
         fixture.date.addTimeInterval(1)
         #expect(reopened.status(for: [.fiat]) == .loading)
         #expect(fixture.calls == [.fiat])
-        fixture.responses[.fiat] = Self.fiat
         await reopened.refresh([.fiat])
         #expect(fixture.calls == [.fiat, .fiat])
         #expect(reopened.status(for: [.fiat]) == .updated(fixture.date))
+    }
+
+    @Test func offlineAndTimedOutFeedsRetryIndependently() async {
+        let store = fixture.makeStore()
+        let original = fixture.date
+        await store.refresh([.fiat])
+        fixture.date.addTimeInterval(24 * 3600)
+        fixture.failures = [.fiat: .notConnectedToInternet, .crypto: .timedOut]
+        await store.refresh([.fiat, .crypto])
+        #expect(store.status(for: [.fiat]) == .saved(original))
+        fixture.failures = [:]
+        fixture.calls = []
+        fixture.date.addTimeInterval(59)
+        let reopened = fixture.makeStore()
+        await reopened.refresh([.fiat, .crypto])
+        #expect(reopened.status(for: [.fiat]) == .saved(original))
+        #expect(fixture.calls.isEmpty)
+        fixture.date.addTimeInterval(1)
+        #expect(reopened.rates.fiat == nil)
+        await reopened.refresh([.fiat, .crypto])
+        #expect(fixture.calls == [.fiat])
+        #expect(reopened.status(for: [.fiat]) == .updated(fixture.date))
+        #expect(reopened.status(for: [.crypto]) == .unavailable)
     }
 
     @Test func aFailedCoinFetchCannotDiscardFiatOrStartAnEarlyRetry() async throws {

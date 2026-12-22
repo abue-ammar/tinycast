@@ -861,11 +861,12 @@ for comparisons and compound units such as `25 USD/hr to EUR/hr` as well as mone
 `$10 + $5`, `$100 * 3%` and `1 btc to sats` need no prices. An amount on its own still converts
 to the Mac's currency.
 
-The launcher and Calculator History share `CalculatorCard`. A visible card that needs a rate asks
-`CalculatorCoordinator` to load it. `CurrencyRateStore` reads its cache on first use, off the main
-actor. A fresh quote answers immediately. For missing or expired rates, the card shows progress
-and offers no copy or chaining actions. Changing the query or hiding the palette cancels the
-200 ms wait before a request starts. Requests already running are shared by feed.
+The first time the launcher or Calculator History opens, `CurrencyRateStore` reads the cache
+off the main actor. A conversion that arrives during that read waits for it without showing
+the download message. Only a visible `CalculatorCard` with missing or expired rates asks
+`CalculatorCoordinator` for a download. It shows progress and offers no copy or chaining actions.
+Changing the query or hiding the palette cancels the 200 ms wait before a request starts.
+Requests already running are shared by feed.
 
 The store uses a private `.ephemeral` session with `urlCache = nil`. Neither endpoint receives the
 query or amount.
@@ -879,12 +880,13 @@ crypto. Other mixed conversions use both tables with a matching base. A successf
 remains available if the other feed fails. A missing code in a downloaded table reports
 `No exchange rate for <CODE>.`
 
-The store saves both tables and their last failures in one atomic file at
+The store saves both tables and their next retry times in one atomic file at
 `~/Library/Caches/<bundle-id>/currency-rates.json`. Each table is fresh for 24 hours from its
 own download. The card shows the oldest download it used. A failed request makes any saved
-rates available with their date. Without a saved quote the card reports the failure. The next
-query after 30 minutes can retry that feed, even across relaunches. Manual refresh bypasses
-both intervals. There is no timer or launch request.
+rates available with their date. Without a saved quote the card reports the failure.
+`URLError.notConnectedToInternet` allows a retry after one minute. Other failures wait
+30 minutes. Only a calculation that needs the feed retries it, even across relaunches.
+Manual refresh bypasses the wait. There is no timer or launch request.
 
 `CalcMemo` keys its one result on the query, number format, region and both available download
 dates. Withholding an expired table also removes its date from the key.

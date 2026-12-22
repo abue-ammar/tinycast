@@ -286,8 +286,10 @@ for the answer to appear before pressing Return to copy it. Click the refresh bu
 card to check for new rates at any time.
 
 If a download fails, Tinycast uses the last saved rates and shows their date.
-If there are no saved rates, the card says so. After 30 minutes, the next calculation that needs
-those rates tries again. A currency without a quote shows `No exchange rate for <CODE>.`
+If there are no saved rates, the card says so. When your Mac is offline, Tinycast waits one
+minute before trying again. For other failures it waits 30 minutes. The next calculation that
+needs those rates triggers the retry. You can click refresh sooner.
+A currency without a quote shows `No exchange rate for <CODE>.`
 
 Money is rounded to two decimal places, or to four significant digits for amounts under a cent, and
 is always written out in full: `1 IDR to USD` is `0.00005539 USD`, never `5.539e-05`.

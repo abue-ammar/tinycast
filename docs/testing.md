@@ -984,8 +984,10 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Launch and idle time make no rate requests. `$10 + $5` and `1 BTC to SATS` work offline
 - In the launcher and Calculator History, a cold `10 USD to EUR` loads only fiat. Return does nothing
   while rates load. A fresh result copies immediately. Manual refresh checks again
+- Relaunch with fresh saved rates. The first conversion answers without flashing the download message
 - Offline, expired rates show their date after the request fails. With no cache, the card reports
-  that rates are unavailable. Relaunching during the retry delay makes no automatic request
+  that rates are unavailable. A new conversion can retry after one minute offline or 30 minutes for
+  other failures. Relaunching during either delay makes no automatic request
 - A bare amount (`1 usd`) answers in the Mac's region currency, and follows a change to
   System Settings ▸ General ▸ Language & Region without a relaunch, and nothing prompts for location
 - A crypto query (`1 btc`, `0.5 sol to eur`) answers, and `1 usd to btc` stays in plain notation
