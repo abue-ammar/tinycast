@@ -5,6 +5,7 @@ import Testing
 extension ClipboardSuite.ClipboardTests {
     @Test(arguments: [
         ("#FF5733", ColorValue(red: 1, green: 87 / 255, blue: 51 / 255)),
+        ("#645075", ColorValue(red: 100 / 255, green: 80 / 255, blue: 117 / 255)),
         ("#0f0", ColorValue(red: 0, green: 1, blue: 0)),
         ("#0f08", ColorValue(red: 0, green: 1, blue: 0, alpha: 136 / 255)),
         ("rgb(255, 87, 51)", ColorValue(red: 1, green: 87 / 255, blue: 51 / 255)),
@@ -21,7 +22,7 @@ extension ClipboardSuite.ClipboardTests {
     }
 
     @Test(arguments: [
-        ("FF5733", "#FF5733"), ("abcdef", "#ABCDEF"), ("123456", "#123456"), (" \t0aBcD0\n", "#0ABCD0")
+        ("FF5733", "#FF5733"), ("abcdef", "#ABCDEF"), ("12345a", "#12345A"), (" \t0aBcD0\n", "#0ABCD0")
     ])
     func bareHexShowsASwatchAndPreservesTheCopiedText(_ text: String, _ hex: String) throws {
         let item = ClipboardItem(text: text, sourceBundleID: nil)
@@ -29,6 +30,15 @@ extension ClipboardSuite.ClipboardTests {
         #expect(color == ColorValue.parse(hex))
         #expect(ClipboardFilter.color.matches(item))
         #expect(!ClipboardFilter.text.matches(item))
+        #expect(item.plainText == text)
+    }
+
+    @Test(arguments: ["645075", "127606", "859367", "123456", "000000", " \t012345\n"])
+    func sixDigitsWithoutAHashStayPlainText(_ text: String) {
+        let item = ClipboardItem(text: text, sourceBundleID: nil)
+        #expect(item.colorValue == nil)
+        #expect(ClipboardFilter.text.matches(item))
+        #expect(!ClipboardFilter.color.matches(item))
         #expect(item.plainText == text)
     }
 

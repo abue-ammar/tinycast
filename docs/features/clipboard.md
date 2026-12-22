@@ -343,7 +343,8 @@ with a card the way the calculator does.
 and CSS4 space-and-slash syntax) and stores **sRGB components**, so every notation derives from
 one source rather than a second parser that can drift from it.
 
-Only six-digit hex colours can omit `#`, including all-numeric values like `123456`.
+Only six-digit hex colours containing at least one letter (`A`–`F` or `a`–`f`) can omit `#`.
+This keeps verification codes like `645075` as plain text. Use `#645075` for the colour.
 Clipboard History shows the same swatch for `FF5733` and `#FF5733` and pastes the original text.
 
 **A colour is rejected rather than approximated**, because a wrong swatch filed under Colors Only
