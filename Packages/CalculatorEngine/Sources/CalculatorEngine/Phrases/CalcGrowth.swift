@@ -49,8 +49,7 @@ enum CalcGrowth {
             start.amount *= pow(1 + perPeriod, periods)
             guard start.amount.isFinite else { return nil }
             return .phrase(
-                query, .quantity(start), target: String(localized: "Future Value", bundle: .module),
-                isCurrency: start.isCurrency)
+                query, .quantity(start), target: String(localized: "Future Value", bundle: .module))
         }
         return nil
     }

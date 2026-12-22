@@ -53,8 +53,7 @@ enum CalcRounding {
         value.amount = precision.apply(to: value.amount, rule: rule ?? .toNearestOrAwayFromZero)
         guard value.amount.isFinite else { return nil }
         return .phrase(
-            query, .quantity(value), target: String(localized: "Rounded", bundle: .module),
-            isCurrency: value.isCurrency)
+            query, .quantity(value), target: String(localized: "Rounded", bundle: .module))
     }
 
     private static func direction(_ rest: inout ArraySlice<CalcToken>) -> FloatingPointRoundingRule? {

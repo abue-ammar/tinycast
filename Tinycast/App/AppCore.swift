@@ -475,6 +475,7 @@ final class AppCore {
             }
             paletteCoordinator.onScreenOpening = { [weak self] mode in
                 switch mode {
+                case .launcher, .calculatorHistory: self?.currencyRates.prepareCache()
                 case .menuSearch: self?.menuSearchCoordinator.load()
                 case .switchWindows: self?.windowSwitchCoordinator.load()
                 case .rooms, .roomWindows: self?.roomCoordinator.load()
@@ -486,7 +487,6 @@ final class AppCore {
             if settings.extensionsEnabled { extensionCoordinator.applySettings() }
             extensionClipboard.startCleanup()
             emojiCoordinator.applyEnabled()
-            currencyRates.start()
             updateChecker.onUpdateAvailable = { [weak self] in self?.updateCoordinator.offer($0) }
             updateCoordinator.applyAutomaticChecking()
             supportReminders.onDue = { [weak self] in self?.supportCoordinator.presentIfDue() }

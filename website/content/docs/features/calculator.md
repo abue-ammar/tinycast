@@ -278,18 +278,18 @@ over words: `1 sol` is Solana, while `soles` means the Peruvian sol.
 
 ### Rates
 
-Rates are saved on your Mac and refreshed every 24 hours, counted from when they were saved.
-Restarting Tinycast doesn't refresh them early, so if the saved rates are recent, opening Tinycast
-makes **no** network requests.
+Tinycast downloads rates only when a calculation needs them. `$10 + $5` and `1 BTC to SATS`
+work offline. `10 USD to EUR` loads currency rates without downloading crypto prices.
 
-A money answer shows when the rates were last updated. Click the refresh button next to it to load
-new rates now.
+Tinycast reuses each set of rates for 24 hours. When a rate is missing or out of date, wait
+for the answer to appear before pressing Return to copy it. Click the refresh button on the
+card to check for new rates at any time.
 
-Crypto prices are best effort. If they fail to load, currencies still work, and Tinycast tries
-loading crypto prices again in 30 minutes.
-
-When you're offline, the last saved rates keep working. If no rates have been saved yet, the card
-says so instead of guessing. A currency without a rate shows `No exchange rate for <CODE>.`
+If a download fails, Tinycast uses the last saved rates and shows their date.
+If there are no saved rates, the card says so. When your Mac is offline, Tinycast waits one
+minute before trying again. For other failures it waits 30 minutes. The next calculation that
+needs those rates triggers the retry. You can click refresh sooner.
+A currency without a quote shows `No exchange rate for <CODE>.`
 
 Money is rounded to two decimal places, or to four significant digits for amounts under a cent, and
 is always written out in full: `1 IDR to USD` is `0.00005539 USD`, never `5.539e-05`.

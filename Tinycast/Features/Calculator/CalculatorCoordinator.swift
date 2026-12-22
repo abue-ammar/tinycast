@@ -16,6 +16,14 @@ final class CalculatorCoordinator {
         self.core = core
     }
 
+    func loadRatesIfNeeded(_ feeds: Set<CurrencyFeed>) async {
+        await core.currencyRates.refresh(feeds)
+    }
+
+    func refreshRates(_ feeds: Set<CurrencyFeed>) {
+        Task { [rates = core.currencyRates] in await rates.refresh(feeds, force: true) }
+    }
+
     /// Both the ⌃⇧X chord and the menu row land here, so neither can skip the confirmation.
     func deleteAllHistory() async {
         guard

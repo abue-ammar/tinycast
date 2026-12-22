@@ -266,9 +266,14 @@ struct CurrencyTests {
             .display("5(2)$", "10.00 USD"),
             .display("$5(2) to eur", "9.20 EUR"),
             .error("$10 + 5kg", "Cannot add Currency and Weight."),
-            .error("$10 + $5", "Exchange rates unavailable — check your connection.").offline,
-            .error("$100 * 3%", "Exchange rates unavailable — check your connection.").offline,
-            .error("10$", "Exchange rates unavailable — check your connection.").offline
+            .display("$10 + $5", "15.00 USD").offline,
+            .display("$100 * 3%", "3.00 USD").offline,
+            .display("10$", "10.00 USD").offline,
+            .display("$10 / $2", "5").offline,
+            .display("1 btc to sats", "100,000,000.00 SATS").offline,
+            .display("10000 sats to btc", "0.0001 BTC").offline,
+            .display("10 usd to usd", "10.00 USD").offline,
+            .display("split $120 between 4", "30.00 USD").offline
         ] as [CalcCase])
     func aMidExpressionConversionTakesTheWholeTermBeforeIt(_ row: CalcCase) throws {
         #expect(try row.actual() == row.expected)
@@ -358,52 +363,94 @@ struct CurrencyTests {
     /// Quoted the other way round: 1 BTC costs 20,000 USD, so the table stores 0.00005.
     static let cryptoFeed = Data(#"{"success":true,"target":"USD","rates":{"BTC":20000}}"#.utf8)
 
-    @Test func aFiatOnlySnapshotIsIncomplete() throws {
-        let snapshot = try CurrencyFeed.snapshot(
-            fiat: Self.fiatFeed, crypto: nil, now: try Date(CalcFixtures.now, strategy: .iso8601))
-        #expect(snapshot.rates.rates == ["USD": 1, "EUR": 0.9])
-        #expect(!snapshot.complete)
+    @Test func fiatDropsUnrelatedAndInvalidQuotes() throws {
+        let fiat = try CurrencyFeed.fiat.snapshot(from: Self.fiatFeed, now: .distantPast)
+        #expect(fiat.rates == ["EUR": 0.9])
+        #expect(fiat.rate(for: "USD") == 1)
     }
 
-    @Test func bothFeedsMakeACompleteSnapshot() throws {
-        let snapshot = try CurrencyFeed.snapshot(
-            fiat: Self.fiatFeed, crypto: Self.cryptoFeed, now: try Date(CalcFixtures.now, strategy: .iso8601))
-        #expect(snapshot.rates.rates == ["USD": 1, "EUR": 0.9, "BTC": 1.0 / 20_000])
-        #expect(snapshot.complete)
+    @Test func cryptoInvertsPricesAndConvertsThroughTheCommonBase() throws {
+        let fiat = try CurrencyFeed.fiat.snapshot(from: Self.fiatFeed, now: .distantPast)
+        let crypto = try CurrencyFeed.crypto.snapshot(from: Self.cryptoFeed, now: .distantPast)
+        #expect(crypto.rates == ["BTC": 1.0 / 20_000])
+        let rates = CurrencyRates(fiat: fiat, crypto: crypto)
+        let result = try #require(try CalcFixtures.evaluate("1 btc to eur", rates: rates))
+        #expect(result.payload == .money(18_000, code: "EUR"))
     }
 
-    @Test func aCoinFeedQuotedAgainstAnotherBaseIsIgnored() throws {
+    @Test func currenciesWithDifferentBasesCannotBeCombined() throws {
         let euroCoins = Data(#"{"success":true,"target":"EUR","rates":{"BTC":20000}}"#.utf8)
-        let snapshot = try CurrencyFeed.snapshot(
-            fiat: Self.fiatFeed, crypto: euroCoins, now: try Date(CalcFixtures.now, strategy: .iso8601))
-        #expect(snapshot.rates.rates == ["USD": 1, "EUR": 0.9])
-        #expect(!snapshot.complete)
+        let crypto = try CurrencyFeed.crypto.snapshot(from: euroCoins, now: .distantPast)
+        let rates = CurrencyRates(fiat: CalcFixtures.rates.fiat, crypto: crypto)
+        #expect(try CalcFixtures.evaluate("1 btc to gbp", rates: rates)?.isActionable == false)
+        #expect(
+            try CalcFixtures.evaluate("1 btc to eur", rates: rates)?.payload == .money(20_000, code: "EUR"))
+        #expect(try CalcFixtures.evaluate("1 usd to eur", rates: rates)?.payload == .money(0.92, code: "EUR"))
     }
 
     @Test(arguments: [
-        #"{"success":true,"source":"USD","quotes":{}}"#,
-        #"{"success":false,"source":"USD","quotes":{"USDEUR":0.9}}"#
+        (CurrencyFeed.fiat, #"{"success":true,"source":"USD","quotes":{}}"#),
+        (.fiat, #"{"success":false,"source":"USD","quotes":{"USDEUR":0.9}}"#),
+        (.crypto, #"{"success":true,"target":"USD","rates":{"BTC":0,"ETH":-1}}"#),
+        (.crypto, #"{"success":false,"target":"USD","rates":{"BTC":100}}"#)
     ])
-    func aFeedWithNothingUsableThrows(_ fiat: String) throws {
-        let now = try Date(CalcFixtures.now, strategy: .iso8601)
+    func aFeedWithNothingUsableThrows(_ feed: CurrencyFeed, _ json: String) {
         #expect(throws: (any Error).self) {
-            try CurrencyFeed.snapshot(fiat: Data(fiat.utf8), crypto: nil, now: now)
+            try feed.snapshot(from: Data(json.utf8), now: .distantPast)
         }
     }
 
     @Test func aSavedRateSnapshotCanStillPriceAQuery() throws {
         let data = Data(#"{"base":"USD","rates":{"USD":1,"EUR":0.9},"fetchedAt":12345}"#.utf8)
-        let rates = try JSONDecoder().decode(CurrencyRates.self, from: data)
-        #expect(rates.fetchedAt == Date(timeIntervalSinceReferenceDate: 12345))
-        let result = try #require(try CalcFixtures.evaluate("10 usd to eur", rates: rates))
+        let fiat = try JSONDecoder().decode(CurrencyFeed.Snapshot.self, from: data)
+        #expect(fiat.fetchedAt == Date(timeIntervalSinceReferenceDate: 12345))
+        let result = try #require(
+            try CalcFixtures.evaluate("10 usd to eur", rates: CurrencyRates(fiat: fiat)))
         #expect(result.payload == .value(display: "9.00 EUR", copyText: "9.00 EUR"))
     }
 
-    @Test func aCachedSnapshotThatPricesNoCoinPredatesThem() throws {
-        let coinless = CurrencyRates(
-            base: "USD", rates: ["EUR": 0.9], fetchedAt: try Date(CalcFixtures.now, strategy: .iso8601))
-        #expect(!CurrencyFeed.pricesCoins(coinless))
-        #expect(coinless.rate(for: "SATS") == nil, "sats need BTC's rate")
-        #expect(CurrencyFeed.pricesCoins(CalcFixtures.rates))
+    @Test(
+        arguments: [
+            ("$10 + $5", []), ("$100 * 3%", []), ("$10 / $2", []), ("$10 +", []),
+            ("1 btc to sats", []), ("10 pounds to kg", []), ("10 usd to kg", []),
+            ("10 usd to eur", [.fiat]), ("1 usd", [.fiat]), ("5 usd per gallon", [.fiat]),
+            ("25 USD/hr to EUR/hr", [.fiat]), ("1000 usd in eur > 900 eur", [.fiat]),
+            ("$10 + €5", [.fiat]), ("1000 usd in eur / 12", [.fiat]),
+            ("(exchange rate for USD to EUR) * 2", [.fiat]), ("(how much is 1 eur to usd) * 2", [.fiat]),
+            ("1 BTC to USD", [.crypto]), ("1 ETH to sats", [.crypto]),
+            ("1 btc to eur", [.fiat, .crypto]), ("1 BTC", [.fiat, .crypto]),
+            ("1 eur to sats", [.fiat, .crypto]), ("split 120 usd to eur between 4", [.fiat])
+        ] as [(String, Set<CurrencyFeed>)])
+    func onlyConversionsDependOnRates(_ query: String, _ expected: Set<CurrencyFeed>) throws {
+        let cold = try #require(try CalcFixtures.evaluate(query, region: "INR"))
+        let warm = try #require(try CalcFixtures.evaluate(query, rates: CalcFixtures.rates, region: "INR"))
+        #expect(cold.rateFeeds == expected)
+        #expect(warm.rateFeeds == expected)
+        if expected.isEmpty {
+            #expect(cold == warm)
+        } else {
+            #expect(!cold.isActionable)
+            #expect(warm.isActionable)
+            #expect(try Separators.italian.format().localized(warm).rateFeeds == expected)
+        }
+    }
+
+    @Test func aConversionCanRevealAnotherFeedWhenTheFirstOneArrives() throws {
+        let query = "(1 usd to eur) + (1 btc to eur)"
+        let fiat = CurrencyRates(fiat: CalcFixtures.rates.fiat)
+        let partial = try #require(try CalcFixtures.evaluate(query, rates: fiat))
+        #expect(!partial.isActionable)
+        #expect(partial.rateFeeds == [.fiat, .crypto])
+        let answer = try #require(try CalcFixtures.evaluate(query, rates: CalcFixtures.rates))
+        #expect(answer.payload == .money(55_200.92, code: "EUR"))
+        #expect(answer.rateFeeds == [.fiat, .crypto])
+    }
+
+    @Test func aCoinQuoteCanStandAlone() throws {
+        let crypto = CurrencyRates(crypto: CalcFixtures.rates.crypto)
+        #expect(
+            try CalcFixtures.evaluate("1 btc to usd", rates: crypto)?.payload == .money(60_000, code: "USD"))
+        let fiat = CurrencyRates(fiat: CalcFixtures.rates.fiat)
+        #expect(try CalcFixtures.evaluate("1 usd to sats", rates: fiat)?.isActionable == false)
     }
 }

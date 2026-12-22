@@ -77,7 +77,7 @@ and `./Scripts/lint.sh` fails when one does. A `Model/` type that a suite cannot
 running app is the signal that an effect leaked into the decision layer.
 
 The boundary keeps effects out of decisions: `CalcEngine.evaluate` is handed a finished
-`CurrencyRates?` rather than reaching for one, which is what keeps it Foundation-only and testable.
+`CurrencyRates` value, which is what keeps it Foundation-only and testable.
 Confirmation gates live in the coordinator, never in the runner, which is why `ShellCommandRunner`
 and `SystemActionRunner` stay testable without a UI while the "are you sure?" step still cannot be bypassed.
 
@@ -101,7 +101,7 @@ discovery. Selecting a UI test runs it in Xcode’s [isolated app](testing.md#en
 
 - [CalculatorEngine](../Packages/CalculatorEngine/Package.swift) owns evaluation, number formatting,
   clock formatting, the generated tables and localized answers. The app supplies the clock, calendar,
-  regional preferences and rate snapshot. It also owns history and network access.
+  regional preferences and rate snapshots. It also owns history and network access.
 - [SyntaxHighlighting](../Packages/SyntaxHighlighting/Package.swift) returns token kinds and UTF-16
   ranges for a code block. Chat and extension previews share the app's `MarkdownSyntax` colours.
 

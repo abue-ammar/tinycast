@@ -43,29 +43,29 @@ public struct CalcResult: Equatable, Sendable {
     public let payload: Payload
     /// False when the copy text, typed back as a query, is not this answer: dates, times, booleans.
     public let canChain: Bool
-    public let isCurrency: Bool
+    public internal(set) var rateFeeds: Set<CurrencyFeed>
 
     init(
         expression: String, sourceBadge: String? = nil, targetBadge: String? = nil, payload: Payload,
-        canChain: Bool = true, isCurrency: Bool = false
+        canChain: Bool = true, rateFeeds: Set<CurrencyFeed> = []
     ) {
         self.expression = expression
         self.sourceBadge = sourceBadge
         self.targetBadge = targetBadge
         self.payload = payload
         self.canChain = canChain
-        self.isCurrency = isCurrency
+        self.rateFeeds = rateFeeds
     }
 
     /// A phrase's card: the query echoed with its spacing collapsed, badged by what it answers.
     static func phrase(
-        _ query: String, _ payload: Payload, target: String, canChain: Bool = true, isCurrency: Bool = false
+        _ query: String, _ payload: Payload, target: String, canChain: Bool = true
     ) -> CalcResult {
         CalcResult(
             expression: query.split(whereSeparator: \.isBlank).joined(separator: " "),
             sourceBadge: String(localized: "Expression", bundle: .module), targetBadge: target,
             payload: payload,
-            canChain: canChain, isCurrency: isCurrency)
+            canChain: canChain)
     }
 
     /// True only for a copyable value; an error card has no primary action and no actions menu.

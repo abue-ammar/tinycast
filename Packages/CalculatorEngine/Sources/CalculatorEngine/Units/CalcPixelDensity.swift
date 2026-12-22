@@ -30,7 +30,7 @@ enum CalcPixelDensity {
         }
         let expression =
             grouped(tokens[..<connector]) + [.op(op)] + grouped(tokens[(at + 1)...]) + tokens[connector..<at]
-        return CalcQuantity.evaluate(expression, query: query, rates: nil)
+        return CalcQuantity.evaluate(expression, query: query, rates: CurrencyRates())
     }
 
     private static let screenWords: [CalcToken] = [
