@@ -1,6 +1,6 @@
 import AppKit
 
-/// Single owner of every long-lived manager. Wired up once from the app delegate.
+/// Composition root for the main app and Settings; each resource keeps its own owner.
 @MainActor
 @Observable
 final class AppCore {

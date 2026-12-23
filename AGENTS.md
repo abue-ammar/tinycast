@@ -55,7 +55,9 @@ wrappers and avoid speculative compatibility layers. See [platform choices](docs
 - **Dialogs.** Use `DialogController` for questions and `HUDPresenter` for reports. Settings panes
   use SwiftUI's `confirmationDialog` or `alert` as sheets. Never use `NSAlert` or system popovers.
 - **Data.** Key persisted state by `Bundle.main.bundleIdentifier` so Tinycast Dev stays separate
-  from the installed app. Track temporary migrations and their removal in [migrations.md](docs/migrations.md).
+  from the installed app. Preserve user data across upgrades. Add migrations when necessary.
+  Follow each feature's compatibility and recovery requirements. Track temporary migrations
+  and their removal in [migrations.md](docs/migrations.md).
 - **Generated files.** Regenerate `*.generated.swift` and `Resources/EmojiKeywords/` with the
   [owning scripts](docs/development.md#generated-data). Never edit them by hand.
 

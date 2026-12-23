@@ -129,9 +129,12 @@ Match the surrounding code. Beyond that:
   to mutable state requires independent isolation. Avoid unnecessary actor hops and preserve event
   ordering across suspension points.
 - Use `Sendable` for model values shared across isolation boundaries and `sending` for exclusive
-  ownership transfer. Reach for `@unchecked Sendable` or `nonisolated(unsafe)` only with a written
-  reason, and never for convenience.
-- **No new `MainActor.assumeIsolated`.** It traps at runtime if the assumption is ever wrong.
+  ownership transfer. Protect small shared state with `Mutex`, which the compiler can check, before
+  reaching for `@unchecked Sendable` or `nonisolated(unsafe)`. Use those only with a written reason,
+  and never for convenience.
+- Prefer compiler-enforced actor isolation. Use `MainActor.assumeIsolated` only when a synchronous
+  callback guarantees main-actor execution and that guarantee cannot be expressed statically.
+  Document the guarantee.
 - Long-lived service tasks are stored and cancelled in `stop()` or `deinit`; SwiftUI `.task` follows
   the view lifetime. Every long-lived task has an owner and teardown.
 - Cancellation is cooperative. Propagate it to detached or callback-backed work owned by the caller;
@@ -156,7 +159,10 @@ Two gotchas worth knowing before they cost an afternoon:
 
 - **`withObservationTracking`'s `onChange` is a willSet hook.** It fires _before_ the write lands, so a
   re-read must be deferred into a `Task`, which is also where the tracking is re-armed, since the
-  closure is one-shot. `AppCore.track` is the shape to copy.
+  closure is one-shot. `AppCore` has one helper for this, `track`: reuse it there instead of writing
+  another loop. Elsewhere prefer `for await` over `Observations` in an owned, cancelled task. It yields
+  the current value first, then the latest value after each change, so quick writes can merge into one.
+  Keep `withObservationTracking` where the first read must be synchronous.
 - **A signpost interval leaks if the wrapped work throws.** The `.end` emit is skipped on the throw path
   unless it is in a `defer`. `Signposts.interval` already does this.
 
