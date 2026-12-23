@@ -18,14 +18,19 @@ enum CalcMemo {
 
     private static var memo = Memo<Key, CalcResult?>()
 
-    static func evaluate(_ query: String, rates: CurrencyRates, format: CalcNumberFormat) -> CalcResult? {
+    static func evaluate(
+        _ query: String, rates: CurrencyRates, format: CalcNumberFormat,
+        now: @autoclosure () -> Date = Date(), calendar: @autoclosure () -> Calendar = .current
+    ) -> CalcResult? {
         let key = Key(
             query: query, fiatDate: rates.fiat?.fetchedAt, cryptoDate: rates.crypto?.fetchedAt,
             region: RegionCurrency.code, format: format)
-        return memo.value(for: key) {
+        let result = memo.value(for: key) {
             CalcEngine.evaluate(
-                query, now: Date(), calendar: .current, rates: rates, region: key.region, format: format)
+                query, now: now(), calendar: calendar(), rates: rates, region: key.region, format: format)
         }
+        if result?.usesCalendar == true { memo = Memo() }
+        return result
     }
 }
 

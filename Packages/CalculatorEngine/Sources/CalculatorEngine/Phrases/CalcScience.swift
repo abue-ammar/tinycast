@@ -86,7 +86,8 @@ enum CalcScience {
             else { return .some(nil) }
             return CalcResult(
                 expression: query, sourceBadge: name, targetBadge: solved.targetBadge,
-                payload: solved.payload, canChain: solved.canChain, rateFeeds: solved.rateFeeds)
+                payload: solved.payload, canChain: solved.canChain,
+                rateFeeds: solved.rateFeeds, usesCalendar: solved.usesCalendar)
         }
         return nil
     }

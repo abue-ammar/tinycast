@@ -22,6 +22,14 @@ extension QuicklinksSuite {
             try Scenario(directory: scratch.url, template: template)
         }
 
+        @Test func theCoordinatorLoadsOnlyItsScratchRanking() throws {
+            let visit = LauncherVisit(anchor: .distantFuture, openedAt: .now, searchTerms: ["docs"])
+            let ranking = ["fixture": visit]
+            try JSONEncoder().encode(ranking).write(to: scratch.url.appending(path: "launcher-ranking.json"))
+            let scenario = try makeScenario()
+            #expect(scenario.ranking.visits == ranking)
+        }
+
         @Test(arguments: ["selection", "selectedText"])
         func missingSelectionTriesCopyOnceAndReportsFailure(_ token: String) async throws {
             let scenario = try makeScenario(
@@ -351,23 +359,41 @@ extension QuicklinksSuite {
             #expect(scenario.interactions.messageTones == [writeSucceeds ? .success : .danger])
         }
 
+        @Test(arguments: InterfaceSize.allCases, ["en", "fr", "pt-BR"])
+        func changingTheDestinationPreviewKeepsTheNameFieldInPlace(
+            _ size: InterfaceSize, _ language: String
+        ) throws {
+            let scenario = try makeScenario()
+            scenario.coordinator.editQuicklink(nil)
+            let editor = try #require(scenario.coordinator.editor)
+            let mounted = scenario.mountEditor(editor, metrics: size.metrics, language: language)
+            let link = try #require(mounted.views(ofType: FormTextArea.InputView.self).first)
+            let name = try #require(mounted.views(ofType: FormTextInput.InputView.self).first)
+            let initialY = name.convert(name.bounds, to: mounted.hosting).minY
+            let initialHeight = link.bounds.height
+
+            for value in ["t", "tinycast:/", "example.com", "example.com/{argument}", ""] {
+                editor.link = value
+                mounted.render()
+                #expect(link.string == value)
+                let nameY = name.convert(name.bounds, to: mounted.hosting).minY
+                #expect(nameY == initialY, "After entering '\(value)'")
+            }
+
+            editor.link = "https://example.com/" + String(repeating: "path/", count: 60)
+            mounted.render()
+            #expect(link.bounds.height > initialHeight)
+        }
+
         @Test func replacingANamedArgumentKeepsTheCaretInsideTheQuotes() throws {
             let scenario = try makeScenario()
             scenario.coordinator.editQuicklink(nil)
             let editor = try #require(scenario.coordinator.editor)
             editor.link = "https://example.com/pages/?q="
-            let hosting = NSHostingView(
-                rootView: QuicklinkEditorView(
-                    editor: editor, openMenuCorner: nil, openInputMenu: { _, _, _ in }
-                )
-                .environment(scenario.coordinator)
-                .environment(scenario.appIndex)
-                .environment(scenario.palette)
-                .frame(width: Theme.Size.panelWidth, height: Theme.Size.panelHeight))
-            hosting.layoutSubtreeIfNeeded()
+            let mounted = scenario.mountEditor(editor)
             editor.insert(#"{argument name="Query"}"#)
-            hosting.layoutSubtreeIfNeeded()
-            let field = try #require(Self.linkField(in: hosting))
+            mounted.render()
+            let field = try #require(mounted.views(ofType: FormTextArea.InputView.self).first)
             let query = try #require(field.string.range(of: "Query"))
             let selection = NSRange(query, in: field.string)
             field.setSelectedRange(selection)
@@ -380,11 +406,6 @@ extension QuicklinksSuite {
             field.insertText("e name", replacementRange: field.selectedRange())
 
             #expect(editor.link == #"https://example.com/pages/?q={argument name="page name"}"#)
-        }
-
-        private static func linkField(in view: NSView) -> FormTextArea.InputView? {
-            if let field = view as? FormTextArea.InputView { return field }
-            return view.subviews.lazy.compactMap { linkField(in: $0) }.first
         }
 
         @Test(arguments: [false, true])
@@ -625,6 +646,7 @@ extension QuicklinksSuite {
             let quicklink: Quicklink
             let coordinator: QuicklinkCoordinator
             let appIndex: AppIndex
+            let ranking: LauncherRankingStore
 
             var palette: PaletteState { interactions.palette }
 
@@ -639,7 +661,7 @@ extension QuicklinksSuite {
                 quicklink = try store.add(
                     Quicklink(name: "Wikipedia", link: template, openWithBundleID: browser))
 
-                let ranking = LauncherRankingStore()
+                ranking = LauncherRankingStore(fileURL: directory.appending(path: "launcher-ranking.json"))
                 let aliases = AliasStore(defaults: defaults.defaults)
                 appIndex = AppIndex(ranking: ranking, aliases: aliases)
                 coordinator = QuicklinkCoordinator(
@@ -649,6 +671,22 @@ extension QuicklinksSuite {
                     visibility: VisibilityStore(defaults: defaults.defaults), ranking: ranking,
                     aliases: aliases, palette: interactions.palette, clipboardHistory: { ["clipboard text"] },
                     effects: interactions.effects)
+            }
+
+            func mountEditor(
+                _ editor: QuicklinkEditorSession, metrics: InterfaceMetrics = .standard,
+                language: String = "en"
+            ) -> MountedView {
+                let view = QuicklinkEditorView(
+                    editor: editor, openMenuCorner: nil, openInputMenu: { _, _, _ in }
+                )
+                .environment(coordinator)
+                .environment(appIndex)
+                .environment(palette)
+                .environment(\.metrics, metrics)
+                .environment(\.locale, Locale(identifier: language))
+                .frame(width: metrics.size.panelWidth, height: metrics.size.panelHeight)
+                return MountedView(view, height: metrics.size.panelHeight)
             }
 
             func headerAccessory() throws -> PaletteHeaderAccessory? {

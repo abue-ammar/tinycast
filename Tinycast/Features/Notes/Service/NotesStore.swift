@@ -41,8 +41,12 @@ final class NotesStore {
     private var saveFailed = false
     /// A folder change that waits on a draft the old folder could not take yet.
     @ObservationIgnored private var pendingRelocation: NotesRepository?
+    /// A create already committed to disk whose selection was blocked by a late edit.
+    @ObservationIgnored private var pendingCreation: NoteDocument?
     private var searchGeneration = 0
     @ObservationIgnored private var sourceRevision = 0
+
+    private var selection: (URL, NoteID?, Int) { (notesDirectory, activeID, editorEpoch) }
 
     init(
         repository: NotesRepository,
@@ -126,18 +130,33 @@ final class NotesStore {
 
     @discardableResult
     func create(source: String = "") async -> Bool {
-        guard await flush() else { return false }
+        if let pendingCreation, pendingCreation.source == source,
+            summaries.contains(where: { $0.id == pendingCreation.id })
+        {
+            return await select(pendingCreation.id)
+        }
+        let original = selection
+        guard await flush(), original == selection, !Task.isCancelled else { return false }
         cancelSearch()
         let repository = repository
+        let revision = sourceRevision
         let result = await detached {
             let document = try repository.create(source: source)
             return (document, try repository.list())
         } recover: {
             repository.notesDirectory
         }
+        guard original == selection, !Task.isCancelled else { return false }
         switch result {
-        case .success(let payload):
-            apply(payload.0, summaries: payload.1)
+        case .success(let (document, listing)):
+            if revision != sourceRevision {
+                pendingCreation = document
+                summaries = listing
+                guard await flush(), original == selection, !Task.isCancelled else { return false }
+                apply(document, summaries: summaries)
+            } else {
+                apply(document, summaries: listing)
+            }
             return true
         case .failure(let failure):
             publish(.operation(failure))
@@ -154,6 +173,7 @@ final class NotesStore {
         } recover: {
             repository.notesDirectory
         }
+        guard repository.notesDirectory == notesDirectory, !Task.isCancelled else { return 0 }
         switch result {
         case .success(let payload):
             summaries = payload.1
@@ -170,7 +190,8 @@ final class NotesStore {
         permitsApply: @MainActor () -> Bool = { true }
     ) async -> Bool {
         guard id != activeID else { return true }
-        guard await flush() else { return false }
+        let original = selection
+        guard await flush(), original == selection, !Task.isCancelled else { return false }
         guard permitsApply() else { return false }
         cancelSearch()
         let repository = repository
@@ -179,9 +200,14 @@ final class NotesStore {
         } recover: {
             repository.fileURL(for: id)
         }
-        guard permitsApply(), !Task.isCancelled else { return false }
+        guard permitsApply(), original == selection, !Task.isCancelled else { return false }
         switch result {
         case .success(let document):
+            if isDirty {
+                guard await flush(), permitsApply(), original == selection, !Task.isCancelled else {
+                    return false
+                }
+            }
             apply(document, summaries: summaries)
             return true
         case .failure(let failure):
@@ -192,15 +218,18 @@ final class NotesStore {
 
     @discardableResult
     func rename(_ id: NoteID, to title: String) async -> NoteID? {
-        guard await flush() else { return nil }
-        cancelSearch()
         let repository = repository
+        guard await flush(), repository.notesDirectory == notesDirectory, !Task.isCancelled else {
+            return nil
+        }
+        cancelSearch()
         let result = await detached {
             let renamed = try repository.rename(id: id, title: title)
             return (renamed, try repository.list())
         } recover: {
             repository.fileURL(for: id)
         }
+        guard repository.notesDirectory == notesDirectory else { return nil }
         switch result {
         case .success(let payload):
             summaries = payload.1
@@ -299,7 +328,7 @@ final class NotesStore {
 
     /// Renames a note out of the way, so one from another Mac can take its file name.
     func setAside(_ id: NoteID) async -> Bool {
-        let title = URL(fileURLWithPath: id.rawValue).deletingPathExtension().lastPathComponent
+        let title = SyncFileName.conflictStem(id.rawValue)
         return await rename(id, to: String(localized: "\(title) (This Mac)")) != nil
     }
 
@@ -364,8 +393,7 @@ final class NotesStore {
 
     private func reload(preferredID: NoteID?) async -> Bool {
         let repository = repository
-        let selectedID = activeID
-        let epoch = editorEpoch
+        let original = selection
         let revision = sourceRevision
         let reloadSource = !isDirty
         let result = await detached {
@@ -375,9 +403,7 @@ final class NotesStore {
             repository.notesDirectory
         }
         guard !Task.isCancelled else { return false }
-        guard repository.notesDirectory == notesDirectory, selectedID == activeID,
-            epoch == editorEpoch, revision == sourceRevision
-        else { return true }
+        guard original == selection, revision == sourceRevision else { return true }
         switch result {
         case .success(let (summaries, document)):
             if reloadSource, !isDirty, saveTask == nil,
@@ -428,6 +454,7 @@ final class NotesStore {
     }
 
     private func apply(_ document: NoteDocument?, summaries: [NoteSummary]) {
+        pendingCreation = nil
         self.summaries = summaries
         activeID = document?.id
         source = document?.source ?? ""

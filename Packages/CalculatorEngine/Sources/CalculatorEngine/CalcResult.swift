@@ -44,10 +44,12 @@ public struct CalcResult: Equatable, Sendable {
     /// False when the copy text, typed back as a query, is not this answer: dates, times, booleans.
     public let canChain: Bool
     public internal(set) var rateFeeds: Set<CurrencyFeed>
+    /// Date and time answers, including nested spans, depend on the caller's clock or calendar.
+    public internal(set) var usesCalendar: Bool
 
     init(
         expression: String, sourceBadge: String? = nil, targetBadge: String? = nil, payload: Payload,
-        canChain: Bool = true, rateFeeds: Set<CurrencyFeed> = []
+        canChain: Bool = true, rateFeeds: Set<CurrencyFeed> = [], usesCalendar: Bool = false
     ) {
         self.expression = expression
         self.sourceBadge = sourceBadge
@@ -55,6 +57,7 @@ public struct CalcResult: Equatable, Sendable {
         self.payload = payload
         self.canChain = canChain
         self.rateFeeds = rateFeeds
+        self.usesCalendar = usesCalendar
     }
 
     /// A phrase's card: the query echoed with its spacing collapsed, badged by what it answers.

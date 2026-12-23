@@ -36,7 +36,7 @@ public enum CalcEngine {
         _ query: String, now: Date, calendar: Calendar, rates: CurrencyRates, region: String?
     ) -> CalcResult? {
         if query.utf8.allSatisfy({ (65...90).contains($0) || (97...122).contains($0) }) {
-            return CalcDateTime.namedMoment(query, now: now, calendar: calendar).map(unchained)
+            return CalcDateTime.namedMoment(query, now: now, calendar: calendar).map(calendarResult)
         }
         // The remainder is already canonical, so it must not be re-read in the localized format.
         if let asked = CalcQuestion.asked(query),
@@ -46,17 +46,17 @@ public enum CalcEngine {
         }
 
         if let fact = CalcDateFacts.evaluate(query, now: now, calendar: calendar) {
-            return unchained(sightingNoted(fact, query: query))
+            return calendarResult(sightingNoted(fact, query: query))
         }
 
         if let dateTime = CalcDateTime.evaluate(query, now: now, calendar: calendar) {
-            return unchained(sightingNoted(dateTime, query: query))
+            return calendarResult(sightingNoted(dateTime, query: query))
         }
 
         // Before tokenizing: `5pm ldn in sf` is words, which the tokenizer would reject.
         let mayNameZone = query.utf8.contains { (97...122).contains($0 | 0x20) || $0 >= 128 || $0 == 58 }
         if mayNameZone, let zone = CalcTimeZone.evaluate(query, now: now, calendar: calendar) {
-            return unchained(zone)
+            return calendarResult(zone)
         }
 
         if let science = CalcScience.evaluate(
@@ -188,6 +188,7 @@ public enum CalcEngine {
     ) -> CalcResult? {
         var text = query
         var feeds: Set<CurrencyFeed> = []
+        var usesCalendar = false
         var from = text.startIndex
         var changed = false
         while let close = text[from...].firstIndex(of: ")") {
@@ -206,6 +207,7 @@ public enum CalcEngine {
                 continue
             }
             feeds.formUnion(result.rateFeeds)
+            usesCalendar = usesCalendar || result.usesCalendar
             var answer = copy.replacingOccurrences(of: ",", with: "")
             if answer.hasPrefix("-") { answer = "-(\(answer.dropFirst()))" }
             let offset = text.distance(from: text.startIndex, to: open) + answer.count + 2
@@ -219,6 +221,7 @@ public enum CalcEngine {
         }
         guard var answer = result else { return nil }
         answer.rateFeeds.formUnion(feeds)
+        answer.usesCalendar = answer.usesCalendar || usesCalendar
         return replacingExpression(answer, with: CalcFormatter.expression(query))
     }
 
@@ -320,7 +323,7 @@ public enum CalcEngine {
             targetBadge: result.targetBadge,
             payload: result.payload,
             canChain: result.canChain,
-            rateFeeds: result.rateFeeds)
+            rateFeeds: result.rateFeeds, usesCalendar: result.usesCalendar)
     }
 
     /// A day set by moon sighting can move by one, so the card says so; the copy stays exact.
@@ -337,13 +340,13 @@ public enum CalcEngine {
             rateFeeds: result.rateFeeds)
     }
 
-    private static func unchained(_ result: CalcResult) -> CalcResult {
+    private static func calendarResult(_ result: CalcResult) -> CalcResult {
         CalcResult(
             expression: result.expression,
             sourceBadge: result.sourceBadge,
             targetBadge: result.targetBadge,
             payload: result.payload,
-            canChain: false)
+            canChain: false, usesCalendar: true)
     }
 
     // MARK: - Number bases

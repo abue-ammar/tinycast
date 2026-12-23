@@ -298,6 +298,30 @@ extension HotKeysSuite {
             #expect(center.entries.isEmpty)
         }
 
+        @Test(arguments: [true, false])
+        func startupPrunesOnlyTheLibraryThatLoaded(quicklinksAvailable: Bool) throws {
+            let scratch = try ScratchDefaults("hotkey-pruning")
+            let linkID = UUID()
+            let actionID = UUID()
+            let link = HotKeyAction.quicklink(id: linkID)
+            let action = HotKeyAction.quickAction(id: actionID)
+            Self.storeBindings(for: [link, action], in: scratch.defaults)
+            let (manager, _) = Self.manager(on: scratch.defaults)
+            manager.load(
+                customCommandIDs: [], quicklinkIDs: quicklinksAvailable ? [] : nil,
+                windowLayoutIDs: [], windowRoomIDs: [], customWindowSizeIDs: [],
+                quickActionIDs: quicklinksAvailable ? nil : [])
+
+            let kept = quicklinksAvailable ? action : link
+            let removed = quicklinksAvailable ? link : action
+            #expect(manager.binding(for: kept) != nil)
+            #expect(manager.binding(for: removed) == nil)
+            #expect(scratch.defaults.string(forKey: kept.defaultsKey) != nil)
+            #expect(scratch.defaults.string(forKey: removed.defaultsKey) == nil)
+            #expect(manager.boundQuicklinkIDs == (quicklinksAvailable ? [] : [linkID]))
+            #expect(manager.boundQuickActionIDs == (quicklinksAvailable ? [actionID] : []))
+        }
+
         @Test func aSnippetWaitsAtLaunchUntilItsStoreLoads() throws {
             let scratch = try ScratchDefaults("hotkey-allowance")
             let snippet = HotKeyAction.snippet(id: "sample")

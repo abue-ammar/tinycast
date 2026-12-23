@@ -784,7 +784,8 @@ changes, and a dialog with an accessory keeps the focus described above.
 
 ## Settings
 
-Source: `DesignSystem/SettingsComponents.swift`.
+Shared pane controls live in [SettingsComponents.swift](../Tinycast/Features/Settings/SettingsComponents.swift).
+The launcher owns the [alias field](../Tinycast/Features/Launcher/Settings/AliasField.swift).
 
 Settings runs in its own resizable `NSWindow` (the SwiftUI `Settings` scene is unreliable for accessory
 apps) with real traffic lights and a lifecycle wholly its own. It does not share the palette's look: **every pane is a stock

@@ -95,7 +95,8 @@ extension ClipboardSuite.ClipboardTextTests {
         let (store, _) = try recognizedHistory()
         let old = ClipboardItem(
             imagePath: "/tmp/old.png", createdAt: Date().addingTimeInterval(-86_400 * 7), sourceBundleID: nil)
-        store.importEntries([old] + (0..<1005).map { ClipboardItem(text: "new \($0)", sourceBundleID: nil) })
+        await store.importEntries(
+            [old] + (0..<1005).map { ClipboardItem(text: "new \($0)", sourceBundleID: nil) })
         try #require(!store.items.contains { $0.id == old.id })
         try #require(
             store.setExtractedText("archive document", for: old, generation: store.extractionGeneration))

@@ -62,7 +62,7 @@ enum BundleLocalization {
         var isBaseRenamed = false
 
         func append(_ name: String) {
-            guard seen.insert(FuzzyMatch.normalized(name)).inserted else { return }
+            guard seen.insert(SearchNormalization.fold(name)).inserted else { return }
             result.append(name)
         }
 

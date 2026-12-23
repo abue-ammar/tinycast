@@ -13,7 +13,7 @@ struct SearchText: Sendable, Hashable {
     /// `transliterated` reads another script the way it is typed: `微信` as `wei xin`.
     init(_ raw: String, transliterated: Bool) {
         let latin = transliterated ? ScriptRomanization.latin(raw) : nil
-        units = Array((latin ?? FuzzyMatch.normalized(raw)).utf16)
+        units = Array((latin ?? SearchNormalization.fold(raw)).utf16)
         humps = latin == nil ? Self.humps(in: raw) : []
     }
 

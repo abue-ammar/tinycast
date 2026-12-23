@@ -427,25 +427,29 @@ struct CloudSyncTests {
         let scratch = try ScratchDirectory("join-notes")
         let directory = scratch.url.appending(path: "Notes")
         let store = NotesStore(repository: NotesRepository(notesDirectory: directory))
-        var ledger = SyncLedger()
+        let state = CloudSyncStateStore(directory: scratch.url)
         let record = SyncSourceID.notes.recordName(for: "Work.md")
-        _ = ledger.receive(
-            record, source: .notes, key: "Work.md", modifiedAt: start,
-            changeTag: tag, systemFields: fields)
-        let unavailable = NoteSyncSource(store: store)
+        state.update {
+            _ = $0.ledger.receive(
+                record, source: .notes, key: "Work.md", modifiedAt: start,
+                changeTag: tag, systemFields: fields)
+        }
+        let unavailable = NoteSyncSource(store: store, syncState: state)
         #expect(await unavailable.snapshot() == nil)
         #expect(!FileManager.default.fileExists(atPath: directory.path))
-        #expect(!ledger.hasLocalNotes)
-        let source = NoteSyncSource(store: store, canCreateDefaultFolder: { !ledger.hasLocalNotes })
+        #expect(!state.state.ledger.hasLocalNotes)
+        let source = NoteSyncSource(store: store, syncState: state) { !state.state.ledger.hasLocalNotes }
         #expect(await source.snapshot() == [:])
         let changes = SyncChanges(upserts: ["Work.md": Data("Draft".utf8)])
         #expect(await source.apply(changes).isEmpty)
         let versions = await source.snapshot()
-        ledger.didApply(record, localVersion: versions?["Work.md"])
-        #expect(ledger.hasLocalNotes)
+        state.update { $0.ledger.didApply(record, localVersion: versions?["Work.md"]) }
+        #expect(state.state.ledger.hasLocalNotes)
         try FileManager.default.moveItem(at: directory, to: scratch.url.appending(path: "Away"))
         #expect(await source.snapshot() == nil)
         #expect(!FileManager.default.fileExists(atPath: directory.path))
+        #expect(await store.start())
+        #expect(await source.snapshot() == nil)
     }
 
     @Test @MainActor func deferredChangesIdentifyWaitingCategoriesEvenWhenCountsMatch() {

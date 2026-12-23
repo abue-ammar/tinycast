@@ -75,7 +75,9 @@ custom_rules:
       - 'Tinycast/Features/AppleShortcuts/AppleShortcut\.swift$'
       - 'Tinycast/Features/Calculator/CalcNumberStyle\.swift$'
       - 'Tinycast/Features/Support/SupportReminderSchedule\.swift$'
+      - 'Tinycast/Platform/Input/HIDKeyMapping\.swift$'
       - 'Tinycast/Platform/JSONValue\.swift$'
+      - 'Tinycast/Platform/Localization/SearchNormalization\.swift$'
       - '^(.*/)?Sources/.*\.swift$'
     regex: '^\s*((@\w+(\([^)]*\))?|public|package|internal|fileprivate|private)\s+)*import\s+(\w+\s+)?(AppKit|SwiftUI|Cocoa)\b'
     excluded_match_kinds: [comment, doccomment, string]

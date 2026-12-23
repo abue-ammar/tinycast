@@ -39,7 +39,7 @@ extension ClipboardSuite {
             let bytes = Data("png bytes".utf8)
             let owned = sender.store.imagesDir.appending(path: UUID().uuidString + ".png")
             try bytes.write(to: owned)
-            sender.store.importEntries([
+            await sender.store.importEntries([
                 ClipboardItem(imagePath: owned.path, sourceBundleID: nil),
                 ClipboardItem(imagePath: "/Users/someone/Pictures/elsewhere.png", sourceBundleID: nil)
             ])
@@ -91,7 +91,7 @@ extension ClipboardSuite {
             let receiver = try History()
             let owned = sender.store.imagesDir.appending(path: UUID().uuidString + ".png")
             try Data("png bytes".utf8).write(to: owned)
-            sender.store.importEntries([ClipboardItem(imagePath: owned.path, sourceBundleID: nil)])
+            await sender.store.importEntries([ClipboardItem(imagePath: owned.path, sourceBundleID: nil)])
             let path = receiver.store.imagesDir.path
             try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: path)
             defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: path) }

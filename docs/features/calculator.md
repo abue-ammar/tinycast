@@ -131,9 +131,11 @@ Typed arithmetic precedes simple conversion so `1 / 20ms to hz` divides by a dur
 not a scalar subsequently labeled milliseconds. Simple conversions still own their source badges.
 
 Date/time takes an injected `now` / `calendar`. `CalcMemo` supplies the live clock and calendar at the
-UI boundary; the model and its suite perform no ambient clock reads. Date arithmetic requires a moment
-signal, so ordinary numeric expressions skip calendar parsing. Numeric date components share one
-parser, while the separator still chooses ISO, month-first or day-first interpretation.
+UI boundary. The engine marks date, time and zone answers with `usesCalendar`, including expressions
+with a date span in parentheses. These answers are evaluated afresh on each request. Date arithmetic
+requires a moment signal, so ordinary numeric expressions skip calendar parsing. Numeric date
+components share one parser, while the separator still chooses ISO, month-first or day-first
+interpretation.
 
 `CalcDateTime` recognizes these grammars:
 
@@ -888,8 +890,8 @@ rates available with their date. Without a saved quote the card reports the fail
 30 minutes. Only a calculation that needs the feed retries it, even across relaunches.
 Manual refresh bypasses the wait. There is no timer or launch request.
 
-`CalcMemo` keys its one result on the query, number format, region and both available download
-dates. Withholding an expired table also removes its date from the key.
+`CalcMemo` caches one calendar-independent result using the query, number format, region and both
+available download dates. Withholding an expired table also removes its date from the key.
 
 Money rounds to two decimals (`CalcFormatter.currency`), widening to four significant digits below a
 cent, in _plain_ notation, deliberately not `%g`, so `1 IDR to USD` reads `0.00005539 USD` rather
@@ -901,6 +903,10 @@ than `5.539e-05`.
 `sourceBadge` / `targetBadge` word-name pills. `CalculatorCard` renders it as a two-column card.
 `Payload.number` rounds once, then groups that text for display; unit and percent suffixes share it.
 Date answers that display and copy identically also reuse their formatted text.
+
+`CalcHistoryEntry` saves the canonical display and copy strings separately. Copying a row preserves
+literal commas, city names and any other details unique to the copy string. Older histories and
+backups saved only the display string, so those rows retain the old comma removal behavior.
 
 When the launcher or Calculator History query evaluates to a result the card is pinned at the top of
 the list (flat selection index 0, shifting rows by one) and Enter copies the answer + records it to

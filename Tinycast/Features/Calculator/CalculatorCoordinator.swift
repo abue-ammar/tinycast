@@ -40,30 +40,25 @@ final class CalculatorCoordinator {
     private var format: CalcNumberFormat { core.calcNumberFormat }
 
     func copyCalculatorResult(_ result: CalcResult) {
-        guard case .value(let display, let copyText) = result.payload else { return }
-        calcHistory.record(expression: result.expression, result: display)
-        paletteCoordinator.hidePalette(restoreFocus: false)
-        Paster.copyPlainText(format.localized(copyText))
+        guard let entry = calcHistory.record(result) else { return }
+        copyHistoryEntry(entry)
     }
 
     /// `⌘↵` on the card: the answer becomes the query, so the next step chains onto it.
     @discardableResult
     func putAnswerInSearchBar(_ result: CalcResult) -> Bool {
-        guard case .value(let display, let copyText) = result.payload, result.canChain,
-            !core.palette.isComposing
+        guard result.canChain, !core.palette.isComposing, let entry = calcHistory.record(result)
         else { return false }
-        calcHistory.record(expression: result.expression, result: display)
-        core.palette.rewriteQuery(format.localized(copyText))
+        core.palette.rewriteQuery(format.localized(entry.copyText))
         return true
     }
 
     func copyCalculationWithExpression(_ result: CalcResult) {
-        guard case .value(let display, let copyText) = result.payload else { return }
-        calcHistory.record(expression: result.expression, result: display)
+        guard let entry = calcHistory.record(result) else { return }
         paletteCoordinator.hidePalette(restoreFocus: false)
         let format = format
         Paster.copyPlainText(
-            "\(format.localizedExpression(result.expression)) = \(format.localized(copyText))")
+            "\(format.localizedExpression(entry.expression)) = \(format.localized(entry.copyText))")
     }
 
     func copyHistoryEntry(_ entry: CalcHistoryEntry) {

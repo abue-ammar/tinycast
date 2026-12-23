@@ -41,6 +41,8 @@ struct SyncLedger: Codable, Equatable, Sendable {
     }
 
     private(set) var entries: [String: Entry] = [:]
+    /// Recreating a missing library at the same path must never look like deleting all its files.
+    var folderIDs: [String: String] = [:]
     /// Categories whose full fetch finished here; only these upload what this Mac had first.
     private(set) var joined: Set<SyncCategory> = []
 
@@ -60,6 +62,8 @@ struct SyncLedger: Codable, Equatable, Sendable {
     /// Drops a category, so turning it back on merges again rather than deleting.
     mutating func forget(_ category: SyncCategory) {
         joined.remove(category)
+        if category == .notes { folderIDs[SyncSourceID.notes.rawValue] = nil }
+        if category == .snippets { folderIDs[SyncSourceID.snippets.rawValue] = nil }
         entries = entries.filter { $0.value.category != category }
     }
 
@@ -218,6 +222,7 @@ extension SyncLedger {
         entries = try container.decode([String: Readable<Entry>].self, forKey: .entries)
             .compactMapValues(\.value)
         joined = Set(try container.decode([String].self, forKey: .joined).compactMap(SyncCategory.init))
+        folderIDs = try container.decodeIfPresent([String: String].self, forKey: .folderIDs) ?? [:]
     }
 
     private struct Readable<Value: Decodable>: Decodable {

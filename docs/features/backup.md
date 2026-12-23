@@ -26,11 +26,13 @@ forgotten.
   `slice(for:)`, so a crafted `settings.json` that also names custom commands cannot restore them
   unless **Custom Commands** is ticked and `confirmExecutableImport` is answered. `BackupArchiveTests`
   writes one file holding every field under each category's name and checks what each reads back.
-- **No absolute path may enter a `.tinycast`.** A clip's `imagePath` names a file on the Mac that wrote
-  it, so `BackupClipboardItem` carries a bundle-relative `imageName` instead. `BackupArchiveTests`
-  asserts the produced file contains neither `/Users` nor `/Library`, the analogue of
-  `SettingsBackupTests`'s `snippetsEnabled` check, and for the same reason: this file gets sent to
-  people.
+- **Clipboard file references can reveal absolute paths.** A [referenced file](clipboard.md#referenced-files)
+  travels as its full path without its contents. An image clip carries only a bundle-relative
+  `imageName` and the image itself. Its private storage path stays on this Mac. Export counts missing
+  files and images together as unavailable clipboard items.
+- **A selected library must be readable.** Export fails if Quicklinks is unavailable, the clipboard
+  query fails or a chosen document folder cannot be listed. An unused default Notes or Snippets
+  folder counts as empty. An available, empty Quicklinks library still exports an empty replacement.
 - **The file carries a format version and a reader accepts only its own.** That is a guard, not a
   migration: the comparison is `==`, so an older and a newer file fail identically and by the same
   statement. Writing it any other way is the first line of a backup-format migration, and there is none.
@@ -53,7 +55,7 @@ forgotten.
 | `Model/BackupManifest.swift`                              | The table of contents, the format constant and its guard                               |
 | `Model/BackupBundle.swift`                                | The payload directory's layout and part-by-part encode/decode                          |
 | `Model/BackupArchive.swift`                               | Directory ⇄ `.tinycast`; the only file importing `AppleArchive`                        |
-| `Model/BackupClipboardItem.swift`                         | The portable clip, with no path in it                                                  |
+| `Model/BackupClipboardItem.swift`                         | The portable clip, with bundle-relative image names                                    |
 | `Model/SettingsBackup.swift`                              | The settings, hotkey payloads, one slice per JSON category, and their `Codable` shape  |
 | `Model/SettingsBackupCoverage.swift`                      | The coverage declaration checked by `SettingsBackupTests`                                            |
 | `Model/RaycastImport.swift`                               | The importable categories, the `Result` and its per-category trim                      |
@@ -105,12 +107,16 @@ whose hardlink dedup would record a link to a blob outside the staged tree. `MTM
 note list sorts on modification date. LZFSE rather than LZMA because clipboard PNGs dominate the
 payload and are already compressed.
 
+**Markdown selection.** Export includes visible regular files with a case-insensitive `.md`
+extension at the top level of each folder. A linked Markdown file travels under the link's name
+with the target's contents. A directory ending in `.md` contributes nothing. Import accepts the same
+extension variants and reads the documents off the main actor.
+
 **Extraction is filtered, not trusted.** `BackupArchive.open` passes an `ArchiveHeader.EntryFilter`
 that returns `.skip` for any entry whose path is absolute or contains `..`, and then refuses an extract
 holding a symbolic link: a link entry names no `..` at all, so the path filter passes it, and reading
-through one would leave the tree the caller chose. Composing resolves a link for the same reason, so a
-symlinked note travels as a file. `BackupArchiveTests` builds both hostile archives header-by-header
-and asserts nothing escapes.
+through one would leave the tree the caller chose. `BackupArchiveTests` builds both hostile archives
+header-by-header and asserts nothing escapes.
 
 **Staging lives in `Caches`, not `temporaryDirectory`.** It has to sit on the same volume as
 Application Support for a clipboard PNG to cross into the bundle as a hardlink rather than a copy.
@@ -159,8 +165,11 @@ Per category:
 - **Clipboard** streams through `ClipboardStore.importStoredItems`, off the main actor and on its own
   connection: a restored history runs past the memory window and must never sit in memory or freeze the
   UI. A row is deduped on its text, or on the path its image takes; the blob keeps the name the bundle
-  gave it, so importing one file twice lands on the same path and adds nothing. Only a file inside
-  `imagesDir` is one retention can ever reclaim, which is why the blob moves there before the row lands.
+  gave it, so importing one file twice lands on the same path and adds nothing. A database rebuild
+  can leave an image without a row. Restore reuses it if the bytes match, or picks a fresh filename
+  if they differ. Only a file inside `imagesDir` is one retention can ever reclaim.
+  The import reports only committed rows. If an insert or commit fails, the clipboard batch rolls
+  back, newly adopted images are removed and the review reports the failure. Other categories continue.
 - **Snippets** merge by name, body and keyword. The repository reads disk under the batch write
   lock, so duplicates within one batch and repeat imports are skipped even with Snippets off.
   Importing snippets leaves the switch alone.

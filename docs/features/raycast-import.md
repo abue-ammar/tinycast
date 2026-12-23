@@ -85,4 +85,6 @@ existence check; `RaycastTests` runs it into the real `ClipboardStore` to cover 
 import-time retention.
 
 `RaycastImport` is only the data: `Result`, `selecting(_:)` and `RaycastImportOptions`.
-`BackupActions.importRaycast` runs the reader off the main actor.
+`BackupActions.importRaycast` runs the reader off the main actor. `ClipboardStore.importEntries`
+also sorts and imports the entries off the main actor, then refreshes the open store on the main actor.
+The [clipboard transaction](backup.md#importing) follows the same rules as a native backup.

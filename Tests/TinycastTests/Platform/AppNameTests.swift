@@ -224,6 +224,13 @@ extension PlatformSuite {
             #expect(first == "Print Center")
         }
 
+        @Test func bundleNamesUseTheSameFoldAsSearch() throws {
+            let scratch = try ScratchDirectory("folded-name")
+            let url = try localizedBundle(
+                "Cafe.app", in: scratch, table: ["fr": ["CFBundleName": "ＣＡＦÉ"]])
+            #expect(names(of: url, preferred: ["fr"]) == ["ＣＡＦÉ"])
+        }
+
         @Test(arguments: [
             (
                 "VoiceMemos.app", ["en": ["CFBundleName": "Voice Memos"], "ru": ["CFBundleName": "Диктофон"]],

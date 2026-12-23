@@ -314,8 +314,8 @@ extension LauncherSuite {
         }
 
         @Test func theSharedFoldIgnoresWidthAndLanguage() {
-            #expect(FuzzyMatch.normalized("ｃａｆｅ") == "cafe")
-            let folded = FuzzyMatch.normalized("I")
+            #expect(SearchNormalization.fold("ｃａｆｅ") == "cafe")
+            let folded = SearchNormalization.fold("I")
             #expect(folded == "i")
             #expect(folded != "I".folding(options: .caseInsensitive, locale: Locale(identifier: "tr_TR")))
         }

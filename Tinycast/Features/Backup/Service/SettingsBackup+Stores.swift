@@ -2,7 +2,7 @@ import Foundation
 
 @MainActor
 extension SettingsBackup {
-    static func gather(from core: AppCore) -> SettingsBackup {
+    static func gather(from core: AppCore, includingQuicklinks: Bool) throws -> SettingsBackup {
         let s = core.settings
         var backup = SettingsBackup()
         backup.settings = SettingsData(
@@ -127,7 +127,7 @@ extension SettingsBackup {
         backup.hotkeys = hotkeys
 
         backup.customCommands = core.customCommands.commands
-        backup.quicklinks = core.quicklinks.quicklinks
+        if includingQuicklinks { try backup.gatherQuicklinks(from: core.quicklinks) }
         backup.windowLayouts = core.windowLayouts.layouts
         backup.windowRooms = core.rooms.rooms
         backup.customWindowSizes = core.customWindowSizes.sizes
@@ -137,6 +137,12 @@ extension SettingsBackup {
         backup.launcherAliases = core.aliases.aliases
         backup.pinnedEmoji = core.pinnedEmoji.glyphs
         return backup
+    }
+
+    mutating func gatherQuicklinks(from store: QuicklinkStore) throws(QuicklinkError) {
+        // An empty array replaces the recipient's entire library.
+        guard store.isAvailable else { throw .storageUnavailable }
+        quicklinks = store.quicklinks
     }
 
     func apply(to core: AppCore, into summary: inout ApplySummary) {

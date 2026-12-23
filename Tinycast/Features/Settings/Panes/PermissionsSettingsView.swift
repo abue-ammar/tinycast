@@ -99,7 +99,6 @@ struct PermissionsSettingsView: View {
                                     guard await core.calendarCoordinator.setCalendarEnabled(true) else {
                                         return
                                     }
-                                    core.calendarStore.start()
                                     mainApp.send(.reloadCalendar)
                                 }
                             } else {

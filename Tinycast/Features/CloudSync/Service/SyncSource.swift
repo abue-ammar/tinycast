@@ -19,16 +19,12 @@ protocol SyncSource: AnyObject, Sendable {
     func apply(_ changes: SyncChanges) async -> Set<String>
     /// Local keys among `candidates` holding the same content as an incoming item.
     func duplicates(of incoming: [String: Data], among candidates: Set<String>) async -> Set<String>
-    /// Moves a local item aside so a different incoming one can take its key.
-    func preserveLocal(_ key: String) async -> Bool
 }
 
 extension SyncSource {
     func duplicates(of incoming: [String: Data], among candidates: Set<String>) async -> Set<String> {
         []
     }
-
-    func preserveLocal(_ key: String) async -> Bool { false }
 }
 
 /// The JSON every Codable payload travels as: sorted keys, so equal content is equal bytes.

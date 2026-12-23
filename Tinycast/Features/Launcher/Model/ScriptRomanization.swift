@@ -24,8 +24,8 @@ enum ScriptRomanization {
             }
         guard let reading else { return nil }
         let spaced = reading.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let folded = FuzzyMatch.normalized(spaced)
-        return folded.isEmpty || folded == FuzzyMatch.normalized(name) ? nil : folded
+        let folded = SearchNormalization.fold(spaced)
+        return folded.isEmpty || folded == SearchNormalization.fold(name) ? nil : folded
     }
 
     /// The first script with a rule of its own, kana before Han so a Japanese title routes right.
@@ -79,7 +79,7 @@ enum ScriptRomanization {
 
     private static func transform(_ value: String, _ transform: StringTransform) -> String? {
         value.applyingTransform(transform, reverse: false)?
-            .folding(options: FuzzyMatch.folding, locale: nil)
+            .folding(options: SearchNormalization.options, locale: nil)
     }
 
     private static func dropping(_ value: String, in ranges: [ClosedRange<UInt32>]) -> String {

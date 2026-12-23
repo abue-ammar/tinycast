@@ -70,6 +70,7 @@ extension AppCore {
     private func reloadChatPresets() {
         let previous = chatPresets.presets
         chatPresets.load()
+        guard chatPresets.presets != previous else { return }
         for preset in previous where chatPresets.preset(id: preset.id) != preset {
             aiChats.followPreset(id: preset.id, to: chatPresets.preset(id: preset.id))
         }

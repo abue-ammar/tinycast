@@ -232,8 +232,10 @@ their existing choices, including Automatic for icons and Default app for the ap
 Tab/Shift-Tab walk the form;
 the link wraps but stays one line, so Return adds no line break. ⌘↵ saves, and Escape or the back
 chevron discards the draft.
-The link field grows with its content and only the whole form scrolls. The Open With popup is at
-least as wide as its field, using the control's actual bounds.
+The link field grows with its content and only the whole form scrolls. The destination preview
+reserves enough space for the taller of the translated warning and placeholder hint. Changing
+the preview leaves the fields below in place. The Open With popup is at least as wide as its
+field, using the control's actual bounds.
 
 Saving uses the existing store's validation and normalisation. Editing preserves the quicklink UUID,
 enabled flag, creation date and existing pin stamp, so its alias, shortcut and order survive. An error
@@ -256,6 +258,8 @@ prepared statements, an `isolated deinit`):
   library. The store publishes `isAvailable == false`, every mutation refuses with
   `QuicklinkError.storageUnavailable`, and the pane says so. `QuicklinkTests` asserts the
   file survives byte-for-byte.
+- **A read must return a complete library.** A failed query or an unreadable row keeps the last
+  loaded list and blocks edits, shortcut pruning and native backup export until a successful read.
 
 The table stores `is_enabled` last, after `created_at`, so the prepared statements **name their
 columns in the struct's order** rather than the table's, and the row reader stays a straight

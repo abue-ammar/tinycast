@@ -36,11 +36,11 @@ extension BackupSuite {
 
             let image = reopened.clipboardImagesDirectory.appending(path: "a.png")
             #expect(try Data(contentsOf: image) == png)
-            let note = try #require(reopened.documents(in: reopened.notesDirectory, extension: "md").first)
+            let note = try #require(reopened.documents(in: reopened.notesDirectory).first)
             #expect(note.contents == "héllo\nwörld")
             #expect(note.name == noteName)
             let snippet = try #require(
-                reopened.documents(in: reopened.snippetsDirectory, extension: "md").first)
+                reopened.documents(in: reopened.snippetsDirectory).first)
             #expect(snippet.contents.isEmpty)
 
             let decoded = try reopened.readManifest()

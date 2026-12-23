@@ -10,7 +10,7 @@ private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.sel
 final class QuicklinkStore {
     /// Display order is `Quicklink.precedes`: pinned first by pin time, then the rest by name.
     private(set) var quicklinks: [Quicklink] = []
-    /// False when the database wouldn't open; every mutation then refuses rather than pretends.
+    /// A failed open or read leaves the library unavailable for edits, pruning and export.
     private(set) var isAvailable = false
     var onChange: (([Quicklink]) -> Void)?
 
@@ -60,10 +60,14 @@ final class QuicklinkStore {
     func load() {
         guard let stmt = loadStmt else { return }
         var loaded: [Quicklink] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            if let row = Self.row(stmt) { loaded.append(row) }
+        var status = sqlite3_step(stmt)
+        while status == SQLITE_ROW, let row = Self.row(stmt) {
+            loaded.append(row)
+            status = sqlite3_step(stmt)
         }
         sqlite3_reset(stmt)
+        isAvailable = status == SQLITE_DONE
+        guard isAvailable else { return }
         quicklinks = loaded.sorted(by: Quicklink.precedes)
     }
 
@@ -98,7 +102,7 @@ final class QuicklinkStore {
     }
 
     func remove(id: UUID) throws(QuicklinkError) {
-        guard let stmt = deleteStmt else { throw .storageUnavailable }
+        guard isAvailable, let stmt = deleteStmt else { throw .storageUnavailable }
         sqlite3_bind_text(stmt, 1, id.uuidString, -1, SQLITE_TRANSIENT)
         let status = sqlite3_step(stmt)
         sqlite3_reset(stmt)
@@ -173,7 +177,7 @@ final class QuicklinkStore {
     }
 
     private func write(_ value: Quicklink) throws(QuicklinkError) {
-        guard upsert(value) else { throw .storageUnavailable }
+        guard isAvailable, upsert(value) else { throw .storageUnavailable }
         var updated = quicklinks.filter { $0.id != value.id }
         updated.append(value)
         commit(updated.sorted(by: Quicklink.precedes))

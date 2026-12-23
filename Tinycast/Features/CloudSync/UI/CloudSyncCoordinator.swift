@@ -98,10 +98,14 @@ final class CloudSyncCoordinator {
             } else {
                 settings.iCloudSyncDisabledCategories.insert(category)
             }
-            store.clearDeferred(in: category)
-            store.update { $0.ledger.forget(category) }
+            forget(category)
             refreshCounts()
         }
+    }
+
+    private func forget(_ category: SyncCategory) {
+        store.clearDeferred(in: category)
+        store.update { $0.ledger.forget(category) }
     }
 
     func refresh() {
@@ -268,23 +272,21 @@ final class CloudSyncCoordinator {
 
     /// A new folder or a rebuilt clipboard is a different set of items, so it merges, never deletes.
     private func observeFolders(generation: Int) {
-        let folders = (core.settings.notesFolder, core.settings.snippetsFolder)
+        let folders = (core.notesStore.notesDirectory, core.snippetsStore.snippetsDirectory)
         withObservationTracking {
-            _ = core.settings.notesFolder
-            _ = core.settings.snippetsFolder
+            _ = core.notesStore.notesDirectory
+            _ = core.snippetsStore.snippetsDirectory
             _ = core.clipboardStore.wasRebuilt
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, generation == self.generation, let session else { return }
                 observeFolders(generation: generation)
-                let notesMoved = folders.0 != self.core.settings.notesFolder
-                let snippetsMoved = folders.1 != self.core.settings.snippetsFolder
+                let notesMoved = folders.0 != self.core.notesStore.notesDirectory
+                let snippetsMoved = folders.1 != self.core.snippetsStore.snippetsDirectory
                 let rebuilt = forgetRebuiltClipboard()
                 guard notesMoved || snippetsMoved || rebuilt else { return }
-                store.update { state in
-                    if notesMoved { state.ledger.forget(.notes) }
-                    if snippetsMoved { state.ledger.forget(.snippets) }
-                }
+                if notesMoved { forget(.notes) }
+                if snippetsMoved { forget(.snippets) }
                 await session.join()
             }
         }
@@ -366,8 +368,8 @@ final class CloudSyncCoordinator {
             LauncherListSyncSource(
                 favorites: core.favorites, fallbacks: core.fallbacks,
                 entryKeys: { [unowned self] in self.entryKeys }),
-            SnippetSyncSource(store: core.snippetsStore),
-            NoteSyncSource(store: core.notesStore) { [unowned self, unowned core] in
+            SnippetSyncSource(store: core.snippetsStore, syncState: store),
+            NoteSyncSource(store: core.notesStore, syncState: store) { [unowned self, unowned core] in
                 // A missing folder we previously synced must never look like mass deletion.
                 core.settings.notesEnabled && core.settings.notesFolder == nil && syncs(.notes)
                     && core.notesStore.notesDirectory == defaultNotes

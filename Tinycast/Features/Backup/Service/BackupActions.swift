@@ -41,7 +41,7 @@ enum BackupActions {
     static func exportBackup(
         core: AppCore, categories: Set<BackupCategory>, to destination: URL
     ) async throws -> BackupComposer.Result {
-        let plan = BackupComposer.plan(categories, from: core)
+        let plan = try BackupComposer.plan(categories, from: core)
         return try await Task.detached(priority: .userInitiated) {
             let staging = try BackupStaging()
             defer { staging.discard() }
@@ -132,10 +132,12 @@ enum BackupActions {
                 try RaycastImportReader.read(file: file, passphrase: passphrase).selecting(options)
             }
         }.value
+        try Task.checkCancellation()
         var summary = BackupApplier.Summary()
         summary.skippedShortcuts = result.skipped
         summary.missingImages = result.missingImages
         await BackupApplier.importSnippets(result.snippets, to: core, into: &summary)
+        try Task.checkCancellation()
         var settings = SettingsBackup.ApplySummary()
         if !result.quicklinks.isEmpty {
             if core.quicklinks.isAvailable {
@@ -153,7 +155,9 @@ enum BackupActions {
         result.backup.apply(to: core, into: &settings)
         summary.settings = settings
         if !result.clipboard.isEmpty {
-            summary.clipboard = core.clipboardStore.importEntries(result.clipboard)
+            let inserted = await core.clipboardStore.importEntries(result.clipboard)
+            try Task.checkCancellation()
+            summary.recordClipboardImport(inserted)
         }
         return report(summary, raycast: true)
     }
@@ -270,8 +274,10 @@ enum BackupActions {
             labels.isEmpty
             ? String(localized: "Nothing was selected.")
             : String(localized: "Saved \(labels.formatted(.list(type: .and))).")
-        if result.missingImages > 0 {
-            text += " " + String(localized: "\(result.missingImages) images were unavailable and skipped.")
+        if result.unavailableClips > 0 {
+            let skipped = String(
+                localized: "\(result.unavailableClips) clipboard items were unavailable and skipped.")
+            text += " " + skipped
         }
         return text
     }

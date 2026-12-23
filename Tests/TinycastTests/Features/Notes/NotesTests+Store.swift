@@ -66,6 +66,53 @@ extension NotesSuite.NotesTests {
         #expect(try session.savedSource(for: first) == "draft that outlives a switch")
     }
 
+    @Test func creatingANoteSavesAnEditDuringCreation() async throws {
+        let session = try NoteSession()
+        let first = try await session.create()
+        let creation = Task.immediate { await session.store.create(source: "new note") }
+        session.store.updateSource("last edit")
+
+        #expect(await creation.value)
+        #expect(session.store.source == "new note")
+        #expect(try session.savedSource(for: first) == "last edit")
+        #expect(try session.repository.list().count == 2)
+    }
+
+    @Test func selectingANoteSavesAnEditDuringTheRead() async throws {
+        let session = try NoteSession()
+        let first = try await session.create()
+        let second = try await session.create()
+        let selection = Task.immediate { await session.store.select(first) }
+        session.store.updateSource("last edit")
+
+        #expect(await selection.value)
+        #expect(session.store.activeID == first)
+        #expect(try session.savedSource(for: second) == "last edit")
+    }
+
+    @Test func retryAfterALateSaveFailureSelectsTheAlreadyCreatedNote() async throws {
+        let session = try NoteSession()
+        let first = try await session.create()
+        let file = session.repository.fileURL(for: first)
+        let moved = session.files.root.appending(path: "Away")
+        try FileManager.default.moveItem(at: file, to: moved)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        let creation = Task.immediate { await session.store.create(source: "new note") }
+        session.store.updateSource("last edit")
+
+        #expect(await !creation.value)
+        #expect(session.store.activeID == first)
+        #expect(session.store.source == "last edit")
+        #expect(session.store.isDirty)
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.moveItem(at: moved, to: file)
+        #expect(await session.store.retrySave())
+        #expect(await session.store.create(source: "new note"))
+        #expect(session.store.source == "new note")
+        #expect(try session.savedSource(for: first) == "last edit")
+        #expect(try session.repository.list().count == 2)
+    }
+
     @Test func trashingAnotherNoteKeepsTheActiveNote() async throws {
         let session = try NoteSession()
         let project = try session.repository.create(title: "Project").id

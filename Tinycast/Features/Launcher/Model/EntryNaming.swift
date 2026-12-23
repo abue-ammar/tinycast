@@ -35,11 +35,11 @@ enum EntryNaming {
 
     /// Info.plist lists repeat the name and ship `ALTERNATE_NAME_1` placeholders.
     static func usable(_ raw: [String], rejecting existing: [String]) -> [String] {
-        var seen = Set(existing.map { FuzzyMatch.normalized(strippingAppExtension($0)) })
+        var seen = Set(existing.map { SearchNormalization.fold(strippingAppExtension($0)) })
         return raw.compactMap { candidate in
             let name = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty, !isPlaceholder(name) else { return nil }
-            let key = FuzzyMatch.normalized(strippingAppExtension(name))
+            let key = SearchNormalization.fold(strippingAppExtension(name))
             guard !key.isEmpty, seen.insert(key).inserted else { return nil }
             return name
         }

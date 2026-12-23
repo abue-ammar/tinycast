@@ -265,8 +265,9 @@ and nothing is copied.
   pane keeps the user's latest input while the main app catches up. Each process writes the
   resulting values into its defaults before its stores reload, since cfprefsd delivers writes late.
   Quicklinks, chat presets, custom quick actions, the login item and the learning stores (ranking,
-  frequent emoji, calculator history) are domains, re-read whole; the ranking's write settles before the
-  peer is told. A store a pane writes outside defaults must be a `SharedDomain`, or the main app writes
+  frequent emoji, calculator history) are domains, re-read whole. Presets wait until AI is enabled.
+  The ranking's write settles before the peer is told. A store a pane writes outside defaults must
+  be a `SharedDomain`, or the main app writes
   its stale copy back; `AppCore` binds every case in a switch, so a new one fails to build until both
   roles can re-read it.
   Every `reload()` assigns only what differs, so side effects still run from the main app's `track` sinks,
@@ -328,7 +329,7 @@ Tinycast/
   App/              @main, AppDelegate, AppCore (the composition root), ProcessRole, SettingsApp,
                     SharedStateMirror
   DesignSystem/     Theme (the token source), KeyCapChip, SymbolImage,
-                    GlassEffectView, PopoverMenu, SettingsComponents, Scrolling/, Interaction/
+                    GlassEffectView, PopoverMenu, Scrolling/, Interaction/
   Platform/         system shims and shared utilities, including Files/, Images/, Input/,
                     Localization/, Permissions/, Processes/ and Compression/
   Resources/        the string catalogs, emoji keyword tables and NowPlaying.js
@@ -345,8 +346,8 @@ Tinycast/
     WindowManagement/
                     shared placement and window access, Layouts/ and Rooms/
     …               one directory per feature
-    Settings/       the Settings shell only: SettingsCoordinator, its window and process controllers,
-                    the main app link, the root/sidebar/detail views, the chrome,
+    Settings/       SettingsCoordinator, its window and process controllers, the main app link,
+                    the root/sidebar/detail views, the chrome, SettingsComponents,
                     navigation types, SettingsTab, AppSettings, AppSettingsKey, the settings file
                     (Model/, Service/, SettingsFileSchema), and Panes/ for cross-feature settings
 Helpers/            ClipboardTextHelper/, DictationHelper/ and FileIndexHelper/

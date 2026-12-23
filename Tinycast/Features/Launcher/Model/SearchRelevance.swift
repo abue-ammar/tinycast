@@ -30,7 +30,7 @@ enum FuzzyMatch {
         var isEmpty: Bool { text.isEmpty }
 
         init(_ raw: String) {
-            text = FuzzyMatch.normalized(raw)
+            text = SearchNormalization.fold(raw)
             characters = Array(text)
         }
     }
@@ -41,7 +41,7 @@ enum FuzzyMatch {
         fileprivate let length: Int
 
         init(_ raw: String) {
-            text = FuzzyMatch.normalized(raw)
+            text = SearchNormalization.fold(raw)
             length = text.count
         }
     }
@@ -105,22 +105,6 @@ enum FuzzyMatch {
         case .subsequence: match.spread
         }
     }
-
-    /// The one fold every search shares: matching, learned-ranking keys and dedup all call it.
-    static func normalized(_ value: String) -> String {
-        guard value.unicodeScalars.contains(where: { $0.value >= 0xAD }) else {
-            return value.lowercased()
-        }
-        // Composed first, so a Korean or Vietnamese IME's decomposed input folds like typed text.
-        let composed = value.precomposedStringWithCanonicalMapping
-        let scalars = composed.unicodeScalars.filter { $0.properties.generalCategory != .format }
-        return String(String.UnicodeScalarView(scalars)).folding(options: folding, locale: nil)
-    }
-
-    /// Locale-independent: a Turkish fold maps "I" to "ı" and orphans every stored key.
-    static let folding: String.CompareOptions = [
-        .caseInsensitive, .diacriticInsensitive, .widthInsensitive
-    ]
 
     private static func isWordStart(_ s: String, _ index: String.Index) -> Bool {
         if index == s.startIndex { return true }

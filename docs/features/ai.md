@@ -1115,6 +1115,9 @@ by `createdAt`, under the same rules as `CustomQuickActionStore`: name and instr
 non-empty, a write lands on disk before the list moves, and a file that will not decode makes every
 mutation refuse rather than write over it.
 
+Both processes check the AI switch before reading the preset file, including on shared-state
+notifications. Turning AI on loads the current file even if Settings was already open.
+
 Settings → AI → **Chat Presets** lists them; the pencil opens `ChatPresetEditorPanel` and the trash
 asks through a `confirmationDialog` first. Chats a deleted preset started keep their stamp.
 

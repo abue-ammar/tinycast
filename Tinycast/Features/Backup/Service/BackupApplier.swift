@@ -15,6 +15,14 @@ enum BackupApplier {
         var learning = 0
         /// Reported rather than thrown: a failure here must not abort the categories after it.
         var problems: [String] = []
+
+        mutating func recordClipboardImport(_ inserted: Int?) {
+            guard let inserted else {
+                problems.append(String(localized: "Couldn't import Clipboard History."))
+                return
+            }
+            clipboard = inserted
+        }
     }
 
     static func apply(
@@ -30,17 +38,25 @@ enum BackupApplier {
         }
         if appliedSlice { summary.settings = settings }
         if categories.contains(.clipboard) {
-            summary.clipboard = await importClipboard(bundle, into: core.clipboardStore)
-            if summary.clipboard > 0 { core.clipboardStore.load() }
+            let inserted = await importClipboard(bundle, into: core.clipboardStore)
+            guard !Task.isCancelled else { return summary }
+            summary.recordClipboardImport(inserted)
+            if summary.clipboard > 0, core.clipboardStore.isOpen { core.clipboardStore.load() }
         }
         if categories.contains(.snippets) {
             let incoming = await readSnippets(bundle)
+            guard !Task.isCancelled else { return summary }
             await importSnippets(incoming, to: core, into: &summary)
         }
         if categories.contains(.notes) {
-            summary.notes = await applyNotes(bundle, to: core)
+            let folder = core.notesStore.notesDirectory
+            let incoming = await readNotes(bundle)
+            guard !Task.isCancelled else { return summary }
+            if core.notesStore.notesDirectory == folder {
+                summary.notes = await core.notesStore.importNotes(incoming)
+            }
         }
-        if categories.contains(.learning) {
+        if !Task.isCancelled, categories.contains(.learning) {
             summary.learning = applyLearning(bundle, to: core)
         }
         return summary
@@ -49,9 +65,10 @@ enum BackupApplier {
     // MARK: - Parts
 
     /// Off-main and streamed: a restored history runs to hundreds of thousands of clips.
-    private nonisolated static func importClipboard(
+    @concurrent
+    static func importClipboard(
         _ bundle: BackupBundle, into store: ClipboardStore
-    ) async -> Int {
+    ) async -> Int? {
         ClipboardStore.importStoredItems(
             inDatabaseAt: store.dbURL, adoptingImagesInto: store.imagesDir,
             bundle.clipboardItems().lazy.compactMap { staged($0, in: bundle) })
@@ -101,22 +118,20 @@ enum BackupApplier {
     }
 
     @concurrent
-    private static func readSnippets(_ bundle: BackupBundle) async -> [Snippet] {
-        bundle.documents(in: bundle.snippetsDirectory, extension: "md").compactMap { document in
+    static func readSnippets(_ bundle: BackupBundle) async -> [Snippet] {
+        bundle.documents(in: bundle.snippetsDirectory).compactMap { document in
             try? SnippetMarkdownSerializer.parse(
                 content: document.contents,
                 fileURL: bundle.snippetsDirectory.appendingPathComponent(document.name))
         }
     }
 
-    private static func applyNotes(_ bundle: BackupBundle, to core: AppCore) async -> Int {
-        let documents = bundle.documents(in: bundle.notesDirectory, extension: "md")
-        guard !documents.isEmpty else { return 0 }
-        return await core.notesStore.importNotes(
-            documents.map {
-                NotesRepository.Incoming(
-                    title: ($0.name as NSString).deletingPathExtension, source: $0.contents)
-            })
+    @concurrent
+    static func readNotes(_ bundle: BackupBundle) async -> [NotesRepository.Incoming] {
+        bundle.documents(in: bundle.notesDirectory).map {
+            NotesRepository.Incoming(
+                title: ($0.name as NSString).deletingPathExtension, source: $0.contents)
+        }
     }
 
     private static func applyLearning(_ bundle: BackupBundle, to core: AppCore) -> Int {

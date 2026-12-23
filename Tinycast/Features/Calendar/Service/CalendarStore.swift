@@ -7,22 +7,20 @@ final class CalendarStore {
     /// Flattened occurrences over `span`, newest query wins.
     private(set) var events: [MeetingEvent] = []
     private(set) var calendars: [MeetingCalendar] = []
-    private(set) var access: CalendarAccess = Permissions.calendarAccess()
+    private(set) var access: CalendarAccess
     /// The details page's meeting, re-read with every reload so an edit never shows stale.
     private(set) var details: MeetingDetails?
 
-    /// Changing it re-reads: nothing may filter a snapshot into a span it never fetched.
-    var span: MeetingSpan = .todayAndTomorrow {
-        didSet {
-            guard span != oldValue, lastReloadAt != nil else { return }
-            reload()
-        }
-    }
+    var span: MeetingSpan { settings.calendarSpan }
 
     /// Fired whenever `events` changes, so the launcher's meeting slice is republished.
     @ObservationIgnored var onChange: (() -> Void)?
 
-    private let defaults = UserDefaults.standard
+    private let settings: AppSettings
+    private let readsEvents: Bool
+    private let defaults: UserDefaults
+    private let readAccess: () -> CalendarAccess
+    private let read: @MainActor (CalendarStore, MeetingSpan?) -> Void
     private let hiddenKey = "hiddenMeetingCalendars"
     /// Exclusions, not inclusions, so a calendar added after this was written defaults to on.
     private var hiddenCalendarIDs: Set<String>
@@ -32,30 +30,51 @@ final class CalendarStore {
     @ObservationIgnored private var changeObserver: NotificationToken?
     @ObservationIgnored private var wakeObserver: NotificationToken?
     @ObservationIgnored private var lastReloadAt: Date?
+    @ObservationIgnored private var isRunning = false
+    @ObservationIgnored private(set) var initialReload: Task<Void, Never>?
 
     /// Covers the day rolling over and a Mac that slept; edits come from EventKit.
     private static let staleAfter: TimeInterval = 10 * 60
 
-    init() {
+    init(
+        settings: AppSettings, readsEvents: Bool, defaults: UserDefaults = .standard,
+        readAccess: @escaping () -> CalendarAccess = Permissions.calendarAccess,
+        read: @escaping @MainActor (CalendarStore, MeetingSpan?) -> Void = { $0.readCalendars(span: $1) }
+    ) {
+        self.settings = settings
+        self.readsEvents = readsEvents
+        self.defaults = defaults
+        self.readAccess = readAccess
+        self.read = read
+        access = readAccess()
         hiddenCalendarIDs = Set(defaults.stringArray(forKey: hiddenKey) ?? [])
     }
 
     /// TCC sends nothing when a grant changes in Settings, so anything acting on `access` re-reads.
     func refreshAccess() {
-        access = Permissions.calendarAccess()
+        access = readAccess()
     }
 
     // MARK: - Lifecycle
 
-    func start() {
+    func applyEnabled() {
+        guard settings.calendarEnabled else { return stop() }
+        isRunning = true
         refreshAccess()
-        guard access == .granted else { return }
+        guard access == .granted, initialReload == nil else { return }
         observeWake()
         // Deferred: the first EventKit query pays for its XPC warm-up, and launch protects itself.
-        Task { reload() }
+        initialReload = Task { [weak self] in
+            guard !Task.isCancelled else { return }
+            self?.initialReload = nil
+            self?.reload()
+        }
     }
 
     func stop() {
+        isRunning = false
+        initialReload?.cancel()
+        initialReload = nil
         changeObserver = nil
         wakeObserver = nil
         eventStore = nil
@@ -71,9 +90,7 @@ final class CalendarStore {
         refreshAccess()
         guard granted else { return false }
         // A store built before the grant never sees the new calendars; drop it and rebuild.
-        changeObserver = nil
-        eventStore = nil
-        reload()
+        stop()
         return true
     }
 
@@ -118,6 +135,8 @@ final class CalendarStore {
 
     /// `EKEventStore` is not `Sendable`, so this stays on main; only pure values leave.
     func reload() {
+        // A wake or change notification can be queued before the switch or its observer runs.
+        guard isRunning, settings.calendarEnabled else { return }
         defer { refreshDetails() }
         lastReloadAt = Date()
         refreshAccess()
@@ -125,6 +144,10 @@ final class CalendarStore {
             publish([])
             return
         }
+        read(self, readsEvents ? span : nil)
+    }
+
+    private func readCalendars(span: MeetingSpan?) {
         let store = eventStore ?? EKEventStore()
         eventStore = store
         observeStoreChanges()
@@ -138,6 +161,7 @@ final class CalendarStore {
             }
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
 
+        guard let span else { return }
         let selected = sources.filter { !hiddenCalendarIDs.contains($0.calendarIdentifier) }
         guard !selected.isEmpty,
             let interval = span.interval(from: Date(), calendar: .current)
@@ -291,7 +315,7 @@ final class CalendarStore {
             hiddenCalendarIDs.insert(calendar.id)
         }
         defaults.set(Array(hiddenCalendarIDs), forKey: hiddenKey)
-        reload()
+        if readsEvents { reload() }
     }
 
     /// Adopts the switches another process stored, without writing them back.
@@ -299,6 +323,6 @@ final class CalendarStore {
         let stored = Set(defaults.stringArray(forKey: hiddenKey) ?? [])
         guard stored != hiddenCalendarIDs else { return }
         hiddenCalendarIDs = stored
-        if eventStore != nil { reload() }
+        if readsEvents, eventStore != nil { reload() }
     }
 }

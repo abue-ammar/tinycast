@@ -2,14 +2,20 @@ import Foundation
 
 /// Notes by file name; a note deleted on another Mac goes to the Trash here.
 @MainActor
-final class NoteSyncSource: SyncSource {
+final class NoteSyncSource: FileSyncSource {
     let id = SyncSourceID.notes
+    let syncState: CloudSyncStateStore
+    var directory: URL { store.notesDirectory }
     private let store: NotesStore
 
     private let canCreateDefaultFolder: () -> Bool
 
-    init(store: NotesStore, canCreateDefaultFolder: @escaping () -> Bool = { false }) {
+    init(
+        store: NotesStore, syncState: CloudSyncStateStore,
+        canCreateDefaultFolder: @escaping () -> Bool = { false }
+    ) {
         self.store = store
+        self.syncState = syncState
         self.canCreateDefaultFolder = canCreateDefaultFolder
     }
 
@@ -19,16 +25,15 @@ final class NoteSyncSource: SyncSource {
         _ = store.notesDirectory
     }
 
-    func snapshot() async -> [String: String]? {
+    func fileVersions() async -> [String: String]? {
         guard let sources = await store.syncedSources(createIfMissing: canCreateDefaultFolder())
         else { return nil }
         return Dictionary(
             uniqueKeysWithValues: sources.map { ($0.key.rawValue, SyncVersion.of(Data($0.value.utf8))) })
     }
 
-    func payload(for key: String) async -> Data? {
-        guard SyncFileName.isValid(key) else { return nil }
-        return await store.syncedSource(of: NoteID(rawValue: key)).map { Data($0.utf8) }
+    func fileData(for key: String) async -> Data? {
+        await store.syncedSource(of: NoteID(rawValue: key)).map { Data($0.utf8) }
     }
 
     func apply(_ changes: SyncChanges) async -> Set<String> {

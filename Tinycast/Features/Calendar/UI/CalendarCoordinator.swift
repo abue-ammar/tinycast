@@ -109,6 +109,7 @@ final class CalendarCoordinator {
         else { return false }
         // The flag is consent, so it is written only once macOS has actually granted access.
         settings.calendarEnabled = true
+        store.applyEnabled()
         return true
     }
 
@@ -147,15 +148,9 @@ final class CalendarCoordinator {
             self?.refreshMenuBarEvent()
         }
         clock.onTick = { [weak self] in self?.minuteDidPass() }
-        applySpan()
-        store.start()
+        store.applyEnabled()
         publishEntries()
         applyClock()
-    }
-
-    /// Changing which days are read re-queries EventKit, so it goes through the store.
-    func applySpan() {
-        store.span = settings.calendarSpan
     }
 
     /// The clock runs while something is watching it. With all three off an idle Mac owns no timer.
