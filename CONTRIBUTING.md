@@ -69,11 +69,10 @@ Read the [Code of Conduct](CODE_OF_CONDUCT.md) too. It covers notifications, spa
 
 ## Code style
 
-Read [`AGENTS.md`](AGENTS.md) first: the posture, the Non-negotiables and the naming and comment rules
-are all there, and they apply to a human contributor exactly as they do to an agent.
-[`docs/standards.md`](docs/standards.md) is the full version: architecture, naming, Swift style,
-concurrency and the performance budgets. [`docs/ui.md`](docs/ui.md) before any new view or restyle. Look before "fixing" something that looks
-wrong; it may be deliberate.
+Start with the [project rules](AGENTS.md#non-negotiables). They apply equally to contributors
+and agents. The [engineering standards](docs/standards.md) cover API choices, naming, comments,
+Swift style, concurrency and performance budgets. Read the [UI guide](docs/ui.md) before adding
+or restyling a view. Check why existing code behaves as it does before changing it.
 
 Two things that are only about contributing, and so are not in those docs:
 

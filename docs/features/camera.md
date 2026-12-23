@@ -31,10 +31,9 @@ controller and footer are all that stay in [calendar.md](calendar.md).
   which would hand back a photo that is not what the user framed.
 - **A photo reaches the clipboard as PNG.** The camera's own encoding is decoded and re-encoded off
   main, because `ClipboardManager` records `.png` and `.tiff` and nothing else.
-- **`AVCaptureSession` is not `Sendable`, and only `CaptureBox` crosses that line.** The blocking
-  calls (`startRunning`, `stopRunning`, and the begin/commit around a device swap) run in
-  `Task.detached` behind that one `@unchecked Sendable` box, which is private to `CameraSession.swift`.
-  There is no second actor.
+- **Keep blocking capture operations off the main actor.** `CameraSession` uses detached tasks for
+  `startRunning`, `stopRunning` and the configuration changes during a device swap. The private
+  `CaptureBox` confines the unchecked transfer of capture objects to `CameraSession.swift`.
 
 ## How it is put together
 

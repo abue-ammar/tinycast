@@ -107,39 +107,23 @@ discovery. Selecting a UI test runs it in Xcode’s [isolated app](testing.md#en
 
 ## Single-owner core
 
-`AppCore.shared` (`App/AppCore.swift`) is a `@MainActor` singleton owning every long-lived thing in the
-app: the stores (`AppIndex`, `ClipboardStore`, `SnippetsStore`, `QuicklinkStore`, `CustomCommandStore`,
-`FavoritesStore`, `VisibilityStore`, `AliasStore`, `LauncherRankingStore`, `CalculatorHistoryStore`,
-`CurrencyRateStore`, `FrequentEmojiStore`, `CalendarStore`), the managers, monitors and clocks
-(`ClipboardManager`, the opt-in `ClipboardTextIndexer`, the opt-in `SettingsFileRepository`, the
-`SettingsBindingSet` it shares with iCloud Sync,
-`HotKeyManager`, `HyperKeyManager`, `RunningAppsMonitor`,
-`SnippetKeywordListener`), the shared state
-(`AppSettings`, `PaletteState`, `FileSearchSession`, `MenuSearchSession`, `UninstallSession`,
-`MeetingClock`), `NotesStore`, the twenty-two feature coordinators (`CloudSyncCoordinator` owns the
-opt-in iCloud Sync session) and the
-window controllers.
+`AppCore.shared` is the main-actor composition root in the main app and Settings process. It wires
+shared stores, coordinators, managers and window controllers. Give each resource one owner that
+can start and stop it. For example, `AppCore` creates `WidgetCoordinator`, which owns its flight
+tracker and cancels its playback task on teardown. Keep feature-specific state with that owner
+even when it lasts for the whole app session.
 
-`AppDelegate.applicationDidFinishLaunching` calls `AppCore.shared.start(launchedByUser:)` and nothing
-else; the delegate only reads the launch Apple Event to tell a plain open from a login-item or URL
-launch. That is the one wiring point, and `start` reads as the app's whole boot sequence in one screen.
+Views can read stores to render state. Route feature actions through the coordinator so all callers
+get the same confirmation and policy checks. Prefer injecting the coordinator through `@Environment`
+when a view only needs that feature. Shared surfaces such as `RootPaletteView` also receive `AppCore`
+through the environment and can use it to reach coordinators.
 
-**Feature actions live on that feature's coordinator, and a view must never reach past a coordinator
-into a store to mutate it.** That is the rule; `AppCore` holds only the closure wiring that connects a
-hotkey to a coordinator. Views inject `AppCore` through `@Environment` and use it as the _locator_ for
-those coordinators: `core.quicklinkCoordinator.deleteQuicklink(…)` is the shape, and the alternative
-is injecting fifteen coordinators separately for no gain. Reading a store off `AppCore` to render it is
-fine too; deciding something with one is what the rule forbids. `showNotice`, `confirm`,
-`reportFailure`, `showMessage` and `pickVolume` are forwarders on `AppCore` itself, so
-`DialogController` and `MessageHUDController` stay single-owned.
+Both processes call `load()` to apply preferences and load shared state. Keep global hotkey
+registration, event taps and clipboard polling out of `load()`. Only the main app starts them.
 
-New long-lived state belongs on `AppCore`, wired in `load()` when Settings' own process needs it too,
-otherwise in `start()`. Do not create a competing singleton: this is a singleton, not a container.
-
-`start(launchedByUser:)` is the main app's boot: `load()` (preferences applied, stores read, hotkey bindings
-loaded, nothing registered, tapped or polled), then everything that runs an engine. `startSettings()` is
-the Settings process's: `load()` plus its line to the main app. Neither role checks the other's at run
-time; the split is the boundary.
+- In the main app, `AppDelegate.applicationDidFinishLaunching` calls `start(launchedByUser:)`.
+  It loads hotkey bindings after `load()` and starts the app's engines.
+- In Settings, `startSettings()` loads state for the panes and connects to the main app.
 
 Clipboard text recognition runs outside the process. `AppCore` owns the indexer;
 the stateless `ClipboardTextWorker` runs one bundled `ClipboardTextHelper` per item, from
@@ -300,8 +284,8 @@ and nothing is copied.
 
 ## Observation
 
-35 types are `@MainActor @Observable`. Nothing uses `ObservableObject` or `@Published`, and views read
-state through `@Environment` rather than `@EnvironmentObject`.
+Views observe `@MainActor` state through Observation. Shared values enter the view hierarchy
+through `@Environment`.
 
 Three things about this model are easy to get wrong:
 
@@ -321,12 +305,10 @@ are required; removing the `Task` reads the old value.
 
 ## Concurrency
 
-The target builds in **Swift 6 language mode**, so data-race violations are hard errors. Almost
-everything is `@MainActor`; cross-actor model types are `Sendable`. Heavy and IO-bound work (the app
-scan, image decode, the settings-pane scan, shell execution, the FX rate fetch) is pushed off-main as
-`nonisolated static` functions driven by `Task.detached`. There is exactly one actor, deliberately.
-
-House idioms for the sharp edges:
+UI and app state live on `@MainActor`. Workers return values for the owner to apply after checking
+that the result is still relevant. For example, `CurrencyRateStore` coordinates requests on the
+main actor and uses `@concurrent` functions for cache I/O, fetching and decoding. Choose isolation
+and task lifetimes according to the [concurrency guidelines](standards.md#concurrency-and-lifetime).
 
 - Block-observer lifetimes go through the RAII `NotificationToken` (`Platform/NotificationToken.swift`)
   rather than removal in a `deinit`.

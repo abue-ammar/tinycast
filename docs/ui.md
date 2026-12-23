@@ -563,9 +563,8 @@ Glass is normally for floating controls. The dialog root is the one modal-surfac
 
 Source: `Windows/Dialog/`, `Windows/HUD/`.
 
-Tinycast owns its dialogs; `NSAlert` is never used. `DialogController` is owned by `AppCore` (the
-sole owner rule) and is the only presenter outside Settings, so every confirmation looks and behaves
-alike.
+`AppCore` owns the single `DialogController` that presents dialogs outside Settings. Settings panes
+use SwiftUI's `confirmationDialog` or `alert` as sheets. Tinycast never uses `NSAlert`.
 
 - **Three independent axes.** The **icon** says _what_, the **tone** says _how serious_, the **button
   role** says _what happens if you click_. None of them derives another; that separation is the
