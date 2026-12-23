@@ -232,8 +232,10 @@ their existing choices, including Automatic for icons and Default app for the ap
 Tab/Shift-Tab walk the form;
 the link wraps but stays one line, so Return adds no line break. ⌘↵ saves, and Escape or the back
 chevron discards the draft.
-The link field grows with its content and only the whole form scrolls. The Open With popup is at
-least as wide as its field, using the control's actual bounds.
+The link field grows with its content and only the whole form scrolls. The destination preview
+reserves enough space for the taller of the translated warning and placeholder hint. Changing
+the preview leaves the fields below in place. The Open With popup is at least as wide as its
+field, using the control's actual bounds.
 
 Saving uses the existing store's validation and normalisation. Editing preserves the quicklink UUID,
 enabled flag, creation date and existing pin stamp, so its alias, shortcut and order survive. An error
