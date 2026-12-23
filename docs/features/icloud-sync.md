@@ -23,10 +23,11 @@ Retry fetches changes and retries waiting sources. When Notes is enabled and the
 locally held notes, the first snapshot may create the default folder. A missing custom folder
 or a missing folder with known local notes stays unavailable, so it cannot signal mass deletion.
 
-Sync remembers the Notes and Snippets folder identities in the local ledger. If either store
-recreates a folder at the same path while the ledger still holds files, sync pauses for that
-library. Restore the original folder or turn the category off and on again to merge the
-replacement. On the first scan after upgrading from a ledger without folder identities, sync
+Sync remembers the Notes and Snippets folder identities in the local ledger. Replacing either
+folder at the same path pauses that library, including queued saves and incoming deletions.
+Restore the original folder or turn the category off and on again to merge the replacement.
+Choosing another folder in Settings starts a fresh merge once the store changes folders.
+On the first scan after upgrading from a ledger without folder identities, sync
 requires at least one previously held file to recognize a nonempty library. Once identified,
 an intact folder can sync the deletion of its last file.
 
@@ -36,8 +37,9 @@ an intact folder can sync the deletion of its last file.
   the start, and an item this Mac holds that it has never synced is merged rather than pushed:
   - the server wins for preferences that `SyncSettingScope` includes,
   - a note or snippet with the same file name but different content is renamed aside, so both
-    survive. The destination volume resolves case differences. When the local file cannot be
-    preserved under a unique name, that arrival waits for a retry.
+    survive. When two incoming names differ only in case on a case-insensitive volume, one
+    waits for its destination to become free. An arrival also waits if the local file cannot
+    be preserved under a unique name.
   - a duplicate of an arriving item is removed ("Removing duplicates"); a duplicate MCP server
     first hands its credentials and trust to the arriving one.
 

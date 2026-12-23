@@ -53,6 +53,9 @@ extension BackupSuite {
             try Data("hidden".utf8).write(to: folder.appending(path: ".hidden.md"))
             try Data("lowercase".utf8).write(to: folder.appending(path: "Visible.md"))
             try Data("uppercase".utf8).write(to: folder.appending(path: "Upper.MD"))
+            let library = NotesRepository(notesDirectory: folder)
+            let meeting = try library.create(title: "Meeting: Friday", source: "colon")
+            let path = try library.create(title: "Path\\Example", source: "backslash")
             let target = root.appending(path: "target.txt")
             try Data("linked".utf8).write(to: target)
             try manager.createSymbolicLink(
@@ -68,14 +71,17 @@ extension BackupSuite {
             try BackupArchive.open(file: archive, into: opened.root)
 
             let manifest = try opened.readManifest()
+            let expected = ["Linked.Md", "Meeting: Friday.md", "Path\\Example.md", "Upper.MD", "Visible.md"]
             for category in [BackupCategory.notes, .snippets] {
                 let files = try manager.contentsOfDirectory(atPath: opened.location(of: category).path)
-                #expect(files.sorted() == ["Linked.Md", "Upper.MD", "Visible.md"])
-                #expect(manifest.count(category) == 3)
+                #expect(files.sorted() == expected)
+                #expect(manifest.count(category) == expected.count)
             }
             let notes = NotesRepository(notesDirectory: root.appending(path: "restored-notes"))
             let incoming = await BackupApplier.readNotes(opened)
-            #expect(try notes.importNotes(incoming) == 3)
+            #expect(try notes.importNotes(incoming) == expected.count)
+            #expect(try notes.load(meeting.id) == meeting)
+            #expect(try notes.load(path.id) == path)
             #expect(try notes.load(NoteID(rawValue: "Upper.md")).source == "uppercase")
             #expect(try notes.load(NoteID(rawValue: "Linked.md")).source == "linked")
 
@@ -84,7 +90,7 @@ extension BackupSuite {
             _ = try snippets.importSnippets(parsed)
             #expect(
                 try snippets.load().records.map(\.snippet.text).sorted() == [
-                    "linked", "lowercase", "uppercase"
+                    "backslash", "colon", "linked", "lowercase", "uppercase"
                 ])
         }
 

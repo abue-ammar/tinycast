@@ -61,8 +61,8 @@ final class QuicklinkStore {
         guard let stmt = loadStmt else { return }
         var loaded: [Quicklink] = []
         var status = sqlite3_step(stmt)
-        while status == SQLITE_ROW {
-            if let row = Self.row(stmt) { loaded.append(row) }
+        while status == SQLITE_ROW, let row = Self.row(stmt) {
+            loaded.append(row)
             status = sqlite3_step(stmt)
         }
         sqlite3_reset(stmt)
@@ -177,7 +177,7 @@ final class QuicklinkStore {
     }
 
     private func write(_ value: Quicklink) throws(QuicklinkError) {
-        guard upsert(value) else { throw .storageUnavailable }
+        guard isAvailable, upsert(value) else { throw .storageUnavailable }
         var updated = quicklinks.filter { $0.id != value.id }
         updated.append(value)
         commit(updated.sorted(by: Quicklink.precedes))

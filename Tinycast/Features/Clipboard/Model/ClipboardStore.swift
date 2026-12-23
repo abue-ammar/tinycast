@@ -1197,11 +1197,19 @@ final class ClipboardStore {
         var inserted = 0
         for staged in items {
             guard !Task.isCancelled else { return nil }
-            let item = adoptionTarget(staged, in: imagesDirectory)
+            var item = adoptionTarget(staged, in: imagesDirectory)
             guard keys.insert(importKey(item)).inserted else { continue }
-            if let path = item.imagePath, path != staged.imagePath {
-                guard moveBlob(from: staged.imagePath, to: path) else { return nil }
-                adopted.append(path)
+            if let directory = imagesDirectory, let source = staged.imagePath, let path = item.imagePath,
+                path != source, !matchesImage(at: path, source: source)
+            {
+                if FileManager.default.fileExists(atPath: path) {
+                    if alreadyRestored(source, createdAt: staged.createdAt, in: db, directory: directory) {
+                        continue
+                    }
+                    item = adoptionTarget(staged, in: directory, name: UUID().uuidString + ".png")
+                }
+                guard let target = item.imagePath, moveBlob(from: source, to: target) else { return nil }
+                adopted.append(target)
             }
             guard bindAndInsert(stmt, item), sqlite3_changes(db) == 1 else { return nil }
             inserted += 1
@@ -1220,20 +1228,41 @@ final class ClipboardStore {
         return hasher.finalize()
     }
 
-    /// Keeps the staged name, so a backup imported twice dedupes rather than copying every image.
     nonisolated private static func adoptionTarget(
-        _ item: ClipboardItem, in directory: URL?
+        _ item: ClipboardItem, in directory: URL?, name: String? = nil
     ) -> ClipboardItem {
         guard let directory, item.kind == .image, let path = item.imagePath else { return item }
-        let name = URL(fileURLWithPath: path).lastPathComponent
+        let name = name ?? URL(fileURLWithPath: path).lastPathComponent
         return ClipboardItem(
             id: item.id, kind: .image, text: nil,
             imagePath: directory.appendingPathComponent(name).path, createdAt: item.createdAt,
             sourceBundleID: item.sourceBundleID, pinnedAt: item.pinnedAt)
     }
 
-    nonisolated private static func moveBlob(from source: String?, to destination: String) -> Bool {
-        guard let source else { return false }
+    nonisolated private static func matchesImage(at path: String, source: String) -> Bool {
+        let url = URL(filePath: path)
+        return (try? url.resourceValues(forKeys: [.fileResourceTypeKey]).fileResourceType) == .regular
+            && FileManager.default.contentsEqual(atPath: path, andPath: source)
+    }
+
+    nonisolated private static func alreadyRestored(
+        _ source: String, createdAt: Date, in db: OpaquePointer, directory: URL
+    ) -> Bool {
+        let sql = "SELECT image_path FROM items WHERE created_at = ? AND kind = 'image'"
+        guard let stmt = prepare(sql, in: db) else { return false }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_double(stmt, 1, createdAt.timeIntervalSince1970)
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            if let path = columnString(stmt, 0), owns(path, in: directory),
+                matchesImage(at: path, source: source)
+            {
+                return true
+            }
+        }
+        return false
+    }
+
+    nonisolated private static func moveBlob(from source: String, to destination: String) -> Bool {
         let from = URL(fileURLWithPath: source)
         let to = URL(fileURLWithPath: destination)
         return (try? FileManager.default.moveItem(at: from, to: to)) != nil

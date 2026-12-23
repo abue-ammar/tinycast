@@ -128,9 +128,7 @@ struct BackupBundle: Sendable {
             return []
         }
         return try entries.compactMap { entry -> (String, URL)? in
-            guard entry.pathExtension.caseInsensitiveCompare("md") == .orderedSame,
-                isSafeName(entry.lastPathComponent)
-            else { return nil }
+            guard entry.pathExtension.caseInsensitiveCompare("md") == .orderedSame else { return nil }
             let values = try entry.resourceValues(forKeys: keys)
             guard values.isHidden != true else { return nil }
             if values.isSymbolicLink == true {

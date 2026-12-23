@@ -165,8 +165,9 @@ Per category:
 - **Clipboard** streams through `ClipboardStore.importStoredItems`, off the main actor and on its own
   connection: a restored history runs past the memory window and must never sit in memory or freeze the
   UI. A row is deduped on its text, or on the path its image takes; the blob keeps the name the bundle
-  gave it, so importing one file twice lands on the same path and adds nothing. Only a file inside
-  `imagesDir` is one retention can ever reclaim, which is why the blob moves there before the row lands.
+  gave it, so importing one file twice lands on the same path and adds nothing. A database rebuild
+  can leave an image without a row. Restore reuses it if the bytes match, or picks a fresh filename
+  if they differ. Only a file inside `imagesDir` is one retention can ever reclaim.
   The import reports only committed rows. If an insert or commit fails, the clipboard batch rolls
   back, newly adopted images are removed and the review reports the failure. Other categories continue.
 - **Snippets** merge by name, body and keyword. The repository reads disk under the batch write

@@ -22,9 +22,8 @@ final class SnippetSyncSource: FileSyncSource {
         await store.syncedFiles()?.mapValues(SyncVersion.of)
     }
 
-    func payload(for key: String) async -> Data? {
-        guard SyncFileName.isValid(key) else { return nil }
-        return await store.syncedFile(named: key)
+    func fileData(for key: String) async -> Data? {
+        await store.syncedFile(named: key)
     }
 
     func apply(_ changes: SyncChanges) async -> Set<String> {

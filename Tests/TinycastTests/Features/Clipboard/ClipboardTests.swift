@@ -392,13 +392,50 @@ extension ClipboardSuite {
             #expect(reopened.items.isEmpty)
         }
 
+        @Test(arguments: [true, false])
+        func restoringAfterARebuildKeepsExistingImagesAndImportsOtherRows(_ identical: Bool) throws {
+            let history = try History()
+            let store = history.store
+            let staged = history.directory.appending(path: "clip.png")
+            let existing = store.imagesDir.appending(path: "clip.png")
+            let bytes = Data("backup".utf8)
+            let original = identical ? bytes : Data("different".utf8)
+            try original.write(to: existing)
+            store.close()
+            try Data("broken".utf8).write(to: store.dbURL)
+            store.open()
+            try #require(store.wasRebuilt)
+
+            let entries = [
+                ClipboardItem(text: "text", sourceBundleID: nil),
+                ClipboardItem(imagePath: staged.path, sourceBundleID: nil)
+            ]
+            try bytes.write(to: staged)
+            let count = ClipboardStore.importStoredItems(
+                inDatabaseAt: store.dbURL, adoptingImagesInto: store.imagesDir, entries)
+            try #require(count == 2)
+            store.load()
+            #expect(texts(in: store) == ["text"])
+            let path = try #require(store.items.first(where: { $0.kind == .image })?.imagePath)
+            #expect((path == existing.path) == identical)
+            #expect(try Data(contentsOf: URL(filePath: path)) == bytes)
+            #expect(try Data(contentsOf: existing) == original)
+
+            try bytes.write(to: staged)
+            let repeated = ClipboardStore.importStoredItems(
+                inDatabaseAt: store.dbURL, adoptingImagesInto: store.imagesDir, entries)
+            #expect(repeated == 0)
+        }
+
         @Test func aRejectedCommitReportsNoSuccessAndRemovesOnlyNewBlobs() throws {
             let history = try History()
             let store = history.store
             history.add("kept")
             let staged = history.directory.appending(path: "new.png")
             let kept = store.imagesDir.appending(path: "kept.png")
+            let matching = history.directory.appending(path: "kept.png")
             try Data("existing".utf8).write(to: kept)
+            try FileManager.default.copyItem(at: kept, to: matching)
             try Data("new".utf8).write(to: staged)
             var handle: OpaquePointer?
             defer { sqlite3_close_v2(handle) }
@@ -408,7 +445,10 @@ extension ClipboardSuite {
 
             let result = ClipboardStore.importStoredItems(
                 in: db, adoptingImagesInto: store.imagesDir,
-                [ClipboardItem(imagePath: staged.path, sourceBundleID: nil)])
+                [
+                    ClipboardItem(imagePath: matching.path, sourceBundleID: nil),
+                    ClipboardItem(imagePath: staged.path, sourceBundleID: nil)
+                ])
 
             #expect(result == nil)
             store.load()

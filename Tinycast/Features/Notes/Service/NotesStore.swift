@@ -218,15 +218,18 @@ final class NotesStore {
 
     @discardableResult
     func rename(_ id: NoteID, to title: String) async -> NoteID? {
-        guard await flush() else { return nil }
-        cancelSearch()
         let repository = repository
+        guard await flush(), repository.notesDirectory == notesDirectory, !Task.isCancelled else {
+            return nil
+        }
+        cancelSearch()
         let result = await detached {
             let renamed = try repository.rename(id: id, title: title)
             return (renamed, try repository.list())
         } recover: {
             repository.fileURL(for: id)
         }
+        guard repository.notesDirectory == notesDirectory else { return nil }
         switch result {
         case .success(let payload):
             summaries = payload.1

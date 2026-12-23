@@ -71,6 +71,107 @@ extension CloudSyncTests {
         #expect(deferred[SyncSourceID.notes.recordName(for: copy)]?.payload == Data("other".utf8))
     }
 
+    @Test(arguments: [SyncSourceID.notes, .snippets])
+    @MainActor func incomingCaseVariantsKeepBothPayloads(_ kind: SyncSourceID) async throws {
+        let scratch = try ScratchDirectory("case-variants")
+        let library = FileLibrary(kind, in: scratch.url)
+        await library.open()
+        defer { library.stop() }
+        let volume = try library.directory.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey])
+        try await library.receive(["Case.md": "first", "case.md": "second"])
+
+        #expect(try library.text(of: "Case.md") == "first")
+        let deferred = library.syncState.deferredArrivals(of: kind)
+        if volume.volumeSupportsCaseSensitiveNames == true {
+            #expect(try library.text(of: "case.md") == "second")
+            #expect(deferred.isEmpty)
+        } else {
+            #expect(deferred.count == 1)
+            #expect(deferred[kind.recordName(for: "case.md")]?.payload == Data("second".utf8))
+        }
+    }
+
+    @Test @MainActor func deletingTheLastSyncedNoteCannotTrashAReplacement() async throws {
+        let scratch = try ScratchDirectory("replaced-library")
+        let library = FileLibrary(.notes, in: scratch.url)
+        await library.open()
+        defer { library.stop() }
+        try await library.receive(["Work.md": "synced"])
+        try library.replaceFolder()
+        try Data("unrelated".utf8).write(to: library.directory.appending(path: "Work.md"))
+
+        try await library.receive([:], deleting: ["Work.md"])
+
+        #expect(try library.text(of: "Work.md") == "unrelated")
+        #expect(await library.source.snapshot() == nil)
+        let deferred = library.syncState.state.deferred
+        #expect(deferred[SyncSourceID.notes.recordName(for: "Work.md")]?.isDeletion == true)
+    }
+
+    @Test(arguments: [true, false])
+    @MainActor func aCaseOnlyRenameNeverTrashesTheIncomingNote(_ oldFileExists: Bool) async throws {
+        let scratch = try ScratchDirectory("case-rename")
+        let library = FileLibrary(.notes, in: scratch.url)
+        await library.open()
+        defer { library.stop() }
+        try await library.receive(["Work.md": "old"])
+        if !oldFileExists {
+            try FileManager.default.removeItem(at: library.directory.appending(path: "Work.md"))
+        }
+
+        try await library.receive(["work.md": "new"], deleting: ["Work.md"])
+
+        let name = SyncSourceID.notes.recordName(for: "work.md")
+        if let waiting = library.syncState.deferredArrivals(of: .notes)[name] {
+            #expect(waiting.payload == Data("new".utf8))
+            try await library.receive(["work.md": "new"])
+        }
+        #expect(try library.text(of: "work.md") == "new")
+        #expect(library.syncState.state.deferred.isEmpty)
+    }
+
+    @Test(arguments: [SyncSourceID.notes, .snippets])
+    @MainActor func queuedSavesCannotReadFromAReplacementFolder(_ kind: SyncSourceID) async throws {
+        let scratch = try ScratchDirectory("queued-save")
+        let library = FileLibrary(kind, in: scratch.url)
+        await library.open()
+        defer { library.stop() }
+        let file = library.directory.appending(path: "Work.md")
+        try Data("original".utf8).write(to: file)
+        let snapshot = try #require(await library.source.snapshot())
+        library.syncState.update {
+            _ = $0.ledger.record(snapshot, of: kind, now: .distantPast, includes: { _ in true })
+        }
+        #expect(await library.source.payload(for: "Work.md") == Data("original".utf8))
+
+        try library.replaceFolder()
+        try Data("unrelated".utf8).write(to: file)
+
+        #expect(await library.source.payload(for: "Work.md") == nil)
+        #expect(library.syncState.state.ledger.pendingChanges[kind.recordName(for: "Work.md")] == .save)
+    }
+
+    @Test(arguments: [true, false])
+    @MainActor func changingFoldersStopsTheWholeBatch(_ duringSnapshot: Bool) async throws {
+        let scratch = try ScratchDirectory("switch-during-merge")
+        let library = FileLibrary(.notes, in: scratch.url)
+        await library.open()
+        defer { library.stop() }
+        try await library.receive(["Work.md": "original"])
+        try Data("local".utf8).write(to: library.directory.appending(path: "Plan.md"))
+        let next = scratch.url.appending(path: "Next", directoryHint: .isDirectory)
+        let replacement = NotesRepository(notesDirectory: next)
+        let work = try replacement.create(title: "Work", source: "unrelated")
+        let moving = RelocatingNotes(library, to: replacement, duringSnapshot: duringSnapshot)
+
+        try await library.receive(["Plan.md": "incoming", "Work.md": "update"], using: moving)
+
+        #expect(library.notes.notesDirectory == next)
+        #expect(try replacement.load(work.id) == work)
+        #expect(try replacement.list().count == 1)
+        #expect(library.syncState.state.deferred.isEmpty)
+    }
+
     @Test(arguments: [SyncSourceID.notes, .snippets], [false, true])
     @MainActor func reopeningAMovedLibraryPausesUntilRecovery(_ kind: SyncSourceID, legacy: Bool) async throws
     {
@@ -116,8 +217,7 @@ extension CloudSyncTests {
         let changes = ledger.record(empty, of: kind, now: .distantPast, includes: { _ in true })
         #expect(changes == [kind.recordName(for: "Last.md"): .delete])
 
-        try FileManager.default.moveItem(at: library.directory, to: scratch.url.appending(path: "Away"))
-        try FileManager.default.createDirectory(at: library.directory, withIntermediateDirectories: false)
+        try library.replaceFolder()
         #expect(await library.source.snapshot() == nil)
         library.syncState.update { $0.ledger.forget(kind == .notes ? .notes : .snippets) }
         try await library.receive(["Last.md": "restored"])
@@ -136,7 +236,10 @@ private struct FileLibrary {
     init(_ kind: SyncSourceID, in root: URL) {
         directory = root.appending(path: "Library", directoryHint: .isDirectory)
         syncState = CloudSyncStateStore(directory: root.appending(path: "CloudSync"))
-        notes = NotesStore(repository: NotesRepository(notesDirectory: directory))
+        notes = NotesStore(
+            repository: NotesRepository(notesDirectory: directory) { url in
+                try FileManager.default.moveItem(at: url, to: root.appending(path: "Trash"))
+            })
         snippets = SnippetsStore(
             repository: SnippetRepository(applicationSupportRoot: root, snippetsDirectory: directory))
         if kind == .notes {
@@ -155,19 +258,60 @@ private struct FileLibrary {
         snippets.stop()
     }
 
-    func receive(_ incoming: [String: String]) async throws {
+    func replaceFolder() throws {
+        let moved = directory.deletingLastPathComponent().appending(path: "Away")
+        try FileManager.default.moveItem(at: directory, to: moved)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+    }
+
+    func receive(
+        _ incoming: [String: String], deleting names: [String] = [],
+        using override: (any FileSyncSource)? = nil
+    ) async throws {
         let session = CloudSyncSession(
-            store: syncState, sources: [source], isEnabled: { _ in true }, onEvent: { _ in })
+            store: syncState, sources: [override ?? source], isEnabled: { _ in true }, onEvent: { _ in })
         let records = try incoming.map { key, text in
             try CloudSyncRecordCodec.record(
                 named: source.id.recordName(for: key), systemFields: nil, key: key,
                 payload: Data(text.utf8), modifiedAt: .distantPast, assetDirectory: directory)
         }
-        await session.receive(records, deletions: [])
+        await session.receive(records, deletions: names.map(source.id.recordName(for:)))
         syncState.update { $0.ledger.join([source.id == .notes ? .notes : .snippets]) }
     }
 
     func text(of name: String) throws -> String {
         try String(contentsOf: directory.appending(path: name), encoding: .utf8)
+    }
+}
+
+@MainActor
+private final class RelocatingNotes: FileSyncSource {
+    let id = SyncSourceID.notes
+    let library: FileLibrary
+    let destination: NotesRepository
+    let duringSnapshot: Bool
+    var directory: URL { library.notes.notesDirectory }
+    var syncState: CloudSyncStateStore { library.syncState }
+
+    init(_ library: FileLibrary, to destination: NotesRepository, duringSnapshot: Bool) {
+        self.library = library
+        self.destination = destination
+        self.duringSnapshot = duringSnapshot
+    }
+
+    func observe() {}
+    func fileData(for key: String) async -> Data? { await library.source.fileData(for: key) }
+    func apply(_ changes: SyncChanges) async -> Set<String> { await library.source.apply(changes) }
+
+    func fileVersions() async -> [String: String]? {
+        let versions = await library.source.fileVersions()
+        if duringSnapshot { await library.notes.relocate(to: destination) }
+        return versions
+    }
+
+    func preserveLocal(_ key: String) async -> Bool {
+        let saved = await library.source.preserveLocal(key)
+        await library.notes.relocate(to: destination)
+        return saved
     }
 }

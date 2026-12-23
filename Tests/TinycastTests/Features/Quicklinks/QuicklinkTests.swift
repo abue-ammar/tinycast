@@ -402,11 +402,37 @@ extension QuicklinksSuite {
             store.load()
             #expect(!store.isAvailable)
             #expect(store.quicklinks == [link])
-            #expect(throws: QuicklinkError.storageUnavailable) { try store.remove(id: link.id) }
+
+            try Self.execute("UPDATE offline SET link = 'https://example.com/new'", on: database)
             try Self.execute("ALTER TABLE offline RENAME TO quicklinks", on: database)
+            #expect(throws: QuicklinkError.storageUnavailable) { try store.remove(id: link.id) }
+            #expect(throws: QuicklinkError.storageUnavailable) { try store.togglePinned(id: link.id) }
+            #expect(throws: QuicklinkError.storageUnavailable) { try store.setEnabled(false, id: link.id) }
+            #expect(throws: QuicklinkError.storageUnavailable) {
+                try store.setShowsInRootSearch(false, id: link.id)
+            }
+            #expect(store.quicklinks == [link])
+
             store.load()
             #expect(store.isAvailable)
-            #expect(store.quicklinks == [link])
+            var edited = link
+            edited.link = "https://example.com/new"
+            #expect(store.quicklinks == [edited])
+        }
+
+        @Test func aMalformedIDCannotProduceAnEmptyBackup() throws {
+            let store = QuicklinkStore(directory: scratch.url)
+            try store.add(Self.link("Kept"))
+            try Self.execute("UPDATE quicklinks SET id = 'invalid'", on: database)
+
+            let reopened = QuicklinkStore(directory: scratch.url)
+            reopened.load()
+            #expect(!reopened.isAvailable)
+            var backup = SettingsBackup()
+            #expect(throws: QuicklinkError.storageUnavailable) {
+                try backup.gatherQuicklinks(from: reopened)
+            }
+            #expect(backup.quicklinks == nil)
         }
 
         @Test func anImportWhoseWriteFailsChangesNothingInMemoryOrOnDisk() throws {

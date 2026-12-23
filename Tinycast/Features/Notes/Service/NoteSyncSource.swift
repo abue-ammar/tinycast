@@ -32,9 +32,8 @@ final class NoteSyncSource: FileSyncSource {
             uniqueKeysWithValues: sources.map { ($0.key.rawValue, SyncVersion.of(Data($0.value.utf8))) })
     }
 
-    func payload(for key: String) async -> Data? {
-        guard SyncFileName.isValid(key) else { return nil }
-        return await store.syncedSource(of: NoteID(rawValue: key)).map { Data($0.utf8) }
+    func fileData(for key: String) async -> Data? {
+        await store.syncedSource(of: NoteID(rawValue: key)).map { Data($0.utf8) }
     }
 
     func apply(_ changes: SyncChanges) async -> Set<String> {
