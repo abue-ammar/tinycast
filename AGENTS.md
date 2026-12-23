@@ -10,14 +10,14 @@ Start with the affected code, its tests and the [feature invariants](docs/README
 Check the current project, manifests and scripts before using commands from an earlier checkout.
 Keep the change focused on the requested behavior.
 
-| When working on | Read the relevant sections of |
-| --- | --- |
-| Ownership, processes or [source layout](docs/architecture.md#the-tree) | [Architecture](docs/architecture.md) |
-| Swift APIs, concurrency, naming or comments | [Engineering standards](docs/standards.md) |
-| Views, appearance or icons | [UI](docs/ui.md) |
-| Building, running or generating data | [Development](docs/development.md) |
-| Tests and verification | [Testing](docs/testing.md#definition-of-done) |
-| Packaging or shipping | [Release](docs/release.md) |
+| When working on                                                        | Read the relevant sections of                 |
+| ---------------------------------------------------------------------- | --------------------------------------------- |
+| Ownership, processes or [source layout](docs/architecture.md#the-tree) | [Architecture](docs/architecture.md)          |
+| Swift APIs, concurrency, naming or comments                            | [Engineering standards](docs/standards.md)    |
+| Views, appearance or icons                                             | [UI](docs/ui.md)                              |
+| Building, running or generating data                                   | [Development](docs/development.md)            |
+| Tests and verification                                                 | [Testing](docs/testing.md#definition-of-done) |
+| Packaging or shipping                                                  | [Release](docs/release.md)                    |
 
 Strongly prefer modern Apple APIs, including macOS 27 APIs where they improve the implementation.
 Preserve macOS 26 support and check availability against the SDKs used locally and in CI.
