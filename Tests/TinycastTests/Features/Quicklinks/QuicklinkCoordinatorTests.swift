@@ -22,6 +22,14 @@ extension QuicklinksSuite {
             try Scenario(directory: scratch.url, template: template)
         }
 
+        @Test func theCoordinatorLoadsOnlyItsScratchRanking() throws {
+            let visit = LauncherVisit(anchor: .distantFuture, openedAt: .now, searchTerms: ["docs"])
+            let ranking = ["fixture": visit]
+            try JSONEncoder().encode(ranking).write(to: scratch.url.appending(path: "launcher-ranking.json"))
+            let scenario = try makeScenario()
+            #expect(scenario.ranking.visits == ranking)
+        }
+
         @Test(arguments: ["selection", "selectedText"])
         func missingSelectionTriesCopyOnceAndReportsFailure(_ token: String) async throws {
             let scenario = try makeScenario(
@@ -625,6 +633,7 @@ extension QuicklinksSuite {
             let quicklink: Quicklink
             let coordinator: QuicklinkCoordinator
             let appIndex: AppIndex
+            let ranking: LauncherRankingStore
 
             var palette: PaletteState { interactions.palette }
 
@@ -639,7 +648,7 @@ extension QuicklinksSuite {
                 quicklink = try store.add(
                     Quicklink(name: "Wikipedia", link: template, openWithBundleID: browser))
 
-                let ranking = LauncherRankingStore()
+                ranking = LauncherRankingStore(fileURL: directory.appending(path: "launcher-ranking.json"))
                 let aliases = AliasStore(defaults: defaults.defaults)
                 appIndex = AppIndex(ranking: ranking, aliases: aliases)
                 coordinator = QuicklinkCoordinator(

@@ -186,8 +186,9 @@ name. Rule 5 applies at any length, while rule 3 only protects an exact title pa
 
 ## One fold, everywhere
 
-`FuzzyMatch.normalized` is the only text fold in the launcher: NFC precomposition, format scalars
-stripped, then `[.caseInsensitive, .diacriticInsensitive, .widthInsensitive]` with `locale: nil`.
+The launcher and `BundleLocalization` share `SearchNormalization.fold`. It applies NFC precomposition,
+strips format scalars, then folds with `[.caseInsensitive, .diacriticInsensitive, .widthInsensitive]`
+and `locale: nil`.
 `SearchText` applies it once per field and once per query, learned search terms are stored in it, and
 alternate-name dedup, category lookup and rename dedup all call it. A full-width IME query therefore
 matches, and is learned, under the same key. ASCII text skips ICU entirely on a fast scalar check.

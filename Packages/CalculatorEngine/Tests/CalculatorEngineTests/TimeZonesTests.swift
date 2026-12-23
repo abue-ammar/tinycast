@@ -370,7 +370,8 @@ struct TimeZonesTests {
     func aClockAtAPlaceAloneConvertsToTheMacsZone(_ home: LocalConversion, _ query: String) throws {
         let expected = CalcResult(
             expression: "5:30 PM", sourceBadge: "Los Angeles", targetBadge: home.target,
-            payload: .value(display: home.time + home.dayNote, copyText: home.time), canChain: false)
+            payload: .value(display: home.time + home.dayNote, copyText: home.time),
+            canChain: false, usesCalendar: true)
         #expect(try CalcFixtures.evaluate(query, at: CalcFixtures.septemberNoon, zone: home.zone) == expected)
     }
 
@@ -443,7 +444,7 @@ struct TimeZonesTests {
     @Test func nowInACountryIsItsMainClock() throws {
         let expected = CalcResult(
             expression: "12:00 PM", sourceBadge: "UTC", targetBadge: "New York",
-            payload: .value(display: "8:00 AM", copyText: "8:00 AM"), canChain: false)
+            payload: .value(display: "8:00 AM", copyText: "8:00 AM"), canChain: false, usesCalendar: true)
         #expect(try CalcFixtures.evaluate("now in usa", at: CalcFixtures.septemberNoon) == expected)
     }
 
@@ -451,7 +452,7 @@ struct TimeZonesTests {
     func aCountrysTimezoneIsItsMainClock(_ query: String) throws {
         let expected = CalcResult(
             expression: "12:00 PM", sourceBadge: "UTC", targetBadge: "Toronto",
-            payload: .value(display: "8:00 AM", copyText: "8:00 AM"), canChain: false)
+            payload: .value(display: "8:00 AM", copyText: "8:00 AM"), canChain: false, usesCalendar: true)
         #expect(try CalcFixtures.evaluate(query, at: CalcFixtures.septemberNoon) == expected)
     }
 
@@ -459,7 +460,7 @@ struct TimeZonesTests {
     func aCountrysTimeConvertsToAnother(_ query: String) throws {
         let expected = CalcResult(
             expression: "8:00 AM", sourceBadge: "Toronto", targetBadge: "Shanghai",
-            payload: .value(display: "8:00 PM", copyText: "8:00 PM"), canChain: false)
+            payload: .value(display: "8:00 PM", copyText: "8:00 PM"), canChain: false, usesCalendar: true)
         #expect(try CalcFixtures.evaluate(query, at: CalcFixtures.septemberNoon) == expected)
     }
 

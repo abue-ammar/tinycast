@@ -153,7 +153,7 @@ struct AppEntry: Identifiable, Hashable, Sendable {
         let existing = [name] + alternateTitles
         guard !candidate.isEmpty,
             !existing.contains(where: {
-                FuzzyMatch.normalized($0) == FuzzyMatch.normalized(candidate)
+                SearchNormalization.fold($0) == SearchNormalization.fold(candidate)
             })
         else { return }
         alternateTitles.append(candidate)
@@ -298,7 +298,7 @@ extension AppEntry.Kind {
     private static let byCategoryName: [String: AppEntry.Kind] = {
         func table(_ names: (AppEntry.Kind) -> [String]) -> [String: AppEntry.Kind] {
             allCases.reduce(into: [:]) { table, kind in
-                for name in names(kind) { table[FuzzyMatch.normalized(name)] = kind }
+                for name in names(kind) { table[SearchNormalization.fold(name)] = kind }
             }
         }
         // English wins a clash, so a translation never takes a word English already answers.
@@ -654,7 +654,7 @@ final class AppIndex {
                 }
                 result.append(entry)
             }
-            let byName = Dictionary(grouping: result.indices) { FuzzyMatch.normalized(result[$0].name) }
+            let byName = Dictionary(grouping: result.indices) { SearchNormalization.fold(result[$0].name) }
             for group in byName.values {
                 let byVersion = Dictionary(grouping: group) { result[$0].subtitle ?? "" }
                 for index in group {
@@ -738,7 +738,7 @@ final class AppIndex {
     /// Slice order is section order, so filtering keeps sections and selection aligned.
     private func categoryListing(_ kind: AppEntry.Kind, query: String) -> [AppEntry] {
         let listed = searchEntries.filter {
-            $0.kind == kind || FuzzyMatch.normalized($0.name) == query
+            $0.kind == kind || SearchNormalization.fold($0.name) == query
         }
         return byUsage(listed, usage: ranking.snapshot())
     }

@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SQLite3
 import Testing
 
 @testable import Tinycast
@@ -179,10 +180,10 @@ extension ClipboardSuite {
             #expect(texts(in: history.store) == [longest])
         }
 
-        @Test func editingOutsideTheResidentWindowUpdatesTheSearchMemo() throws {
+        @Test func editingOutsideTheResidentWindowUpdatesTheSearchMemo() async throws {
             let history = try History()
             let store = history.store
-            store.importEntries(numberedEntries(count: 1200))
+            await store.importEntries(numberedEntries(count: 1200))
             let oldest = try #require(store.search("entry 0", filter: .all).first)
             #expect(!store.items.contains { $0.id == oldest.id })
 
@@ -192,11 +193,11 @@ extension ClipboardSuite {
             #expect(store.search("renamed", filter: .all).map(\.id) == [oldest.id])
         }
 
-        @Test func retentionSparesOlderPinsInMemoryAndOnReopen() throws {
+        @Test func retentionSparesOlderPinsInMemoryAndOnReopen() async throws {
             let history = try History()
             let store = history.store
             let old = Date().addingTimeInterval(-2 * 86_400)
-            store.importEntries([
+            await store.importEntries([
                 textEntry("ancient-pinned", at: old), textEntry("ancient-loose", at: old + 1),
                 textEntry("fresh", at: .now)
             ])
@@ -212,11 +213,11 @@ extension ClipboardSuite {
             #expect(Set(texts(in: reopened)) == ["ancient-pinned", "fresh"])
         }
 
-        @Test func aPinnedMatchLeadsEvenWhenTheFullTextLimitWouldMissIt() throws {
+        @Test func aPinnedMatchLeadsEvenWhenTheFullTextLimitWouldMissIt() async throws {
             let history = try History()
             let store = history.store
             let base = Date().addingTimeInterval(-10_000)
-            store.importEntries(
+            await store.importEntries(
                 [textEntry("needle in the haystack", at: base)]
                     + (1...259).map {
                         textEntry("haystack filler \($0)", at: base + Double($0))
@@ -331,7 +332,9 @@ extension ClipboardSuite {
         @Test func syncInterleavesRowsByCaptureTimeAndCanPinAndRemoveExistingRows() async throws {
             let history = try History()
             let now = Date()
-            history.store.importEntries([textEntry("old", at: now - 300), textEntry("new", at: now - 100)])
+            await history.store.importEntries([
+                textEntry("old", at: now - 300), textEntry("new", at: now - 100)
+            ])
 
             _ = await history.store.applySynced(
                 [textEntry("middle", at: now - 200), textEntry("newest", at: now)], images: [:], removing: [])
@@ -361,16 +364,56 @@ extension ClipboardSuite {
             #expect(!ClipboardStore(directory: scratch.url).wasRebuilt)
         }
 
-        @Test func exportStreamsEveryRowExactlyOnceEvenOutsideTheResidentWindow() throws {
+        @Test func exportStreamsEveryRowExactlyOnceEvenOutsideTheResidentWindow() async throws {
             let history = try History()
             let total = 1200
-            history.store.importEntries(numberedEntries(count: total))
+            let entries = Array(numberedEntries(count: total).reversed())
+            let importing = Task.immediate { await history.store.importEntries(entries) }
+            #expect(history.store.items.isEmpty)
+            try #require(await importing.value == total)
+            #expect(history.store.items.first?.id == entries.first?.id)
             #expect(history.store.items.count < total)
 
             var exported: [ClipboardItem] = []
             ClipboardStore.forEachStoredItem(inDatabaseAt: history.store.dbURL) { exported.append($0) }
             #expect(exported.count == total)
             #expect(Set(exported.compactMap(\.text)).count == total)
+        }
+
+        @Test func aCancelledImportDoesNotWriteOrPublishRows() async throws {
+            let history = try History()
+            let entries = numberedEntries(count: 1200)
+            let importing = Task { @MainActor in await history.store.importEntries(entries) }
+            importing.cancel()
+            #expect(await importing.value == nil)
+            #expect(history.store.items.isEmpty)
+            let reopened = history.reopen()
+            reopened.load()
+            #expect(reopened.items.isEmpty)
+        }
+
+        @Test func aRejectedCommitReportsNoSuccessAndRemovesOnlyNewBlobs() throws {
+            let history = try History()
+            let store = history.store
+            history.add("kept")
+            let staged = history.directory.appending(path: "new.png")
+            let kept = store.imagesDir.appending(path: "kept.png")
+            try Data("existing".utf8).write(to: kept)
+            try Data("new".utf8).write(to: staged)
+            var handle: OpaquePointer?
+            defer { sqlite3_close_v2(handle) }
+            try #require(sqlite3_open_v2(store.dbURL.path, &handle, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK)
+            let db = try #require(handle)
+            sqlite3_commit_hook(db, { _ in 1 }, nil)
+
+            let result = ClipboardStore.importStoredItems(
+                in: db, adoptingImagesInto: store.imagesDir,
+                [ClipboardItem(imagePath: staged.path, sourceBundleID: nil)])
+
+            #expect(result == nil)
+            store.load()
+            #expect(texts(in: store) == ["kept"])
+            #expect(try FileManager.default.contentsOfDirectory(atPath: store.imagesDir.path) == ["kept.png"])
         }
 
         enum ImageRemoval: Sendable {
@@ -517,13 +560,13 @@ extension ClipboardSuite {
             #expect(history.store.search(query, filter: .all).count == 1)
         }
 
-        @Test func importingFilesDeduplicatesByPathAndDoesNotAdoptBlobs() throws {
+        @Test func importingFilesDeduplicatesByPathAndDoesNotAdoptBlobs() async throws {
             let history = try History()
             let first = ClipboardItem(filePath: "/tmp/one.pdf", sourceBundleID: nil)
             let second = ClipboardItem(filePath: "/tmp/two.pdf", sourceBundleID: nil)
 
-            #expect(history.store.importEntries([first, second]) == 2)
-            #expect(history.store.importEntries([first]) == 0)
+            #expect(await history.store.importEntries([first, second]) == 2)
+            #expect(await history.store.importEntries([first]) == 0)
             #expect(history.store.items.allSatisfy { $0.imagePath == nil })
         }
 

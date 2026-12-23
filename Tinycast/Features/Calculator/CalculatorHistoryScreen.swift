@@ -3,10 +3,22 @@ import SwiftUI
 
 struct CalculatorHistoryScreen: PaletteScreen {
     let history: CalculatorHistoryStore
-    let currencyRates: CurrencyRateStore
     let core: AppCore
     let vm: PaletteState
     let openActions: () -> Void
+    private let calc: CalcResult?
+
+    init(
+        history: CalculatorHistoryStore, currencyRates: CurrencyRateStore, core: AppCore,
+        vm: PaletteState, openActions: @escaping () -> Void
+    ) {
+        self.history = history
+        self.core = core
+        self.vm = vm
+        self.openActions = openActions
+        // Selection, the card and its actions need the same instant within one screen.
+        calc = CalcMemo.evaluate(vm.query, rates: currencyRates.rates, format: core.calcNumberFormat)
+    }
 
     /// The card is a row like any other, so the flat selection indexes `rows` with no offset.
     enum Row: Equatable, Identifiable {
@@ -22,7 +34,6 @@ struct CalculatorHistoryScreen: PaletteScreen {
     }
 
     private var format: CalcNumberFormat { core.calcNumberFormat }
-    private var calc: CalcResult? { CalcMemo.evaluate(vm.query, rates: currencyRates.rates, format: format) }
     /// History is stored canonical, so a localized query is searched in the same spelling.
     private var entries: [CalcHistoryEntry] { history.search(format.canonical(vm.query) ?? vm.query) }
 

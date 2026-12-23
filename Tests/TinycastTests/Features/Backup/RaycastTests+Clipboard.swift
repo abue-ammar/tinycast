@@ -92,12 +92,12 @@ extension BackupSuite.RaycastTests {
     // MARK: - Retention
 
     @MainActor
-    @Test func importKeepsOldPinsAndPrunesOldUnpinnedText() throws {
+    @Test func importKeepsOldPinsAndPrunesOldUnpinnedText() async throws {
         let scratch = try ScratchDirectory("raycast-clipboard")
         let store = ClipboardStore(directory: scratch.url.appending(path: "history"))
         #expect(store.maxAge == ClipboardRetention.threeMonths.maxAge)
 
-        #expect(store.importEntries(try Self.retentionCandidates()) == 5)
+        #expect(await store.importEntries(try Self.retentionCandidates()) == 5)
 
         #expect(store.search("", filter: .all).compactMap(\.text) == Self.retainedTexts)
         store.enforceLimits()
@@ -105,11 +105,11 @@ extension BackupSuite.RaycastTests {
     }
 
     @MainActor
-    @Test func importedPinsAndPruningSurviveAReload() throws {
+    @Test func importedPinsAndPruningSurviveAReload() async throws {
         let scratch = try ScratchDirectory("raycast-clipboard")
         let directory = scratch.url.appending(path: "history")
         let store = ClipboardStore(directory: directory)
-        _ = store.importEntries(try Self.retentionCandidates())
+        _ = await store.importEntries(try Self.retentionCandidates())
         store.enforceLimits()
         store.close()
 

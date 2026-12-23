@@ -26,7 +26,7 @@ enum LauncherOrder {
         private static let prefixLength = 3
 
         init(_ raw: String) {
-            name = FuzzyMatch.normalized(raw.split(whereSeparator: \.isWhitespace).joined(separator: " "))
+            name = SearchNormalization.fold(raw.split(whereSeparator: \.isWhitespace).joined(separator: " "))
             query = FuzzyMatch.Query(name)
         }
 

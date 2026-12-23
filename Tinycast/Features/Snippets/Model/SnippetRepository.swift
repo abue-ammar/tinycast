@@ -315,7 +315,7 @@ struct SnippetRepository: Sendable {
             let fileURL = snippetsDirectory.appendingPathComponent(fileName)
             try mappedError(at: fileURL) {
                 let fileURL = try validatedFileURL(fileURL)
-                let base = fileURL.deletingPathExtension().lastPathComponent
+                let base = SyncFileName.conflictStem(fileName)
                 var suffix = 2
                 var destination = snippetsDirectory.appendingPathComponent("\(base)-\(suffix).md")
                 while FileManager.default.fileExists(atPath: destination.path) {

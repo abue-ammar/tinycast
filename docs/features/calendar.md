@@ -181,9 +181,10 @@ while the palette is hidden with that editor kept, it summons the palette back o
 
 ## Reading the store
 
-`CalendarStore` queries `MeetingSpan.interval(from:calendar:)` (midnight today through midnight one,
-two or seven days on, in the Mac's own zone) and re-reads whenever `span` changes under it, but only once
-it has read at all, so enabling the feature never fires two queries. **The fetch stays on the main
+The main app's `CalendarStore` queries `MeetingSpan.interval(from:calendar:)` (midnight today through
+midnight one, two or seven days on, in the Mac's own zone) and re-reads when the span changes.
+Settings reads only the list of calendars for its picker. Both processes stop observing changes
+when Calendar is disabled and check consent again before any queued reload. **The fetch stays on the main
 actor**: at most a week of events is a sub-millisecond query and `EKEventStore` is not `Sendable`, so
 pushing it off-main would be a fight with no measurable gain. Both the launch-time load and the
 per-summon refresh are deferred into a `Task`, because the first EventKit query pays for its XPC
@@ -336,7 +337,7 @@ preference lands on `.disabled` and `.today` rather than fighting them. `MenuBar
 `.disabled` is the one switch that takes the item out of the menu bar, and a second one would only
 disagree with it.
 
-`CalendarStore.access` is a snapshot, refreshed on `start`, on every `reload` and after a request;
+`CalendarStore.access` is a snapshot, refreshed on enablement, on every `reload` and after a request.
 TCC announces nothing when a grant changes in Settings. `refreshAccess()` is why anything that acts on
 `access` outside those three re-reads first: the enable path, so its guard cannot bounce off a stale
 `.granted` and leave a dead button, and the Calendar pane on appear, so a grant made in Settings while

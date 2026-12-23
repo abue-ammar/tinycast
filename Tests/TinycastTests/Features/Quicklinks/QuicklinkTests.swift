@@ -393,6 +393,22 @@ extension QuicklinksSuite {
             #expect(throws: QuicklinkError.storageUnavailable) { try store.add(Self.link("Anything")) }
         }
 
+        @Test func aFailedQueryKeepsTheLastLibraryUnavailableUntilItCanBeReadAgain() throws {
+            let store = QuicklinkStore(directory: scratch.url)
+            let link = try store.add(
+                Quicklink(
+                    name: "Kept", link: "https://example.com", createdAt: Date(timeIntervalSince1970: 1000)))
+            try Self.execute("ALTER TABLE quicklinks RENAME TO offline", on: database)
+            store.load()
+            #expect(!store.isAvailable)
+            #expect(store.quicklinks == [link])
+            #expect(throws: QuicklinkError.storageUnavailable) { try store.remove(id: link.id) }
+            try Self.execute("ALTER TABLE offline RENAME TO quicklinks", on: database)
+            store.load()
+            #expect(store.isAvailable)
+            #expect(store.quicklinks == [link])
+        }
+
         @Test func anImportWhoseWriteFailsChangesNothingInMemoryOrOnDisk() throws {
             let store = QuicklinkStore(directory: scratch.url)
             _ = try store.add(Self.link("Kept"))

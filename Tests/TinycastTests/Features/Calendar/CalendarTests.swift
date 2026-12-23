@@ -12,6 +12,47 @@ struct CalendarTests {
     static let automatic = MenuBarSummary(
         leadMinutes: 5, hideAfterMinutes: nil, linkedOnly: false, hideCurrentAtStart: true)
 
+    @MainActor
+    @Test(arguments: [true, false])
+    func onlyTheMainAppRequestsEventsAndUsesTheConfiguredSpan(readsEvents: Bool) async throws {
+        let scratch = try ScratchDefaults("calendar")
+        let settings = AppSettings(defaults: scratch.defaults, domain: scratch.name)
+        settings.calendarEnabled = true
+        settings.calendarSpan = .nextSevenDays
+        var requests: [MeetingSpan?] = []
+        let store = CalendarStore(
+            settings: settings, readsEvents: readsEvents, defaults: scratch.defaults,
+            readAccess: { .granted }, read: { _, span in requests.append(span) })
+        defer { store.stop() }
+        store.applyEnabled()
+        await store.initialReload?.value
+        #expect(requests == [readsEvents ? .nextSevenDays : nil])
+        settings.calendarSpan = .today
+        store.reload()
+        #expect(requests == (readsEvents ? [.nextSevenDays, .today] : [nil, nil]))
+    }
+
+    @MainActor
+    @Test(arguments: [true, false])
+    func disablingCalendarBlocksQueuedAndSubsequentReads(readsEvents: Bool) async throws {
+        let scratch = try ScratchDefaults("calendar")
+        let settings = AppSettings(defaults: scratch.defaults, domain: scratch.name)
+        settings.calendarEnabled = true
+        var reads = 0
+        let store = CalendarStore(
+            settings: settings, readsEvents: readsEvents, defaults: scratch.defaults,
+            readAccess: { .granted }, read: { _, _ in reads += 1 })
+        store.applyEnabled()
+        let queued = try #require(store.initialReload)
+        settings.calendarEnabled = false
+        store.reload()
+        store.applyEnabled()
+        await queued.value
+        store.reloadIfStale(now: .now)
+        #expect(reads == 0)
+        #expect(store.initialReload == nil)
+    }
+
     // MARK: Provider detection
 
     @Test(arguments: [

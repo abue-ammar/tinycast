@@ -165,7 +165,6 @@ struct CalendarSettingsView: View {
     private func setCalendarEnabled(_ enabled: Bool) {
         Task {
             guard await core.calendarCoordinator.setCalendarEnabled(enabled) else { return }
-            store.start()
             mainApp.send(.reloadCalendar)
         }
     }

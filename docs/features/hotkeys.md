@@ -82,13 +82,12 @@ Shortcuts are also spelled as typeable chords (`ctrl+option+left`) in the opt-in
 `HotKeySpelling` is that grammar; `HotKeySettingsFile` applies through `setBinding`, so `UserDefaults`
 stays the one store either way.
 
-System Settings panes use `boundPaneBundleIDs`; custom commands, quicklinks, window layouts, rooms
-and custom window sizes use their stable UUIDs in `boundCustomCommandIDs`, `boundQuicklinkIDs`,
-`boundWindowLayoutIDs`, `boundWindowRoomIDs` and `boundCustomWindowSizeIDs`. Those five are the per-item case (unlike a fixed catalog, there is no `allCases` to walk), so each needs an index for `start()`
-to re-register from
-and to prune bindings whose record was deleted while Tinycast wasn't running. That prune is why
-`QuicklinkStore` loads at launch even when the feature is off
-(see [quicklinks.md](quicklinks.md#hotkeys)).
+System Settings panes use `boundPaneBundleIDs`. Custom commands, quicklinks, custom Quick Actions,
+window layouts, rooms and custom window sizes use their stable UUIDs in `boundCustomCommandIDs`,
+`boundQuicklinkIDs`, `boundQuickActionIDs`, `boundWindowLayoutIDs`, `boundWindowRoomIDs` and
+`boundCustomWindowSizeIDs`. Startup reads each index to register shortcuts and prune bindings for
+items deleted while Tinycast was closed. [Quicklinks](quicklinks.md#hotkeys) and custom Quick Actions
+load even when disabled. If either library fails to load, its index and shortcuts stay intact.
 Apple Shortcuts keep the same kind of index in `boundAppleShortcutIDs`, pruned not at launch but after
 the first successful read of the library, since a failed read looks exactly like deletion
 (see [apple-shortcuts.md](apple-shortcuts.md#sweeping-deleted-shortcuts)).

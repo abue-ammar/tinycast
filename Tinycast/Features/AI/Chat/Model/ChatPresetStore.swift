@@ -8,8 +8,10 @@ final class ChatPresetStore {
     private(set) var isAvailable = true
 
     private let fileURL: URL
+    private let isEnabled: () -> Bool
 
-    init(directory: URL? = nil) {
+    init(directory: URL? = nil, isEnabled: @escaping () -> Bool) {
+        self.isEnabled = isEnabled
         fileURL = (directory ?? Self.defaultDirectory).appendingPathComponent("chat-presets.json")
     }
 
@@ -22,6 +24,7 @@ final class ChatPresetStore {
 
     /// Runs each time AI is switched on, so it starts over rather than keep an old refusal.
     func load() {
+        guard isEnabled() else { return }
         presets = []
         isAvailable = true
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
@@ -79,7 +82,7 @@ final class ChatPresetStore {
 
     /// Persisted before the list moves, so a save the reader was told landed is on disk.
     private func commit(_ updated: [ChatPreset]) throws(ChatPresetError) {
-        guard isAvailable else { throw .storageUnavailable }
+        guard isEnabled(), isAvailable else { throw .storageUnavailable }
         let ordered = updated.sorted(by: ChatPreset.precedes)
         guard ordered != presets else { return }
         let encoder = JSONEncoder()

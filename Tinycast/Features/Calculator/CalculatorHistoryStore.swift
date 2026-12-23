@@ -1,3 +1,4 @@
+import CalculatorEngine
 import Foundation
 
 /// One past calculation, recorded when the user copies an answer.
@@ -5,9 +6,22 @@ struct CalcHistoryEntry: Identifiable, Codable, Hashable, Sendable {
     let id: UUID
     let expression: String
     let result: String
+    let copyText: String
     let createdAt: Date
+}
 
-    var copyText: String { result.replacingOccurrences(of: ",", with: "") }
+extension CalcHistoryEntry {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        expression = try values.decode(String.self, forKey: .expression)
+        result = try values.decode(String.self, forKey: .result)
+        // Older histories and backups have only the display string.
+        copyText =
+            try values.decodeIfPresent(String.self, forKey: .copyText)
+            ?? result.replacingOccurrences(of: ",", with: "")
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+    }
 }
 
 /// A capped JSON file beside `ClipboardStore` so `brew uninstall --zap` gets it too.
@@ -30,8 +44,8 @@ final class CalculatorHistoryStore {
     /// Bumped on every persisted mutation, so the key above names the entries it filtered.
     private var revision = 0
 
-    init() {
-        fileURL = AppPaths.applicationSupport().appendingPathComponent("calculator-history.json")
+    init(fileURL: URL = AppPaths.applicationSupport().appending(path: "calculator-history.json")) {
+        self.fileURL = fileURL
         entries = Self.stored(at: fileURL)
     }
 
@@ -48,16 +62,19 @@ final class CalculatorHistoryStore {
             .flatMap { try? JSONDecoder().decode([CalcHistoryEntry].self, from: $0) } ?? []
     }
 
-    func record(expression: String, result: String) {
-        // Re-copying the same answer (Enter twice, or from history) shouldn't stack duplicates.
-        if let latest = entries.first, latest.expression == expression, latest.result == result {
-            return
+    func record(_ answer: CalcResult) -> CalcHistoryEntry? {
+        guard case .value(let display, let copyText) = answer.payload else { return nil }
+        if let latest = entries.first, latest.expression == answer.expression,
+            latest.result == display, latest.copyText == copyText
+        {
+            return latest
         }
-        entries.insert(
-            CalcHistoryEntry(id: UUID(), expression: expression, result: result, createdAt: Date()),
-            at: 0)
+        let entry = CalcHistoryEntry(
+            id: UUID(), expression: answer.expression, result: display, copyText: copyText, createdAt: Date())
+        entries.insert(entry, at: 0)
         if entries.count > Self.cap { entries.removeLast(entries.count - Self.cap) }
         persist()
+        return entry
     }
 
     func remove(_ entry: CalcHistoryEntry) {

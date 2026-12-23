@@ -54,6 +54,7 @@ final class AIChatCoordinator {
         core.chatPresets.load()
         // Deferred off the launch path like the clipboard's own read; history fills in behind it.
         Task {
+            guard settings.aiEnabled else { return }
             core.chatHistory.load()
             // Inside the enabled branch only: off means the file is untouched, however old it gets.
             applyRetention()

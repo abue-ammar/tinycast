@@ -66,9 +66,36 @@ extension AISuite {
         }
 
         @MainActor
+        @Test func disabledPresetLoadsIgnoreStartupAndPeerChangesUntilAIIsEnabled() throws {
+            let scratch = try ScratchDirectory("presets")
+            let file = scratch.url.appending(path: "chat-presets.json")
+            let defaults = try ScratchDefaults("ai-presets")
+            let settings = AppSettings(defaults: defaults.defaults, domain: defaults.name)
+            let store = ChatPresetStore(directory: scratch.url) { settings.aiEnabled }
+            try Data("invalid".utf8).write(to: file)
+            store.load()
+            #expect(store.isAvailable)
+            let saved = ChatPreset(name: "SEO", instructions: "Review.")
+            try JSONEncoder().encode([saved]).write(to: file)
+            store.load()
+            #expect(store.presets.isEmpty)
+
+            settings.aiEnabled = true
+            store.load()
+            #expect(store.presets == [saved])
+            settings.aiEnabled = false
+            try Data("[]".utf8).write(to: file)
+            store.load()
+            #expect(store.presets == [saved])
+            settings.aiEnabled = true
+            store.load()
+            #expect(store.presets.isEmpty)
+        }
+
+        @MainActor
         @Test func aPresetWithABlankNameOrBlankInstructionsIsRefused() throws {
             let scratch = try ScratchDirectory("presets")
-            let store = ChatPresetStore(directory: scratch.url)
+            let store = ChatPresetStore(directory: scratch.url) { true }
             #expect(throws: ChatPresetError.emptyName) {
                 try store.add(ChatPreset(name: " ", instructions: "Review."))
             }
@@ -80,18 +107,18 @@ extension AISuite {
         @MainActor
         @Test func aSavedPresetIsTrimmedAndSurvivesARelaunchUntilDeleted() throws {
             let scratch = try ScratchDirectory("presets")
-            let store = ChatPresetStore(directory: scratch.url)
+            let store = ChatPresetStore(directory: scratch.url) { true }
             let saved = try store.add(ChatPreset(name: "  SEO  ", iconSymbol: " ", instructions: " Review. "))
             #expect(saved.name == "SEO")
             #expect(saved.iconSymbol == nil)
             #expect(saved.instructions == "Review.")
 
-            let reopened = ChatPresetStore(directory: scratch.url)
+            let reopened = ChatPresetStore(directory: scratch.url) { true }
             reopened.load()
             #expect(reopened.presets == store.presets, "presets survive a relaunch")
 
             try store.remove(id: saved.id)
-            let afterDelete = ChatPresetStore(directory: scratch.url)
+            let afterDelete = ChatPresetStore(directory: scratch.url) { true }
             afterDelete.load()
             #expect(afterDelete.presets.isEmpty, "a deleted preset stays deleted")
         }
@@ -101,7 +128,7 @@ extension AISuite {
             let scratch = try ScratchDirectory("presets")
             let file = scratch.url.appending(path: "chat-presets.json")
             try Data("not json".utf8).write(to: file)
-            let store = ChatPresetStore(directory: scratch.url)
+            let store = ChatPresetStore(directory: scratch.url) { true }
             store.load()
             #expect(!store.isAvailable)
             #expect(throws: ChatPresetError.storageUnavailable) {

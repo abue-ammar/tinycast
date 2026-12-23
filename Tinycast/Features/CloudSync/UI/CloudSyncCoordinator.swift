@@ -366,8 +366,8 @@ final class CloudSyncCoordinator {
             LauncherListSyncSource(
                 favorites: core.favorites, fallbacks: core.fallbacks,
                 entryKeys: { [unowned self] in self.entryKeys }),
-            SnippetSyncSource(store: core.snippetsStore),
-            NoteSyncSource(store: core.notesStore) { [unowned self, unowned core] in
+            SnippetSyncSource(store: core.snippetsStore, syncState: store),
+            NoteSyncSource(store: core.notesStore, syncState: store) { [unowned self, unowned core] in
                 // A missing folder we previously synced must never look like mass deletion.
                 core.settings.notesEnabled && core.settings.notesFolder == nil && syncs(.notes)
                     && core.notesStore.notesDirectory == defaultNotes

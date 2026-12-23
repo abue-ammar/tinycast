@@ -101,7 +101,7 @@ final class EmojiIndex {
     /// Ranked fuzzy matches over names and keywords; an empty query returns nothing.
     func search(_ query: String, frequent: FrequentEmojiStore, limit: Int = 320) -> [EmojiEntry] {
         guard let catalog else { return [] }
-        let trimmed = FuzzyMatch.normalized(query).trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = SearchNormalization.fold(query).trimmingCharacters(in: .whitespacesAndNewlines)
         let unwrapped =
             trimmed.count > 2 && trimmed.first == ":" && trimmed.last == ":"
             ? String(trimmed.dropFirst().dropLast()) : trimmed

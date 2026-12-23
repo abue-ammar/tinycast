@@ -334,10 +334,12 @@ belong to the editor surface, so neither appears when no note is active.
 
 ## Autosave
 
-Editor changes update the main-actor draft immediately and debounce save for 300 milliseconds. Only the
-active source is retained. A successful save refreshes metadata ordering; switching waits for the same
-flush before loading another source. Termination awaits that flush before the app exits, but never
-vetoes the quit.
+Editor changes update the main-actor draft immediately and debounce save for 300 milliseconds.
+A successful save refreshes metadata ordering. Creating or selecting a note flushes the active
+draft before disk work and saves any edits made during that work before changing the editor.
+If that save fails, the draft stays open. Repeating Create with the same text selects the file
+already created once the draft is saved. Termination awaits a flush before the app exits, but
+never vetoes the quit.
 
 **A save overwrites whatever is on disk.** There is no watcher, no revision comparison and no conflict
 state: editing the _active_ note in another app while Tinycast has it open loses that edit the next time

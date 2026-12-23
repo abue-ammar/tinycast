@@ -274,14 +274,17 @@ final class CloudSyncSession: CKSyncEngineDelegate {
         changes.upserts = changes.upserts.filter { !identical.contains($0.key) }
         let unrecorded = Set(
             local.keys.filter { store.state.ledger.entry(named: id.recordName(for: $0))?.version == nil })
-        for key in changes.upserts.keys where unrecorded.contains(key) {
-            _ = await source.preserveLocal(key)
+        var deferred: Set<String> = []
+        if let files = source as? any FileSyncSource {
+            let names = changes.upserts.keys.filter { local[$0] == nil || unrecorded.contains($0) }
+            deferred = await files.preserveConflicts(names, unrecorded: unrecorded)
+            for key in deferred { changes.upserts[key] = nil }
         }
         let candidates = unrecorded.subtracting(arrivals.upserts.keys)
         if !candidates.isEmpty, !changes.upserts.isEmpty {
             changes.deletions.formUnion(await source.duplicates(of: changes.upserts, among: candidates))
         }
-        let deferred = changes.isEmpty ? [] : await source.apply(changes)
+        if !changes.isEmpty { deferred.formUnion(await source.apply(changes)) }
         let reread = changes.isEmpty ? local : await source.snapshot()
         store.update { state in
             for key in identical {
@@ -295,7 +298,7 @@ final class CloudSyncSession: CKSyncEngineDelegate {
         }
         deferArrivals(
             SyncChanges(
-                upserts: changes.upserts.filter { deferred.contains($0.key) },
+                upserts: arrivals.upserts.filter { deferred.contains($0.key) },
                 deletions: arrivals.deletions.intersection(deferred)),
             of: id)
         onEvent(.ledgerChanged)

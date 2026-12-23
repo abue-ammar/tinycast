@@ -48,7 +48,7 @@ final class AppCore {
     let calcHistory = CalculatorHistoryStore()
     let currencyRates = CurrencyRateStore()
     let regionNumberFormat = RegionNumberFormatMonitor()
-    let calendarStore = CalendarStore()
+    let calendarStore: CalendarStore
     let meetingClock = MeetingClock()
     let updateChecker = UpdateCheckStore()
     let supportReminders: SupportReminderStore
@@ -76,7 +76,7 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var mcp = MCPServerManager(oauth: mcpOAuth)
     let quickActionSettings = QuickActionSettingsStore()
     let customQuickActions = CustomQuickActionStore()
-    let chatPresets = ChatPresetStore()
+    let chatPresets: ChatPresetStore
     let chatGPTSubscription = ChatGPTSubscriptionManager()
     let installedAI = InstalledAIManager()
     let planUsage = PlanUsageMonitor()
@@ -405,6 +405,8 @@ final class AppCore {
         let chatHistory = ChatHistoryStore(directory: AppPaths.applicationSupport())
         self.launcherRanking = launcherRanking
         self.settings = settings
+        calendarStore = CalendarStore(settings: settings, readsEvents: ProcessRole.current == .main)
+        chatPresets = ChatPresetStore { settings.aiEnabled }
         self.chatHistory = chatHistory
         supportReminders = SupportReminderStore(settings: settings)
         aiChats = AIChatSurfacesState(history: chatHistory)
@@ -581,7 +583,9 @@ final class AppCore {
         else { return terminate() }
         load()
         chatPresets.load()
-        if settings.calendarEnabled { calendarStore.start() }
+        track({ _ = $0.aiEnabled }, reproject: { $0.chatPresets.load() })
+        calendarStore.applyEnabled()
+        track({ _ = $0.calendarEnabled }, reproject: { $0.calendarStore.applyEnabled() })
         track({ _ = $0.snippetsEnabled }, reproject: { $0.applySnippetsStoreEnabled() })
         let mainApp = MainAppLink(link: link, mirror: makeSharedStateMirror, core: self)
         self.mainApp = mainApp
@@ -594,6 +598,7 @@ final class AppCore {
 
     /// Stops only what Settings' process started for its panes; the main app's engines are its own.
     func prepareSettingsForTermination() {
+        calendarStore.stop()
         snippetsStore.stop()
         chatGPTSubscription.stop()
         installedAI.stop()
@@ -628,11 +633,11 @@ final class AppCore {
     private func loadHotKeys() {
         hotKeys.load(
             customCommandIDs: Set(customCommands.commands.map(\.id)),
-            quicklinkIDs: Set(quicklinks.quicklinks.map(\.id)),
+            quicklinkIDs: quicklinks.isAvailable ? Set(quicklinks.quicklinks.map(\.id)) : nil,
             windowLayoutIDs: Set(windowLayouts.layouts.map(\.id)),
             windowRoomIDs: Set(rooms.rooms.map(\.id)),
             customWindowSizeIDs: Set(customWindowSizes.sizes.map(\.id)),
-            quickActionIDs: Set(customQuickActions.actions.map(\.id)))
+            quickActionIDs: customQuickActions.isAvailable ? Set(customQuickActions.actions.map(\.id)) : nil)
     }
 
     private func reportInstall(_ report: UpdateCheckStore.InstallReport?) {
@@ -689,7 +694,7 @@ final class AppCore {
         // Snippets load after `start()`; observing `snippets` re-registers them once they arrive.
         case .snippet(let id):
             return settings.snippetsEnabled && snippetsStore.record(id: id)?.snippet.isEnabled == true
-        case .quickAction: return settings.quickActionsEnabled
+        case .quickAction: return settings.quickActionsEnabled && customQuickActions.isAvailable
         case .quicklink(let id):
             return settings.quicklinksEnabled && quicklinks.quicklink(id: id)?.isEnabled == true
         case .appleShortcut: return settings.appleShortcutsEnabled
@@ -960,9 +965,7 @@ final class AppCore {
                 _ = $0.calendarShowInLauncher
                 _ = $0.calendarLauncherLimit
             }, reproject: { $0.calendarCoordinator.publishEntries() })
-        track(
-            { _ = $0.calendarSpan },
-            reproject: { $0.calendarCoordinator.applySpan() })
+        track({ _ = $0.calendarSpan }, reproject: { $0.calendarStore.reload() })
         track(
             {
                 _ = $0.autoJoinMeetings
