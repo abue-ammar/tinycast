@@ -1,7 +1,6 @@
 import Foundation
 
 enum SearchNormalization {
-    /// The one fold every search shares: matching, learned-ranking keys and dedup all call it.
     static func fold(_ value: String) -> String {
         guard value.unicodeScalars.contains(where: { $0.value >= 0xAD }) else {
             return value.lowercased()

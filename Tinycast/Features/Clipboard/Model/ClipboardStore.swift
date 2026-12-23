@@ -1174,7 +1174,6 @@ final class ClipboardStore {
             return nil
         }
         defer { sqlite3_close_v2(db) }
-        // A capture from the poller can hold the write lock; without this the import truncates.
         sqlite3_busy_timeout(db, busyTimeout)
         return importStoredItems(in: db, adoptingImagesInto: imagesDirectory, items)
     }
@@ -1233,7 +1232,6 @@ final class ClipboardStore {
             sourceBundleID: item.sourceBundleID, pinnedAt: item.pinnedAt)
     }
 
-    /// Never let an accepted row point into a staging tree about to be discarded.
     nonisolated private static func moveBlob(from source: String?, to destination: String) -> Bool {
         guard let source else { return false }
         let from = URL(fileURLWithPath: source)

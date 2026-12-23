@@ -1,9 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Dressed like `ShortcutRecorder`; the persistent AppKit field preserves focus across updates.
 struct AliasField: View {
-    /// The owner's `preferenceKey`, taken raw so a row without an `AppEntry` can carry one too.
     let key: String
     let name: String
     @Environment(AliasStore.self) private var aliases
@@ -23,7 +21,6 @@ struct AliasField: View {
                 }
                 AliasTextField(text: $draft, focused: $focused, onCancel: revert)
                     .focusEffectDisabled()
-                    // The pane's `releasesFocusOnOutsideClick` resigns; this catches it landing.
                     .onChange(of: focused) { _, now in
                         if !now { commit() }
                     }
@@ -59,7 +56,6 @@ struct AliasField: View {
         .accessibilityLabel("Alias for \(name)")
     }
 
-    /// The one commit path — ↵ or focus landing elsewhere; a blank draft removes the alias.
     private func commit() {
         aliases.setAlias(draft, for: key)
         draft = aliases.alias(for: key) ?? ""

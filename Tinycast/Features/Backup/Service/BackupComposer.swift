@@ -133,7 +133,6 @@ enum BackupComposer {
         return (written, missing)
     }
 
-    /// A missing image or file reference skips the clip. Hardlink PNGs where possible.
     private nonisolated static func portableItem(
         _ item: ClipboardItem, into bundle: BackupBundle
     )

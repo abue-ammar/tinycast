@@ -100,7 +100,6 @@ struct QuicklinkEditorView: View {
         let warning = Text("This doesn't look like a URL, file path, or deeplink.")
             .foregroundStyle(.orange)
 
-        // Reserve the taller localized message so typing never moves the rows below the preview.
         return ZStack {
             hint
             warning

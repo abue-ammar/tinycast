@@ -125,7 +125,6 @@ struct BackupBundle: Sendable {
             entries = try FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
         } catch CocoaError.fileReadNoSuchFile where allowMissing {
-            // Default folders are created on first use.
             return []
         }
         return try entries.compactMap { entry -> (String, URL)? in
@@ -134,7 +133,6 @@ struct BackupBundle: Sendable {
             else { return nil }
             let values = try entry.resourceValues(forKeys: keys)
             guard values.isHidden != true else { return nil }
-            // Preserve a linked document's name but archive only a regular file.
             if values.isSymbolicLink == true {
                 let target = entry.resolvingSymlinksInPath()
                 guard try target.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true

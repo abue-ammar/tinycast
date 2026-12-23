@@ -147,7 +147,6 @@ final class CalendarStore {
         read(self, readsEvents ? span : nil)
     }
 
-    /// Settings only needs the calendar list for its picker.
     private func readCalendars(span: MeetingSpan?) {
         let store = eventStore ?? EKEventStore()
         eventStore = store
