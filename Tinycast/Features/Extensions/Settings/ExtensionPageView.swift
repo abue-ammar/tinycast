@@ -1,364 +1,156 @@
-import AppKit
 import SwiftUI
 
-/// What an extension's page starts from, read as it opens.
-struct ExtensionPage: Identifiable {
-    let item: ExtensionLibrary.Item
-    let secrets: [String: String]
-
-    var id: String { item.id }
-}
-
-/// One extension's settings: what it uses, its preferences and its switches.
 struct ExtensionPageView: View {
-    @Environment(\.settingsEditorDismiss) private var dismiss
-    let page: ExtensionPage
-    let library: ExtensionLibrary
-    @Binding var appControl: Permissions.AppControlAccess
-    let onUninstall: () -> Void
-
-    @State private var record: ExtensionRecord
-    @State private var secrets: [String: String]
-    @State private var saving = false
-    @State private var failure: String?
-
-    init(
-        page: ExtensionPage, library: ExtensionLibrary, appControl: Binding<Permissions.AppControlAccess>,
-        onUninstall: @escaping () -> Void
-    ) {
-        self.page = page
-        self.library = library
-        _appControl = appControl
-        self.onUninstall = onUninstall
-        _record = State(initialValue: page.item.record)
-        _secrets = State(initialValue: page.secrets)
-    }
-
-    private var manifest: ExtensionManifest { page.item.manifest }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            header
-            Form {
-                ExtensionAboutSection(manifest: manifest, notice: page.item.appControlNotice(appControl))
-                if !manifest.preferences.isEmpty {
-                    ExtensionPreferencesSection(
-                        preferences: manifest.preferences, record: $record, secrets: $secrets)
-                }
-                let commandsWithPreferences = manifest.commands.filter { $0.preferences?.isEmpty == false }
-                ForEach(commandsWithPreferences, id: \.name) { command in
-                    ExtensionPreferencesSection(
-                        preferences: command.preferences ?? [], command: command,
-                        record: $record, secrets: $secrets)
-                }
-                let commandsWithSwitches = manifest.commands.filter {
-                    $0.mode == .menuBar || $0.interval != nil
-                }
-                if !commandsWithSwitches.isEmpty {
-                    ExtensionSwitchesSection(commands: commandsWithSwitches, record: $record)
-                }
-            }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            Divider()
-            footer
-        }
-        .frame(width: 560, height: 560)
-        .settingsEditorPanelSurface()
-        .task(id: saving) {
-            guard saving else { return }
-            await save()
-            saving = false
-        }
-    }
-
-    private var header: some View {
-        HStack(spacing: Theme.Spacing.lg) {
-            IconTile(page.item.bundle.icon())
-                .accessibilityHidden(true)
-                .frame(width: 36, height: 36)
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                Text(verbatim: manifest.name)
-                    .font(Theme.Typography.panelTitle)
-                Text(verbatim: manifest.description)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, Theme.Spacing.dialogInset)
-        .padding(.top, Theme.Spacing.dialogInset)
-        .padding(.bottom, Theme.Spacing.xl)
-    }
-
-    private var footer: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            Button("Uninstall", role: .destructive) {
-                dismiss()
-                onUninstall()
-            }
-            .buttonStyle(.modalAction(.destructive, fillsWidth: false))
-            if let failure {
-                Text(failure).foregroundStyle(.orange)
-            }
-            Spacer()
-            Button("Cancel") { dismiss() }
-                .buttonStyle(.modalAction(.cancel))
-                .keyboardShortcut(.cancelAction)
-            Button("Save") { saving = true }
-                .disabled(saving)
-                .buttonStyle(.modalAction(.primary))
-                .keyboardShortcut(.defaultAction)
-        }
-        .padding(Theme.Spacing.dialogInset)
-    }
-
-    private func save() async {
-        do {
-            try await library.save(record, secrets: secrets, for: page.id)
-            dismiss()
-        } catch is CancellationError {
-            return
-        } catch {
-            failure = String(localized: "The settings couldn't be saved.")
-        }
-    }
-}
-
-private struct ExtensionAboutSection: View {
-    @Environment(\.settingsEditorDismiss) private var dismiss
     @Environment(SettingsNavigationState.self) private var navigation
-    let manifest: ExtensionManifest
-    let notice: String?
+    let page: ExtensionPage
+    let item: ExtensionLibrary.Item
+    let library: ExtensionLibrary
+
+    @State private var confirmingRemoval = false
+    @State private var removing = false
+    @State private var removalFailed = false
+    @State private var appControl: Permissions.AppControlAccess?
+
+    private var manifest: ExtensionManifest { item.manifest }
+    private var record: ExtensionRecord { item.record }
 
     var body: some View {
-        Section("About") {
-            LabeledContent("Author") { Text(verbatim: manifest.author.name) }
-            LabeledContent("Version") { Text(verbatim: manifest.version) }
-            LabeledContent("Permissions") {
-                VStack(alignment: .trailing, spacing: Theme.Spacing.xs) {
-                    let targets = manifest.automationTargets ?? []
-                    if manifest.permissions.isEmpty && targets.isEmpty { Text("None") }
-                    ForEach(manifest.permissions, id: \.self) { Text($0.title) }
-                    ForEach(targets, id: \.self) { bundleID in
-                        Text("Automation for \(bundleID)")
+        Form {
+            Section {
+                Toggle(
+                    isOn: Binding(
+                        get: { record.isEnabled },
+                        set: { library.apply(.setEnabled(id: item.id, enabled: $0)) })
+                ) {
+                    HStack(spacing: Theme.Spacing.lg) {
+                        IconTile(item.bundle.icon())
+                            .frame(
+                                width: SettingsListMetrics.featureIconSize,
+                                height: SettingsListMetrics.featureIconSize
+                            )
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                            Text(verbatim: manifest.name).fontWeight(.semibold)
+                            Text(verbatim: manifest.description)
+                                .font(.subheadline).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                if let appControl, let notice = item.appControlNotice(appControl) {
+                    SettingsRow(title: notice) {
+                        Button("Open Permissions Settings") { navigation.select(.permissions) }
                     }
                 }
             }
-            if let notice {
-                LabeledContent {
-                    Button("Open Permissions Settings") {
-                        dismiss()
-                        navigation.select(.permissions)
-                    }
-                } label: {
-                    Label(notice, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                }
+            .id(SettingsTarget.installed(ExtensionPage(id: item.id)))
+
+            ExtensionCommandsSection(item: item)
+            preferences
+            about
+        }
+        .formStyle(.grouped)
+        .settingsScrollTarget(.extensions)
+        .releasesFocusOnOutsideClick()
+        .settingsEnabled(!removing)
+        .task {
+            guard manifest.permissions.contains(where: \.needsAccessibility) else { return }
+            while !Task.isCancelled {
+                appControl = Permissions.appControlAccess()
+                try? await Task.sleep(for: .seconds(1))
             }
         }
+        .confirmationDialog("Uninstall \(manifest.name)?", isPresented: $confirmingRemoval) {
+            Button("Uninstall", role: .destructive, action: uninstall)
+        } message: {
+            Text("The extension and its data move to the Trash. Its settings and shortcuts are deleted.")
+        }
+        .alert("\(manifest.name) couldn't be uninstalled.", isPresented: $removalFailed) {}
     }
-}
 
-private struct ExtensionPreferencesSection: View {
-    let preferences: [ExtensionManifest.Preference]
-    var command: ExtensionManifest.Command?
-    @Binding var record: ExtensionRecord
-    @Binding var secrets: [String: String]
-
-    var body: some View {
-        Section {
-            ForEach(preferences, id: \.name) { preference in
-                let key = ExtensionRecord.preferenceKey(preference.name, command: command?.name)
-                if preference.kind == .checkbox {
-                    Toggle(isOn: toggle(for: preference, key: key)) { label(for: preference) }
-                } else {
-                    LabeledContent {
-                        field(for: preference, key: key)
-                            .labelsHidden()
-                            .multilineTextAlignment(.leading)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                    } label: {
-                        label(for: preference)
-                    }
-                }
-            }
-        } header: {
-            if let command {
-                Text(verbatim: command.title)
-            } else {
+    @ViewBuilder private var preferences: some View {
+        if !manifest.preferences.isEmpty {
+            Section {
+                ExtensionPreferenceFields(item: item, library: library)
+            } header: {
                 Text("Preferences")
+                    .settingsSearchHighlight(.installed(ExtensionPage(id: item.id, section: .preferences)))
+            }
+        }
+        ForEach(manifest.commands.filter(\.hasSettings), id: \.name) { command in
+            let target = ExtensionPage(id: item.id, section: .preferences, command: command.name)
+            Section {
+                commandPreferences(command)
+            } header: {
+                Text(verbatim: command.title).settingsSearchHighlight(.installed(target))
             }
         }
     }
 
-    private func label(for preference: ExtensionManifest.Preference) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-            Text(verbatim: preference.title)
-            if let description = preference.description {
-                Text(verbatim: description)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+    @ViewBuilder private func commandPreferences(_ command: ExtensionManifest.Command) -> some View {
+        let menu = command.mode == .menuBar
+        let shown = record[showsInMenuBar: command.name]
+        if menu {
+            Toggle(
+                "Show in menu bar",
+                isOn: Binding(
+                    get: { shown },
+                    set: { edit(.menuBar(command.name, $0)) }))
+        }
+        if let interval = command.interval, !menu || shown {
+            Toggle(
+                isOn: Binding(
+                    get: { record[refreshes: command.name, mode: command.mode] },
+                    set: { edit(.refresh(command.name, $0)) })
+            ) {
+                Text("Background refresh")
+                Text(Duration.seconds(interval.seconds), format: .units(width: .wide))
             }
         }
-    }
-
-    private func toggle(for preference: ExtensionManifest.Preference, key: String) -> Binding<Bool> {
-        Binding(
-            get: { record.value(of: preference, command: command?.name) == .bool(true) },
-            set: { record[isOn: key] = $0 })
-    }
-
-    private func secret(_ key: String) -> Binding<String> {
-        Binding(get: { secrets[key] ?? "" }, set: { secrets[key] = $0 })
-    }
-
-    @ViewBuilder
-    private func field(for preference: ExtensionManifest.Preference, key: String) -> some View {
-        let required = preference.isRequired ? Text("Required") : nil
-        switch preference.kind {
-        case .text:
-            let prompt =
-                if case .text(let value) = preference.defaultValue { Text(verbatim: value) } else { required }
-            TextField(preference.title, text: $record[text: key], prompt: prompt)
-                .settingsEditorTextField()
-        case .secret:
-            RevealableSecureField(title: preference.title, text: secret(key), prompt: required)
-                .settingsEditorTextField()
-        case .dropdown(let options):
-            Picker(preference.title, selection: choice(for: preference, key: key)) {
-                if preference.defaultValue == nil {
-                    if preference.isRequired { Text("Required").tag("") } else { Text("None").tag("") }
-                }
-                ForEach(options, id: \.self) { Text(verbatim: $0).tag($0) }
-            }
-        case .application, .file, .folder:
-            ExtensionPreferencePicker(preference: preference, record: $record, key: key)
-        case .checkbox:
-            EmptyView()
+        // A search result can reveal a preference without turning on its menu bar item.
+        if !menu || shown || (page.command == command.name && page.preference != nil) {
+            ExtensionPreferenceFields(item: item, library: library, command: command)
         }
     }
 
-    private func choice(for preference: ExtensionManifest.Preference, key: String) -> Binding<String> {
-        Binding(
-            get: {
-                guard case .text(let value) = record.value(of: preference, command: command?.name) else {
-                    return ""
-                }
-                return value
-            },
-            set: { record[text: key] = $0 })
-    }
-}
-
-private struct ExtensionPreferencePicker: View {
-    let preference: ExtensionManifest.Preference
-    @Binding var record: ExtensionRecord
-    let key: String
-
-    @State private var picking = false
-    @State private var applicationTitle: String?
-    @State private var failure = false
-
-    private var isApplication: Bool { preference.kind == .application }
-    private var selection: String? { isApplication ? applicationTitle : record[file: key]?.title }
-    private var chooseTitle: LocalizedStringResource {
-        switch preference.kind {
-        case .application: "Choose App…"
-        case .folder: "Choose Folder…"
-        default: "Choose File…"
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: Theme.Spacing.sm) {
-            if let selection {
-                Text(verbatim: selection)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Button("Remove", systemImage: "xmark.circle") {
-                    if isApplication {
-                        record[text: key] = ""
-                    } else {
-                        record[file: key] = nil
+    private var about: some View {
+        Group {
+            Section {
+                LabeledContent("Author") { Text(verbatim: manifest.author.name) }
+                LabeledContent("Version") { Text(verbatim: manifest.version) }
+                #if DEBUG
+                    if item.bundle.origin == .developer {
+                        LabeledContent("Source") {
+                            Button("Show in Finder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([item.bundle.location])
+                            }
+                        }
                     }
-                    failure = false
-                }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.plain)
-                .accessibilityLabel("Remove \(selection)")
-            } else if preference.isRequired {
-                Text("Required").foregroundStyle(.secondary)
+                #endif
+            } header: {
+                Text("About").settingsSearchHighlight(.installed(ExtensionPage(id: item.id, section: .about)))
             }
-            if failure {
-                Text("The selection couldn’t be saved.").foregroundStyle(.orange)
+            Section("Permissions") {
+                let targets = manifest.automationTargets ?? []
+                if manifest.permissions.isEmpty && targets.isEmpty { Text("None") }
+                ForEach(manifest.permissions, id: \.self) { Text($0.title) }
+                ForEach(targets, id: \.self) { bundleID in Text("Automation for \(bundleID)") }
             }
-            Button(chooseTitle) { picking = true }
-                .accessibilityLabel(Text(verbatim: preference.title))
-                .accessibilityHint(Text(chooseTitle))
-        }
-        .disabled(picking)
-        .onChange(of: record[text: key], initial: true) { _, id in
-            guard isApplication else { return }
-            applicationTitle =
-                if id.isEmpty {
-                    nil
-                } else {
-                    NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?
-                        .deletingPathExtension().lastPathComponent ?? id
-                }
-        }
-        .task(id: picking) {
-            guard picking else { return }
-            await pick()
-            picking = false
+            Section {
+                Button("Uninstall", role: .destructive) { confirmingRemoval = true }
+            }
         }
     }
 
-    private func pick() async {
-        failure = false
-        do {
-            if isApplication {
-                guard let app = try await ExtensionFileAccess.pickApplication() else { return }
-                try Task.checkCancellation()
-                record[text: key] = app.value
-            } else {
-                let kind: ExtensionWire.FileKind = preference.kind == .folder ? .folder : .file
-                guard let url = try await ExtensionFileAccess.presentPicker(kind, preference.title).first
-                else {
-                    return
-                }
-                let bookmark = try await ExtensionFileBookmark.create(for: url, kind: kind)
-                try Task.checkCancellation()
-                record[file: key] = .init(title: url.lastPathComponent, bookmark: bookmark)
-            }
-        } catch is CancellationError {
-            return
-        } catch {
-            failure = true
-        }
+    private func edit(_ change: ExtensionEdit) {
+        library.apply(.edit(id: item.id, change: change))
     }
-}
 
-private struct ExtensionSwitchesSection: View {
-    let commands: [ExtensionManifest.Command]
-    @Binding var record: ExtensionRecord
-
-    var body: some View {
-        Section {
-            // One loop, so a menu bar command's two switches never share an identity.
-            ForEach(commands, id: \.name) { command in
-                if command.mode == .menuBar {
-                    Toggle(
-                        "Show \(command.title) in the menu bar", isOn: $record[showsInMenuBar: command.name])
-                }
-                if command.interval != nil {
-                    Toggle(
-                        "Refresh \(command.title) in the background",
-                        isOn: $record[refreshes: command.name, mode: command.mode]
-                    )
-                    .disabled(command.mode == .menuBar && !record[showsInMenuBar: command.name])
-                }
-            }
+    private func uninstall() {
+        removing = true
+        library.apply(.uninstall(id: item.id)) { success in
+            removing = false
+            if success { navigation.removedExtension(item.id) } else { removalFailed = true }
         }
     }
 }

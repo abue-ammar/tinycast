@@ -50,10 +50,6 @@ A warning icon next to the numbers means some items haven't synced yet.
 | Clipboard Text        | Text you copied. **Off** until you turn it on                                             |
 | Clipboard Images      | Images you copied. **Off** until you turn it on. They use your iCloud storage             |
 | Window Layouts        | Custom sizes, layouts and rooms                                                           |
-| Extensions            | Extensions from the store, and their text, checkbox and dropdown preferences              |
-
-An extension installs only on a Mac where **Extensions** is turned on, because that switch is your
-agreement to run its code. Passwords and file paths in its preferences stay on each Mac.
 
 ### General Settings
 

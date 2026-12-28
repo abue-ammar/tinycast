@@ -26,13 +26,13 @@ final class ExtensionManager {
     private let snapshots: ExtensionSnapshotStore
     private let hostCalls: ExtensionHostCallRunner
     private let dataFolder: (ExtensionBundle) -> URL
-    private let openSettings: (_ extensionID: String) -> Void
+    private let openSettings: (ExtensionPage) -> Void
     private let showMessage: (String, DialogTone) -> Void
 
     init(
         installed: InstalledExtensionStore, snapshots: ExtensionSnapshotStore,
         hostCalls: ExtensionHostCallRunner,
-        openSettings: @escaping (_ extensionID: String) -> Void,
+        openSettings: @escaping (ExtensionPage) -> Void,
         showMessage: @escaping (String, DialogTone) -> Void,
         signatures: ExtensionSignatureService = ExtensionSignatureService(),
         dataFolder: @escaping (ExtensionBundle) -> URL = { $0.dataFolder }
@@ -53,6 +53,17 @@ final class ExtensionManager {
         if !enabled {
             hostCalls.authorization.cancel()
             stopRuns(where: { _ in true }) { $0.invalidate(.extensionsOff) }
+        }
+    }
+
+    func setEnabled(_ enabled: Bool, for id: String) throws {
+        var record = installed.record(for: id)
+        guard record.isEnabled != enabled else { return }
+        record.isEnabled = enabled
+        try installed.save(record, for: id)
+        if !enabled {
+            hostCalls.authorization.cancel(for: id)
+            stopRuns(where: { $0.bundle.id == id }) { $0.invalidate(.extensionsOff) }
         }
     }
 
@@ -79,7 +90,7 @@ final class ExtensionManager {
         _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason,
         arguments: [String: String] = [:], launchContext: String? = nil
     ) -> ExtensionSession? {
-        guard isEnabled,
+        guard isEnabled, installed.record(for: bundle.id).isEnabled,
             let declaration = bundle.manifest.commands.first(where: { $0.name == command }),
             declaration.missingArgument(in: arguments) == nil,
             reason != .widget || (declaration.widget != nil && declaration.mode == .view)
@@ -122,10 +133,6 @@ final class ExtensionManager {
         Set(running.values.compactMap { $0.session.processIdentifier })
     }
 
-    func stop(_ extensionID: String) {
-        stopRuns(where: { $0.bundle.id == extensionID }) { $0.stop(.closed) }
-    }
-
     func invalidate(_ extensionID: String, command: String? = nil) {
         stopRuns(where: {
             $0.bundle.id == extensionID && (command == nil || $0.session.start.command == command)
@@ -146,10 +153,8 @@ final class ExtensionManager {
                 preferences.contains { $0.kind == .secret }
                 || commandPreferences.contains { $0.kind == .secret }
             let secrets = hasSecrets ? try installed.secrets(for: bundle.manifest) : [:]
-            guard !record.lacksRequired(preferences, secrets: secrets),
-                !record.lacksRequired(commandPreferences, command: command.name, secrets: secrets)
-            else {
-                if isUserRun { openSettings(bundle.id) }
+            if let page = record.missingSettings(for: bundle.manifest, command: command, secrets: secrets) {
+                if isUserRun { openSettings(page) }
                 return nil
             }
             return (

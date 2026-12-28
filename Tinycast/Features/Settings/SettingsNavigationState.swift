@@ -19,6 +19,13 @@ final class SettingsNavigationState {
     }
 
     var tab: SettingsTab { history.current }
+    var extensionPage: ExtensionPage? { history.extensionPage }
+
+    func removedExtension(_ id: String) {
+        history.removeExtension(id)
+        if scrollRequest?.target.extensionPage?.id == id { scrollRequest = nil }
+    }
+
     var canGoBack: Bool { history.canGoBack }
     var canGoForward: Bool { history.canGoForward }
 
@@ -29,12 +36,9 @@ final class SettingsNavigationState {
 
     /// A search result navigates and asks the pane to reveal one section; a sidebar row just navigates.
     func select(_ tab: SettingsTab, revealing target: SettingsTarget? = nil) {
-        history.select(tab)
+        history.select(tab, page: target?.extensionPage)
         // Any navigation puts the previous pulse out, so a stale light can't outlive its pane.
-        flashing = nil
-        guard let target else { return }
-        requests += 1
-        scrollRequest = SettingsScrollRequest(target: target, token: requests)
+        reveal(target)
     }
 
     func beginFlash(_ target: SettingsTarget) {
@@ -54,6 +58,23 @@ final class SettingsNavigationState {
         scrollRequest = nil
     }
 
-    func goBack() { history.goBack() }
-    func goForward() { history.goForward() }
+    func goBack() {
+        history.goBack()
+        restorePage()
+    }
+
+    func goForward() {
+        history.goForward()
+        restorePage()
+    }
+
+    private func restorePage() {
+        reveal(extensionPage.map(SettingsTarget.installed))
+    }
+
+    private func reveal(_ target: SettingsTarget?) {
+        flashing = nil
+        requests += 1
+        scrollRequest = target.map { SettingsScrollRequest(target: $0, token: requests) }
+    }
 }

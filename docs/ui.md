@@ -793,9 +793,9 @@ Shared pane controls live in [SettingsComponents.swift](../Tinycast/Features/Set
 The launcher owns the [alias field](../Tinycast/Features/Launcher/Settings/AliasField.swift).
 
 Settings runs in its own resizable `NSWindow` (the SwiftUI `Settings` scene is unreliable for accessory
-apps) with real traffic lights and a lifecycle wholly its own. It does not share the palette's look: **every pane is a stock
-`Form` with `.formStyle(.grouped)`**, so the cards, headers, row insets and hairlines are all
-system-drawn and a pane reads exactly as macOS System Settings does.
+apps) with real traffic lights and a lifecycle wholly its own. Use a stock `Form` with
+`.formStyle(.grouped)` for settings. The system draws its cards, headers, insets and hairlines.
+The [installed command list](#installed-extensions) shares the Applications row.
 
 - **A pane asks with SwiftUI's `confirmationDialog` or `alert`, not `DialogController`.** The window
   is a stock titled one, so a system sheet on it reads as macOS does, and a sheet is window-modal
@@ -883,9 +883,9 @@ system-drawn and a pane reads exactly as macOS System Settings does.
   It is a **second `List`**, keyed by
   `SettingsSearchEntry.ID`, so result identities never share a selection namespace with `SettingsTab`.
   ⌘F focuses the field, Escape clears it.
-- **`SettingsSearchCatalog` is hand-written, and that is the only option.** A `Form` cannot be asked
-  what rows it holds, so a new row is searchable only once it is listed there, with its anchor, its
-  title and the keywords the title doesn't contain ("caps lock" for Hyper Key).
+- **List built-in settings in `SettingsSearchCatalog`.** Include each row's anchor, title and
+  keywords the title doesn't contain ("caps lock" for Hyper Key). Tinycast Dev adds entries
+  for installed extensions from their manifests and command aliases when the user searches.
   Matching reuses `FuzzyMatch` (`Launcher/Model/SearchRelevance.swift`), multi-term like `NoteSearch`:
   every term must hit the title, the breadcrumb or a keyword, a title hit outranks the rest, and a
   pane outranks its own rows so a bare "clipboard" lands on the pane. `SettingsHistoryTests`
@@ -940,6 +940,26 @@ system-drawn and a pane reads exactly as macOS System Settings does.
   `SettingsListMetrics` keeps row icons at one size, and `SettingsScopeRow` renders folder and
   application scope icons consistently across pages.
   A long list whose rows hold no AppKit control can stay a `LazyVStack`.
+
+### Installed extensions
+
+In Tinycast Dev, **Manage Extensions** controls extension support. **Developer Mode** has its own
+sidebar entry for the developer folder and live logs. The collapsible **Installed** section links to one
+page per extension. Disabling an extension keeps its page and saved choices available. Use
+`SettingsListMetrics.featureIconSize` beside the name and description in the first toggle row.
+Keep the whole extension in one scrolling grouped form.
+
+- **Commands** uses the Applications row for aliases, shortcuts and search visibility. When space
+  is tight, the controls move below the command name. From the launcher, ⌘E reveals the command
+  row. The sliders beside a command scroll to its settings.
+- **Preferences** lists shared settings, followed by command settings under the command
+  name. Menu options appear when the item is enabled. Searching for a specific preference
+  can reveal it without enabling the item. Text saves on Return or when focus leaves the field.
+  Escape discards the draft. Credentials have their own Save button.
+- **About** lists the author and version. Permissions and Uninstall follow at the bottom of the page.
+
+Settings search indexes names, command aliases and preference labels. Keep preference values
+and credentials out of the index. Back and Forward restore the extension and scroll target.
 
 ### The window-layout editor
 

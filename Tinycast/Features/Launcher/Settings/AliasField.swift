@@ -4,6 +4,7 @@ import SwiftUI
 struct AliasField: View {
     let key: String
     let name: String
+    var commitsOnDisappear = false
     @Environment(AliasStore.self) private var aliases
     @State private var draft = ""
     @State private var focused = false
@@ -36,6 +37,9 @@ struct AliasField: View {
             }
         }
         .onAppear { draft = aliases.alias(for: key) ?? "" }
+        .onDisappear {
+            if commitsOnDisappear && focused { commit() }
+        }
         // A backup import replaces the table out from under an unfocused row.
         .onChange(of: aliases.revision) { _, _ in
             if !focused { draft = aliases.alias(for: key) ?? "" }
@@ -74,7 +78,8 @@ struct AliasField: View {
 
 extension AliasField {
     init(entry: AppEntry) {
-        self.init(key: entry.preferenceKey, name: entry.name)
+        self.init(
+            key: entry.preferenceKey, name: entry.name, commitsOnDisappear: entry.kind == .extensionCommand)
     }
 }
 

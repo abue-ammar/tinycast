@@ -88,9 +88,6 @@ struct WidgetsSettingsView: View {
         }
         .formStyle(.grouped)
         .settingsScrollTarget(.widgets)
-        #if DEBUG
-            .task(id: extensions.listingKey) { extensions.refresh() }
-        #endif
         .releasesFocusOnOutsideClick()
         .onChange(of: layout) {
             if undo?.after != layout { undo = nil }

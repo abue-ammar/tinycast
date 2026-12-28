@@ -3,8 +3,10 @@ import SwiftUI
 /// A SwiftUI split, not `NSSplitViewController`: only its sidebar gives `.searchable` a soft edge.
 struct SettingsRootView: View {
     @Environment(SettingsNavigationState.self) private var navigation
+    @Environment(MainAppLink.self) private var mainApp
 
     var body: some View {
+        @Bindable var mainApp = mainApp
         NavigationSplitView {
             SettingsSidebarView()
                 // Ahead of the width: applied after it, the column shrinks to AppKit's default.
@@ -17,6 +19,7 @@ struct SettingsRootView: View {
                 .frame(minWidth: Theme.Size.settingsDetailMinimum)
         }
         .navigationTitle(navigation.tab.title)
+        .alert("The settings couldn't be saved.", isPresented: $mainApp.extensionSaveFailed) {}
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 ControlGroup {

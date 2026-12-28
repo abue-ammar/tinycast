@@ -12,7 +12,7 @@ const SECTIONS: Record<string, string> = {
   launcher: "Launcher",
   features: "Features",
   ai: "AI",
-  extensions: "Raycast extensions",
+  extensions: "Extensions",
   reference: "Reference",
 };
 

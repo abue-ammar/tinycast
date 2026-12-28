@@ -1,6 +1,10 @@
 import SwiftUI
 
 extension View {
+    func settingsSearchHighlight(_ target: SettingsTarget) -> some View {
+        modifier(SearchPill(target: target))
+    }
+
     /// A pane's `Form`: lets a search result scroll one of its sections into view and pulse it.
     /// The pane names itself because both panes are briefly alive across a swap, and by then
     /// `navigation.tab` already reads as the incoming one.
@@ -89,6 +93,7 @@ private struct SettingsScrollTarget: ViewModifier {
         guard let request = navigation.scrollRequest, request.target.tab == tab else { return }
         // This pane may have just mounted, so let its `Form` lay the anchor out before scrolling.
         await Task.yield()
+        guard !Task.isCancelled, navigation.scrollRequest == request else { return }
         withAnimation(.easeOut(duration: Theme.Duration.settingsReveal)) {
             proxy.scrollTo(request.target, anchor: .center)
         }

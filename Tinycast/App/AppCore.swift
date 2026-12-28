@@ -87,8 +87,6 @@ final class AppCore {
 
     /// Set when a layout editor should open with Settings; the pane consumes it.
     var pendingWindowLayoutEdit: WindowLayoutEditRequest?
-    /// The extension whose page should open with Settings; the pane consumes it.
-    var pendingExtensionEdit: String?
 
     @ObservationIgnored private(set) lazy var snippetCoordinator = SnippetCoordinator(
         store: snippetsStore, listener: snippetListener, injector: textInjector,
@@ -321,7 +319,7 @@ final class AppCore {
                 paletteCoordinator.hidePalette(restoreFocus: false)
                 settingsCoordinator.showSettings(tab: .permissions)
             },
-            openSettings: { [unowned self] in openExtensionSettings($0) },
+            openSettings: { [unowned self] in openExtensionPreferences($0) },
             launch: { [unowned self] in
                 extensionCoordinator.launch($0, arguments: $1, context: $2, inBackground: $3)
             },
@@ -699,7 +697,9 @@ final class AppCore {
         case .quicklink(let id):
             return settings.quicklinksEnabled && quicklinks.quicklink(id: id)?.isEnabled == true
         case .appleShortcut: return settings.appleShortcutsEnabled
-        case .extensionCommand: return settings.extensionsEnabled
+        case .extensionCommand(let id):
+            return extensionCoordinator.isEnabled(id.extensionID)
+                && extensionCoordinator.command(for: id) != nil
         case .togglePalette, .app, .settingsPane, .systemAction: return true
         }
     }
@@ -1018,9 +1018,14 @@ final class AppCore {
         trackChatRoute()
     }
 
-    private func openExtensionSettings(_ extensionID: String) {
+    func openExtensionPreferences(_ id: String) {
+        let page = extensionCoordinator.bundles[id]?.manifest.preferencesPage
+        openExtensionSettings(page ?? ExtensionPage(id: id))
+    }
+
+    func openExtensionSettings(_ page: ExtensionPage) {
         paletteCoordinator.hidePalette(restoreFocus: false)
-        settingsCoordinator.showSettings(tab: .extensions, handoff: .editExtension(id: extensionID))
+        settingsCoordinator.showSettings(tab: .extensions, revealing: .installed(page))
     }
 
     /// `.system` resolves to `nil`, so AppKit follows macOS with nothing polling.

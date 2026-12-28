@@ -31,18 +31,19 @@ struct ExtensionLibrary {
             .sorted { $0.manifest.name.localizedStandardCompare($1.manifest.name) == .orderedAscending }
     }
 
-    /// Read from the Keychain, which Settings shares with the main app.
-    func secrets(of item: Item) throws -> [String: String] {
-        guard item.manifest.hasSecrets else { return [:] }
-        return try KeychainSecretStore.extensionSecrets.values(for: item.id)
+    /// Read only for a visible credential field, off the UI thread.
+    @concurrent static func secret(_ key: String, for id: String) async throws -> String {
+        try KeychainSecretStore.extensionSecrets.values(for: id)[key] ?? ""
     }
 
-    func save(_ record: ExtensionRecord, secrets: [String: String], for id: String) async throws {
-        try await mainApp.callExtensions(.save(id: id, record: record, secrets: secrets))
-    }
-
-    func uninstall(_ id: String) async throws {
-        try await mainApp.callExtensions(.uninstall(id: id))
-        coordinator.refresh()
+    func apply(_ call: ExtensionCall, completion: @escaping (Bool) -> Void = { _ in }) {
+        mainApp.editExtension(call) { success in
+            if case .uninstall = call {
+                coordinator.refresh()
+            } else if !success {
+                mainApp.extensionSaveFailed = true
+            }
+            completion(success)
+        }
     }
 }

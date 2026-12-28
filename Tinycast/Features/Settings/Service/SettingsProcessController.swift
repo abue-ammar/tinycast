@@ -60,6 +60,7 @@ final class SettingsProcessController {
         self.mirror = mirror
         link.start()
         mirror.start()
+        core.extensionCoordinator.refresh()
         show(request)
         observeStatus()
     }
@@ -87,6 +88,17 @@ final class SettingsProcessController {
         case .recordingShortcut(let recording): core.hotKeys.isRecordingInSettings = recording
         case .perform(let action): perform(action)
         case .call(let id, let call): start(call, id: id)
+        case .editExtension(let id, let call):
+            // Apply edits in wire order, before a subsequent close or uninstall.
+            let reply: SettingsWire.Reply
+            do {
+                reply = try performExtensions(call)
+            } catch {
+                reply = .failure(error.localizedDescription)
+            }
+            mirror?.flush()
+            send(makeStatus())
+            link?.send(.reply(id, reply))
         case .cancelCall(let id):
             calls.removeValue(forKey: id)?.cancel()
             if stagedBackup?.preview.id == id { discardStagedBackup() }
@@ -195,6 +207,8 @@ final class SettingsProcessController {
             core.fileSearchCoordinator.rebuildIndex()
         case .refreshFileAccess:
             core.fileIndexer.refreshAccess()
+        case .refreshExtensions:
+            core.extensionCoordinator.refresh()
         case .reloadCalendar:
             core.calendarCoordinator.applyEnabled()
         case .downloadDictationModel(let model):
@@ -241,7 +255,6 @@ final class SettingsProcessController {
                 switch call {
                 case .mcp(let call): reply = try await performMCP(call)
                 case .backup(let call): reply = try await performBackup(call, id: id)
-                case .extensions(let call): reply = try performExtensions(call)
                 #if DEBUG
                     case .extensionLog(let extensionID):
                         reply = .extensionLog(core.extensions.developerLog(for: extensionID))
@@ -256,7 +269,7 @@ final class SettingsProcessController {
             guard self.link === link, !isClosing else { return }
             mirror?.flush()
             switch call {
-            case .mcp, .extensions: send(makeStatus())
+            case .mcp: send(makeStatus())
             case .backup: break
             #if DEBUG
                 case .extensionLog: break
@@ -287,8 +300,10 @@ final class SettingsProcessController {
 
     private func performExtensions(_ call: ExtensionCall) throws -> SettingsWire.Reply {
         switch call {
-        case .save(let id, let record, let secrets):
-            try core.extensionCoordinator.saveSettings(record, secrets: secrets, for: id)
+        case .setEnabled(let id, let enabled):
+            try core.extensionCoordinator.setEnabled(enabled, for: id)
+        case .edit(let id, let change):
+            try core.extensionCoordinator.editSettings(change, for: id)
         case .uninstall(let id):
             try core.extensionCoordinator.uninstall(id)
         }

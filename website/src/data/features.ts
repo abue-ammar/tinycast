@@ -89,7 +89,7 @@ export const moreFeatures: MinorFeature[] = [
   {
     icon: "extensions",
     tint: "green",
-    title: "Raycast extensions",
+    title: "Extensions (in development)",
     href: "/docs/extensions",
   },
   {

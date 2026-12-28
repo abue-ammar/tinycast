@@ -113,9 +113,10 @@ extension ExtensionsSuite.Runtime {
         }
 
         #if DEBUG
-            @Test(.timeLimit(.minutes(1)), arguments: [ExtensionWire.Stop.Reason.extensionsOff, .closed])
-            func disablingRevokesHostCallsAndDropsQueuedRuns(_ reason: ExtensionWire.Stop.Reason) async throws
-            {
+            enum DisableScope: CaseIterable { case all, developerMode, oneExtension }
+
+            @Test(.timeLimit(.minutes(1)), arguments: DisableScope.allCases)
+            func disablingRevokesHostCallsAndDropsQueuedRuns(_ scope: DisableScope) async throws {
                 let (manager, bundle) = try await developerExtension(commands: [
                     .init(name: "revoke", title: "Revoke", mode: .view),
                     .init(name: "queued", title: "Queued", mode: .noView)
@@ -129,11 +130,18 @@ extension ExtensionsSuite.Runtime {
                 let queued = try #require(manager.run(bundle, command: "queued", reason: .command))
                 #expect(queued.state == .spawning)
 
-                if reason == .extensionsOff {
+                switch scope {
+                case .all:
                     manager.setEnabled(false)
-                } else {
+                case .developerMode:
                     manager.setDeveloperMode(false)
                     #expect(manager.isEnabled)
+                case .oneExtension:
+                    try manager.setEnabled(false, for: bundle.id)
+                    #expect(manager.isEnabled && manager.isDeveloperModeOn)
+                    #expect(!installed.record(for: bundle.id).isEnabled)
+                    #expect(installed.record(for: "other").isEnabled)
+                    #expect(manager.run(bundle, command: "queued", reason: .schedule) == nil)
                 }
 
                 #expect(manager.developerLog(for: bundle.id) == nil)
@@ -141,9 +149,26 @@ extension ExtensionsSuite.Runtime {
                 #expect(queued.state == .gone)
                 manager.setEnabled(true)
                 manager.setDeveloperMode(true)
+                try manager.setEnabled(true, for: bundle.id)
                 #expect(manager.developerLog(for: bundle.id) == nil)
                 for await state in Observations({ running.state }) where state == .gone { break }
                 #expect(effects.messages.isEmpty)
+                #expect(manager.workerProcessIdentifiers.isEmpty)
+            }
+
+            @Test(.timeLimit(.minutes(1)))
+            func aFailedDisableLeavesTheExtensionRunnable() async throws {
+                let (manager, bundle) = try await developerExtension(commands: [
+                    .init(name: "finish", title: "Finish", mode: .noView)
+                ])
+                defer { manager.setEnabled(false) }
+                try FileManager.default.createDirectory(
+                    at: scratch.url.appending(path: "installed.json"), withIntermediateDirectories: false)
+                #expect(throws: (any Error).self) { try manager.setEnabled(false, for: bundle.id) }
+                #expect(installed.record(for: bundle.id).isEnabled)
+                let run = try #require(manager.run(bundle, command: "finish", reason: .user))
+                for await state in Observations({ run.state }) where state == .gone { break }
+                #expect(effects.messages == ["Finished"])
                 #expect(manager.workerProcessIdentifiers.isEmpty)
             }
 
@@ -227,8 +252,7 @@ extension ExtensionsSuite.Runtime {
                 try stub.writeLauncher(to: executable)
 
                 let manager = ExtensionManager(
-                    installed: InstalledExtensionStore(
-                        fileURL: scratch.url.appending(path: "installed.json")),
+                    installed: installed,
                     snapshots: ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json")),
                     hostCalls: runner(trusted: false), openSettings: { _ in },
                     showMessage: { [effects] text, _ in effects.messages.append(text) },

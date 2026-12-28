@@ -275,9 +275,10 @@ and nothing is copied.
   is adopted.
 - **Work only the main app can do** goes as a `SettingsAction`: the palette editors, rooms, running a
   layout, iCloud Sync, the file index, dictation models, the settings file, updates and Support. MCP
-  edits, authentication, backup operations and an extension's settings use the same request and reply
-  lifecycle. Losing the
-  connection finishes all pending requests. Status comes back as `MainAppStatus`, rebuilt under
+  edits, authentication and backup operations use cancellable calls. Extension edits travel in
+  order so a change to one field reaches the main app before a later uninstall or window close.
+  The main app validates each edit against the manifest and applies it to the current record.
+  Losing the connection finishes all pending requests. Status comes back as `MainAppStatus`, rebuilt under
   observation and sent when it changes. While the log is visible, Developer Mode requests the
   selected run's current standard error. Panes use `MainAppLink` for both.
 - **Shortcut recording** pauses the main app's engines through `HotKeyManager.isRecordingInSettings`; the
@@ -389,6 +390,7 @@ feature owns (General, Navigation, Permissions) lives in `Settings/Panes/`. The 
 (Applications, System Settings, System Actions, Commands) are thin wrappers over the shared
 `LauncherItemsSection`; Apple Shortcuts pairs its feature switch with the same `LauncherItemsList`.
 
-`SettingsTab` and `SettingsSection` both identify by the case itself, never by an index. A selectable
-`List` flattens section and row IDs into one namespace, so overlapping `Int` IDs make SwiftUI drop
-whole sidebar groups; `SettingsHistoryTests` pins the two namespaces apart.
+`SettingsSidebarView.Selection` distinguishes a built-in tab from an installed extension ID.
+Keep section and row identities distinct because SwiftUI flattens them in a selectable `List`.
+`SettingsHistory` keeps the `ExtensionPage` with the tab so Back and Forward can restore the
+selected extension, command or preference. Uninstall removes that extension from both stacks.

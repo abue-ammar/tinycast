@@ -411,6 +411,9 @@ struct LauncherScreen: PaletteScreen {
     private func editItem(at selection: Int) -> Bool {
         guard let entry = entry(at: selection) else { return false }
         switch entry.kind {
+        case .extensionCommand:
+            guard let id = ExtensionCommandID(entryID: entry.id) else { return false }
+            core.openExtensionSettings(ExtensionPage(id: id.extensionID, command: id.command))
         case .quicklink:
             guard let quicklink = quicklink(for: entry) else { return false }
             core.quicklinkCoordinator.editQuicklink(quicklink)

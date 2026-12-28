@@ -84,9 +84,9 @@ Consequences worth knowing:
 
 ### Developer mode for extensions
 
-In Tinycast Dev (Debug), open **Settings › Extensions** and turn on **Enable Extensions** and
-**Run bundles from the developer folder**. Developer Mode skips signature checks, so only
-link bundles you trust.
+In Tinycast Dev (Debug), open **Settings › Manage Extensions** and turn on **Enable Extensions**.
+Select **Developer Mode** in the sidebar and turn on **Run bundles from the developer folder**.
+Developer Mode skips signature checks, so only link bundles you trust.
 
 To set up Hello, run these commands once from the root of `tinycast-extensions`.
 
@@ -97,7 +97,9 @@ swift run tinycast build hello && swift run tinycast pack hello &&
   ln -s "$PWD/extensions/hello/.build/hello.tcext" "$folder/"
 ```
 
-Open the launcher to find Hello. After editing the extension, rerun the build and pack commands.
+Open the launcher to find Hello. Select a command and press **⌘E** to configure it. You can also
+select **Hello** under **Installed** in Settings to see all its commands and preferences.
+After editing the extension, rerun the build and pack commands.
 Repacking replaces the bundle at the same path, so the link keeps working.
 
 With Developer Mode on, pick a local extension under **Live Logs**. The pane shows the active

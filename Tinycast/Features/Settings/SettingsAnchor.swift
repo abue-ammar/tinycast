@@ -65,8 +65,6 @@ extension SettingsAnchor {
     static let quickActionsTranslate = Self(tab: .quickActions, title: "Translate")
 
     static let extensionsExtensions = Self(tab: .extensions, title: "Extensions")
-    static let extensionsInstalled = Self(tab: .extensions, title: "Installed")
-    static let extensionsCommands = Self(tab: .extensions, title: "Commands")
 
     static let dictationDictation = Self(tab: .dictation, title: "Dictation")
     static let dictationCommands = Self(tab: .dictation, title: "Commands")
@@ -145,10 +143,17 @@ enum SettingsTarget: Hashable, Codable, Sendable {
     case section(SettingsAnchor)
     /// The row's visible title, which is also the catalog entry's — they are the same string.
     case row(SettingsAnchor, String)
+    case installed(ExtensionPage)
+
+    var extensionPage: ExtensionPage? {
+        if case .installed(let page) = self { return page }
+        return nil
+    }
 
     var anchor: SettingsAnchor {
         switch self {
         case .section(let anchor), .row(let anchor, _): return anchor
+        case .installed: return .extensionsExtensions
         }
     }
 

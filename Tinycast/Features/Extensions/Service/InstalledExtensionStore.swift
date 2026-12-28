@@ -41,6 +41,61 @@ final class InstalledExtensionStore {
         return try keychain.values(for: manifest.id)
     }
 
+    /// Returns whether a running command's preference values may have changed.
+    func apply(_ change: ExtensionEdit, to manifest: ExtensionManifest) throws -> Bool {
+        let id = manifest.id
+        let previous = record(for: id)
+        var record = previous
+        let invalid = CocoaError(.coderInvalidValue)
+        func kind(_ key: String) -> ExtensionManifest.Preference.Kind? {
+            let parts = key.split(separator: "/", maxSplits: 1)
+            if parts.count == 2 {
+                let command = manifest.commands.first { $0.name == parts[0] }
+                return command?.preferences?.first { $0.name == parts[1] }?.kind
+            }
+            return manifest.preferences.first { $0.name == key }?.kind
+        }
+
+        switch change {
+        case .secret(let key, let value):
+            guard kind(key) == .secret else { throw invalid }
+            var secrets = try secrets(for: manifest)
+            guard secrets[key, default: ""] != value else { return false }
+            secrets[key] = value
+            try save(record, secrets: secrets, for: id)
+            return true
+        case .text(let key, let value):
+            switch kind(key) {
+            case .text, .application: break
+            case .dropdown(let options) where value.isEmpty || options.contains(value): break
+            default: throw invalid
+            }
+            record[text: key] = value
+        case .checkbox(let key, let value):
+            guard kind(key) == .checkbox else { throw invalid }
+            record[isOn: key] = value
+        case .file(let key, let value):
+            let type = kind(key)
+            guard type == .file || type == .folder,
+                value == nil || value?.bookmark.isFolder == (type == .folder)
+            else { throw invalid }
+            record[file: key] = value
+        case .menuBar(let command, let shown):
+            guard manifest.commands.contains(where: { $0.name == command && $0.mode == .menuBar })
+            else { throw invalid }
+            record[showsInMenuBar: command] = shown
+        case .refresh(let command, let enabled):
+            guard manifest.commands.contains(where: { $0.name == command && $0.interval != nil })
+            else { throw invalid }
+            record.backgroundRefresh[command] = enabled
+        }
+
+        guard record != previous else { return false }
+        try save(record, for: id)
+        return previous.preferences != record.preferences
+            || previous.filePreferences != record.filePreferences
+    }
+
     func save(_ record: ExtensionRecord, secrets: [String: String], for id: String) throws {
         let previous = try keychain.values(for: id)
         let updated = secrets.filter { !$0.value.isEmpty }

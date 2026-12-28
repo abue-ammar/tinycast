@@ -74,7 +74,6 @@ yourself, in the app, after reading what they do. Importing snippets doesn't tur
 | Extensions: their code, data and sign-ins                                                                                  | They're third-party code, and their sign-ins are in the Keychain |
 | AI chats, API keys, and all AI and MCP settings                                                                            | Conversations and keys stay on the Mac where they were created   |
 | Quick Actions model, prompts, language and custom actions                                                                  | An import should never change what a shortcut does to your text  |
-| Extension package manager and custom search paths                                                                          | They're specific to this Mac, not part of your setup             |
 | Dictation settings, its shortcut and downloaded models                                                                     | They belong to this Mac's microphone and disk                    |
 | Palette position, auto-switch input source, calendar checkboxes, the browser for meeting links, Snippets and Notes folders | They name things on this Mac that another Mac may not have       |
 | Cached data, like currency rates and update checks                                                                         | Tinycast downloads it again as needed                            |

@@ -4,14 +4,6 @@ export const roadmap = {
   suggest: "Suggest a feature",
   upcoming: [
     {
-      title: "Next release",
-      items: ["End support for Raycast extensions"],
-      note: {
-        text: "To keep using Raycast extensions, stay on",
-        version: "0.22.0",
-      },
-    },
-    {
       title: "In progress",
       items: [
         "Tinycast native extensions",

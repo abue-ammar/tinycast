@@ -6,6 +6,12 @@ struct SettingsSearchEntry: Identifiable, Hashable, Sendable {
     let target: SettingsTarget?
     let title: String
     let keywords: [String]
+    private var parent: String?
+
+    init(page: ExtensionPage, title: String, parent: String, keywords: [String]) {
+        self.init(.installed(page), title, keywords)
+        self.parent = parent
+    }
 
     /// Taking the pane from the target is what makes a row filed under the wrong pane unwritable.
     private init(_ target: SettingsTarget, _ title: String, _ keywords: [String]) {
@@ -35,9 +41,16 @@ struct SettingsSearchEntry: Identifiable, Hashable, Sendable {
 
     var anchor: SettingsAnchor? { target?.anchor }
 
-    var id: String { "\(tab.title)/\(anchor?.title ?? "")/\(title)" }
+    var id: String {
+        if let page = target?.extensionPage {
+            return
+                "extension/\(page.id)/\(page.section.rawValue)/\(page.command ?? "")/\(page.preference ?? "")"
+        }
+        return "\(tab.title)/\(anchor?.title ?? "")/\(title)"
+    }
 
     var breadcrumb: String {
+        if let parent { return parent }
         guard let anchor, anchor.title != tab.title else { return tab.title }
         return "\(tab.title) › \(anchor.title)"
     }
@@ -58,12 +71,14 @@ enum SettingsSearchCatalog {
         var isEmpty: Bool { terms.isEmpty }
     }
 
-    static func results(for raw: String, limit: Int = 50) -> [SettingsSearchEntry] {
+    static func results(
+        for raw: String, including installed: [SettingsSearchEntry] = [], limit: Int = 50
+    ) -> [SettingsSearchEntry] {
         let query = Query(raw)
         guard !query.isEmpty else { return [] }
         // Catalog order is the tie-break, so results don't reshuffle between equal-scoring rows.
         return
-            entries
+            (entries + installed)
             .enumerated()
             .compactMap { item -> (entry: SettingsSearchEntry, score: Int, rank: Int)? in
                 guard let score = score(query, item.element) else { return nil }
@@ -349,18 +364,17 @@ enum SettingsSearchCatalog {
 
     private static let extensions: [SettingsSearchEntry] =
         [
-            .init(pane: .extensions, keywords: ["plugins", "add-ons", "store"])
+            .init(pane: .extensions, keywords: ["plugins", "add-ons"])
         ] + ExtensionsSettingsView.searchRows
 
-    static let extensionRows: [SettingsSearchEntry] = [
-        .init(.extensionsExtensions, "Enable Extensions", keywords: ["plugins", "add-ons"]),
-        .init(
-            group: .extensionsInstalled, "Installed extensions",
-            keywords: ["preferences", "permissions", "uninstall", "menu bar", "background", "update"]),
-        .init(
-            group: .extensionsCommands, "Aliases and shortcuts",
-            keywords: ["alias", "hotkey", "hide"])
-    ]
+    #if DEBUG
+        static let extensionRows: [SettingsSearchEntry] = [
+            .init(
+                .extensionsExtensions, "Enable Extensions",
+                keywords: ["plugins", "add-ons", "manage", "installed"]),
+            .init(pane: .developerMode, keywords: ["extensions", "local", "developer folder", "live logs"])
+        ]
+    #endif
 
     private static let quickActions: [SettingsSearchEntry] = [
         .init(

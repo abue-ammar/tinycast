@@ -111,6 +111,22 @@ extension ExtensionsSuite.Scheduling {
             #expect(clock.notifications.isEmpty)
         }
 
+        @Test func disablingOneExtensionRetiresOnlyItsPendingDeadlines() throws {
+            let host = scheduler()
+            let first = deadline(in: 30, notification: "Disabled")
+            try host.schedule(first, for: Self.owner)
+            try host.schedule(deadline(in: 30, notification: "Due"), for: "pomodoro")
+            host.setExtensions([Self.owner: "Timers", "pomodoro": "Pomodoro"], disabled: [Self.owner])
+            #expect(throws: ExtensionWire.HostCallError.permissionOff) {
+                try host.schedule(first, for: Self.owner)
+            }
+            clock.now += 60
+            host.reconcile()
+            let enabled = scheduler()
+            try enabled.schedule(first, for: Self.owner)
+            #expect(clock.notifications == ["Due"])
+        }
+
         @Test func countdownWithoutAnAlertStillExpires() throws {
             let host = scheduler()
             let silent = deadline(in: 30)

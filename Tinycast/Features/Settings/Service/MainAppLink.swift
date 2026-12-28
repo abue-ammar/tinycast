@@ -5,6 +5,9 @@ import AppKit
 @Observable
 final class MainAppLink {
     private(set) var status = MainAppStatus()
+    var extensionSaveFailed = false
+    /// Cmd-W can close the link before SwiftUI reports focus loss for the current text field.
+    @ObservationIgnored var pendingExtensionText: (id: String, key: String, value: String)?
 
     @ObservationIgnored private let link: ProcessLink<SettingsWire.ToMainApp, SettingsWire.ToSettings>
     @ObservationIgnored private let mirror: SharedStateMirror
@@ -15,7 +18,7 @@ final class MainAppLink {
         case ready
     }
 
-    @ObservationIgnored private var calls: [UUID: CheckedContinuation<SettingsWire.Reply, Error>] = [:]
+    @ObservationIgnored private var calls: [UUID: (Result<SettingsWire.Reply, Error>) -> Void] = [:]
     @ObservationIgnored private var closeTimeout: Task<Void, Never>?
     @ObservationIgnored private var closeState = CloseState.open
 
@@ -63,10 +66,15 @@ final class MainAppLink {
         return status
     }
 
-    func callExtensions(_ call: ExtensionCall) async throws {
-        guard case .extensions = try await request(.extensions(call)) else {
-            throw CocoaError(.coderReadCorrupt)
+    /// Send on the edit itself so switching panes or closing the window cannot cancel a commit.
+    func editExtension(_ call: ExtensionCall, completion: @escaping (Bool) -> Void) {
+        guard acceptsRequests else { return completion(false) }
+        mirror.flush()
+        let id = UUID()
+        calls[id] = { result in
+            if case .success(.extensions) = result { completion(true) } else { completion(false) }
         }
+        link.send(.editExtension(id, call))
     }
 
     #if DEBUG
@@ -99,7 +107,7 @@ final class MainAppLink {
         let id = UUID()
         let reply = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                calls[id] = continuation
+                calls[id] = { continuation.resume(with: $0) }
                 link.send(.call(id, call))
             }
         } onCancel: {
@@ -115,13 +123,13 @@ final class MainAppLink {
 
     private func cancel(_ id: UUID) {
         link.send(.cancelCall(id))
-        calls.removeValue(forKey: id)?.resume(throwing: CancellationError())
+        calls.removeValue(forKey: id)?(.failure(CancellationError()))
     }
 
     private func didClose() {
         let pending = calls.values
         calls.removeAll()
-        for call in pending { call.resume(throwing: SettingsWire.Failure.disconnected) }
+        for call in pending { call(.failure(SettingsWire.Failure.disconnected)) }
         if case .open = closeState {
             core.terminate()
         } else {
@@ -135,6 +143,10 @@ final class MainAppLink {
 
     func beginClosing() {
         guard case .open = closeState else { return }
+        if let draft = pendingExtensionText {
+            pendingExtensionText = nil
+            editExtension(.edit(id: draft.id, change: .text(draft.key, draft.value))) { _ in }
+        }
         closeState = .waiting(nil)
         mirror.flush()
         link.send(.closing)
@@ -169,7 +181,7 @@ final class MainAppLink {
         case .changed(let change):
             mirror.apply(change)
         case .reply(let id, let reply):
-            calls.removeValue(forKey: id)?.resume(returning: reply)
+            calls.removeValue(forKey: id)?(.success(reply))
         case .readyToClose:
             finishClosing()
         case .status(let status):

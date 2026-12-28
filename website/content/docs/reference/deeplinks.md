@@ -126,5 +126,5 @@ the text goes to the app you're in.
 
 ## Extension links
 
-Extension commands use their own links, like `raycast://extensions/<owner>/<extension>/<command>`.
-See [Compatibility](/docs/extensions/compatibility).
+In [Tinycast Dev](/docs/extensions), use `tinycast-dev://extension-command/<id>/<name>`.
+Replace `<id>` with the extension ID and `<name>` with the command name from its manifest.

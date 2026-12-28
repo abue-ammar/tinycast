@@ -1,63 +1,36 @@
 ---
 title: Configuring an extension
-description: Preferences, launcher icons, aliases and background refresh for an extension.
+description: Set an alias, change a shortcut or edit preferences in Tinycast Dev.
 ---
 
-Open **Settings → Extensions**, find the extension in the **Installed** list, and click its row to
-show its settings. In the launcher, <kbd>⌘</kbd><kbd>K</kbd> → **Configure Extension** on any of its
-commands opens the same settings.
+In **Tinycast Dev**, open **Settings** and select the extension under **Installed**. The switch
+next to its name turns the whole extension on or off. Turning it off keeps your settings and
+shortcuts for next time.
+
+## Commands
+
+Each command has an alias field, a shortcut recorder and a checkbox that controls whether it
+appears in launcher search. Select a result in the launcher and press <kbd>⌘</kbd><kbd>E</kbd>
+to jump to that row.
 
 ## Preferences
 
-Any settings the extension defines appear as native controls: checkbox, dropdown, text field,
-password field, file picker, folder picker or app picker.
+Shared preferences appear below the commands. Use the sliders button beside a command to jump
+to its own settings. You can also search Settings for a preference by name.
 
-They're saved separately for each extension in Tinycast's own folder and removed when you uninstall
-the extension.
+Press Return or leave a text field to save it. Press Escape to cancel an edit. For a password,
+click **Save**.
 
-Preferences the extension needs say **Required**. If one is empty when you run a command,
-Tinycast names the missing preferences and offers **Configure Extension**, which opens these
-settings.
+## Menu bar and background refresh
+
+Turn on **Show in menu bar** to see a menu item's options. If a command supports scheduled
+updates, **Background refresh** shows how often it runs.
 
 ## Launcher icon
 
-The developer chooses the icon for each command. By default, extension icons follow the
-Mac’s **Icon & widget style** just like built-in commands. Changing the style in
-**System Settings → Appearance** updates them automatically.
-
-If you’ve selected **Colorful** in Tinycast, choose **Settings → General → Appearance →
-Icon style → System** to follow macOS again. Menu bar icons are separate.
-
-## Command alias
-
-Each command has an alias field next to its shortcut recorder. If you enter `si`, that command comes
-first when you search for `si`, the same as an [app alias](/docs/launcher/aliases).
-
-The field is dimmed when the command is hidden from launcher search.
-
-## Background refresh
-
-A `no-view` command that defines an `interval`, like `1m` or `12h`, can run in the background on that
-schedule. Any subtitle it sets appears next to its name in the launcher. For example, Coffee's
-**Caffeinate Status** updates every minute.
-
-Background refresh is **off** for each command until you run the command yourself once, or turn it on
-in the command's settings. The settings also show when it last refreshed and any error.
-
-In the launcher, a small dot on the row means refresh is on, and a warning appears if the last run
-failed. <kbd>⌘</kbd><kbd>K</kbd> offers **Enable Background Refresh** or
-**Disable Background Refresh**, and **Refresh Now**.
-
-To keep background refresh light:
-
-- The shortest interval is one minute. After a failure, the wait gets longer each time, up to a day.
-- A background run never interrupts a command you're using.
-- A background run never shows toasts, dialogs or windows.
+The extension supplies its icon. Tinycast applies the same icon style as the rest of the launcher.
 
 ## Uninstalling
 
-Click the trash button on the extension's row in **Settings → Extensions** to uninstall it. This
-removes the extension, its storage, cache, preferences, sign-ins, support folder, command shortcuts,
-favorites, hidden items, aliases and learned ranking.
-
-<kbd>⌘</kbd><kbd>K</kbd> → **Uninstall Extension** in the launcher does the same.
+Scroll past **About** and **Permissions**, click **Uninstall** and confirm. Tinycast moves the
+extension and its data to the Trash and deletes its settings and shortcuts.

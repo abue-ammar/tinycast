@@ -14,8 +14,8 @@ extension commands.
 
 Set aliases in **Settings**, in the alias field on the item's row. Every pane that lists launcher
 items has this field, including Applications, System Settings, System Actions, Commands,
-Quicklinks, Quick Actions and each feature's own command list. For extensions, the field is next to
-each command's shortcut in **Settings → Extensions**.
+Quicklinks, Quick Actions and each feature's own command list. In Tinycast Dev, select the extension under **Installed**
+in Settings to edit its command aliases.
 
 Each entry can have one alias. The field has a button to clear it.
 
