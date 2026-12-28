@@ -88,6 +88,17 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         if snapshot?.countdown != nil { drawTitle() }
     }
 
+    func refreshForPowerChange() {
+        // A loaded menu stays alive while open. A scheduled run would otherwise coalesce into it.
+        if isOpen, let session, session.state == .running, session !== actionSession,
+            session.start.reason == .menuOpened || session.start.reason == .schedule,
+            case .menuBar(let shown)? = session.ui, !shown.isLoading
+        {
+            session.stop(.closed)
+        }
+        refresh(.schedule)
+    }
+
     func clearSnapshot() {
         session = nil
         actionGeneration = UUID()
@@ -206,6 +217,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
         }
         refreshArtwork()
         drawButton()
+        if isOpen, snapshot?.isHidden == true { menu.cancelTracking() }
         if isOpen { rebuildMenu() }
     }
 

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 
 @testable import Tinycast
@@ -19,6 +19,21 @@ extension ExtensionsSuite.Scheduling {
 
         init() throws {
             scratch = try ScratchDirectory("extension-deadlines")
+        }
+
+        @Test func repeatedArmingObservesWakeOnlyOnceAndStopsBetweenSessions() {
+            let center = NotificationCenter()
+            var wakes = 0
+            let wakeup = ExtensionTimeWakeup(now: Date.init, workspaceCenter: center) { wakes += 1 }
+            for cycle in 1...3 {
+                wakeup.arm(at: nil, observesChanges: true)
+                wakeup.arm(at: nil, observesChanges: true)
+                center.post(name: NSWorkspace.didWakeNotification, object: NSWorkspace.shared)
+                #expect(wakes == cycle)
+                wakeup.arm(at: nil, observesChanges: false)
+                center.post(name: NSWorkspace.didWakeNotification, object: NSWorkspace.shared)
+                #expect(wakes == cycle)
+            }
         }
 
         @Test func hiddenTimerCrossesSleepAndDeliversOnlyOnceIncludingAfterRelaunch() throws {

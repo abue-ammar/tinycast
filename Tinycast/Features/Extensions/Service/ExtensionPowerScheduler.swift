@@ -27,6 +27,13 @@ final class ExtensionPowerScheduler {
         var entries: [UUID: Entry] = [:]
     }
 
+    private struct ActiveWindow: Equatable {
+        let end: Date?
+        let hasRequiredPower: Bool
+    }
+
+    var onAutomaticChange: ((String) -> Void)?
+
     private static let logger = Logger(
         subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
     private static let maximumAssertions = 64
@@ -42,6 +49,7 @@ final class ExtensionPowerScheduler {
 
     private var owners: [String: Owner]
     private var enabled: Set<String> = []
+    private var activeWindows: [String: [UUID: ActiveWindow]] = [:]
     private var held: [String: [ExtensionWire.PowerMode: UInt32]] = [:]
     private var powerSource: CFRunLoopSource?
     private lazy var wakeup = ExtensionTimeWakeup(now: now) { [weak self] in self?.reconcile() }
@@ -195,16 +203,13 @@ final class ExtensionPowerScheduler {
     private func snapshot(for extensionID: String) -> ExtensionWire.PowerStatus {
         if owners[extensionID] == nil { owners[extensionID] = Owner() }
         let owner = owners[extensionID, default: Owner()]
-        let time = now()
-        let calendar = calendar()
-        let connected = owner.entries.values.contains { $0.definition.acOnly } && onACPower()
         let status = owner.entries.values.map { entry in
-            let window = window(for: entry, at: time, calendar: calendar)
+            let window = activeWindows[extensionID]?[entry.definition.id]
             let modes =
-                window.active && (!entry.definition.acOnly || connected)
+                window?.hasRequiredPower == true
                 ? entry.definition.modes.filter { held[extensionID]?[$0] != nil } : []
             return ExtensionWire.PowerStatus.Assertion(
-                definition: entry.definition, activeModes: modes, endsAt: window.end)
+                definition: entry.definition, activeModes: modes, endsAt: window?.end)
         }
         return .init(
             generation: owner.generation,
@@ -218,12 +223,14 @@ final class ExtensionPowerScheduler {
         let calendar = calendar()
         let running = runningBundleIDs()
         var updated = owners
+        var windows: [String: [UUID: ActiveWindow]] = [:]
         var wanted: [String: Set<ExtensionWire.PowerMode>] = [:]
         var connected: Bool?
         var removedExpired = false
         var next: Date?
         for (id, owner) in owners where enabled.contains(id) {
             var entries = owner.entries
+            windows[id] = [:]
             for (key, entry) in owner.entries {
                 if isOver(entry, at: time, running: running) {
                     entries[key] = nil
@@ -233,9 +240,9 @@ final class ExtensionPowerScheduler {
                 if let change = window.next { next = min(next ?? change, change) }
                 if window.active {
                     if entry.definition.acOnly, connected == nil { connected = onACPower() }
-                    if !entry.definition.acOnly || connected == true {
-                        wanted[id, default: []].formUnion(entry.definition.modes)
-                    }
+                    let allowed = !entry.definition.acOnly || connected == true
+                    windows[id]?[key] = ActiveWindow(end: window.end, hasRequiredPower: allowed)
+                    if allowed { wanted[id, default: []].formUnion(entry.definition.modes) }
                 }
             }
             if entries.count != owner.entries.count {
@@ -244,6 +251,7 @@ final class ExtensionPowerScheduler {
             }
         }
         if removedExpired { discard(updated) }
+        let previousHeld = held
         if !apply(wanted) {
             let retry = time + 30
             next = min(next ?? retry, retry)
@@ -255,6 +263,13 @@ final class ExtensionPowerScheduler {
             self.powerSource = nil
         }
         wakeup.arm(at: next, observesChanges: next != nil || !wanted.isEmpty || connected != nil)
+        // Overlapping windows can change the visible reason without releasing a system assertion.
+        let previous = activeWindows
+        activeWindows = windows
+        for (id, current) in windows {
+            guard let old = previous[id], old != current || previousHeld[id] != held[id] else { continue }
+            onAutomaticChange?(id)
+        }
     }
 
     private func isOver(_ entry: Entry, at time: Date, running: Set<String>) -> Bool {
@@ -299,6 +314,8 @@ final class ExtensionPowerScheduler {
         updated[extensionID] = Owner(entries: owner.entries)
         try save(updated)
         owners = updated
+        // The editing command gets the updated status directly.
+        activeWindows[extensionID] = nil
         reconcile()
         return snapshot(for: extensionID)
     }

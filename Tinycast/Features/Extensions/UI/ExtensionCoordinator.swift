@@ -483,6 +483,15 @@ final class ExtensionCoordinator {
         for item in statusItems.values { item.updateCountdown() }
     }
 
+    func refreshPowerMenus(for extensionID: String) {
+        guard settings.extensionsEnabled, let bundle = bundles[extensionID] else { return }
+        let record = core.installedExtensions.record(for: extensionID)
+        for command in record.refreshIntervals(of: bundle.manifest).keys {
+            let id = ExtensionCommandID(extensionID: extensionID, command: command)
+            statusItems[id]?.refreshForPowerChange()
+        }
+    }
+
     private func runScheduled(_ id: ExtensionCommandID) {
         if let item = statusItems[id] {
             item.refresh(.schedule)

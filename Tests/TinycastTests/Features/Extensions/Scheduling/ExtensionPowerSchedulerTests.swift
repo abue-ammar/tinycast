@@ -51,6 +51,34 @@ extension ExtensionsSuite.Scheduling {
             #expect(inputs.released == [1])
         }
 
+        @Test func automaticChangesNotifyOnlyTheAffectedOwnerOncePerTransition() throws {
+            inputs.time = date("2026-06-08T12:00:00Z")
+            let host = scheduler()
+            var changes: [String] = []
+            host.onAutomaticChange = { changes.append($0) }
+            _ = try set(schedule(start: 720, end: 780), on: host)
+            _ = try set(Definition(id: UUID(), reason: "Timer", trigger: .duration(seconds: 60)), on: host)
+            _ = try set(
+                Definition(id: UUID(), reason: "Power", acOnly: true, trigger: .manual()),
+                on: host, owner: Self.other)
+            #expect(changes.isEmpty)
+
+            inputs.time += 60
+            host.reconcile()
+            #expect(try host.status(for: Self.owner).assertions.count == 1)
+            #expect(inputs.released.isEmpty)
+            #expect(changes == [Self.owner])
+
+            inputs.onAC = false
+            host.reconcile()
+            inputs.time += 3540
+            host.reconcile()
+            host.reconcile()
+            host.disable()
+            host.setExtensions([Self.owner, Self.other])
+            #expect(changes == [Self.owner, Self.other, Self.owner])
+        }
+
         @Test func elapsedDurationRestoresTheSameEndAndCannotBeRenewedByAnOldRequest() throws {
             let host = scheduler()
             let timed = Definition(id: UUID(), reason: "Short hold", trigger: .duration(seconds: 60))
