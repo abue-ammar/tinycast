@@ -202,6 +202,9 @@ node Scripts/gen-countries.js        # -> Packages/CalculatorEngine/Sources/Calc
 `sync-extension-protocol.sh` copies `Sources/TinycastProtocol/` from `tinycast-extensions` at the tag
 it is given, one `.generated.swift` per file with a header naming the tag. That repo is private, so
 the script clones it over SSH. Xcode picks up changes to the synchronized folder automatically.
+To test a pre-release contract before moving its tag, pass a local checkout as the second argument,
+for example `./Scripts/sync-extension-protocol.sh v1.0.0 ../tinycast-extensions`. After tagging,
+run the tag-only command and check that it produces the same files.
 
 `gen-emoji.js` also writes one CLDR keyword pack per language in its `KEYWORD_LOCALES`; adding a
 language is one line there. Pass a directory to keep the downloads between runs:

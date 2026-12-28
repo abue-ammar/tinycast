@@ -131,7 +131,7 @@ struct WidgetsSettingsView: View {
     private func placement(_ slot: WidgetLayout.Slot) -> some View {
         if let index = layout.index(of: slot.kind) {
             HStack {
-                IconTile(symbol: slot.kind.symbol, tint: slot.kind.tint)
+                IconTile(slot.kind.icon(in: extensions))
                     .frame(width: 20, height: 20)
                 Text(slot.kind.title(in: extensions))
                 Spacer()

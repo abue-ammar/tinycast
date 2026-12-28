@@ -34,7 +34,7 @@ extension ExtensionsSuite.Installation {
             let manifest = ExtensionManifest(
                 id: "weather", name: "Weather", version: "1.0.0", description: "A test extension.",
                 author: ExtensionManifest.Author(name: "Test", github: "test"), categories: ["test"],
-                icon: "assets/icon.png", permissions: [], preferences: [],
+                icon: .init(symbol: "star.fill", tint: .blue), permissions: [], preferences: [],
                 commands: [ExtensionManifest.Command(name: "run", title: "Run", mode: .view)])
             try JSONEncoder().encode(manifest).write(to: resources.appending(path: "extension.json"))
             return bundle

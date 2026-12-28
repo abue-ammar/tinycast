@@ -215,7 +215,8 @@ extension ExtensionsSuite.Runtime {
                 let manifest = ExtensionManifest(
                     api: .current, id: "test-extension", name: "Test Extension", version: "1.0.0",
                     description: "Test bundle", author: .init(name: "Test", github: "test"), categories: [],
-                    icon: "assets/icon.png", permissions: [], preferences: [], commands: commands)
+                    icon: .init(symbol: "star.fill", tint: .blue), permissions: [], preferences: [],
+                    commands: commands)
                 let bundle = ExtensionBundle(
                     url: url, location: url, manifest: manifest, origin: .developer, iconStamp: 0)
                 let executable = bundle.executableURL

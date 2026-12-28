@@ -481,6 +481,11 @@ feature lists use the same plain symbols as Clipboard History.
   `SettingsTab.quicklinks.tint` for a quicklink, `.windowManagement` for window commands, layouts and
   rooms. There is no colour to choose.
   `AppEntry.iconSource` turns either kind into `EntryIcon.tile` for the launcher.
+- **Extension entries** use an SF Symbol or a monochrome SVG from the bundle. The extension sets
+  its tint. Commands can supply their own glyph and inherit the tint or choose another one.
+  The launcher, Settings and widget previews resolve the same tile. A user can change the glyph
+  or tint for all commands. The main app saves both choices in the installation record. They stay
+  out of worker preferences, backups and `settings.json`. The status item keeps its own artwork.
 - **Feature lists.** Chat History, Calculator History, Quicklinks, Custom Commands, Snippets and
   Switch Room use `ResultRowSymbol`. It draws the same plain `IconCache.symbolIcon` as Clipboard
   History and preserves the symbol chosen for each item. Inline argument icons match the list
@@ -494,8 +499,9 @@ feature lists use the same plain symbols as Clipboard History.
   Access gray, and Calendars and Microphone the Calendar and Dictation tabs' tints. iCloud Sync gives a
   row for a whole feature that feature's tab icon, and a row for part of one its own symbol in that
   feature's tint; General settings are gray. The Backup pane's checkbox grids follow the same rule.
-- **Vector only.** `IconCache` cannot draw the rounded design off-main, so `AppIconView` draws
-  `EntryIcon.tile` itself; a bitmap consumer of one gets the plain symbol tile.
+- **Rendering.** `AppIconView` draws `EntryIcon.tile` with `IconTile`. SF Symbols stay vector.
+  `IconCache` fits SVG templates to 128 pixels off the main actor. Cached templates have no
+  appearance or tint baked in. A bitmap consumer gets the plain symbol tile or a template image.
 
 ### Adding an icon
 

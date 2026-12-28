@@ -33,7 +33,7 @@ extension ExtensionsSuite.Installation {
             ExtensionManifest(
                 id: "weather", name: "Weather", version: "1.0.0", description: "A test extension.",
                 author: ExtensionManifest.Author(name: "Test", github: "test"), categories: ["test"],
-                icon: "assets/icon.png", permissions: [],
+                icon: .init(symbol: "star.fill", tint: .blue), permissions: [],
                 preferences: [ExtensionManifest.Preference(name: "key", title: "Key", kind: kind)],
                 commands: [ExtensionManifest.Command(name: "run", title: "Run", mode: .view)])
         }

@@ -10,7 +10,7 @@ struct WidgetSample: View {
         Group {
             if compact {
                 VStack(spacing: 4) {
-                    IconTile(symbol: kind.symbol, tint: kind.tint).frame(width: 22, height: 22)
+                    IconTile(kind.icon(in: extensions)).frame(width: 22, height: 22)
                     Text(kind.title(in: extensions)).font(.caption)
                 }
             } else if kind.isGraph {
@@ -88,7 +88,7 @@ struct WidgetSample: View {
 
     private func example(_ first: String, _ second: String) -> some View {
         HStack {
-            IconTile(symbol: kind.symbol, tint: kind.tint).frame(width: 28, height: 28)
+            IconTile(kind.icon(in: extensions)).frame(width: 28, height: 28)
             lines(first, second)
         }
     }

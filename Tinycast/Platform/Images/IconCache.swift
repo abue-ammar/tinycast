@@ -70,10 +70,14 @@ enum EntryIcon: Hashable, Sendable {
     case file(stamp: Int)
     case symbol(String)
     /// Drawn as a vector `IconTile`; the bitmap paths below fall back to the plain symbol tile.
-    case tile(symbol: String, tint: IconTint)
+    case tile(TileArtwork)
+
+    static func tile(symbol: String, tint: IconTint) -> Self {
+        .tile(TileArtwork(symbol: symbol, tint: tint))
+    }
     /// A declared type's icon, for a bundle whose own file icon is a placeholder.
     case contentType(String)
-    /// A picture file drawn as the icon itself, such as an extension's PNG; the stamp as for `file`.
+    /// A picture used as menu or action artwork, with the same stamp as `file`.
     case image(path: String, stamp: Int)
 }
 
@@ -101,11 +105,13 @@ enum IconCache {
     private final class Storage: @unchecked Sendable {
         let icons = NSCache<NSString, NSImage>()
         let rows = NSCache<NSString, RowImage>()
+        let masks = NSCache<NSData, CGImage>()
         // One 200-row result set fits; unlike launcher icons, these are discarded with the list.
         let fitted = NSCache<NSString, NSImage>()
 
         init() {
             icons.totalCostLimit = 32 * 1024 * 1024
+            masks.totalCostLimit = 4 * 1024 * 1024
             rows.totalCostLimit = 8 * 1024 * 1024
             fitted.totalCostLimit = 8 * 1024 * 1024
         }
@@ -381,7 +387,13 @@ enum IconCache {
     static func icon(for source: EntryIcon, fileURL: URL) -> NSImage {
         switch source {
         case .file(let stamp): return icon(forFile: fileURL.path, stamp: stamp)
-        case .symbol(let name), .tile(let name, _): return symbolIcon(named: name)
+        case .symbol(let name): return symbolIcon(named: name)
+        case .tile(let icon):
+            switch icon.glyph {
+            case .symbol(let name): return symbolIcon(named: name)
+            case .svg(let data):
+                return template(mask(for: data)) ?? symbolIcon(named: "puzzlepiece.extension.fill")
+            }
         case .contentType(let identifier): return contentTypeIcon(identifier)
         case .image(let path, let stamp): return image(atPath: path, stamp: stamp)
         }
@@ -390,7 +402,12 @@ enum IconCache {
     static func cached(_ source: EntryIcon, fileURL: URL, size: IconSize? = nil) -> NSImage? {
         switch source {
         case .file(let stamp): return cached(forFile: fileURL.path, stamp: stamp, size: size)
-        case .symbol(let name), .tile(let name, _): return cachedSymbol(named: name)
+        case .symbol(let name): return cachedSymbol(named: name)
+        case .tile(let icon):
+            switch icon.glyph {
+            case .symbol(let name): return cachedSymbol(named: name)
+            case .svg(let data): return template(cachedMask(data))
+            }
         case .contentType(let identifier): return cachedContentTypeIcon(identifier)
         case .image(let path, let stamp): return cachedImage(atPath: path, stamp: stamp)
         }
@@ -399,7 +416,12 @@ enum IconCache {
     static func loadAsync(_ source: EntryIcon, fileURL: URL, size: IconSize? = nil) async -> NSImage? {
         switch source {
         case .file(let stamp): return await loadAsync(forFile: fileURL.path, stamp: stamp, size: size)
-        case .symbol(let name), .tile(let name, _): return await loadSymbolAsync(named: name)
+        case .symbol(let name): return await loadSymbolAsync(named: name)
+        case .tile(let icon):
+            switch icon.glyph {
+            case .symbol(let name): return await loadSymbolAsync(named: name)
+            case .svg(let data): return template(await loadMask(data))
+            }
         case .contentType(let identifier): return await loadContentTypeIconAsync(identifier)
         case .image(let path, let stamp): return await loadImageAsync(atPath: path, stamp: stamp)
         }
@@ -516,5 +538,56 @@ enum IconCache {
         let image = NSImage(size: rep.size)
         image.addRepresentation(rep)
         return (image, rep.bytesPerRow * rep.pixelsHigh)
+    }
+}
+
+/// Rasterize only the template. IconTile paints both gradients at the current size and appearance.
+extension IconCache {
+    static func cachedMask(_ data: Data) -> CGImage? {
+        storage.masks.object(forKey: data as NSData)
+    }
+
+    @concurrent static func loadMask(_ data: Data) async -> CGImage? {
+        guard !Task.isCancelled else { return nil }
+        return mask(for: data)
+    }
+
+    /// Callers validate the artwork before handing it to the image decoder.
+    static func mask(for data: Data) -> CGImage? {
+        if let mask = cachedMask(data) { return mask }
+        guard let source = NSImage(data: data),
+            source.size.width.isFinite, source.size.height.isFinite,
+            source.size.width > 0, source.size.height > 0
+        else { return nil }
+
+        // Bound the allocation even when the file specifies a large canvas.
+        let side = 128
+        let longest = max(source.size.width, source.size.height)
+        let width = max(1, Int((source.size.width / longest * CGFloat(side)).rounded()))
+        let height = max(1, Int((source.size.height / longest * CGFloat(side)).rounded()))
+        guard
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+        source.draw(in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self),
+            stride(from: 3, to: width * height * 4, by: 4).contains(where: { bytes[$0] > 0 }),
+            stride(from: 3, to: width * height * 4, by: 4).contains(where: { bytes[$0] == 0 }),
+            let mask = context.makeImage()
+        else { return nil }
+        storage.masks.setObject(mask, forKey: data as NSData, cost: data.count + mask.bytesPerRow * height)
+        return mask
+    }
+
+    private static func template(_ mask: CGImage?) -> NSImage? {
+        guard let mask else { return nil }
+        let image = NSImage(cgImage: mask, size: .zero)
+        image.isTemplate = true
+        return image
     }
 }

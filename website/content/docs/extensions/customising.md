@@ -21,17 +21,16 @@ settings.
 
 ## Launcher icon
 
-Click **Change…** to replace an extension's own artwork with an **SF Symbol on a colored tile**, in
-one of 18 colors, or choose **Use Original Icon** to switch back.
+In Tinycast Dev, open the extension's settings and expand **Launcher icon**.
+Choose an SF Symbol or import a single-color SVG with a transparent background (up to 64 KiB).
+You can search the suggestions or enter an exact symbol name.
 
-The icon applies to **every command** in the extension.
+Choose a color to preview the tile in Default, Dark, Clear and Tinted styles.
+Clear uses neutral colors and Tinted follows the system color.
 
-The symbol picker starts with about 85 suggestions, but **search covers the full catalog** of about
-6,500 symbols. It also understands Apple's search keywords, so "coffee" finds `cup.and.saucer`.
-
-Symbols that Apple reserves for its own products, like iCloud, iPhone and AirPlay, aren't offered.
-
-Icon choices aren't included in [backups](/docs/reference/backup).
+**Save** applies your choices to all the extension's commands on this Mac.
+Changing only the color keeps the individual command symbols. **Restore Defaults** brings back
+the developer's icons. The menu bar icon is independent.
 
 ## Command alias
 

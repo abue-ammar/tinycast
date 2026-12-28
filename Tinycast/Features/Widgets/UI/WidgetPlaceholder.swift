@@ -31,7 +31,7 @@ struct WidgetPlaceholder: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .overlay(alignment: .topTrailing) {
             if status.icon == .corner {
-                IconTile(symbol: kind.symbol, tint: kind.tint)
+                IconTile(kind.icon(in: widgets.core.extensionCoordinator))
                     .frame(width: side, height: side)
                     .offset(x: metrics.spacing.lg - metrics.spacing.sm)
                     .accessibilityHidden(true)

@@ -19,7 +19,7 @@ extension ExtensionsSuite.UI {
             manifest: ExtensionManifest(
                 id: "hello", name: "Hello", version: "1.0.0", description: "A test extension.",
                 author: ExtensionManifest.Author(name: "Test", github: "test"), categories: ["test"],
-                icon: "assets/icon.png", permissions: [], preferences: [],
+                icon: .init(symbol: "star.fill", tint: .blue), permissions: [], preferences: [],
                 commands: [ExtensionManifest.Command(name: "clock", title: "Clock", mode: .menuBar)]),
             origin: .store, iconStamp: 0)
 
@@ -107,38 +107,157 @@ extension ExtensionsSuite.UI {
             #expect(button.title.isEmpty)
         }
 
-        @Test func aCommandUsesItsOwnBundledIconOrTheExtensionIcon() throws {
+        private static let svg = Data(
+            """
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 24">
+              <circle cx="24" cy="12" r="10" fill="currentColor"/>
+            </svg>
+            """.utf8)
+
+        @Test func commandIconsInheritTintAndRejectEscapingAssets() throws {
             let scratch = try ScratchDirectory("command-icon")
             let url = scratch.url.appending(path: "icon-probe.tcext", directoryHint: .isDirectory)
             let resources = url.appending(path: "Contents/Resources", directoryHint: .isDirectory)
             let assets = resources.appending(path: "assets", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
-            let icon = assets.appending(path: "inspect.png")
-            try Self.writePNG(width: 8, to: icon)
-            let outside = scratch.url.appending(path: "outside.png")
-            try Self.writePNG(width: 8, to: outside)
+            let icon = assets.appending(path: "inspect.svg")
+            try Self.svg.write(to: icon)
+            let outside = scratch.url.appending(path: "outside.svg")
+            try Self.svg.write(to: outside)
             try FileManager.default.createSymbolicLink(
-                at: assets.appending(path: "outside.png"), withDestinationURL: outside)
+                at: assets.appending(path: "outside.svg"), withDestinationURL: outside)
             let commands: [ExtensionManifest.Command] = [
-                .init(name: "inspect", title: "Inspect", mode: .view, icon: "assets/inspect.png"),
+                .init(name: "inspect", title: "Inspect", mode: .view, icon: .init(svg: "assets/inspect.svg")),
                 .init(name: "review", title: "Review", mode: .view),
-                .init(name: "other", title: "Other", mode: .view, icon: "assets/outside.png")
+                .init(name: "other", title: "Other", mode: .view, icon: .init(svg: "assets/outside.svg")),
+                .init(
+                    name: "unknown", title: "Unknown", mode: .view,
+                    icon: .init(symbol: "no.such.symbol", tint: .red)),
+                .init(
+                    name: "stop", title: "Stop", mode: .noView, icon: .init(symbol: "stop.fill", tint: .red))
             ]
             let manifest = ExtensionManifest(
                 api: .current, id: "icon-probe", name: "Icon Probe", version: "1.0.0",
                 description: "Test bundle",
-                author: .init(name: "Test", github: "test"), categories: ["test"], icon: "assets/icon.png",
-                permissions: [], preferences: [], commands: commands)
+                author: .init(name: "Test", github: "test"), categories: ["test"],
+                icon: .init(symbol: "mug.fill", tint: .brown), permissions: [], preferences: [],
+                commands: commands)
             try JSONEncoder().encode(manifest).write(to: resources.appending(path: "extension.json"))
             let bundle = try ExtensionBundle.load(at: url, origin: .store)
+            #expect(bundle.icon() == TileArtwork(symbol: "mug.fill", tint: .brown))
+            #expect(bundle.icon(for: commands[0]) == TileArtwork(glyph: .svg(Self.svg), tint: .brown))
+            for command in commands[1...3] {
+                #expect(bundle.icon(for: command) == bundle.icon())
+            }
+            #expect(bundle.icon(for: commands[4]) == TileArtwork(symbol: "stop.fill", tint: .red))
 
-            guard case .image(let path, _) = bundle.icon(for: commands[0]) else {
-                Issue.record("Expected a bundled image")
+            var record = ExtensionRecord()
+            record.iconTint = .pink
+            #expect(
+                bundle.icon(for: commands[4], record: record) == TileArtwork(symbol: "stop.fill", tint: .pink)
+            )
+            record.iconGlyph = .symbol("leaf.fill")
+            #expect(
+                bundle.icon(for: commands[0], record: record) == TileArtwork(symbol: "leaf.fill", tint: .pink)
+            )
+
+            let updated = Data(String(decoding: Self.svg, as: UTF8.self).replacing("10", with: "11").utf8)
+            try updated.write(to: icon)
+            let replacement = try ExtensionBundle.load(at: url, origin: .store)
+            #expect(replacement.icon(for: commands[0]) == TileArtwork(glyph: .svg(updated), tint: .brown))
+            #expect(bundle != replacement)
+        }
+
+        @Test func customSVGImportsAsABoundedTemplateAndStaysLocal() async throws {
+            let scratch = try ScratchDirectory("import-icon")
+            let url = scratch.url.appending(path: "Custom icon.svg")
+            try Self.svg.write(to: url)
+            let data = try #require(await ExtensionIconEditor.importSVG(url))
+            let mask = try #require(IconCache.cachedMask(data))
+            #expect(mask.width == 128)
+            #expect(mask.height == 64)
+            var record = ExtensionRecord()
+            record.iconGlyph = .svg(data)
+            record.iconTint = .purple
+            let saved = try JSONEncoder().encode(record)
+            try Data(count: 65537).write(to: url)
+            #expect(await ExtensionIconEditor.importSVG(url) == nil)
+            try Data("<svg/>".utf8).write(to: url)
+            #expect(await ExtensionIconEditor.importSVG(url) == nil)
+            let restored = try JSONDecoder().decode(ExtensionRecord.self, from: saved)
+            #expect(restored.values(for: [], secrets: [:]).isEmpty)
+            #expect(Self.bundle.icon(record: restored) == TileArtwork(glyph: .svg(Self.svg), tint: .purple))
+            let source = EntryIcon.tile(Self.bundle.icon(record: restored))
+            #expect(try #require(IconCache.cached(source, fileURL: url)).isTemplate)
+        }
+
+        @Test func invisibleUnsafeAndCancelledImportsAreRejected() async throws {
+            let scratch = try ScratchDirectory("bad-icon")
+            let url = scratch.url.appending(path: "import.svg")
+            let glyphs = [
+                #"<script/><circle cx="12" cy="12" r="10"/>"#,
+                #"<path d="M0 0H24V24H0Z"/>"#,
+                #"<circle cx="80" cy="80" r="2"/>"#
+            ]
+            for glyph in glyphs {
+                let document = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\#(glyph)</svg>"#
+                try Data(document.utf8).write(to: url)
+                #expect(await ExtensionIconEditor.importSVG(url) == nil)
+            }
+            try Self.svg.write(to: url)
+            let result = await Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return await ExtensionIconEditor.importSVG(url)
+            }.value
+            #expect(result == nil)
+        }
+
+        @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
+        func helloUsesOneTintForItsSymbolAndSVG() async throws {
+            let hello = try ExtensionBundle.load(at: HelloBundle.url(), origin: .store)
+            let compose = try #require(hello.manifest.commands.first { $0.name == "compose" })
+            #expect(hello.icon() == TileArtwork(symbol: "hand.wave.fill", tint: .indigo))
+            let card = hello.icon(for: compose)
+            #expect(card.tint == .indigo)
+            guard case .svg(let data) = card.glyph else {
+                Issue.record("Compose Card should use its bundled SVG")
                 return
             }
-            #expect(path == icon.resolvingSymlinksInPath().path)
-            #expect(bundle.icon(for: commands[1]) == bundle.icon)
-            #expect(bundle.icon(for: commands[2]) == bundle.icon)
+            let mask = try #require(IconCache.cachedMask(data))
+            let picture = try #require(await ExtensionBundle.loadSVGMask("card.svg", in: hello.assetsURL))
+            #expect(picture === mask)
+            #expect(await ExtensionBundle.loadSVGMask("../card.svg", in: hello.assetsURL) == nil)
+        }
+
+        @Test func symbolNamesAndPaletteCoverTheSDK() {
+            #expect(IconTint.allCases.map(\.rawValue) == ExtensionManifest.Icon.Tint.allCases.map(\.rawValue))
+            #expect(ExtensionIconEditor.symbols(matching: "coffee").contains("mug.fill"))
+            #expect(
+                ExtensionIconEditor.symbols(matching: "  Calendar.Badge.Clock ").first
+                    == "calendar.badge.clock")
+            #expect(ExtensionIconEditor.symbols(matching: "not.a.real.glyph").isEmpty)
+        }
+
+        @Test func bothGlyphsFollowTheSameTheme() throws {
+            func pixels(_ icon: TileArtwork, _ theme: SystemIconTheme) throws -> Data {
+                let renderer = ImageRenderer(
+                    content: IconTile(icon, preview: theme).frame(width: 26, height: 26))
+                renderer.scale = 2
+                let image = try #require(renderer.cgImage)
+                return try #require(image.dataProvider?.data as Data?)
+            }
+            let dark = SystemIconTheme(material: .regular, shade: .dark, tint: .accent)
+            let clear = SystemIconTheme(material: .clear, shade: .light, tint: .accent)
+            let tinted = SystemIconTheme(material: .tinted, shade: .dark, tint: .preset(.purple))
+            _ = try #require(IconCache.mask(for: Self.svg))
+            for glyph in [TileArtwork.Glyph.svg(Self.svg), .symbol("mug.fill")] {
+                let red = TileArtwork(glyph: glyph, tint: .red)
+                let blue = TileArtwork(glyph: glyph, tint: .blue)
+                #expect(try pixels(red, .standard) != pixels(blue, .standard))
+                #expect(try pixels(red, dark) != pixels(blue, dark))
+                #expect(try pixels(red, clear) == pixels(blue, clear))
+                #expect(try pixels(red, tinted) == pixels(blue, tinted))
+            }
         }
 
         @Test func remoteImagesRequireNetworkPermissionAndHTTPS() throws {

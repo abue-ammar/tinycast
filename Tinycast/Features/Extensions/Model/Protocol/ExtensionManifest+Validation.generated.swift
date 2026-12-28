@@ -67,7 +67,7 @@ nonisolated extension ExtensionManifest {
         {
             issues.append(.invalidCategories)
         }
-        if icon.wholeMatch(of: /assets\/[A-Za-z0-9._-]+\.png/) == nil { issues.append(.invalidIcon) }
+        if !icon.isValid { issues.append(.invalidIcon) }
         if Set(permissions).count != permissions.count { issues.append(.duplicatePermission) }
         if let automationTargets {
             for target in automationTargets
@@ -135,7 +135,7 @@ nonisolated extension ExtensionManifest {
             if let keywords = command.keywords, !Self.validOptions(keywords, allowsEmpty: true) {
                 issues.append(.invalidOptions(field: "\(path).keywords"))
             }
-            if let icon = command.icon, icon.wholeMatch(of: /assets\/[A-Za-z0-9._-]+\.png/) == nil {
+            if let icon = command.icon, !icon.isValid {
                 issues.append(.invalidCommandIcon(command: command.name))
             }
             issues += Self.preferenceIssues(command.preferences ?? [], path: "\(path).preferences")

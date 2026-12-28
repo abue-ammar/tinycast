@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import os
 
@@ -16,27 +17,17 @@ struct ExtensionBundle: Sendable, Equatable {
     let location: URL
     let manifest: ExtensionManifest
     let origin: Origin
-    /// Moves when the icon file does, so a repack or an update retires the cached bitmap.
+    /// Retire cached menu artwork when a developer repacks the bundle.
     let iconStamp: Int
-    var commandIcons: [String: EntryIcon] = [:]
+    var iconAssets: [String: Data] = [:]
 
     var id: String { manifest.id }
     var executableURL: URL { url.appending(path: "Contents/MacOS/\(id)", directoryHint: .notDirectory) }
-    var iconURL: URL { Self.iconURL(of: manifest, in: url) }
-    var icon: EntryIcon { .image(path: iconURL.path, stamp: iconStamp) }
-    func icon(for command: ExtensionManifest.Command) -> EntryIcon {
-        command.icon.flatMap { commandIcons[$0] } ?? icon
-    }
-
     var dataFolder: URL {
         AppPaths.applicationSupport().appending(path: "ExtensionData/\(id)", directoryHint: .isDirectory)
     }
     /// Where a tree's image paths start.
     var assetsURL: URL { url.appending(path: "Contents/Resources/assets", directoryHint: .isDirectory) }
-
-    private static func iconURL(of manifest: ExtensionManifest, in url: URL) -> URL {
-        url.appending(path: "Contents/Resources/\(manifest.icon)", directoryHint: .notDirectory)
-    }
 
     /// Discovery reads manifests and icons without starting an extension process.
     static func available(developerMode: Bool) -> [ExtensionBundle] {
@@ -61,14 +52,15 @@ struct ExtensionBundle: Sendable, Equatable {
         let manifestURL = url.appending(
             path: "Contents/Resources/extension.json", directoryHint: .notDirectory)
         let manifest = try JSONDecoder().decode(ExtensionManifest.self, from: Data(contentsOf: manifestURL))
-        guard manifest.id == url.deletingPathExtension().lastPathComponent, hasReadableCommands(manifest)
+        guard manifest.id == url.deletingPathExtension().lastPathComponent, manifest.icon.isValid,
+            manifest.commands.allSatisfy({ $0.icon?.isValid != false }), hasReadableCommands(manifest)
         else {
             throw CocoaError(.fileReadCorruptFile)
         }
         return ExtensionBundle(
             url: url, location: location, manifest: manifest, origin: origin,
-            iconStamp: iconStamp(at: iconURL(of: manifest, in: url)),
-            commandIcons: commandIcons(in: url, manifest: manifest))
+            iconStamp: iconStamp(at: manifestURL),
+            iconAssets: iconAssets(in: url, manifest: manifest))
     }
 
     @concurrent func isCurrent() async -> Bool {
@@ -76,16 +68,34 @@ struct ExtensionBundle: Sendable, Equatable {
             && FileManager.default.isExecutableFile(atPath: executableURL.path)
     }
 
-    private static func commandIcons(in bundle: URL, manifest: ExtensionManifest) -> [String: EntryIcon] {
+    private static func iconAssets(in bundle: URL, manifest: ExtensionManifest) -> [String: Data] {
         let resources = bundle.appending(path: "Contents/Resources", directoryHint: .isDirectory)
-        return Set(manifest.commands.compactMap(\.icon)).reduce(into: [:]) { icons, path in
-            guard path.wholeMatch(of: /assets\/[A-Za-z0-9._-]+\.png/) != nil else { return }
-            let url = resources.appending(path: path, directoryHint: .notDirectory)
-            guard url.resolvingSymlinksInPath().path == url.path,
-                (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-            else { return }
-            icons[path] = .image(path: url.path, stamp: iconStamp(at: url))
+        let icons = [manifest.icon] + manifest.commands.compactMap(\.icon)
+        let paths: Set<String> = Set(icons.compactMap { $0.svg })
+        var assets: [String: Data] = [:]
+        for path in paths {
+            guard let data = readSVG(path, in: resources)?.data else {
+                logger.error("Unavailable extension glyph at \(path, privacy: .public)")
+                continue
+            }
+            assets[path] = data
         }
+        return assets
+    }
+
+    /// Check the source and the rendered pixels before accepting a bundle asset or personal icon.
+    static func readSVG(_ path: String, in directory: URL) -> (data: Data, mask: CGImage)? {
+        guard !Task.isCancelled,
+            let data = try? ExtensionStagedFile.read(
+                path, in: directory, maximumBytes: ExtensionManifest.Icon.maximumSVGBytes),
+            ExtensionManifest.Icon.svgProblem(in: data) == nil,
+            let mask = IconCache.mask(for: data)
+        else { return nil }
+        return (data, mask)
+    }
+
+    @concurrent static func loadSVGMask(_ path: String, in directory: URL) async -> CGImage? {
+        readSVG(path, in: directory)?.mask
     }
 
     private static func iconStamp(at url: URL) -> Int {

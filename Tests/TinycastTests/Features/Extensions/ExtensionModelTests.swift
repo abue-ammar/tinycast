@@ -18,7 +18,8 @@ extension ExtensionsSuite {
                 permissions: [],
                 commands: [ExtensionManifest.Command(name: "run", title: "Run", mode: .view)],
                 archive: ExtensionIndexFile.Archive(path: "\(id)/\(version)/\(id).zip", sha256: "", size: 1),
-                icon: "\(id)/media/icon.png", screenshots: [], readme: "\(id)/media/readme.md",
+                icon: .init(symbol: "star.fill", tint: .blue), screenshots: [],
+                readme: "\(id)/media/readme.md",
                 changelog: "\(id)/media/changelog.md")
         }
 
