@@ -83,7 +83,7 @@ struct ExtensionIconEditor: View {
         guard url.isFileURL, url.pathExtension.lowercased() == "svg" else { return nil }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        return ExtensionBundle.readSVG(url.lastPathComponent, in: url.deletingLastPathComponent())
+        return ExtensionBundle.readSVG(url.lastPathComponent, in: url.deletingLastPathComponent())?.data
     }
 
     private func previews(_ icon: TileArtwork) -> some View {

@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import os
 
@@ -73,7 +74,7 @@ struct ExtensionBundle: Sendable, Equatable {
         let paths: Set<String> = Set(icons.compactMap { $0.svg })
         var assets: [String: Data] = [:]
         for path in paths {
-            guard let data = readSVG(path, in: resources) else {
+            guard let data = readSVG(path, in: resources)?.data else {
                 logger.error("Unavailable extension glyph at \(path, privacy: .public)")
                 continue
             }
@@ -83,14 +84,18 @@ struct ExtensionBundle: Sendable, Equatable {
     }
 
     /// Check the source and the rendered pixels before accepting a bundle asset or personal icon.
-    static func readSVG(_ path: String, in directory: URL) -> Data? {
+    static func readSVG(_ path: String, in directory: URL) -> (data: Data, mask: CGImage)? {
         guard !Task.isCancelled,
             let data = try? ExtensionStagedFile.read(
                 path, in: directory, maximumBytes: ExtensionManifest.Icon.maximumSVGBytes),
             ExtensionManifest.Icon.svgProblem(in: data) == nil,
-            IconCache.mask(for: data) != nil
+            let mask = IconCache.mask(for: data)
         else { return nil }
-        return data
+        return (data, mask)
+    }
+
+    @concurrent static func loadSVGMask(_ path: String, in directory: URL) async -> CGImage? {
+        readSVG(path, in: directory)?.mask
     }
 
     private static func iconStamp(at url: URL) -> Int {

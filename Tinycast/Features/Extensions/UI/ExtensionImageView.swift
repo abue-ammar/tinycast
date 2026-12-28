@@ -42,10 +42,13 @@ struct ExtensionImageView: View {
                 .accessibilityHidden(image.altText == nil)
         case .asset(let path):
             if let bundle {
-                picture(
-                    image.animated == true
-                        ? .media(.file(path, root: bundle.assetsURL))
-                        : .asset(bundle.assetsURL.appending(path: path)))
+                if path.hasSuffix(".svg") {
+                    picture(.svg(path, root: bundle.assetsURL))
+                } else if image.animated == true {
+                    picture(.media(.file(path, root: bundle.assetsURL)))
+                } else {
+                    picture(.asset(bundle.assetsURL.appending(path: path)))
+                }
             }
         case .dataFile(let path):
             if let bundle { picture(.media(.file(path, root: bundle.dataFolder))) }
@@ -83,8 +86,9 @@ struct ExtensionImageView: View {
     }
 
     private func picture(_ source: ExtensionPicture.Source) -> some View {
-        ExtensionPicture(
-            source: source, revision: image.revision, size: size, contentMode: contentMode, tint: tint,
+        let color: Color? = if case .svg = source { tint ?? .primary } else { tint }
+        return ExtensionPicture(
+            source: source, revision: image.revision, size: size, contentMode: contentMode, tint: color,
             altText: image.altText, showsPlaceholder: showsPlaceholder,
             animated: image.animated == true && Motion.isEnabled && !reduceMotion,
             loadImage: loadImage, tracksScrollVisibility: tracksScrollVisibility)
@@ -122,7 +126,7 @@ extension ExtensionImageView {
             switch image.source {
             case .symbol(let name) where NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil:
                 return .symbol(name)
-            case .asset(let path) where style == .glyph:
+            case .asset(let path) where style == .glyph && !path.hasSuffix(".svg"):
                 return .image(path: bundle.assetsURL.appending(path: path).path, stamp: bundle.iconStamp)
             case .dataFile(let path) where style == .glyph:
                 let url = bundle.dataFolder.appending(path: path)
@@ -191,6 +195,7 @@ struct ExtensionMarkdownImage: View {
 private struct ExtensionPicture: View {
     enum Source: Equatable {
         case asset(URL)
+        case svg(String, root: URL)
         case media(ExtensionDataImage.Source)
         case deferred(String, root: URL)
     }
@@ -267,6 +272,11 @@ private struct ExtensionPicture: View {
     private func show(_ request: Request) async {
         let frames: [ExtensionDataImage.Frame]?
         switch request.source {
+        case .svg(let path, let root):
+            let mask = await ExtensionBundle.loadSVGMask(path, in: root)
+            guard !Task.isCancelled else { return }
+            result = (request, mask.map { Image(decorative: $0, scale: displayScale) })
+            return
         case .asset(let url):
             let picture = await ImageThumbnail.loadAsync(url, maxPixel: CGFloat(request.maxPixel))
             guard !Task.isCancelled else { return }

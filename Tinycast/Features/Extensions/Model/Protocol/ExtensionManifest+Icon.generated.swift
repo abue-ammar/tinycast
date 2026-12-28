@@ -110,7 +110,9 @@ private nonisolated final class ExtensionSVGCheck: NSObject, XMLParserDelegate {
         {
             return reject(parser, "start each path with a move command")
         }
-        for value in [fill, stroke] where value != "none" {
+        // A line has no interior. Its inherited fill never paints a pixel.
+        let visiblePaints = element == "line" ? [stroke] : [fill, stroke]
+        for value in visiblePaints where value != "none" {
             let color = value.lowercased()
             guard color.wholeMatch(of: /[a-z]+|#([0-9a-f]{3}|[0-9a-f]{6})/) != nil else {
                 return reject(parser, "use a single solid color or currentColor")

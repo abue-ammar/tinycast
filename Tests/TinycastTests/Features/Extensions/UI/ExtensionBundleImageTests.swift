@@ -213,7 +213,7 @@ extension ExtensionsSuite.UI {
         }
 
         @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
-        func helloUsesOneTintForItsSymbolAndSVG() throws {
+        func helloUsesOneTintForItsSymbolAndSVG() async throws {
             let hello = try ExtensionBundle.load(at: HelloBundle.url(), origin: .store)
             let compose = try #require(hello.manifest.commands.first { $0.name == "compose" })
             #expect(hello.icon() == TileArtwork(symbol: "hand.wave.fill", tint: .indigo))
@@ -223,7 +223,10 @@ extension ExtensionsSuite.UI {
                 Issue.record("Compose Card should use its bundled SVG")
                 return
             }
-            #expect(IconCache.cachedMask(data) != nil)
+            let mask = try #require(IconCache.cachedMask(data))
+            let picture = try #require(await ExtensionBundle.loadSVGMask("card.svg", in: hello.assetsURL))
+            #expect(picture === mask)
+            #expect(await ExtensionBundle.loadSVGMask("../card.svg", in: hello.assetsURL) == nil)
         }
 
         @Test func symbolNamesAndPaletteCoverTheSDK() {
