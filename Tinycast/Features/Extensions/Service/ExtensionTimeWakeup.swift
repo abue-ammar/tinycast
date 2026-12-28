@@ -3,14 +3,20 @@ import AppKit
 @MainActor
 final class ExtensionTimeWakeup {
     private let now: () -> Date
+    private let workspaceCenter: NotificationCenter
     private let fire: () -> Void
     private var timer: Timer?
-    private var wake: NotificationCenter.ObservationToken?
+    private var wake: NSObjectProtocol?
     private var clockChange: NotificationCenter.ObservationToken?
     private var zoneChange: NotificationCenter.ObservationToken?
 
-    init(now: @escaping () -> Date, fire: @escaping () -> Void) {
+    init(
+        now: @escaping () -> Date,
+        workspaceCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        fire: @escaping () -> Void
+    ) {
         self.now = now
+        self.workspaceCenter = workspaceCenter
         self.fire = fire
     }
 
@@ -35,10 +41,10 @@ final class ExtensionTimeWakeup {
             self.timer = timer
         }
         guard wake == nil else { return }
-        let workspace = NSWorkspace.shared
-        wake = workspace.notificationCenter.addObserver(of: workspace, for: .didWake) { [weak self] _ in
-            self?.fire()
-        }
+        // The typed workspace observer leaks one registration per arm/stop cycle on macOS 27.3.
+        wake = workspaceCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: NSWorkspace.shared, queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.fire() } }
         clockChange = NotificationCenter.default.addObserver(
             of: Date.self, for: .systemClockDidChange
         ) { [weak self] _ in self?.fire() }
@@ -50,7 +56,7 @@ final class ExtensionTimeWakeup {
     func stop() {
         timer?.invalidate()
         timer = nil
-        if let wake { NSWorkspace.shared.notificationCenter.removeObserver(wake) }
+        if let wake { workspaceCenter.removeObserver(wake) }
         if let clockChange { NotificationCenter.default.removeObserver(clockChange) }
         if let zoneChange { NotificationCenter.default.removeObserver(zoneChange) }
         wake = nil

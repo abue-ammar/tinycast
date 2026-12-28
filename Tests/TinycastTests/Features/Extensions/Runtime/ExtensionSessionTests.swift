@@ -1557,6 +1557,42 @@ extension ExtensionsSuite.Runtime {
             await ends(session)
         }
 
+        @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement))
+        func automaticPowerChangesRefreshAnOpenMenuWithoutForegroundPrivileges() async throws {
+            let bundle = try ExtensionBundle.load(at: HelloBundle.url(), origin: .store)
+            let id = ExtensionCommandID(extensionID: bundle.id, command: "clock")
+            let snapshots = ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json"))
+            let status = NSStatusItem()
+            var runs: [ExtensionSession] = []
+            let item = ExtensionStatusItemController(
+                id: id, title: "Clock", bundle: bundle, snapshots: snapshots, status: status
+            ) { reason, _, _ in
+                if runs.last?.state == .running { return nil }
+                let run = session(running: bundle.executableURL, command: id.command, reason: reason)
+                do {
+                    try run.launch()
+                } catch {
+                    Issue.record(error)
+                    return nil
+                }
+                runs.append(run)
+                return run
+            }
+            defer { item.remove() }
+            let menu = try #require(status.menu)
+            item.menuWillOpen(menu)
+            let original = try #require(runs.last)
+            await renders(1, in: original)
+            item.refreshForPowerChange()
+            let updated = try #require(runs.last)
+            #expect(updated !== original)
+            #expect(updated.start.reason == .schedule)
+            await renders(1, in: updated)
+            item.menuDidClose(menu)
+            await ends(original)
+            await ends(updated)
+        }
+
         @Test(.enabled(if: HelloBundle.isAvailable, HelloBundle.requirement), arguments: [false, true])
         func choosingTheAlternateAfterCloseStartsAFreshUserRun(_ copyFails: Bool) async throws {
             let bundle = try ExtensionBundle.load(at: HelloBundle.url(), origin: .store)

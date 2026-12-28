@@ -665,6 +665,9 @@ The main app owns power assertions declared by an installed extension. It releas
 when the watched app's last instance quits, when Extensions is turned off, or on uninstall. Closing
 or hiding the extension menu leaves its assertions active without a worker. One-shot reasons are
 retired on disable. Recurring schedules are evaluated again when Extensions is enabled.
+When a power window or its effective modes change automatically, the host requests a refresh
+of that extension's shown menu items with background refresh enabled. A loaded, open menu
+can refresh in place. The refresh uses background privileges and leaves user actions alone.
 
 ### The extension screen
 

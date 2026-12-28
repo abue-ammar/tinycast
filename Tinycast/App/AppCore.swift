@@ -368,6 +368,7 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var extensionPower: ExtensionPowerScheduler = {
         let power = ExtensionPowerScheduler(
             runningBundleIDs: { [runningApps] in runningApps.runningBundleIDs })
+        power.onAutomaticChange = { [weak self] in self?.extensionCoordinator.refreshPowerMenus(for: $0) }
         runningApps.onBundleIDsChange = { [weak power] in power?.reconcile() }
         return power
     }()
