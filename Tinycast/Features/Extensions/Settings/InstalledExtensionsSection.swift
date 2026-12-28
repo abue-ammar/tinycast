@@ -107,7 +107,7 @@ private struct InstalledExtensionRow: View {
         SettingsRow(
             title: item.manifest.name, subtitle: "\(item.manifest.version) · \(item.manifest.author.name)"
         ) {
-            IconTile(item.bundle.icon(record: item.record), extent: IconCache.appIconBody)
+            IconTile(item.bundle.icon(), extent: IconCache.appIconBody)
                 .accessibilityHidden(true)
                 .frame(width: SettingsListMetrics.iconSize, height: SettingsListMetrics.iconSize)
         } trailing: {

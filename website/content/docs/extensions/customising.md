@@ -21,16 +21,12 @@ settings.
 
 ## Launcher icon
 
-In Tinycast Dev, open the extension's settings and expand **Launcher icon**.
-Choose an SF Symbol or import a single-color SVG with a transparent background (up to 64 KiB).
-You can search the suggestions or enter an exact symbol name.
+The developer chooses the icon for each command. By default, extension icons follow the
+Mac’s **Icon & widget style** just like built-in commands. Changing the style in
+**System Settings → Appearance** updates them automatically.
 
-Choose a color to preview the tile in Default, Dark, Clear and Tinted styles.
-Clear uses neutral colors and Tinted follows the system color.
-
-**Save** applies your choices to all the extension's commands on this Mac.
-Changing only the color keeps the individual command symbols. **Restore Defaults** brings back
-the developer's icons. The menu bar icon is independent.
+If you’ve selected **Colorful** in Tinycast, choose **Settings → General → Appearance →
+Icon style → System** to follow macOS again. Menu bar icons are separate.
 
 ## Command alias
 
@@ -61,8 +57,7 @@ To keep background refresh light:
 ## Uninstalling
 
 Click the trash button on the extension's row in **Settings → Extensions** to uninstall it. This
-removes the extension and everything connected to it: storage, cache, preferences, sign-ins, its
-support folder, the icon choice, command shortcuts, favorites, hidden items, aliases and learned
-ranking.
+removes the extension, its storage, cache, preferences, sign-ins, support folder, command shortcuts,
+favorites, hidden items, aliases and learned ranking.
 
 <kbd>⌘</kbd><kbd>K</kbd> → **Uninstall Extension** in the launcher does the same.

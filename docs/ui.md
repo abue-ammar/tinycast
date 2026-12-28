@@ -483,9 +483,8 @@ feature lists use the same plain symbols as Clipboard History.
   `AppEntry.iconSource` turns either kind into `EntryIcon.tile` for the launcher.
 - **Extension entries** use an SF Symbol or a monochrome SVG from the bundle. The extension sets
   its tint. Commands can supply their own glyph and inherit the tint or choose another one.
-  The launcher, Settings and widget previews resolve the same tile. A user can change the glyph
-  or tint for all commands. The main app saves both choices in the installation record. They stay
-  out of worker preferences, backups and `settings.json`. The status item keeps its own artwork.
+  The launcher, Settings and widgets draw the manifest icon with `IconTile`. They follow the
+  same app-wide icon style as built-in commands. The status item keeps its own artwork.
 - **Feature lists.** Chat History, Calculator History, Quicklinks, Custom Commands, Snippets and
   Switch Room use `ResultRowSymbol`. It draws the same plain `IconCache.symbolIcon` as Clipboard
   History and preserves the symbol chosen for each item. Inline argument icons match the list

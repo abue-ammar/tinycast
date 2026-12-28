@@ -52,7 +52,7 @@ bundled in `node_modules`. It never copies source maps.
 Each time you open **Settings → Extensions**, Tinycast checks the Raycast Store for newer versions of
 the extensions you installed from it or imported from Raycast. An extension with an update shows
 **Update** on its row, and **Update All** above the list updates every one. Updating keeps the
-extension's preferences, storage and icon.
+extension's preferences and storage.
 
 Extensions installed from GitHub or a folder are never checked. To update one, install it again.
 
@@ -94,7 +94,7 @@ Mac_:
 
 Everything is stored in Tinycast's Application Support folder, and **uninstalling an extension
 removes all of it**: the extension, its storage and cache, its preferences and sign-ins, its support
-folder, its icon choice, and its command shortcuts, favorites, aliases and learned ranking.
+folder, and its command shortcuts, favorites, aliases and learned ranking.
 
 **Settings → Extensions → Storage → Leftover files** shows the size of leftover build folders, like
 those a crashed install can leave behind, and **Clean Up…** removes them. It works even while

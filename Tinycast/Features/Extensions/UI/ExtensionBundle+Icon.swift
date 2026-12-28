@@ -1,18 +1,14 @@
 import AppKit
 
 extension ExtensionBundle {
-    /// Resolve the launcher icon without starting the extension. A personal glyph applies to all commands.
-    @MainActor func icon(
-        for command: ExtensionManifest.Command? = nil, record: ExtensionRecord = ExtensionRecord()
-    ) -> TileArtwork {
-        let specific = command?.icon
-        let commandGlyph = specific.flatMap(glyph)
-        let declared = commandGlyph == nil ? nil : specific?.tint
-        let tint = (declared ?? manifest.icon.tint).flatMap { IconTint(rawValue: $0.rawValue) }
-        let glyph = record.iconGlyph ?? commandGlyph ?? glyph(manifest.icon)
+    /// An unavailable command icon falls back to the extension's glyph and tint together.
+    @MainActor func icon(for command: ExtensionManifest.Command? = nil) -> TileArtwork {
+        let commandGlyph = command?.icon.flatMap(glyph)
+        let commandTint = commandGlyph == nil ? nil : command?.icon?.tint
+        let tint = (commandTint ?? manifest.icon.tint).flatMap { IconTint(rawValue: $0.rawValue) }
         return TileArtwork(
-            glyph: glyph ?? .symbol(SettingsTab.extensions.systemImage),
-            tint: record.iconTint ?? tint ?? SettingsTab.extensions.tint)
+            glyph: commandGlyph ?? glyph(manifest.icon) ?? .symbol(SettingsTab.extensions.systemImage),
+            tint: tint ?? SettingsTab.extensions.tint)
     }
 
     @MainActor private func glyph(_ icon: ExtensionManifest.Icon) -> TileArtwork.Glyph? {

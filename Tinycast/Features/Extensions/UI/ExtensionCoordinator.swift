@@ -11,6 +11,7 @@ final class ExtensionCoordinator {
         let screen: ExtensionScreenSession
     }
 
+    private(set) var entries: [AppEntry] = []
     private(set) var bundles: [String: ExtensionBundle] = [:]
     private(set) var shown: Shown?
     private(set) var widgets: [ExtensionCommandID: ExtensionWidgetSession] = [:]
@@ -150,28 +151,19 @@ final class ExtensionCoordinator {
 
     func icon(for id: ExtensionCommandID) -> TileArtwork? {
         guard let target = lookUp(id) else { return nil }
-        return target.bundle.icon(for: target.command, record: record(for: id.extensionID))
-    }
-
-    private func record(for id: String) -> ExtensionRecord {
-        if let mainApp = core.mainApp { return mainApp.status.extensions?[id] ?? ExtensionRecord() }
-        return core.installedExtensions.record(for: id)
-    }
-
-    var entries: [AppEntry] {
-        bundles.values.sorted { $0.id < $1.id }.flatMap { bundle in
-            let record = record(for: bundle.id)
-            return bundle.manifest.commands.map { command in
-                let id = ExtensionCommandID(extensionID: bundle.id, command: command.name)
-                return AppEntry(
-                    bundle, command: command, record: record,
-                    subtitle: core.extensionSnapshots.subtitle(for: id))
-            }
-        }
+        return target.bundle.icon(for: target.command)
     }
 
     private func publishRows() {
-        appIndex.setExtensionCommands(entries)
+        let rows = bundles.values.sorted { $0.id < $1.id }.flatMap { bundle in
+            bundle.manifest.commands.map { command in
+                let id = ExtensionCommandID(extensionID: bundle.id, command: command.name)
+                return AppEntry(bundle, command: command, subtitle: core.extensionSnapshots.subtitle(for: id))
+            }
+        }
+        guard rows != entries else { return }
+        entries = rows
+        appIndex.setExtensionCommands(rows)
     }
 
     func setSubtitle(_ subtitle: String?, for id: ExtensionCommandID) {
@@ -276,7 +268,7 @@ final class ExtensionCoordinator {
     ) {
         if command.missingArgument(in: arguments) != nil {
             paletteCoordinator.showArguments(
-                of: AppEntry(bundle, command: command, record: record(for: id.extensionID), subtitle: nil),
+                of: AppEntry(bundle, command: command, subtitle: nil),
                 values: arguments, launchContext: launchContext)
             return
         }
@@ -384,7 +376,6 @@ final class ExtensionCoordinator {
                 true
             }
         try installed.save(record, secrets: secrets, for: id)
-        if previous.iconGlyph != record.iconGlyph || previous.iconTint != record.iconTint { publishRows() }
         guard changed else { return }
         core.extensions.invalidate(id)
         clearSnapshots(for: id)
@@ -587,15 +578,12 @@ final class ExtensionCoordinator {
 
 private extension AppEntry {
     /// A live subtitle temporarily takes the place of the manifest subtitle.
-    @MainActor init(
-        _ bundle: ExtensionBundle, command: ExtensionManifest.Command, record: ExtensionRecord,
-        subtitle: String?
-    ) {
+    @MainActor init(_ bundle: ExtensionBundle, command: ExtensionManifest.Command, subtitle: String?) {
         self.init(
             id: ExtensionCommandID(extensionID: bundle.id, command: command.name).entryID,
             name: command.title, url: bundle.url, bundleID: nil, kind: .extensionCommand,
             subtitle: subtitle ?? command.subtitle ?? bundle.manifest.name,
             keywords: (command.keywords ?? []) + [bundle.manifest.name],
-            iconOverride: .tile(bundle.icon(for: command, record: record)))
+            iconOverride: .tile(bundle.icon(for: command)))
     }
 }

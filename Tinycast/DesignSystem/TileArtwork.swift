@@ -2,13 +2,13 @@ import Foundation
 
 /// The visible glyph and the tint for the standard icon style.
 struct TileArtwork: Hashable, Sendable {
-    enum Glyph: Hashable, Sendable, Codable {
+    enum Glyph: Hashable, Sendable {
         case symbol(String)
         case svg(Data)
     }
 
-    var glyph: Glyph
-    var tint: IconTint
+    let glyph: Glyph
+    let tint: IconTint
 
     init(glyph: Glyph, tint: IconTint) {
         self.glyph = glyph
