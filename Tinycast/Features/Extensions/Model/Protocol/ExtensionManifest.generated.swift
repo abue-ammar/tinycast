@@ -10,7 +10,7 @@ nonisolated public struct ExtensionManifest: Codable, Sendable, Equatable {
     public let description: String
     public let author: Author
     public let categories: [String]
-    public let icon: String
+    public let icon: Icon
     public let permissions: [ExtensionPermission]
     public let automationTargets: [String]?
     public let preferences: [Preference]
@@ -24,7 +24,7 @@ nonisolated public struct ExtensionManifest: Codable, Sendable, Equatable {
         description: String,
         author: Author,
         categories: [String],
-        icon: String,
+        icon: Icon,
         permissions: [ExtensionPermission],
         automationTargets: [String]? = nil,
         preferences: [Preference],
@@ -129,12 +129,12 @@ nonisolated extension ExtensionManifest {
         public let preferences: [Preference]?
         public let keywords: [String]?
         public let subtitle: String?
-        public let icon: String?
+        public let icon: Icon?
 
         public init(
             name: String, title: String, mode: Mode, interval: Interval? = nil, arguments: [Argument]? = nil,
             preferences: [Preference]? = nil, keywords: [String]? = nil, subtitle: String? = nil,
-            icon: String? = nil, widget: Widget? = nil
+            icon: Icon? = nil, widget: Widget? = nil
         ) {
             self.name = name
             self.title = title

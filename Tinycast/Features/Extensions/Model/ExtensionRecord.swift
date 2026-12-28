@@ -16,6 +16,9 @@ nonisolated struct ExtensionRecord: Codable, Sendable, Equatable {
 
     var preferences: [String: ExtensionWire.Value] = [:]
     var filePreferences: [String: FilePreference]?
+    // Personal artwork stays with this Mac's installation, outside the signed bundle and worker preferences.
+    var iconGlyph: TileArtwork.Glyph?
+    var iconTint: IconTint?
     var isPinned = false
     var menuBarCommands: Set<String> = []
     /// Only the commands the user switched; the rest follow their mode.

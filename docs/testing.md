@@ -145,9 +145,10 @@ because reopening sooner cancels the reset.
 
 The integration cases in `ExtensionSessionTests`, `ExtensionHostCallTests` and
 `ExtensionSignatureTests` need a packed `hello.tcext`. The UI case in
-`ExtensionNavigationTests` uses the same bundle. The launcher widget case needs Hello 1.10.0
-or later. Run `swift run tinycast build hello` and `swift run tinycast pack hello`
-in `tinycast-extensions` to create `extensions/hello/.build/hello.tcext`. Pass the absolute
+`ExtensionNavigationTests` uses the same bundle. Use Hello 1.11.0 or later for the current
+manifest and the bundled SVG in `ExtensionBundleImageTests`. In `tinycast-extensions`, run
+`swift run tinycast build hello` and `swift run tinycast pack hello` to create
+`extensions/hello/.build/hello.tcext`. Pass the absolute
 path as `TINYCAST_TEST_HELLO_BUNDLE` to SwiftPM or `TEST_RUNNER_TINYCAST_TEST_HELLO_BUNDLE`
 to `xcodebuild`. These cases skip when the variable is absent.
 

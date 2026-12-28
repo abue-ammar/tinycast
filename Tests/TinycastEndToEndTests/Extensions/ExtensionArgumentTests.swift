@@ -76,7 +76,7 @@ extension DesktopTests {
                 {
                   "api": "1.0", "id": "draft", "name": "Draft", "version": "1.0.0",
                   "description": "Input fixture", "author": {"name": "Tinycast", "github": "tinycast"},
-                  "icon": "assets/icon.png", "categories": [], "permissions": [], "preferences": [],
+                  "icon": { "symbol": "doc.fill" }, "categories": [], "permissions": [], "preferences": [],
                   "commands": [{
                     "name": "inspect", "title": "Draft inspector", "mode": "view",
                     "arguments": [

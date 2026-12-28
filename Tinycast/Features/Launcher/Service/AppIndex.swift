@@ -230,7 +230,12 @@ struct AppEntry: Identifiable, Hashable, Sendable {
     }
 
     /// Icon identity for a row's async load: re-skinning changes the glyph while `id` stays put.
-    var iconKey: String { "\(id)|\(iconSource)" }
+    struct IconKey: Hashable {
+        let id: String
+        let source: EntryIcon
+    }
+
+    var iconKey: IconKey { IconKey(id: id, source: iconSource) }
 }
 
 extension AppEntry {

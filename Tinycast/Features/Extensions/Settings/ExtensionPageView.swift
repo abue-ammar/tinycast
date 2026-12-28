@@ -20,6 +20,7 @@ struct ExtensionPageView: View {
     @State private var record: ExtensionRecord
     @State private var secrets: [String: String]
     @State private var saving = false
+    @State private var importURL: URL?
     @State private var failure: String?
 
     init(
@@ -40,6 +41,8 @@ struct ExtensionPageView: View {
         VStack(spacing: 0) {
             header
             Form {
+                ExtensionIconEditor(bundle: page.item.bundle, record: $record, importURL: $importURL)
+                    .disabled(saving)
                 ExtensionAboutSection(manifest: manifest, notice: page.item.appControlNotice(appControl))
                 if !manifest.preferences.isEmpty {
                     ExtensionPreferencesSection(
@@ -74,7 +77,8 @@ struct ExtensionPageView: View {
 
     private var header: some View {
         HStack(spacing: Theme.Spacing.lg) {
-            EntryIconView(source: page.item.bundle.icon)
+            IconTile(page.item.bundle.icon(record: record))
+                .accessibilityHidden(true)
                 .frame(width: 36, height: 36)
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(verbatim: manifest.name)
@@ -104,7 +108,7 @@ struct ExtensionPageView: View {
                 .buttonStyle(.modalAction(.cancel))
                 .keyboardShortcut(.cancelAction)
             Button("Save") { saving = true }
-                .disabled(saving)
+                .disabled(saving || importURL != nil)
                 .buttonStyle(.modalAction(.primary))
                 .keyboardShortcut(.defaultAction)
         }

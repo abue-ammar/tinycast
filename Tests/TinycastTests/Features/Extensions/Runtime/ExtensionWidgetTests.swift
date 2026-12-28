@@ -18,7 +18,8 @@ extension ExtensionsSuite.Runtime {
             let manifest = ExtensionManifest(
                 api: .current, id: "sample", name: "Sample", version: "1.0.0", description: "Tasks",
                 author: .init(name: "Test", github: "test"), categories: ["test"],
-                icon: "assets/icon.png", permissions: [], preferences: [], commands: [command])
+                icon: .init(symbol: "star.fill", tint: .blue), permissions: [], preferences: [],
+                commands: [command])
             bundle = ExtensionBundle(
                 url: scratch.url, location: scratch.url, manifest: manifest, origin: .store, iconStamp: 0)
         }

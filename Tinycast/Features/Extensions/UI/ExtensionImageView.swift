@@ -1,6 +1,7 @@
 import SwiftUI
 
 extension EnvironmentValues {
+    @Entry var extensionTileTint: IconTint?
     @Entry var extensionMediaVisible = true
     @Entry var extensionRemoteImages: ExtensionDataImage.RemoteCache?
 }
@@ -10,6 +11,7 @@ struct ExtensionImageView: View {
         case tile, result, glyph, control
     }
 
+    @Environment(\.extensionTileTint) private var tileTint
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let image: ExtensionUI.Image
@@ -67,7 +69,8 @@ struct ExtensionImageView: View {
     private func symbol(_ name: String) -> some View {
         switch symbolStyle {
         case .tile:
-            IconTile(symbol: name, tint: SettingsTab.extensions.tint, extent: IconCache.appIconBody)
+            IconTile(
+                symbol: name, tint: tileTint ?? SettingsTab.extensions.tint, extent: IconCache.appIconBody)
         case .result where tint == nil:
             ResultRowSymbol(name: name)
         case .glyph, .result:

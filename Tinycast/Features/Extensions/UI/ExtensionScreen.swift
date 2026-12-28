@@ -196,6 +196,9 @@ struct ExtensionScreen: PaletteScreen {
                 onActions: showActions(at:), actions: actionList(at: selection),
                 onActionsChange: refreshActions, scrollToFollow: scrollToFollow
             )
+            .environment(
+                \.extensionTileTint, coordinator.shown.flatMap { coordinator.icon(for: $0.id)?.tint }
+            )
             .environment(\.extensionRemoteImages, coordinator.remoteImages))
     }
 

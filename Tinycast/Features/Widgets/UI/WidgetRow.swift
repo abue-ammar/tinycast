@@ -6,6 +6,11 @@ extension LauncherWidget {
         return extensions.widgetTarget(id)?.command.title ?? title
     }
 
+    @MainActor func icon(in extensions: ExtensionCoordinator) -> TileArtwork {
+        if case .extensionCommand(let id) = self, let icon = extensions.icon(for: id) { return icon }
+        return TileArtwork(symbol: symbol, tint: tint)
+    }
+
     var symbol: String {
         switch self {
         case .weather: "cloud.sun.fill"

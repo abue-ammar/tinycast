@@ -173,7 +173,7 @@ extension ExtensionsSuite.Storage {
         private static let background = ExtensionManifest(
             id: "weather", name: "Weather", version: "1.0.0", description: "A test extension.",
             author: ExtensionManifest.Author(name: "Test", github: "test"), categories: ["test"],
-            icon: "assets/icon.png", permissions: [], preferences: [],
+            icon: .init(symbol: "star.fill", tint: .blue), permissions: [], preferences: [],
             commands: [
                 ExtensionManifest.Command(name: "open", title: "Open", mode: .view),
                 ExtensionManifest.Command(name: "now", title: "Now", mode: .menuBar, interval: .minimum),

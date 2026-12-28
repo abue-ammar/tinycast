@@ -43,7 +43,7 @@ nonisolated extension ExtensionIndexFile {
         public let permissions: [ExtensionPermission]
         public let commands: [ExtensionManifest.Command]
         public let archive: Archive
-        public let icon: String
+        public let icon: ExtensionManifest.Icon
         public let screenshots: [String]
         public let readme: String
         public let changelog: String
@@ -59,7 +59,7 @@ nonisolated extension ExtensionIndexFile {
             permissions: [ExtensionPermission],
             commands: [ExtensionManifest.Command],
             archive: Archive,
-            icon: String,
+            icon: ExtensionManifest.Icon,
             screenshots: [String],
             readme: String,
             changelog: String

@@ -2,19 +2,29 @@ import SwiftUI
 
 struct IconTile: View {
     @Environment(\.colorScheme) private var colorScheme
-    let symbol: String
-    let tint: IconTint
+    let icon: TileArtwork
+    let preview: SystemIconTheme?
     /// The share of the frame the tile paints, so it can sit among app icons' built-in margin.
-    var extent: CGFloat = 1
+    let extent: CGFloat
+
+    init(_ icon: TileArtwork, extent: CGFloat = 1, preview: SystemIconTheme? = nil) {
+        self.icon = icon
+        self.extent = extent
+        self.preview = preview
+    }
+
+    init(symbol: String, tint: IconTint, extent: CGFloat = 1) {
+        self.init(TileArtwork(symbol: symbol, tint: tint), extent: extent)
+    }
 
     var body: some View {
-        let paint = Paint(tint, IconCache.style.tileTheme, onDarkSurface: colorScheme == .dark)
+        let paint = Paint(
+            icon.tint, preview ?? IconCache.style.tileTheme, onDarkSurface: colorScheme == .dark)
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height) * extent
             let shape = RoundedRectangle(
                 cornerRadius: side * IconCache.appIconCornerRatio, style: .continuous)
             glyph
-                .resizable()
                 .scaledToFit()
                 .fontWeight(.semibold)
                 .fontDesign(.rounded)
@@ -32,10 +42,35 @@ struct IconTile: View {
         .environment(\.colorScheme, .light)
     }
 
-    private var glyph: Image {
-        NSImage(systemSymbolName: symbol, accessibilityDescription: nil) == nil
-            ? Image(symbol).renderingMode(.template)
-            : Image(systemName: symbol)
+    @ViewBuilder private var glyph: some View {
+        switch icon.glyph {
+        case .symbol(let name):
+            if NSImage(systemSymbolName: name, accessibilityDescription: nil) == nil {
+                Image(name).renderingMode(.template).resizable()
+            } else {
+                Image(systemName: name).resizable()
+            }
+        case .svg(let data):
+            TemplateGlyph(data: data)
+        }
+    }
+
+    private struct TemplateGlyph: View {
+        let data: Data
+        @State private var loaded: (data: Data, image: CGImage?)?
+
+        var body: some View {
+            if let mask = IconCache.cachedMask(data) ?? (loaded?.data == data ? loaded?.image : nil) {
+                Image(decorative: mask, scale: 1).renderingMode(.template).resizable()
+            } else {
+                Image(systemName: "puzzlepiece.extension.fill").resizable()
+                    .task(id: data) {
+                        let image = await IconCache.loadMask(data)
+                        guard !Task.isCancelled else { return }
+                        loaded = (data, image)
+                    }
+            }
+        }
     }
 
     private struct Paint {
