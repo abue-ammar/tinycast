@@ -35,8 +35,7 @@ as a wrong passphrase, not as "this is not a Raycast file".
 **Raycast always encrypts the export.** Raycast 2.0 and later ask for a passphrase of at least 8
 characters the first time you run **Export Settings & Data**, and remember it for later exports.
 
-To set or change it, go to **Raycast → Settings → Advanced → Export**. Export is a command in
-Raycast 2.0, so it's no longer under **Settings → Extensions**.
+To set or change it, go to **Raycast → Settings → Advanced → Export**.
 
 **Tinycast never reads your Keychain.** You paste the passphrase yourself.
 
@@ -60,6 +59,9 @@ The list of apps excluded from clipboard history is imported along with Clipboar
 
 If a shortcut uses a modifier Tinycast doesn't recognize, the **whole shortcut is skipped** rather
 than imported as something slightly different.
+
+Tinycast 0.22.0 was the last version to support [Raycast extensions](/docs/extensions).
+Tinycast 0.23.0 removed that support.
 
 ## Clipboard history
 

@@ -4,6 +4,7 @@ import {
   BubbleChatIcon,
   Calculator01Icon,
   Calendar03Icon,
+  DashboardSquare01Icon,
   Delete02Icon,
   FileSearchIcon,
   FlashIcon,
@@ -12,7 +13,6 @@ import {
   Link02Icon,
   MagicWand01Icon,
   NoteEditIcon,
-  PuzzleIcon,
   Refresh04Icon,
   Search01Icon,
   SmileIcon,
@@ -28,7 +28,7 @@ import type { IconSvgElement } from "@hugeicons/react";
 // Feature cards name their icon in the data folder, which stays free of icon imports.
 export const featureIcons = {
   launch: Search01Icon,
-  extensions: PuzzleIcon,
+  widgets: DashboardSquare01Icon,
   calculator: Calculator01Icon,
   clipboard: TaskDaily01Icon,
   snippets: SquareTerminalIcon,

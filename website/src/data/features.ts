@@ -87,10 +87,10 @@ export const moreFeatures: MinorFeature[] = [
     href: "/docs/features/window-management",
   },
   {
-    icon: "extensions",
-    tint: "green",
-    title: "Extensions (in development)",
-    href: "/docs/extensions",
+    icon: "widgets",
+    tint: "indigo",
+    title: "Widgets",
+    href: "/docs/launcher/widgets",
   },
   {
     icon: "snippets",

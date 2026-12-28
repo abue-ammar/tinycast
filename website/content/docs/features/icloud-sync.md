@@ -80,7 +80,7 @@ What arrives for a feature that's off waits on that Mac, and appears when you tu
 | Copied files           | The history keeps where a file is on this Mac, not the file                          |
 | Custom commands        | They run code, so each Mac keeps its own                                             |
 | Search ranking         | Tinycast learns what you pick on each Mac                                            |
-| Passwords and API keys | API keys, server credentials, extension passwords and sign-ins stay on each Mac      |
+| Passwords and API keys | API keys, server credentials and sign-ins stay on each Mac                           |
 | Mac-specific settings  | Feature switches, permissions, folders, language, search scopes and palette position |
 
 Text that Tinycast reads from images and PDFs also stays on each Mac.

@@ -95,7 +95,9 @@ Everything here is **off** by default, except Clipboard and Emoji & Symbols.
 | [Dictation](/docs/features/dictation)                 | Enable Dictation                  | Shortcut behavior (**Press to start or stop**), Shortcut, Play sounds (**On**), Engine (**Parakeet**), Model (**Redux**) with Download and Remove, Language (Qwen only, **Auto**), Release model from memory (**1 minute**), Microphone (**System default**), When finished (**Paste in active app**), Insert while recording (**Off**), Adapt capitalization (**On**) |
 | [AI](/docs/ai)                                        | Enable AI                         | Providers, AI commands, Default model, Reasoning effort, Web search, Suggested replies, Expand thinking, Tool call rounds, Opens to, Start a new conversation after, Keep conversations, System prompt, [MCP servers](/docs/ai/mcp)                                                                                                                                    |
 | [Quick Actions](/docs/ai/quick-actions)               | Enable Quick Actions              | Actions (Replace or Preview, shortcut, prompt, model), Add Quick Action, Model, Reasoning effort, Translate to                                                                                                                                                                                                                                                         |
-| [Extensions](/docs/extensions)                        | Coming Soon                       | Available in Tinycast Dev only                                                                                                                                                                                                                                                                                                                                         |
+
+Tinycast 0.22.0 was the last version to support [Raycast extensions](/docs/extensions).
+Tinycast 0.23.0 removed that support.
 
 ## Advanced
 

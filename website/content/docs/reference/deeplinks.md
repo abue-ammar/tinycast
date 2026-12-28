@@ -123,8 +123,3 @@ Use `open -g`, so the link runs without bringing Tinycast forward:
 
 Window commands also work with a plain `open`. Snippets and Paste Sequentially need `open -g`, so
 the text goes to the app you're in.
-
-## Extension links
-
-In [Tinycast Dev](/docs/extensions), use `tinycast-dev://extension-command/<id>/<name>`.
-Replace `<id>` with the extension ID and `<name>` with the command name from its manifest.

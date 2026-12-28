@@ -1,20 +1,8 @@
 export const roadmap = {
   title: "Roadmap",
-  description: "What we’re building for Tinycast and what you can use today.",
+  description: "What’s available in Tinycast and how to suggest a feature.",
   suggest: "Suggest a feature",
-  upcoming: [
-    {
-      title: "In progress",
-      items: [
-        "Tinycast native extensions",
-        "A built-in store with 50 native extensions at launch",
-        "TinycastKit, the Swift SDK for building extensions",
-        "A command-line tool to check and package extensions",
-        "A guide to writing your first extension, with Swift examples",
-        "API reference for TinycastKit",
-      ],
-    },
-  ],
+  upcoming: [] as { title: string; items: string[] }[],
   shipped: {
     title: "Already in Tinycast",
     categories: [
