@@ -11,10 +11,12 @@ struct InterfaceMetrics: Equatable, Sendable {
     var size: Size { Size(scale: scale) }
     var typography: Typography { Typography(scale: scale) }
 
-    /// Align the first widget, header or row with the content below compact search.
-    func collectionTopInset(includesHeader: Bool, firstIsSection: Bool) -> CGFloat {
-        let inset = includesHeader ? size.headerPadding + size.headerHeight : 0
-        return inset + spacing.md - (firstIsSection ? spacing.xs : 0)
+    func widgetTopInset(includesHeader: Bool) -> CGFloat {
+        includesHeader ? size.compactHeight : size.headerPadding
+    }
+
+    func collectionTopInset(firstIsSection: Bool) -> CGFloat {
+        spacing.md - (firstIsSection ? spacing.xs : 0)
     }
 
     /// For a tuned length a surface owns itself, where `Theme` states no token for it.

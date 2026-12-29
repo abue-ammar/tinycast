@@ -56,7 +56,6 @@ struct ExtensionListView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    // The first heading mounts with the stack, as in UninstallList.
                     if case .header(_, let title, let subtitle) = rows.first {
                         SectionHeader(title: title, subtitle: subtitle, isFirst: true)
                             .accessibilityElement(children: .combine)
@@ -90,9 +89,7 @@ struct ExtensionListView: View {
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, metrics.spacing.md)
-                .padding(
-                    .top, metrics.collectionTopInset(includesHeader: false, firstIsSection: firstIsSection)
-                )
+                .padding(.top, metrics.collectionTopInset(firstIsSection: firstIsSection))
                 .padding(.bottom, metrics.spacing.md)
                 .hideNativeScrollers()
                 .scrollOriginAnchor()

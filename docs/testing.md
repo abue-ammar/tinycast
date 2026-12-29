@@ -550,8 +550,9 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
 - Open a packed extension with a slow first load. Check for one centered spinner, with no
   visible icon or text. Verify the first section header and rows appear together in List
   and Grid. Cached rows should stay visible on refresh. The header should have no spinner.
-- Expand compact widgets and type, then clear the query. Check the search field stays put
-  and the first results header and widget cards share a top edge at each Interface Size.
+- Expand compact widgets, type a search and clear it. At each Interface Size, check that the
+  search field stays put and the cards return to their original position without fading.
+  At standard size, widgets start 56 points from the top and the first heading starts at 54.
 - Open a packed List with a saved filter other than the first option. Check the first search
   or page request and the filter value. Change the choice, open a detail and go Back. Reopen
   the command with that choice removed and check for one request using the first option.

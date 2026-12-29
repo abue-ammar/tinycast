@@ -77,7 +77,7 @@ struct ExtensionScreenView: View {
                 restoredOffset: restoredOffset,
                 noteScroll: { session?.noteScroll(.offset($0), on: token) })
         case .list, .grid, .detail, nil:
-            // Keep one spinner mounted while the command starts and its first page loads.
+            // Separate loading branches restart the spinner on the first page.
             if ui == nil || session?.isLoading == true {
                 LoadingResults()
             } else {

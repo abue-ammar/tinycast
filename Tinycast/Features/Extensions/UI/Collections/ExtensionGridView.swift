@@ -55,7 +55,6 @@ struct ExtensionGridView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    // The first heading mounts with the stack, as in UninstallList.
                     if case .header(_, let title, let subtitle) = elements.first {
                         SectionHeader(title: title, subtitle: subtitle, isFirst: true)
                             .accessibilityElement(children: .combine)
@@ -86,9 +85,7 @@ struct ExtensionGridView: View {
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, metrics.size.emojiGridInset)
-                .padding(
-                    .top, metrics.collectionTopInset(includesHeader: false, firstIsSection: firstIsSection)
-                )
+                .padding(.top, metrics.collectionTopInset(firstIsSection: firstIsSection))
                 .padding(.bottom, metrics.spacing.md)
                 .hideNativeScrollers()
                 .scrollOriginAnchor()

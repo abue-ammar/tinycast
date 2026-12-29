@@ -5,7 +5,6 @@ import SwiftUI
 struct LauncherList: View {
 
     @Environment(\.metrics) private var metrics
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let results: [AppEntry]
     /// The flat row id the screen has selected, not an entry id: a fallback can repeat a result.
     let selectedRowID: String?
@@ -163,10 +162,10 @@ struct LauncherList: View {
 
     var body: some View {
         let rows = rows
-        let topPadding = metrics.collectionTopInset(
-            includesHeader: widgetsOnly, firstIsSection: widgetSlots.isEmpty)
-        let fade: AnyTransition =
-            reduceMotion ? .identity : .opacity.animation(.easeOut(duration: Theme.Duration.exit))
+        let topPadding =
+            widgetSlots.isEmpty
+            ? metrics.collectionTopInset(firstIsSection: true)
+            : metrics.widgetTopInset(includesHeader: widgetsOnly)
         return Group {
             if widgetSlots.isEmpty && results.isEmpty && favorites.isEmpty && card == nil && files == nil
                 && fallbacks == nil
@@ -183,13 +182,13 @@ struct LauncherList: View {
                                 )
                                 .padding(.bottom, widgetsOnly ? 0 : metrics.spacing.xs)
                                 .selectionFrame(selectedWidget != nil)
-                                .transition(fade)
+                                .transition(.identity)
                             }
                             ForEach(rows) { row in
                                 switch row {
                                 case .header(let title):
                                     SectionHeader(title: title, isFirst: row.id == rows.first?.id)
-                                        .transition(row.id == rows.first?.id ? fade : .identity)
+                                        .transition(.identity)
                                 case .fallbackHeader(let title):
                                     SectionHeader(
                                         title: title, isFirst: row.id == rows.first?.id,
