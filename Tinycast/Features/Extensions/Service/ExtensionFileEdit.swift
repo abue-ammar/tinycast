@@ -10,6 +10,10 @@ nonisolated struct ExtensionFileEdit: Sendable {
     private let source: Identity
     private let items: [Identity]
 
+    var deletionTargets: [(name: String, isFolder: Bool)] {
+        zip(names, items).map { ($0, $1.isFolder) }
+    }
+
     @concurrent static func prepare(
         _ operation: ExtensionWire.FileEdit, in folder: URL, names: [String], newName: String?
     ) async throws -> Self {

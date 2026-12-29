@@ -33,6 +33,7 @@ struct DialogRequest {
     var cancelIndex: Int
     /// The caller reads the result back out of the state object it passed in.
     var accessory: DialogAccessory?
+    var files: [(name: String, isFolder: Bool)] = []
 }
 
 /// A dialog carries at most one control, so the cases are exclusive by construction.

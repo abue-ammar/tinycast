@@ -603,6 +603,29 @@ extension ExtensionsSuite.Runtime {
             #expect(try Data(contentsOf: destination.appending(component: "b.txt")) == Data("second".utf8))
         }
 
+        @Test func permanentDeletionListsEveryTargetAndWarnsAboutFolderContents() async throws {
+            let folder = try makeFile("inbox/a.txt").deletingLastPathComponent()
+            _ = try makeFile("inbox/b.txt")
+            _ = try makeFile("inbox/c.txt")
+            _ = try makeFile("inbox/Projects/work.txt")
+            let names = ["a.txt", "b.txt", "c.txt", "Projects"]
+            let edit = try await ExtensionFileEdit.prepare(
+                .deletePermanently, in: folder, names: names, newName: nil)
+            let request = DialogController.fileEditRequest(edit, destination: nil)
+            let warning = String(
+                localized: "Selected folders and all their contents will be permanently deleted.")
+            #expect(request.defaultIndex == request.cancelIndex)
+            #expect(request.files.map(\.name) == names)
+            #expect(request.files.filter(\.isFolder).map(\.name) == ["Projects"])
+            #expect(request.message?.contains(warning) == true)
+
+            let single = try await ExtensionFileEdit.prepare(
+                .deletePermanently, in: folder, names: ["a.txt"], newName: nil)
+            let singleRequest = DialogController.fileEditRequest(single, destination: nil)
+            #expect(singleRequest.files.map(\.name) == ["a.txt"])
+            #expect(singleRequest.message?.contains(warning) == false)
+        }
+
         @Test func renameAndRemovalOnlyAffectConfirmedNames() async throws {
             let source = try makeFile("inbox/source.txt")
             let other = try makeFile("inbox/keep.txt", contents: "untouched")

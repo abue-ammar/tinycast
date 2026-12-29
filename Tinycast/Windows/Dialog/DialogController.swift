@@ -38,6 +38,10 @@ final class DialogController: NSObject, NSWindowDelegate {
     }
 
     func confirmFileEdit(_ edit: ExtensionFileEdit, destination: URL?) async -> Bool {
+        await present(Self.fileEditRequest(edit, destination: destination)) == 0
+    }
+
+    static func fileEditRequest(_ edit: ExtensionFileEdit, destination: URL?) -> DialogRequest {
         let action: String
         let symbol: String
         let destructive = edit.operation == .trash || edit.operation == .deletePermanently
@@ -55,21 +59,28 @@ final class DialogController: NSObject, NSWindowDelegate {
             action = String(localized: "Delete Permanently")
             symbol = "trash.slash"
         }
-        let names = edit.names.prefix(3).joined(separator: ", ")
-        var lines = [edit.folder.path, names + (edit.names.count > 3 ? " …" : "")]
-        if let target = edit.newName ?? destination?.path { lines.append("→ " + target) }
+        var lines = [edit.folder.path]
+        let targets = edit.operation == .deletePermanently ? edit.deletionTargets : []
         if edit.operation == .deletePermanently {
+            if targets.contains(where: \.isFolder) {
+                lines.insert(
+                    String(localized: "Selected folders and all their contents will be permanently deleted."),
+                    at: 0)
+            }
             lines.insert(String(localized: "This can't be undone."), at: 0)
+        } else {
+            let names = edit.names.prefix(3).joined(separator: ", ")
+            lines.append(names + (edit.names.count > 3 ? " …" : ""))
+            if let target = edit.newName ?? destination?.path { lines.append("→ " + target) }
         }
-        let request = DialogRequest(
+        return DialogRequest(
             title: action + " (\(edit.names.count))", message: lines.joined(separator: "\n"),
             symbol: symbol, tone: destructive ? .danger : .neutral,
             actions: [
                 DialogAction(title: action, role: destructive ? .destructive : .standard),
                 DialogAction(title: String(localized: "Cancel"), role: .cancel)
             ],
-            defaultIndex: destructive ? 1 : 0, cancelIndex: 1)
-        return await present(request) == 0
+            defaultIndex: destructive ? 1 : 0, cancelIndex: 1, files: targets)
     }
 
     func presentDestructiveConfirmation(

@@ -107980,6 +107980,58 @@
         }
       }
     },
+    "Selected folders and all their contents will be permanently deleted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ausgewählten Ordner und ihr gesamter Inhalt werden dauerhaft gelöscht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las carpetas seleccionadas y todo su contenido se eliminarán de forma permanente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les dossiers sélectionnés et tout leur contenu seront définitivement supprimés."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したフォルダとその中のすべての項目が完全に削除されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 폴더와 그 안의 모든 항목이 영구적으로 삭제됩니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As pastas selecionadas e todo o seu conteúdo serão excluídos permanentemente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбранные папки и всё их содержимое будут удалены безвозвратно."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选文件夹及其所有内容将被永久删除。"
+          }
+        }
+      }
+    },
     "Selected items will sync, but feature switches and permissions stay on each Mac." : {
       "localizations" : {
         "de" : {
