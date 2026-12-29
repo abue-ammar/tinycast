@@ -295,7 +295,7 @@ the widget row has visible cards. `PalettePresentation` gives the window and its
 the same layout. `LauncherList` keeps the row mounted as ↓ reveals results. The short panel
 reserves the header height in its content and ignores the top safe area so the scroll fade
 sees a row that fits. Expanded content accounts for that same inset below the search field.
-The first widget, launcher results heading and extension list or grid start 64 points from the top
+The first widget, launcher results heading and extension list or grid start 54 points from the top
 at the standard interface size. The window grows down while the search field stays in place.
 ↑ selects the first card in place. The Actions menu opens below the
 short panel and stays inside the visible display.

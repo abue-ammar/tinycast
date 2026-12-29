@@ -30,7 +30,7 @@ extension PaletteSuite {
             let metrics = size.metrics
             let top: CGFloat = metrics.collectionTopInset(includesHeader: true, firstIsSection: false)
             let expandedHeader = metrics.size.headerPadding + metrics.size.headerHeight
-            #expect(top == metrics.size.compactHeight + metrics.spacing.md)
+            #expect(top == expandedHeader + metrics.spacing.md)
             #expect(
                 expandedHeader + metrics.collectionTopInset(includesHeader: false, firstIsSection: false)
                     == top)
@@ -39,7 +39,7 @@ extension PaletteSuite {
                     + metrics.spacing.xs == top)
             #expect(
                 InterfaceMetrics.standard.collectionTopInset(includesHeader: true, firstIsSection: false)
-                    == 64)
+                    == 54)
         }
 
         @Test func compactSearchNeverActivatesAnImplicitWidget() {
@@ -58,8 +58,11 @@ extension PaletteSuite {
         func compactWidgetsFitOneRowBelowSearch(_ size: InterfaceSize) {
             let metrics = size.metrics
             let compact = PalettePresentation.compactWidgets
-            let row = compact.height(in: metrics) - metrics.size.compactHeight
-            #expect(row == metrics.size.widgetRowHeight + 2 * metrics.spacing.md)
+            let rowTop = metrics.collectionTopInset(includesHeader: true, firstIsSection: false)
+            let bottom = compact.height(in: metrics) - rowTop - metrics.size.widgetRowHeight
+            #expect(bottom == metrics.spacing.md)
+            #expect(compact.height(in: .standard) == 126)
+            #expect(PalettePresentation.compactBar.height(in: metrics) == metrics.size.compactHeight)
             #expect(compact.renderingOutset == 0)
             #expect(PalettePresentation.compactBar.renderingOutset == Theme.Size.paletteGlassOutset)
             #expect(PalettePresentation.expanded.height(in: metrics) == metrics.size.panelHeight)

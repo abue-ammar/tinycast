@@ -13,7 +13,7 @@ struct InterfaceMetrics: Equatable, Sendable {
 
     /// Align the first widget, header or row with the content below compact search.
     func collectionTopInset(includesHeader: Bool, firstIsSection: Bool) -> CGFloat {
-        let inset = includesHeader ? size.compactHeight : size.headerPadding
+        let inset = includesHeader ? size.headerPadding + size.headerHeight : 0
         return inset + spacing.md - (firstIsSection ? spacing.xs : 0)
     }
 
