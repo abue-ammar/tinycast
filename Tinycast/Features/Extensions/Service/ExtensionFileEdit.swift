@@ -1,6 +1,5 @@
 import Foundation
 
-/// A request refers to the direct children that existed before the user saw the dialog.
 nonisolated struct ExtensionFileEdit: Sendable {
     typealias Failure = ExtensionWire.HostCallError
     private typealias Identity = ExtensionFileBookmark.Identity
@@ -25,6 +24,7 @@ nonisolated struct ExtensionFileEdit: Sendable {
         } else if newName != nil {
             throw Failure.fileUnavailable
         }
+        // A replacement file must never inherit approval given to the original.
         let source = try identity(folder)
         guard source.isFolder else { throw Failure.fileUnavailable }
         let items = try names.map { name in
