@@ -64,8 +64,10 @@ struct SnippetsSettingsView: View {
 
     private var library: some View {
         Section {
-            if sortedSnippets.isEmpty {
-                Text(snippetsStore.state == .loading ? "Loading snippets…" : "No snippets yet.")
+            if sortedSnippets.isEmpty && snippetsStore.state == .loading {
+                LoadingResults()
+            } else if sortedSnippets.isEmpty {
+                Text("No snippets yet.")
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(sortedSnippets) { record in

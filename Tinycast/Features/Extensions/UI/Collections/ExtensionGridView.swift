@@ -50,19 +50,24 @@ struct ExtensionGridView: View {
 
     var body: some View {
         let elements = elements
+        let firstIsSection = if case .header = elements.first { true } else { false }
         let restoredRow = restoredRow(in: elements)
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(elements) { element in
-                        switch element {
-                        case .header(_, let title, let subtitle):
-                            SectionHeader(
-                                title: title, subtitle: subtitle, isFirst: element.id == elements.first?.id
-                            )
+                    if case .header(_, let title, let subtitle) = elements.first {
+                        SectionHeader(title: title, subtitle: subtitle, isFirst: true)
                             .accessibilityElement(children: .combine)
                             .accessibilityAddTraits(.isHeader)
                             .padding(.horizontal, -metrics.spacing.md)
+                    }
+                    ForEach(elements.dropFirst(firstIsSection ? 1 : 0)) { element in
+                        switch element {
+                        case .header(_, let title, let subtitle):
+                            SectionHeader(title: title, subtitle: subtitle)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityAddTraits(.isHeader)
+                                .padding(.horizontal, -metrics.spacing.md)
                         case .row(_, let start, let items):
                             ExtensionGridRow(
                                 items: items, columns: grid.columnCount, layout: grid.layout, bundle: bundle,
@@ -80,7 +85,7 @@ struct ExtensionGridView: View {
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, metrics.size.emojiGridInset)
-                .padding(.top, metrics.spacing.xs)
+                .padding(.top, metrics.collectionTopInset(firstIsSection: firstIsSection))
                 .padding(.bottom, metrics.spacing.md)
                 .hideNativeScrollers()
                 .scrollOriginAnchor()

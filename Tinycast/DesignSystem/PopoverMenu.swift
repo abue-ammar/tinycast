@@ -394,7 +394,8 @@ private struct PopoverMenuRow: View {
         Button(role: item.isDestructive ? .destructive : nil, action: onActivate) {
             HStack(spacing: metrics.spacing.md) {
                 if item.isLoading {
-                    ProgressView()
+                    Spacer()
+                    ProgressView().accessibilityLabel(item.title)
                         .controlSize(.small)
                         .frame(width: metrics.size.menuIcon, height: metrics.size.menuIcon)
                 } else {
@@ -431,11 +432,11 @@ private struct PopoverMenuRow: View {
                     case .custom(let view):
                         view(metrics.size.menuIcon)
                     }
+                    Text(item.title)
+                        .font(metrics.typography.menuRow)
+                        .foregroundStyle(item.isDestructive ? Color.red : Color.primary)
+                        .lineLimit(1)
                 }
-                Text(item.title)
-                    .font(metrics.typography.menuRow)
-                    .foregroundStyle(item.isDestructive ? Color.red : Color.primary)
-                    .lineLimit(1)
                 Spacer(minLength: metrics.spacing.sm)
                 if let detail = item.detail {
                     Text(detail)

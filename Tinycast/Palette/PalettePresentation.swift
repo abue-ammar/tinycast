@@ -20,7 +20,8 @@ enum PalettePresentation {
         switch self {
         case .compactBar: metrics.size.compactHeight
         case .compactWidgets:
-            metrics.size.compactHeight + metrics.size.widgetRowHeight + 2 * metrics.spacing.md
+            metrics.widgetTopInset(includesHeader: true)
+                + metrics.size.widgetRowHeight + metrics.spacing.md
         case .expanded: metrics.size.panelHeight
         }
     }

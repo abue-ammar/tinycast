@@ -502,9 +502,6 @@ private struct AIModelPicker: View {
     var body: some View {
         let groups = coordinator.modelGroups
         Menu {
-            if coordinator.isModelCatalogLoading {
-                Text("Loading models…")
-            }
             ForEach(groups) { group in
                 Section(group.title) {
                     ForEach(group.options) { option in
@@ -529,8 +526,12 @@ private struct AIModelPicker: View {
             ComposerControlLabel(
                 title: coordinator.modelTitle(of: selected, among: groups.flatMap(\.options))
             ) {
-                MenuIconImage(icon: coordinator.modelIcon(of: selected), edge: Theme.Size.menuBrandIcon)
-                    .font(Theme.Typography.composerSymbol)
+                if coordinator.isModelCatalogLoading {
+                    ProgressView().controlSize(.small).accessibilityLabel("Loading models…")
+                } else {
+                    MenuIconImage(icon: coordinator.modelIcon(of: selected), edge: Theme.Size.menuBrandIcon)
+                        .font(Theme.Typography.composerSymbol)
+                }
             }
         }
         .composerMenu()

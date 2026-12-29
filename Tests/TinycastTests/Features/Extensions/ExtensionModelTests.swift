@@ -353,6 +353,37 @@ extension ExtensionsSuite {
         }
 
         @Test(arguments: [list(), grid()])
+        func anActionRefreshPublishesWholePagesEvenWhenTheTailFails(_ template: ExtensionUI) throws {
+            let first = Self.page([(nil, nil, ["first"])], like: template)
+            let last = Self.page([(nil, nil, ["last"])], like: template)
+            var original = ExtensionCollectionSession(
+                template: template, previous: nil, query: "", filterID: nil, queryGeneration: 1)
+            _ = original.receive(
+                .init(request: original.firstRequest, page: .init(first, nextCursor: "tail")),
+                payloadBytes: 100)
+            let tail = try #require(original.nextPage)
+            _ = original.begin(tail)
+            _ = original.receive(.init(request: tail, page: .init(last)), payloadBytes: 100)
+
+            var refreshed = ExtensionCollectionSession(
+                template: template, previous: original, query: "", filterID: nil, queryGeneration: 1,
+                afterAction: true)
+            let replacement = Self.page([(nil, nil, ["new"])], like: template)
+            _ = refreshed.receive(
+                .init(request: refreshed.firstRequest, page: .init(replacement, nextCursor: "more")),
+                payloadBytes: 100)
+            #expect(refreshed.ui == original.ui)
+            #expect(refreshed.displayedGeneration == original.displayedGeneration)
+            let more = try #require(refreshed.nextPage)
+            _ = refreshed.begin(more)
+            _ = refreshed.receive(.init(request: more, page: nil), payloadBytes: 100)
+            #expect(refreshed.ui.rows.map(\.id) == ["new"])
+            #expect(refreshed.displayedGeneration == more.generation)
+            #expect(refreshed.failedRequest == more)
+            #expect(!refreshed.isRestoringPages)
+        }
+
+        @Test(arguments: [list(), grid()])
         func aSearchKeepsOnlyWholePagesWithinOneFrameOfPayload(_ template: ExtensionUI) throws {
             var collection = ExtensionCollectionSession(
                 template: template, previous: nil, query: "", filterID: nil, queryGeneration: 1)

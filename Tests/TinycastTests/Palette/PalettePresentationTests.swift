@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 
 @testable import Tinycast
@@ -24,6 +25,27 @@ extension PaletteSuite {
             #expect(resolve(query: " ", widgets: false) == .compactBar)
         }
 
+        @Test(arguments: InterfaceSize.allCases)
+        func expandingKeepsWidgetsInPlaceAndHeadingsAlignedWithRows(_ size: InterfaceSize) {
+            let metrics = size.metrics
+            let header = metrics.size.headerPadding + metrics.size.headerHeight
+            let compactTop = metrics.widgetTopInset(includesHeader: true)
+            #expect(header + metrics.widgetTopInset(includesHeader: false) == compactTop)
+            let row = metrics.collectionTopInset(firstIsSection: false)
+            let heading = metrics.collectionTopInset(firstIsSection: true) + metrics.spacing.xs
+            #expect(heading == row)
+            #expect(row == metrics.spacing.md)
+        }
+
+        @Test func standardWidgetsAlignVisuallyWithHeadingText() {
+            let metrics = InterfaceMetrics.standard
+            let header = metrics.size.headerPadding + metrics.size.headerHeight
+            let heading = metrics.collectionTopInset(firstIsSection: true) + metrics.spacing.xs
+            #expect(header + heading == 54)
+            #expect(metrics.widgetTopInset(includesHeader: true) == 56)
+            #expect(PalettePresentation.compactWidgets.height(in: metrics) == 128)
+        }
+
         @Test func compactSearchNeverActivatesAnImplicitWidget() {
             var layout = WidgetLayout()
             layout.add(.weather)
@@ -40,8 +62,10 @@ extension PaletteSuite {
         func compactWidgetsFitOneRowBelowSearch(_ size: InterfaceSize) {
             let metrics = size.metrics
             let compact = PalettePresentation.compactWidgets
-            let row = compact.height(in: metrics) - metrics.size.compactHeight
-            #expect(row == metrics.size.widgetRowHeight + 2 * metrics.spacing.md)
+            let rowTop = metrics.widgetTopInset(includesHeader: true)
+            let bottom = compact.height(in: metrics) - rowTop - metrics.size.widgetRowHeight
+            #expect(bottom == metrics.spacing.md)
+            #expect(PalettePresentation.compactBar.height(in: metrics) == metrics.size.compactHeight)
             #expect(compact.renderingOutset == 0)
             #expect(PalettePresentation.compactBar.renderingOutset == Theme.Size.paletteGlassOutset)
             #expect(PalettePresentation.expanded.height(in: metrics) == metrics.size.panelHeight)

@@ -47,6 +47,7 @@ struct ExtensionListView: View {
 
     var body: some View {
         let rows = rows
+        let firstIsSection = if case .header = rows.first { true } else { false }
         let showsImages = showsImages
         let selectedID = rows.first {
             if case .item(_, selection) = $0 { true } else { false }
@@ -55,10 +56,15 @@ struct ExtensionListView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(rows) { row in
+                    if case .header(_, let title, let subtitle) = rows.first {
+                        SectionHeader(title: title, subtitle: subtitle, isFirst: true)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    ForEach(rows.dropFirst(firstIsSection ? 1 : 0)) { row in
                         switch row {
                         case .header(_, let title, let subtitle):
-                            SectionHeader(title: title, subtitle: subtitle, isFirst: row.id == rows.first?.id)
+                            SectionHeader(title: title, subtitle: subtitle)
                                 .accessibilityElement(children: .combine)
                                 .accessibilityAddTraits(.isHeader)
                         case .item(let item, let index):
@@ -83,7 +89,7 @@ struct ExtensionListView: View {
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, metrics.spacing.md)
-                .padding(.top, metrics.spacing.xs)
+                .padding(.top, metrics.collectionTopInset(firstIsSection: firstIsSection))
                 .padding(.bottom, metrics.spacing.md)
                 .hideNativeScrollers()
                 .scrollOriginAnchor()

@@ -62,7 +62,9 @@ struct SnippetsScreen: PaletteScreen {
     @ViewBuilder
     private func content(selection: Int, scroll: ScrollIntent) -> some View {
         let rows = rows
-        if rows.isEmpty {
+        if rows.isEmpty && store.state == .loading {
+            LoadingResults()
+        } else if rows.isEmpty {
             EmptyResults(text: emptyMessage)
         } else {
             let selected = record(at: selection)
@@ -87,7 +89,6 @@ struct SnippetsScreen: PaletteScreen {
 
     /// An empty library and an over-narrow filter are different problems with different answers.
     private var emptyMessage: String {
-        if store.state == .loading { return String(localized: "Loading snippets…") }
         return store.snippets.contains(where: { $0.snippet.isEnabled })
             ? String(localized: "No matching snippets") : String(localized: "No snippets yet")
     }

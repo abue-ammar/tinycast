@@ -7,7 +7,8 @@ struct ExtensionCollectionSession {
     let queryGeneration: UInt64
     let firstRequest: ExtensionWire.PageRequest
     private(set) var keepsSelection: Bool
-    private(set) var ui: ExtensionUI
+    private var loadedUI: ExtensionUI
+    private var refresh: (ui: ExtensionUI, pageCount: Int)?
     private(set) var displayedGeneration: UUID?
     private(set) var pending: ExtensionWire.PageRequest?
     private(set) var failedRequest: ExtensionWire.PageRequest?
@@ -20,24 +21,33 @@ struct ExtensionCollectionSession {
 
     init(
         template: ExtensionUI, previous: Self?, query: String, filterID: String?,
-        queryGeneration: UInt64
+        queryGeneration: UInt64, afterAction: Bool = false
     ) {
         self.template = template
         self.queryGeneration = queryGeneration
         firstRequest = .init(query: query, filterID: filterID, generation: UUID())
         pending = firstRequest
         if let previous, template.renderChange(from: previous.ui) != .newScreen {
-            ui = previous.ui
+            loadedUI = previous.ui
             displayedGeneration = previous.displayedGeneration
             keepsSelection =
                 previous.queryGeneration == queryGeneration
                 && (previous.displayedGeneration == previous.firstRequest.generation
                     || previous.keepsSelection)
+            if keepsSelection {
+                refresh = previous.refresh
+                if refresh == nil, afterAction, previous.pageCount > 1 {
+                    refresh = (previous.ui, previous.pageCount)
+                }
+            }
         } else {
-            ui = template
+            loadedUI = template
             keepsSelection = false
         }
     }
+
+    var ui: ExtensionUI { refresh?.ui ?? loadedUI }
+    var isRestoringPages: Bool { refresh != nil }
 
     var nextPage: ExtensionWire.PageRequest? {
         nextCursor.map {
@@ -80,24 +90,29 @@ struct ExtensionCollectionSession {
         guard pending == reply.request else { return false }
         pending = nil
         nextCursor = nil
+        defer {
+            if nextCursor == nil || pageCount >= (refresh?.pageCount ?? 0) {
+                refresh = nil
+                if pageCount > 0 { displayedGeneration = reply.request.generation }
+            }
+        }
         if reply.page != nil, payloadBytes > remainingBytes {
             reachedLimit = true
             return true
         }
         let isFirst = reply.request.cursor == nil
         let previousCount = itemIDs.count
-        let base = isFirst ? template : ui
+        let base = isFirst ? template : loadedUI
         guard let page = reply.page, let updated = joining(page.ui, to: base, replacing: isFirst) else {
             failedRequest = reply.request
             if isFirst {
-                ui = template
+                loadedUI = template
                 displayedGeneration = nil
                 keepsSelection = false
             }
             return false
         }
-        ui = updated
-        displayedGeneration = reply.request.generation
+        loadedUI = updated
         pageCount += 1
         remainingBytes -= payloadBytes
         if let cursor = reply.request.cursor { loadedCursors.insert(cursor) }

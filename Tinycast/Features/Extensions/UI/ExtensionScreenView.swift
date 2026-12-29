@@ -76,8 +76,13 @@ struct ExtensionScreenView: View {
                 detail: detail, bundle: bundle, loadImage: loadImage, openQuickLook: quickLookAction,
                 restoredOffset: restoredOffset,
                 noteScroll: { session?.noteScroll(.offset($0), on: token) })
-        case .list, .grid, .detail:
-            empty(isLoading: session?.isLoading == true, state: session?.emptyState, loadImage: loadImage)
+        case .list, .grid, .detail, nil:
+            // Separate loading branches restart the spinner on the first page.
+            if ui == nil || session?.isLoading == true {
+                LoadingResults()
+            } else {
+                empty(state: session?.emptyState, loadImage: loadImage)
+            }
         case .form(let tree):
             if let session, let form = session.form {
                 ExtensionFormView(
@@ -88,8 +93,6 @@ struct ExtensionScreenView: View {
             }
         case .menuBar:
             Color.clear
-        case nil:
-            empty(isLoading: true)
         }
     }
 
@@ -155,15 +158,13 @@ struct ExtensionScreenView: View {
 
     @ViewBuilder
     private func empty(
-        isLoading: Bool, state: ExtensionUI.EmptyState? = nil,
+        state: ExtensionUI.EmptyState?,
         loadImage: ((String) async -> String?)? = nil
     ) -> some View {
         let failed = session?.failedPage != nil
         let title =
             state?.title
-            ?? (isLoading
-                ? String(localized: "Loading…")
-                : failed ? String(localized: "Couldn’t load results.") : String(localized: "No Results"))
+            ?? (failed ? String(localized: "Couldn’t load results.") : String(localized: "No Results"))
         if let image = state?.image {
             EmptyResults(text: title, detail: state?.message) {
                 ExtensionImageView(

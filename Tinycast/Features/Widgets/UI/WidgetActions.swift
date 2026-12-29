@@ -1,6 +1,12 @@
 import CalculatorEngine
 import AppKit
 
+extension LauncherWidget {
+    func hasPrimaryAction(player: @autoclosure () -> PlayerService.State) -> Bool {
+        self != .nowPlaying || player() != .loading
+    }
+}
+
 extension WidgetCoordinator {
     func showSettings(_ tab: SettingsTab = .widgets, revealing target: SettingsTarget? = nil) {
         core.paletteCoordinator.hidePalette(restoreFocus: false)
@@ -181,6 +187,7 @@ extension WidgetCoordinator {
         let place: WeatherPlace?
         let flight: FlightNumber?
         let player: PlayerService.Target?
+        let hasPrimaryAction: Bool
         let widgetSession: ObjectIdentifier?
     }
 
@@ -191,6 +198,7 @@ extension WidgetCoordinator {
             place: kind == .weather ? settings.weatherPlace : nil,
             flight: kind == .flightTracker ? flightNumber : nil,
             player: kind == .nowPlaying ? player.target : nil,
+            hasPrimaryAction: kind.hasPrimaryAction(player: player),
             widgetSession: widgetSessionID(kind))
     }
 
@@ -219,15 +227,19 @@ extension WidgetCoordinator {
                 })
         }
         let target = kind == .agenda ? visible(agenda, for: kind).first : nil
-        add(primaryTitle(kind), kind.symbol, shortcut: "↵") {
-            if kind == .nowPlaying {
-                self.performPlayerAction(snapshot, .toggle)
-            } else if let flightTarget {
-                self.performFlightAction(flightTarget)
-            } else if let target, self.capacity(kind) == 1 {
-                self.showMeeting(target)
-            } else {
-                self.activate(kind)
+        if !source.hasPrimaryAction {
+            items.append(PopoverMenuItem(title: primaryTitle(kind), icon: .blank, isLoading: true) {})
+        } else {
+            add(primaryTitle(kind), kind.symbol, shortcut: "↵") {
+                if kind == .nowPlaying {
+                    self.performPlayerAction(snapshot, .toggle)
+                } else if let flightTarget {
+                    self.performFlightAction(flightTarget)
+                } else if let target, self.capacity(kind) == 1 {
+                    self.showMeeting(target)
+                } else {
+                    self.activate(kind)
+                }
             }
         }
         if source.setup == nil {

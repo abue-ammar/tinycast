@@ -689,23 +689,25 @@ can refresh in place. The refresh uses background privileges and leaves user act
   filters regular collections locally and passes custom searches to the extension. A command can
   request a new query or highlight a loaded row by ID.
 - **⌘P opens a collection's filter.** Options may have groups, subtitles and icons. Changing the
-  selected option keeps the query. Back restores the option by ID. An empty screen shows
-  **Loading…** in the center during its first load. Cached rows stay visible during a refresh.
+  selected option keeps the query. Back restores the option by ID. An empty screen shows a
+  centered spinner during its first load. Cached rows stay visible during a refresh.
 - **Paged Lists and Grids load their first page on entry and when the search or filter changes.**
   Reaching the end requests the next cursor once. Tinycast appends rows by stable ID and discards
-  pages from older searches or screens. Rows that stay visible during a refresh keep their actions
-  until the replacement arrives. On failure, Retry in the list or in ⌘K requests the same cursor. A
+  pages from older searches or screens. A new query disables actions on the previous results.
+  When an action refreshes the same search, the loaded pages are replaced together to keep the
+  highlight in place. On failure, Retry in the list or in ⌘K requests the same cursor. A
   failed later page keeps the loaded rows, and a failed first page clears the previous search's rows.
   Back reloads the pages needed to restore the saved selection and scroll.
 - **A List can preview its selected row.** Tinycast requests the row's Markdown and labeled metadata
-  as selection changes, then places the preview below the List when space is tight. Its actions join
-  ⌘K after the row's actions and apply to the item and query that produced the preview.
+  as selection changes, then places the preview below the List when space is tight. Its actions
+  join ⌘K and apply to the item and query that produced the preview.
 - **Deferred images load when visible** in List rows, Grid cells and the Actions menu. Each command
   can load four images at a time across those surfaces. Scrolling an image out of view or closing its
   surface cancels the load. Symbols scale to fit their slot. Remote artwork requires the extension's
   `network` permission. Fresh, cacheable remote previews can be reused after scrolling or reopening a
   command. Tinycast keeps them in a bounded memory cache.
-- **The first action runs on ↵ and ⌘K lists them all.** In a Form, any action sends `submit` with every
+- **The first declared action runs on ↵.** The ⌘K menu and each submenu place destructive actions
+  last. The display order preserves shortcut assignments. In a Form, any action sends `submit` with every
   field's value. A collection's empty state can show its own icon and offer an action through the
   same keys and footer.
 - **A Form sends one submit at a time.** A successful reply resets the form to the latest defaults

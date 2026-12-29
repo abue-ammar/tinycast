@@ -294,7 +294,12 @@ its tint reads undimmed.
 the widget row has visible cards. `PalettePresentation` gives the window and its SwiftUI content
 the same layout. `LauncherList` keeps the row mounted as ↓ reveals results. The short panel
 reserves the header height in its content and ignores the top safe area so the scroll fade
-sees a row that fits. ↑ selects the first card in place. The Actions menu opens below the
+sees a row that fits. Expanded content accounts for that same inset below the search field.
+At the standard interface size, widgets start 56 points from the top in both modes. Launcher
+headings and extension lists and grids start at 54 points so the text lines up visually with the
+cards. Widgets and search results switch without a fade. The window grows down while the search
+field stays in place.
+↑ selects the first card in place. The Actions menu opens below the
 short panel and stays inside the visible display.
 
 At expanded launcher root, Escape clears both the query and `forceExpanded`, so one press returns

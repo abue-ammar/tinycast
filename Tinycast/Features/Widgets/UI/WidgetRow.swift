@@ -180,7 +180,11 @@ private struct WidgetCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(widgets.title(for: kind))
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityAction(named: Text(widgets.primaryTitle(kind))) { widgets.activate(kind) }
+        .accessibilityActions {
+            if kind.hasPrimaryAction(player: widgets.player) {
+                Button(widgets.primaryTitle(kind)) { widgets.activate(kind) }
+            }
+        }
     }
 
     @ViewBuilder

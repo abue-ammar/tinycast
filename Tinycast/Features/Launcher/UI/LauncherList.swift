@@ -162,7 +162,10 @@ struct LauncherList: View {
 
     var body: some View {
         let rows = rows
-        let topPadding = widgetsOnly ? metrics.size.compactHeight + metrics.spacing.md : metrics.spacing.xs
+        let topPadding =
+            widgetSlots.isEmpty
+            ? metrics.collectionTopInset(firstIsSection: true)
+            : metrics.widgetTopInset(includesHeader: widgetsOnly)
         return Group {
             if widgetSlots.isEmpty && results.isEmpty && favorites.isEmpty && card == nil && files == nil
                 && fallbacks == nil
@@ -179,11 +182,13 @@ struct LauncherList: View {
                                 )
                                 .padding(.bottom, widgetsOnly ? 0 : metrics.spacing.xs)
                                 .selectionFrame(selectedWidget != nil)
+                                .transition(.identity)
                             }
                             ForEach(rows) { row in
                                 switch row {
                                 case .header(let title):
                                     SectionHeader(title: title, isFirst: row.id == rows.first?.id)
+                                        .transition(.identity)
                                 case .fallbackHeader(let title):
                                     SectionHeader(
                                         title: title, isFirst: row.id == rows.first?.id,

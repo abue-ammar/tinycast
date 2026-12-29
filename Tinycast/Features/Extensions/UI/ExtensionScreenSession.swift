@@ -296,7 +296,14 @@ final class ExtensionScreenSession {
         }
     }
 
+    private var canUsePageActions: Bool {
+        guard let collection else { return true }
+        guard collection.queryGeneration == palette.queryGeneration else { return false }
+        return collection.pageCount == 0 ? collection.keepsSelection : !collection.isRestoringPages
+    }
+
     func actions(at selection: Int) -> Actions {
+        guard canUsePageActions else { return Actions() }
         if case .form(let form)? = ui { return Actions(row: form.actions) }
         if let action = emptyState?.action { return Actions(row: [action]) }
         let rows = ui(matching: palette.query)?.rows ?? []
@@ -320,7 +327,7 @@ final class ExtensionScreenSession {
     }
 
     func perform(_ action: String, fromPreview request: ExtensionWire.PreviewRequest? = nil) {
-        guard run.state == .running, let ui = run.ui else { return }
+        guard run.state == .running, canUsePageActions, let ui = run.ui else { return }
         if let form, case .form(let tree) = ui {
             guard request == nil, tree.actions.firstLeaf(where: { $0.id == action && $0.isEnabled }) != nil,
                 let id = form.beginSubmission()
@@ -491,7 +498,7 @@ final class ExtensionScreenSession {
             }
             let pageTemplate = template.pageTemplate
             if collection?.template != pageTemplate || controls == priorControls {
-                startPageSearch(using: pageTemplate)
+                startPageSearch(using: pageTemplate, afterAction: followsAction)
             } else {
                 sendSearch(palette.query)
                 if collection?.pageCount ?? 0 > 0, let selectedID {
@@ -602,13 +609,13 @@ final class ExtensionScreenSession {
         run.send(.search(text: text, filterID: filterID))
     }
 
-    private func startPageSearch(using template: ExtensionUI) {
+    private func startPageSearch(using template: ExtensionUI, afterAction: Bool = false) {
         guard run.state == .running else { return }
         let previous = collection?.firstRequest.filterID == filterID ? collection : nil
         retirePreview()
         let collection = ExtensionCollectionSession(
             template: template, previous: previous, query: palette.query, filterID: filterID,
-            queryGeneration: palette.queryGeneration)
+            queryGeneration: palette.queryGeneration, afterAction: afterAction)
         self.collection = collection
         run.send(.loadPage(collection.firstRequest), retainedPageGeneration: collection.displayedGeneration)
     }
@@ -617,15 +624,22 @@ final class ExtensionScreenSession {
         guard palette.mode == .extensionCommand, collection?.queryGeneration == palette.queryGeneration else {
             return
         }
+        guard collection?.pending == reply.request else { return }
         let previous = collection?.keepsSelection == true ? collection?.ui : nil
-        guard collection?.receive(reply, payloadBytes: payloadBytes) == true else { return }
+        let restoringPages = collection?.isRestoringPages == true
+        let received = collection?.receive(reply, payloadBytes: payloadBytes) == true
+        guard received || (restoringPages && reply.request.cursor != nil) else { return }
+        if collection?.isRestoringPages == true, let nextPage {
+            loadNextPage(nextPage)
+            return
+        }
         if let returning {
             if let nextPage, (collection?.pageCount ?? 0) < returning.pageCount {
                 loadNextPage(nextPage)
             } else {
                 restore(returning)
             }
-        } else if reply.request.cursor == nil {
+        } else if reply.request.cursor == nil || restoringPages {
             let selectedID = requestedPageSelection.flatMap { selection in
                 selection.generation == palette.queryGeneration ? selection.id : nil
             }
@@ -649,7 +663,9 @@ final class ExtensionScreenSession {
         guard run.state == .running, palette.mode == .extensionCommand, run.ui?.showsPreview == true,
             returning == nil, case .list(let list)? = ui(matching: palette.query)
         else { return nil }
-        if let collection, collection.queryGeneration != palette.queryGeneration || collection.pageCount == 0
+        if let collection,
+            collection.queryGeneration != palette.queryGeneration || collection.pageCount == 0
+                || collection.isRestoringPages
         {
             return nil
         }

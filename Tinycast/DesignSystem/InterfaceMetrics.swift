@@ -11,6 +11,14 @@ struct InterfaceMetrics: Equatable, Sendable {
     var size: Size { Size(scale: scale) }
     var typography: Typography { Typography(scale: scale) }
 
+    func widgetTopInset(includesHeader: Bool) -> CGFloat {
+        includesHeader ? size.compactHeight : size.headerPadding
+    }
+
+    func collectionTopInset(firstIsSection: Bool) -> CGFloat {
+        spacing.md - (firstIsSection ? spacing.xs : 0)
+    }
+
     /// For a tuned length a surface owns itself, where `Theme` states no token for it.
     func scaled(_ value: CGFloat) -> CGFloat { scaledPoints(value, scale) }
 
