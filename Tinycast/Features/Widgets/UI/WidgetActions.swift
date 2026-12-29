@@ -219,15 +219,19 @@ extension WidgetCoordinator {
                 })
         }
         let target = kind == .agenda ? visible(agenda, for: kind).first : nil
-        add(primaryTitle(kind), kind.symbol, shortcut: "↵") {
-            if kind == .nowPlaying {
-                self.performPlayerAction(snapshot, .toggle)
-            } else if let flightTarget {
-                self.performFlightAction(flightTarget)
-            } else if let target, self.capacity(kind) == 1 {
-                self.showMeeting(target)
-            } else {
-                self.activate(kind)
+        if snapshot == .loading {
+            items.append(PopoverMenuItem(title: primaryTitle(kind), icon: .blank, isLoading: true) {})
+        } else {
+            add(primaryTitle(kind), kind.symbol, shortcut: "↵") {
+                if kind == .nowPlaying {
+                    self.performPlayerAction(snapshot, .toggle)
+                } else if let flightTarget {
+                    self.performFlightAction(flightTarget)
+                } else if let target, self.capacity(kind) == 1 {
+                    self.showMeeting(target)
+                } else {
+                    self.activate(kind)
+                }
             }
         }
         if source.setup == nil {

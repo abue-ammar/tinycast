@@ -5,6 +5,7 @@ import SwiftUI
 struct LauncherList: View {
 
     @Environment(\.metrics) private var metrics
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let results: [AppEntry]
     /// The flat row id the screen has selected, not an entry id: a fallback can repeat a result.
     let selectedRowID: String?
@@ -162,7 +163,10 @@ struct LauncherList: View {
 
     var body: some View {
         let rows = rows
-        let topPadding = widgetsOnly ? metrics.size.compactHeight + metrics.spacing.md : metrics.spacing.xs
+        let topPadding = metrics.collectionTopInset(
+            includesHeader: widgetsOnly, firstIsSection: widgetSlots.isEmpty)
+        let fade: AnyTransition =
+            reduceMotion ? .identity : .opacity.animation(.easeOut(duration: Theme.Duration.exit))
         return Group {
             if widgetSlots.isEmpty && results.isEmpty && favorites.isEmpty && card == nil && files == nil
                 && fallbacks == nil
@@ -179,11 +183,13 @@ struct LauncherList: View {
                                 )
                                 .padding(.bottom, widgetsOnly ? 0 : metrics.spacing.xs)
                                 .selectionFrame(selectedWidget != nil)
+                                .transition(fade)
                             }
                             ForEach(rows) { row in
                                 switch row {
                                 case .header(let title):
                                     SectionHeader(title: title, isFirst: row.id == rows.first?.id)
+                                        .transition(row.id == rows.first?.id ? fade : .identity)
                                 case .fallbackHeader(let title):
                                     SectionHeader(
                                         title: title, isFirst: row.id == rows.first?.id,

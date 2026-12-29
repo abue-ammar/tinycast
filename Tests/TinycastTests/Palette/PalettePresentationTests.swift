@@ -1,3 +1,4 @@
+import CoreGraphics
 import Testing
 
 @testable import Tinycast
@@ -22,6 +23,23 @@ extension PaletteSuite {
             #expect(resolve(query: "notes") == .expanded)
             #expect(resolve(query: " ") == .expanded)
             #expect(resolve(query: " ", widgets: false) == .compactBar)
+        }
+
+        @Test(arguments: InterfaceSize.allCases)
+        func expandedContentStartsAtTheCompactWidgetPosition(_ size: InterfaceSize) {
+            let metrics = size.metrics
+            let top: CGFloat = metrics.collectionTopInset(includesHeader: true, firstIsSection: false)
+            let expandedHeader = metrics.size.headerPadding + metrics.size.headerHeight
+            #expect(top == metrics.size.compactHeight + metrics.spacing.md)
+            #expect(
+                expandedHeader + metrics.collectionTopInset(includesHeader: false, firstIsSection: false)
+                    == top)
+            #expect(
+                expandedHeader + metrics.collectionTopInset(includesHeader: false, firstIsSection: true)
+                    + metrics.spacing.xs == top)
+            #expect(
+                InterfaceMetrics.standard.collectionTopInset(includesHeader: true, firstIsSection: false)
+                    == 64)
         }
 
         @Test func compactSearchNeverActivatesAnImplicitWidget() {

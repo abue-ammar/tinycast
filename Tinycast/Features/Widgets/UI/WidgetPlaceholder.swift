@@ -8,8 +8,16 @@ struct WidgetPlaceholder: View {
     var help: String?
 
     var body: some View {
+        if status.icon == .loading {
+            LoadingResults().accessibilityLabel(status.title + " · " + status.detail)
+        } else {
+            placeholder
+        }
+    }
+
+    private var placeholder: some View {
         let side = metrics.scaled(14)
-        HStack(spacing: metrics.spacing.lg) {
+        return HStack(spacing: metrics.spacing.lg) {
             if status.icon == .play {
                 SymbolImage(
                     name: "play.circle.fill", size: metrics.scaled(21), monochrome: true, fitsBounds: true

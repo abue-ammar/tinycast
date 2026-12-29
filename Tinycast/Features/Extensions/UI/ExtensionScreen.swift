@@ -123,7 +123,7 @@ struct ExtensionScreen: PaletteScreen {
                     : []
                 items.append(
                     PopoverMenuItem(
-                        title: action.title, icon: icon(for: action.image),
+                        title: action.title, icon: icon(for: action.image ?? .symbol("list.bullet")),
                         isEnabled: action.isEnabled && !children.isEmpty, startsSection: followsSection,
                         submenu: .init(
                             id: "\(scope.utf8.count):\(scope)\(action.id)",
@@ -143,7 +143,12 @@ struct ExtensionScreen: PaletteScreen {
                 let target = ExtensionScreenSession.Actions.Target(action: action, preview: preview)
                 items.append(
                     PopoverMenuItem(
-                        title: action.title, icon: icon(for: action.image), isEnabled: enabled,
+                        title: action.title,
+                        icon: icon(
+                            for: action.image
+                                ?? .symbol(
+                                    action.role == .destructive ? "minus.circle" : "arrow.right.circle")),
+                        isEnabled: enabled,
                         startsSection: followsSection, shortcut: label,
                         isDestructive: action.role == .destructive
                     ) { [weak session] in session?.perform(target) })

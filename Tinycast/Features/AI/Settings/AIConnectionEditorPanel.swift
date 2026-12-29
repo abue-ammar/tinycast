@@ -235,10 +235,7 @@ struct AIConnectionEditorPanel: View {
             }
         case .loading:
             ForEach(connection.models, id: \.self) { model in selectedModelRow(model) }
-            HStack(spacing: Theme.Spacing.md) {
-                ProgressView().controlSize(.small)
-                Text("Loading available models…").foregroundStyle(.secondary)
-            }
+            LoadingResults()
         case .loaded(let models):
             ForEach(connection.models, id: \.self) { model in selectedModelRow(model) }
             if let results {

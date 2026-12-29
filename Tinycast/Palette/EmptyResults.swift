@@ -1,5 +1,14 @@
 import SwiftUI
 
+struct LoadingResults: View {
+    var body: some View {
+        ProgressView()
+            .controlSize(.small)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityLabel("Loading…")
+    }
+}
+
 struct EmptyResults<Icon: View>: View {
     let text: String
     var detail: String?

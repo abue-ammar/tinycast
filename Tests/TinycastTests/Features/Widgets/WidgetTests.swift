@@ -10,8 +10,8 @@ extension WidgetsSuite {
     struct WidgetTests {
         @Test func onlyIdlePlaybackUsesTheLeadingPlaySymbol() {
             #expect(WidgetStatus.idle.icon == .play)
-            #expect(WidgetStatus.loading("Weather").icon == .none)
-            #expect(WidgetStatus.loading("AI Usage", detail: "Checking usage…").icon == .none)
+            #expect(WidgetStatus.loading("Weather").icon == .loading)
+            #expect(WidgetStatus.loading("AI Usage", detail: "Checking usage…").icon == .loading)
             let messages: [WidgetStatus] = [
                 .chooseCity, .addFlight, .calendarAccess, .calendarOff, .notesOff, .aiOff,
                 .noEvents, .noNotes, .noChats, .noUsage, .retry("Weather unavailable")

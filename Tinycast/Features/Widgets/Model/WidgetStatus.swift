@@ -1,14 +1,14 @@
 import Foundation
 
 struct WidgetStatus: Sendable {
-    enum Icon: Sendable { case corner, play, none }
+    enum Icon: Sendable { case corner, play, loading }
 
     let title: String
     let detail: String
     var icon: Icon = .corner
 
     static func loading(_ title: String, detail: String = String(localized: "Loading…")) -> Self {
-        Self(title: title, detail: detail, icon: .none)
+        Self(title: title, detail: detail, icon: .loading)
     }
 
     static func retry(_ title: String) -> Self {

@@ -547,9 +547,11 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   when you open the verification page. Cancel with Escape and check that polling stops. Approve
   a fresh request, close the command and let a background worker refresh without a prompt.
   Sign out and check that reopening the command requires a new sign-in.
-- Open a packed extension with a slow first load. Check that only the centered puzzle piece
-  and **Loading…** appear. Reopen with cached rows and verify they stay visible during refresh.
-  The header should show no spinner in either case.
+- Open a packed extension with a slow first load. Check for one centered spinner, with no
+  visible icon or text. Verify the first section header and rows appear together in List
+  and Grid. Cached rows should stay visible on refresh. The header should have no spinner.
+- Expand compact widgets and type, then clear the query. Check the search field stays put
+  and the first results header and widget cards share a top edge at each Interface Size.
 - Open a packed List with a saved filter other than the first option. Check the first search
   or page request and the filter value. Change the choice, open a detail and go Back. Reopen
   the command with that choice removed and check for one request using the first option.

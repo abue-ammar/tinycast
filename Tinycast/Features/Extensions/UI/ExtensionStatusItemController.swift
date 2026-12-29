@@ -175,6 +175,7 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     /// A run still loading stops once it has loaded.
     func menuDidClose(_ menu: NSMenu) {
         isOpen = false
+        if menu.items.first?.view != nil { menu.removeAllItems() }
         guard let session else { return }
         session.isShown = false
         if case .menuBar(let shown)? = session.ui, !shown.isLoading {
@@ -312,8 +313,22 @@ final class ExtensionStatusItemController: NSObject, NSMenuDelegate {
     private func rebuildMenu() {
         menu.removeAllItems()
         menuArtwork.removeAll(keepingCapacity: true)
-        guard let snapshot else {
-            let loading = NSMenuItem(title: String(localized: "Loading…"), action: nil, keyEquivalent: "")
+        guard let snapshot, !snapshot.isLoading || !snapshot.sections.isEmpty else {
+            let loading = NSMenuItem()
+            let spinner = NSProgressIndicator()
+            spinner.style = .spinning
+            spinner.controlSize = .small
+            spinner.sizeToFit()
+            spinner.setAccessibilityLabel(String(localized: "Loading…"))
+            let view = NSView(
+                frame: NSRect(x: 0, y: 0, width: Theme.Size.menuWidth, height: Theme.Size.barButtonHeight))
+            spinner.setFrameOrigin(
+                NSPoint(
+                    x: view.bounds.midX - spinner.frame.width / 2,
+                    y: view.bounds.midY - spinner.frame.height / 2))
+            view.addSubview(spinner)
+            spinner.startAnimation(nil)
+            loading.view = view
             loading.isEnabled = false
             return menu.addItem(loading)
         }

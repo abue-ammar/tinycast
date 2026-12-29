@@ -11,6 +11,8 @@ struct PlayerCard: View {
             PlaybackContent(track: track, active: active, span: span, artwork: widgets.playback.artwork) {
                 widgets.performPlayerAction(state, $0)
             }
+        } else if state == .loading {
+            LoadingResults()
         } else if state == .idle {
             WidgetPlaceholder(kind: .nowPlaying, status: .idle)
         } else if let target = state.target {
