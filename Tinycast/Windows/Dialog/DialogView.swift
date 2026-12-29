@@ -46,6 +46,23 @@ struct DialogView: View {
                     }
                 }
 
+                if !request.files.isEmpty {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            ForEach(request.files, id: \.name) { file in
+                                Label(file.name, systemImage: file.isFolder ? "folder" : "doc")
+                                    .font(metrics.typography.rowTitle)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                    .help(file.name)
+                                    .frame(height: metrics.size.dialogButtonHeight)
+                            }
+                        }
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .frame(height: CGFloat(min(5, request.files.count)) * metrics.size.dialogButtonHeight)
+                }
+
                 switch request.accessory {
                 case .volume(let volume): VolumeSlider(state: volume)
                 case .applications(let choice):

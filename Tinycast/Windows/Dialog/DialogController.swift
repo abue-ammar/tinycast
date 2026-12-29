@@ -37,6 +37,52 @@ final class DialogController: NSObject, NSWindowDelegate {
         return await present(request) == 0
     }
 
+    func confirmFileEdit(_ edit: ExtensionFileEdit, destination: URL?) async -> Bool {
+        await present(Self.fileEditRequest(edit, destination: destination)) == 0
+    }
+
+    static func fileEditRequest(_ edit: ExtensionFileEdit, destination: URL?) -> DialogRequest {
+        let action: String
+        let symbol: String
+        let destructive = edit.operation == .trash || edit.operation == .deletePermanently
+        switch edit.operation {
+        case .rename:
+            action = String(localized: "Rename")
+            symbol = "pencil"
+        case .move:
+            action = String(localized: "Move")
+            symbol = "folder"
+        case .trash:
+            action = String(localized: "Move to Trash")
+            symbol = "trash"
+        case .deletePermanently:
+            action = String(localized: "Delete Permanently")
+            symbol = "trash.slash"
+        }
+        var lines = [edit.folder.path]
+        let targets = edit.operation == .deletePermanently ? edit.deletionTargets : []
+        if edit.operation == .deletePermanently {
+            if targets.contains(where: \.isFolder) {
+                lines.insert(
+                    String(localized: "Selected folders and all their contents will be permanently deleted."),
+                    at: 0)
+            }
+            lines.insert(String(localized: "This can't be undone."), at: 0)
+        } else {
+            let names = edit.names.prefix(3).joined(separator: ", ")
+            lines.append(names + (edit.names.count > 3 ? " …" : ""))
+            if let target = edit.newName ?? destination?.path { lines.append("→ " + target) }
+        }
+        return DialogRequest(
+            title: action + " (\(edit.names.count))", message: lines.joined(separator: "\n"),
+            symbol: symbol, tone: destructive ? .danger : .neutral,
+            actions: [
+                DialogAction(title: action, role: destructive ? .destructive : .standard),
+                DialogAction(title: String(localized: "Cancel"), role: .cancel)
+            ],
+            defaultIndex: destructive ? 1 : 0, cancelIndex: 1, files: targets)
+    }
+
     func presentDestructiveConfirmation(
         title: String, message: String, destructiveLabel: String,
         onChoice: @escaping @MainActor (Bool) -> Void

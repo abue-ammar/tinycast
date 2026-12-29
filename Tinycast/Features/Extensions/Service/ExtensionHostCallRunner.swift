@@ -275,6 +275,16 @@ struct ExtensionHostCallRunner {
                     try await files.perform(
                         operation, on: target, for: command.extensionID, command: command.command))
             }
+        case .editFiles(let operation, let folder, let names, let newName):
+            guard permissions.contains(.fileAccess) else { return fileDisclosureFailure }
+            return fileReply(keepsVisible: true) {
+                guard
+                    let results = try await files.edit(
+                        operation, in: folder, names: names, newName: newName,
+                        for: command.extensionID, command: command.command)
+                else { return nil }
+                return try Self.encodedValue(results)
+            }
         case .exportFile(let stagedName, let name):
             guard permissions.contains(.fileAccess), let dataFolder else { return fileDisclosureFailure }
             return fileReply(keepsVisible: true) {
@@ -376,7 +386,8 @@ struct ExtensionHostCallRunner {
         switch call {
         case .confirm, .authorize, .signOut, .scheduleDeadline, .cancelDeadline,
             .requestDeadlineNotifications, .navigate, .popScreen, .clearQuery, .returnToLauncher,
-            .chooseFile, .finderSelection, .selectFiles, .fileOperation, .exportFile, .openInApplication,
+            .chooseFile, .finderSelection, .selectFiles, .fileOperation, .editFiles, .exportFile,
+            .openInApplication,
             .copyFile, .copyPNG, .pasteFile, .pasteSelectedFile, .automationTarget(_, true),
             .powerApplications, .setPowerAssertion, .releasePowerAssertion, .processAction,
             .sampleColor, .audioOutputs, .setAudioOutput, .requestReminderAccess, .createReminder,

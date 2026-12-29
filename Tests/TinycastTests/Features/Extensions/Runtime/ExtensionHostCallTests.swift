@@ -627,6 +627,8 @@ extension ExtensionsSuite.Runtime {
                 .selectFiles(.finder), .selectFiles(.filePicker), .selectFiles(.folderPicker),
                 .exportFile(stagedName: "report.txt", name: "report.txt"),
                 .fileOperation(.trash, target: .init(selection: "input")),
+                .editFiles(
+                    .deletePermanently, folder: .init(selection: "source"), names: ["a.txt"], newName: nil),
                 .fileOperation(.openWith, target: .init(selection: "input")),
                 .openInApplication(bundleID: "com.microsoft.VSCode", target: .file(.init(selection: "input")))
             ]

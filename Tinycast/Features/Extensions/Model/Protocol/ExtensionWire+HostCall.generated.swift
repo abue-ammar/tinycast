@@ -117,6 +117,7 @@ nonisolated extension ExtensionWire {
         case selectFiles(FileSelectionSource)
         case selectedFile(FileTarget)
         case fileOperation(FileOperation, target: FileTarget)
+        case editFiles(FileEdit, folder: FileTarget, names: [String], newName: String?)
         case exportFile(stagedName: String, name: String)
         case openInApplication(bundleID: String, target: ApplicationTarget)
         case automationTarget(bundleID: String, requestPermission: Bool)
@@ -150,6 +151,7 @@ nonisolated extension ExtensionWire {
             case type, text, title, message, destructiveLabel, url, command, arguments, context, background
             case id, generation, screen, replacing, origin, action, clearQuery, authorization
             case source
+            case folder, names, newName
             case kind, selection, file, operation, stagedName, name, bundleID, target, requestPermission
             case assertion, targets, uid, list, due, format, toast, byteCount
         }
@@ -191,6 +193,7 @@ nonisolated extension ExtensionWire {
             case selectFiles = "select-files"
             case selectedFile = "selected-file"
             case fileOperation = "file-operation"
+            case editFiles = "edit-files"
             case exportFile = "export-file"
             case openInApplication = "open-in-application"
             case automationTarget = "automation-target"
@@ -298,6 +301,12 @@ nonisolated extension ExtensionWire {
                 self = .fileOperation(
                     try container.decode(FileOperation.self, forKey: .operation),
                     target: try container.decode(FileTarget.self, forKey: .file))
+            case .editFiles:
+                self = .editFiles(
+                    try container.decode(FileEdit.self, forKey: .operation),
+                    folder: try container.decode(FileTarget.self, forKey: .folder),
+                    names: try container.decode([String].self, forKey: .names),
+                    newName: try container.decodeIfPresent(String.self, forKey: .newName))
             case .exportFile:
                 self = .exportFile(
                     stagedName: try container.decode(String.self, forKey: .stagedName),
@@ -481,6 +490,12 @@ nonisolated extension ExtensionWire {
                 try container.encode(Tag.fileOperation, forKey: .type)
                 try container.encode(operation, forKey: .operation)
                 try container.encode(file, forKey: .file)
+            case .editFiles(let operation, let folder, let names, let newName):
+                try container.encode(Tag.editFiles, forKey: .type)
+                try container.encode(operation, forKey: .operation)
+                try container.encode(folder, forKey: .folder)
+                try container.encode(names, forKey: .names)
+                try container.encodeIfPresent(newName, forKey: .newName)
             case .exportFile(let stagedName, let name):
                 try container.encode(Tag.exportFile, forKey: .type)
                 try container.encode(stagedName, forKey: .stagedName)

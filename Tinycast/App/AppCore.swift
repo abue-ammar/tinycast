@@ -296,6 +296,9 @@ final class AppCore {
                 symbol: "trash", tone: .danger, confirmTitle: String(localized: "Move to Trash"),
                 confirmRole: .destructive)
         },
+        confirmEdit: { [unowned self] edit, destination in
+            await dialogs.confirmFileEdit(edit, destination: destination)
+        },
         chooseApplication: { [unowned self] file, names, defaultIndex in
             await dialogs.chooseApplication(for: file, names: names, defaultIndex: defaultIndex)
         })
