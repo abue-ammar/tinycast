@@ -4,6 +4,7 @@ struct LoadingResults: View {
     var body: some View {
         ProgressView()
             .controlSize(.small)
+            .scaleEffect(1.25)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityLabel("Loading…")
     }
