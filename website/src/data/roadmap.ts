@@ -202,6 +202,10 @@ export const roadmap = {
         ],
       },
       {
+        doc: "extensions",
+        items: ["End support for Raycast extensions"],
+      },
+      {
         doc: "reference/deeplinks",
         items: [
           "Copy Deeplink for commands, notes and chats",
