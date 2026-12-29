@@ -431,6 +431,67 @@ extension ExtensionsSuite.Runtime {
         }
 
         @Test(arguments: ["paged-list", "paged-grid"])
+        func previousResultsStayVisibleButCannotActDuringANewSearch(_ command: String) async throws {
+            let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+            let run = try await stub(command) { report.yield($0) }
+            let palette = PaletteState()
+            palette.prepare(mode: .extensionCommand)
+            let screen = ExtensionScreenSession(run: run, palette: palette)
+            defer { screen.close() }
+            try run.launch()
+
+            var reported = reports.makeAsyncIterator()
+            #expect(await reported.next() == .copy(text: "load::first"))
+            let old = try #require(screen.actions(at: 0).primary)
+            palette.query = "closing"
+            #expect(screen.actions(at: 0).primary == nil)
+            screen.queryChanged(to: palette.query)
+            #expect(await reported.next() == .copy(text: "load:closing:first"))
+            #expect(screen.isLoading)
+            #expect(screen.ui?.rows.map(\.id) == ["new-1", "new-2"])
+            #expect(!screen.actions(at: 0).hasMenuRows)
+            screen.perform(old)
+
+            palette.query = "old"
+            screen.queryChanged(to: palette.query)
+            #expect(await reported.next() == .copy(text: "load:old:first"))
+            #expect(screen.actions(at: 0).primary?.action.id == "mark-old-1")
+            screen.loadNextPage(try #require(screen.nextPage))
+            #expect(await reported.next() == .copy(text: "load:old:tail"))
+            #expect(screen.isLoading)
+            #expect(screen.actions(at: 0).primary?.action.id == "mark-old-1")
+        }
+
+        @Test(arguments: ["paged-list", "paged-grid"])
+        func markingAnItemOnALaterPageKeepsTheHighlight(_ command: String) async throws {
+            let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
+            let run = try await stub(command) { report.yield($0) }
+            let palette = PaletteState()
+            palette.prepare(mode: .extensionCommand)
+            let screen = ExtensionScreenSession(run: run, palette: palette)
+            defer { screen.close() }
+            try run.launch()
+
+            var reported = reports.makeAsyncIterator()
+            #expect(await reported.next() == .copy(text: "load::first"))
+            screen.loadNextPage(try #require(screen.nextPage))
+            #expect(await reported.next() == .copy(text: "load::tail"))
+            let generation = screen.selectionGeneration
+            palette.selection = 2
+            let mark = try #require(screen.actions(at: palette.selection).primary)
+            screen.perform(mark)
+            #expect(await reported.next() == .copy(text: "mark-new-3"))
+            #expect(await reported.next() == .copy(text: "load::first"))
+            try #require(screen.ui?.rows.count == 3)
+            #expect(palette.selection == 2)
+            #expect(await reported.next() == .copy(text: "load::tail"))
+            #expect(screen.selectionGeneration != generation)
+            #expect(screen.actions(at: palette.selection).rowID == "new-3")
+            #expect(screen.nextPage?.cursor == "end")
+            #expect(!screen.isLoading)
+        }
+
+        @Test(arguments: ["paged-list", "paged-grid"])
         func pagingIgnoresAnOldQueryAfterAnActionClearsIt(_ command: String) async throws {
             let (reports, report) = AsyncStream.makeStream(of: ExtensionWire.HostCall.self)
             let run = try await stub(command) { report.yield($0) }

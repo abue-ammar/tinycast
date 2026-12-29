@@ -104,6 +104,7 @@ const renderCollection = (screenToken) =>
         type: "render", revision, screenToken,
         ui: {
             ...collection(), usesPagination: true,
+            searchPlaceholder: revision > 1 ? "Search · 1 marked" : undefined,
             layout: mode.endsWith("grid") ? { aspectRatio: 1.5, contentMode: "fill", inset: 6 } : undefined,
             controls: mode === "filtered-saved-paged-grid" ? { initialFilterID: "work" } : undefined,
             filter: isFiltered() ? (mode.endsWith("grid") ? groupedFilter : filter) : undefined
@@ -217,9 +218,15 @@ function handlePreview(event) {
 
 function page(event, items, nextCursor, emptyState) {
     const { query, filterID, generation, cursor, retryID } = event.input;
+    const ui = items && collection(items);
+    if (ui && (mode === "paged-list" || mode === "paged-grid")) {
+        for (const item of ui.sections[0].items) {
+            item.actions = [{ id: "mark-" + item.id, title: "Mark" }];
+        }
+    }
     send({
         type: "page", screenToken: event.screenToken, request: { query, filterID, generation, cursor, retryID },
-        page: items ? { ui: { ...collection(items), emptyState }, nextCursor } : undefined
+        page: ui ? { ui: { ...ui, emptyState }, nextCursor } : undefined
     });
 }
 
@@ -448,6 +455,10 @@ for (let message = receive(); message; message = receive()) {
             const { type, action, query, cursor } = message.input;
             if (action === "reset") {
                 request(requestID++, { type: "clear-query", action: message.actionToken });
+            } else if (action?.startsWith("mark-")) {
+                report(action);
+                ++revision;
+                renderCollection(message.screenToken);
             } else if (action === "push") {
                 request(requestID++, { type: "navigate", screen: "preview", replacing: false, origin: message.screenToken });
             } else if (type === "load-page") {

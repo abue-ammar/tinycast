@@ -693,8 +693,9 @@ can refresh in place. The refresh uses background privileges and leaves user act
   centered spinner during its first load. Cached rows stay visible during a refresh.
 - **Paged Lists and Grids load their first page on entry and when the search or filter changes.**
   Reaching the end requests the next cursor once. Tinycast appends rows by stable ID and discards
-  pages from older searches or screens. Rows that stay visible during a refresh keep their actions
-  until the replacement arrives. On failure, Retry in the list or in ⌘K requests the same cursor. A
+  pages from older searches or screens. A new query disables actions on the previous results.
+  When an action refreshes the same search, the loaded pages are replaced together to keep the
+  highlight in place. On failure, Retry in the list or in ⌘K requests the same cursor. A
   failed later page keeps the loaded rows, and a failed first page clears the previous search's rows.
   Back reloads the pages needed to restore the saved selection and scroll.
 - **A List can preview its selected row.** Tinycast requests the row's Markdown and labeled metadata
