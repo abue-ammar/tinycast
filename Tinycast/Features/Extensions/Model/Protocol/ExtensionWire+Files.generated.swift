@@ -75,6 +75,13 @@ nonisolated extension ExtensionWire {
         }
     }
 
+    public enum FileEdit: String, Codable, Sendable, Equatable {
+        case rename
+        case move
+        case trash
+        case deletePermanently = "delete-permanently"
+    }
+
     public enum FileOperation: String, Codable, Sendable, Equatable {
         case open
         case openWith = "open-with"

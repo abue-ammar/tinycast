@@ -529,6 +529,104 @@ extension ExtensionsSuite.Runtime {
             return companion
         }
 
+        @Test func editsRejectPathsLinksAndAmbiguousRenames() async throws {
+            let source = try makeFile("downloads/source.txt")
+            let folder = source.deletingLastPathComponent()
+            let alias = folder.appending(component: "link")
+            try FileManager.default.createSymbolicLink(at: alias, withDestinationURL: source)
+            for names in [[], [""], ["."], [".."], ["./source.txt"], ["link"], ["source.txt", "source.txt"]] {
+                await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+                    try await ExtensionFileEdit.prepare(.trash, in: folder, names: names, newName: nil)
+                }
+            }
+            for name in ["", " ", ".", "..", "source.txt", "../moved", "/absolute", "a\0b"] {
+                await #expect(throws: ExtensionWire.HostCallError.fileUnavailable) {
+                    try await ExtensionFileEdit.prepare(
+                        .rename, in: folder, names: ["source.txt"], newName: name)
+                }
+            }
+            #expect(try Data(contentsOf: source) == Data("fixture".utf8))
+        }
+
+        @Test func fileEditCancellationAndReplacementLeaveTheNewFileIntact() async throws {
+            let source = try makeFile("inbox/report.txt")
+            let folder = source.deletingLastPathComponent()
+            let target = ExtensionWire.FileTarget(selection: "inbox")
+            var confirmations = [false, true]
+            let files = ExtensionFileAccess(
+                installed: installed, pick: { _, _, _ in [folder] }, confirmTrash: { _ in false },
+                confirmEdit: { edit, _ in
+                    #expect(edit.names == ["report.txt"])
+                    guard confirmations.removeFirst() else { return false }
+                    do {
+                        try Data("replacement".utf8).write(to: source, options: .atomic)
+                        return true
+                    } catch { Issue.record(error); return false }
+                })
+            _ = try await files.choose(.folder, named: "inbox", for: extensionID)
+            let cancelled = try await files.edit(
+                .deletePermanently, in: target, names: ["report.txt"], newName: nil, for: extensionID)
+            #expect(cancelled == nil)
+            #expect(try Data(contentsOf: source) == Data("fixture".utf8))
+            let result = try await files.edit(
+                .deletePermanently, in: target, names: ["report.txt"], newName: nil, for: extensionID)
+            #expect(result == [.fileUnavailable])
+            #expect(try Data(contentsOf: source) == Data("replacement".utf8))
+        }
+
+        @Test func moveReportsEachCollisionAndNeverOverwrites() async throws {
+            let source = try makeFile("inbox/a.txt", contents: "first")
+            let other = try makeFile("inbox/b.txt", contents: "second")
+            let existing = try makeFile("out/a.txt", contents: "keep")
+            let destination = existing.deletingLastPathComponent()
+            let target = ExtensionWire.FileTarget(selection: "inbox")
+            var choices = [[source.deletingLastPathComponent()], [], [destination]]
+            let files = ExtensionFileAccess(
+                installed: installed, pick: { _, _, _ in choices.removeFirst() },
+                confirmTrash: { _ in false },
+                confirmEdit: { edit, choice in
+                    #expect(edit.operation == .move)
+                    #expect(edit.names == ["a.txt", "b.txt"])
+                    #expect(choice == destination)
+                    return true
+                })
+            _ = try await files.choose(.folder, named: "inbox", for: extensionID)
+            let names = ["a.txt", "b.txt"]
+            let cancelled = try await files.edit(
+                .move, in: target, names: names, newName: nil, for: extensionID)
+            #expect(cancelled == nil)
+            let result = try await files.edit(.move, in: target, names: names, newName: nil, for: extensionID)
+            #expect(result == [.destinationExists, nil])
+            #expect(try Data(contentsOf: existing) == Data("keep".utf8))
+            #expect(try Data(contentsOf: source) == Data("first".utf8))
+            #expect(!FileManager.default.fileExists(atPath: other.path))
+            #expect(try Data(contentsOf: destination.appending(component: "b.txt")) == Data("second".utf8))
+        }
+
+        @Test func renameAndRemovalOnlyAffectConfirmedNames() async throws {
+            let source = try makeFile("inbox/source.txt")
+            let other = try makeFile("inbox/keep.txt", contents: "untouched")
+            let folder = source.deletingLastPathComponent()
+            let target = ExtensionWire.FileTarget(selection: "inbox")
+            let files = ExtensionFileAccess(
+                installed: installed, pick: { _, _, _ in [folder] }, confirmTrash: { _ in false },
+                confirmEdit: { _, _ in true })
+            _ = try await files.choose(.folder, named: "inbox", for: extensionID)
+            let conflict = try await files.edit(
+                .rename, in: target, names: ["source.txt"], newName: "keep.txt", for: extensionID)
+            #expect(conflict == [.destinationExists])
+            let result = try await files.edit(
+                .rename, in: target, names: ["source.txt"], newName: "Report.txt", for: extensionID)
+            #expect(result == [nil])
+            let renamed = folder.appending(component: "Report.txt")
+            #expect(try Data(contentsOf: renamed) == Data("fixture".utf8))
+            let removal = try await files.edit(
+                .deletePermanently, in: target, names: ["Report.txt"], newName: nil, for: extensionID)
+            #expect(removal == [nil])
+            #expect(!FileManager.default.fileExists(atPath: renamed.path))
+            #expect(try Data(contentsOf: other) == Data("untouched".utf8))
+        }
+
         private func makeFile(_ path: String, contents: String = "fixture") throws -> URL {
             let url = scratch.url.appending(path: path, directoryHint: .notDirectory)
             try FileManager.default.createDirectory(

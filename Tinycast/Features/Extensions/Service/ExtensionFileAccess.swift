@@ -10,6 +10,7 @@ final class ExtensionFileAccess {
     private let installed: InstalledExtensionStore
     private let pick: Pick
     private let readFinder: @MainActor (Int) async throws -> [URL?]
+    private let confirmEdit: @MainActor (ExtensionFileEdit, URL?) async -> Bool
     private let confirmTrash: @MainActor (URL) async -> Bool
     private let handlers: Handlers
     private let chooseApplication: ChooseApplication
@@ -27,6 +28,7 @@ final class ExtensionFileAccess {
             try await AppLauncher.finderSelection(limit: $0)
         },
         confirmTrash: @escaping @MainActor (URL) async -> Bool,
+        confirmEdit: @escaping @MainActor (ExtensionFileEdit, URL?) async -> Bool = { _, _ in false },
         handlers: @escaping Handlers = { file in
             let workspace = NSWorkspace.shared
             return (workspace.urlsForApplications(toOpen: file), workspace.urlForApplication(toOpen: file))
@@ -44,6 +46,7 @@ final class ExtensionFileAccess {
         self.pick = pick
         self.readFinder = readFinder
         self.confirmTrash = confirmTrash
+        self.confirmEdit = confirmEdit
         self.handlers = handlers
         self.chooseApplication = chooseApplication
         self.hostBundleID = hostBundleID
@@ -199,6 +202,35 @@ final class ExtensionFileAccess {
             QuickLookPolicy.supports(url, isDirectory: url.hasDirectoryPath)
         else { throw ExtensionWire.HostCallError.fileUnavailable }
         return url
+    }
+
+    func edit(
+        _ operation: ExtensionWire.FileEdit, in target: ExtensionWire.FileTarget,
+        names: [String], newName: String?, for extensionID: String, command: String? = nil
+    ) async throws -> [ExtensionWire.HostCallError?]? {
+        try await withSelection {
+            guard target.relativePath == nil,
+                let folder = try await selected(target, for: extensionID, command: command)
+            else { throw ExtensionWire.HostCallError.fileUnavailable }
+            let edit = try await ExtensionFileEdit.prepare(
+                operation, in: folder, names: names, newName: newName)
+            var destination: URL?
+            var destinationID: ExtensionFileBookmark.Identity?
+            try Task.checkCancellation()
+            if operation == .move {
+                guard let choice = try await pick(.folder, String(localized: "Choose Folder…"), false).first
+                else { return nil }
+                destination = choice
+                destinationID = try await ExtensionFileBookmark.Identity.read(choice)
+            }
+            try Task.checkCancellation()
+            guard await confirmEdit(edit, destination) else { return nil }
+            try Task.checkCancellation()
+            guard try await selected(target, for: extensionID, command: command) == folder else {
+                throw ExtensionWire.HostCallError.fileUnavailable
+            }
+            return try await edit.apply(destination: destination, destinationID: destinationID)
+        }
     }
 
     func perform(
