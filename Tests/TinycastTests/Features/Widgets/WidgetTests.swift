@@ -8,6 +8,13 @@ import Testing
 extension WidgetsSuite {
     @Suite("Catalog")
     struct WidgetTests {
+        @MainActor
+        @Test func onlyTheLoadingPlayerHidesItsPrimaryAction() {
+            #expect(!LauncherWidget.nowPlaying.hasPrimaryAction(player: .loading))
+            #expect(LauncherWidget.nowPlaying.hasPrimaryAction(player: .idle))
+            #expect(LauncherWidget.weather.hasPrimaryAction(player: .loading))
+        }
+
         @Test func onlyIdlePlaybackUsesTheLeadingPlaySymbol() {
             #expect(WidgetStatus.idle.icon == .play)
             #expect(WidgetStatus.loading("Weather").icon == .loading)

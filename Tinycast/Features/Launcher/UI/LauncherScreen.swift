@@ -256,8 +256,14 @@ struct LauncherScreen: PaletteScreen {
         }
     }
 
-    /// An error card is selectable but has no action: it must drive neither the pill nor ⌘K.
     func hasPrimaryAction(at selection: Int) -> Bool {
+        if case .widgets = row(at: selection), let selectedWidget {
+            return selectedWidget.hasPrimaryAction(player: core.widgets.player)
+        }
+        return hasActions(at: selection)
+    }
+
+    func hasActions(at selection: Int) -> Bool {
         guard case .calc(let result) = row(at: selection) else { return true }
         return result.isActionable
     }
