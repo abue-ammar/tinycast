@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 /// Not on `AppCore`: one window's session, released in `windowWillClose` so history never survives.
@@ -7,6 +8,7 @@ final class SettingsNavigationState {
     private var history: SettingsHistory
     private var requests = 0
     var importReport: BackupReport?
+    var extensionFailure: String?
 
     func finishedImport(_ report: BackupReport) {
         importReport = report
@@ -21,9 +23,20 @@ final class SettingsNavigationState {
     var tab: SettingsTab { history.current }
     var extensionPage: ExtensionPage? { history.extensionPage }
 
-    func removedExtension(_ id: String) {
-        history.removeExtension(id)
-        if scrollRequest?.target.extensionPage?.id == id { scrollRequest = nil }
+    func finishedUninstall(of manifest: ExtensionManifest, outcome: ExtensionCall.Outcome) {
+        switch outcome {
+        case .success: break
+        case .failure:
+            extensionFailure = String(localized: "\(manifest.name) couldn't be uninstalled.")
+            return
+        case .cleanupFailed:
+            extensionFailure = String(
+                localized: """
+                    \(manifest.name) was removed, but some data, shortcuts or saved credentials may remain.
+                    """)
+        }
+        history.removeExtension(manifest.id)
+        if scrollRequest?.target.extensionPage?.id == manifest.id { scrollRequest = nil }
     }
 
     var canGoBack: Bool { history.canGoBack }

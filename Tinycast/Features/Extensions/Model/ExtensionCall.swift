@@ -2,6 +2,10 @@ import Foundation
 
 /// What Settings asks the main app to change about one extension.
 nonisolated enum ExtensionCall: Codable, Sendable {
+    enum Outcome: Codable, Sendable {
+        case success, failure, cleanupFailed
+    }
+
     case setEnabled(id: String, enabled: Bool)
     case edit(id: String, change: ExtensionEdit)
     case uninstall(id: String)

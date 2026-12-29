@@ -621,7 +621,8 @@ offers the pane itself. Tinycast Dev keeps the controls, search results and live
 
 `ExtensionCoordinator` scans bundles off the main thread when extensions turn on, the launcher opens
 or the Extensions pane opens. It builds one `AppEntry.Kind.extensionCommand` row per command
-without launching the extension. These rows appear after System Settings.
+without launching the extension. These rows appear after System Settings. In Developer Mode,
+a saved shortcut can rescan for a command that was missing during the last scan.
 
 The row uses the command title. For the subtitle, Tinycast uses the saved live subtitle when available,
 then the command subtitle, then the extension name. `ExtensionBundle.icon(for:)` uses the command's
@@ -641,7 +642,9 @@ are none, it opens the first command with settings or the top of the page. A men
 shows its refresh switch only while the item is enabled.
 
 Only the main app writes records to `extensions.json` and secrets to the Keychain. Settings
-sends changes through `ExtensionCall`. A command with a missing required preference can't run.
+sends changes through `ExtensionCall`. Settings waits for the main app to refresh its manifests
+before listing new fields, even when ⌘E targets the pane that's already open.
+A command with a missing required preference can't run.
 If the user starts it, Tinycast opens the extension's page so they can fill it in.
 
 An extension that needs app control shows the Mac's current access on its page. A grant can cover only

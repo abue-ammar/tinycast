@@ -10,7 +10,7 @@ import SwiftUI
         @Environment(SettingsNavigationState.self) private var navigation
 
         var body: some View {
-            let library = ExtensionLibrary(coordinator: coordinator, mainApp: mainApp)
+            let library = ExtensionLibrary(coordinator: coordinator, mainApp: mainApp, navigation: navigation)
             if settings.extensionsEnabled, let page = navigation.extensionPage {
                 if let item = library.items.first(where: { $0.id == page.id }) {
                     ExtensionPageView(page: page, item: item, library: library)

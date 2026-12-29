@@ -63,6 +63,10 @@ final class ExtensionCoordinator {
         return core.installedExtensions.record(for: id).isEnabled
     }
 
+    func allowsHotKey(_ id: ExtensionCommandID) -> Bool {
+        isEnabled(id.extensionID) && (isDeveloperModeOn || command(for: id) != nil)
+    }
+
     func setEnabled(_ enabled: Bool, for id: String) throws {
         guard bundles[id] != nil else { throw CocoaError(.fileNoSuchFile) }
         try core.extensions.setEnabled(enabled, for: id)
@@ -95,27 +99,25 @@ final class ExtensionCoordinator {
     }
 
     /// A newer refresh replaces one in flight, so a switch flipped meanwhile is never lost.
-    @discardableResult
-    func refresh() -> Task<Void, Never>? {
-        guard settings.extensionsEnabled else { return nil }
+    func refresh() {
+        guard settings.extensionsEnabled else { return }
         refreshTask?.cancel()
         let developerMode = isDeveloperModeOn
-        let task = Task {
+        refreshTask = Task {
             let found = await Self.scan(developerMode: developerMode)
-            guard !Task.isCancelled, settings.extensionsEnabled else { return }
+            guard !Task.isCancelled else { return }
             refreshTask = nil
+            guard settings.extensionsEnabled else { return }
             publish(found)
             hasScanned = true
         }
-        refreshTask = task
-        return task
     }
 
     func whenCommandsReady(_ perform: @escaping @MainActor () -> Void) {
-        guard let scan = refreshTask else { return perform() }
+        guard refreshTask != nil else { return perform() }
         Task {
-            await scan.value
-            guard !scan.isCancelled, !Task.isCancelled else { return }
+            while let scan = refreshTask { await scan.value }
+            guard !Task.isCancelled, settings.extensionsEnabled else { return }
             perform()
         }
     }
@@ -189,20 +191,25 @@ final class ExtensionCoordinator {
     }
 
     /// Files first, so a bundle that can't be moved keeps its settings and shortcuts.
-    func uninstall(_ id: String) throws {
-        guard let bundle = bundles[id] else { throw CocoaError(.fileNoSuchFile) }
+    func uninstall(_ id: String) -> ExtensionCall.Outcome {
+        guard let bundle = bundles[id] else { return .failure }
         core.extensions.invalidate(id)
-        try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder) {
-            // A scan started before removal must not put this bundle back.
-            if refreshTask != nil { refresh() }
-            core.extensionPower.remove(extensionID: id)
-            core.extensionAuthorization.cancel(for: id)
-            core.extensionDeadlines.remove(extensionID: id)
-            publish(bundles.filter { $0.key != id })
-            applyBackground()
+        do {
+            try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder) {
+                // A scan started before removal must not put this bundle back.
+                if refreshTask != nil { refresh() }
+                core.extensionPower.remove(extensionID: id)
+                core.extensionAuthorization.cancel(for: id)
+                core.extensionDeadlines.remove(extensionID: id)
+                publish(bundles.filter { $0.key != id })
+                applyBackground()
+            }
+            removeReferences(to: bundle)
+            try core.installedExtensions.remove(id)
+            return .success
+        } catch {
+            return bundles[id] == nil ? .cleanupFailed : .failure
         }
-        removeReferences(to: bundle)
-        try core.installedExtensions.remove(id)
     }
 
     private func removeReferences(to bundle: ExtensionBundle) {

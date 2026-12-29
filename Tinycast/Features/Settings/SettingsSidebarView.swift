@@ -19,7 +19,7 @@ struct SettingsSidebarView: View {
 
     private var installed: [ExtensionLibrary.Item] {
         guard settings.extensionsEnabled else { return [] }
-        return ExtensionLibrary(coordinator: coordinator, mainApp: mainApp).items
+        return ExtensionLibrary(coordinator: coordinator, mainApp: mainApp, navigation: navigation).items
     }
 
     private var results: [SettingsSearchEntry] {
@@ -39,10 +39,11 @@ struct SettingsSidebarView: View {
         .onExitCommand { query = "" }
         .background(focusShortcut)
         #if DEBUG
-            .task(id: coordinator.listingKey) { coordinator.refresh() }
+            .task(id: coordinator.listingKey) {
+                if settings.extensionsEnabled { mainApp.send(.refreshExtensions) }
+            }
             .onChange(of: navigation.tab) { _, tab in
                 if tab == .extensions || tab == .widgets || tab == .developerMode {
-                    coordinator.refresh()
                     mainApp.send(.refreshExtensions)
                 }
             }

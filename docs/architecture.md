@@ -393,4 +393,6 @@ feature owns (General, Navigation, Permissions) lives in `Settings/Panes/`. The 
 `SettingsSidebarView.Selection` distinguishes a built-in tab from an installed extension ID.
 Keep section and row identities distinct because SwiftUI flattens them in a selectable `List`.
 `SettingsHistory` keeps the `ExtensionPage` with the tab so Back and Forward can restore the
-selected extension, command or preference. Uninstall removes that extension from both stacks.
+selected extension, command or preference. Uninstall removes that extension from both stacks
+and collapses adjacent copies of the same destination. The Settings window presents cleanup
+errors so the warning stays visible after the extension page disappears.

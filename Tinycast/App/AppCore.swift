@@ -697,9 +697,7 @@ final class AppCore {
         case .quicklink(let id):
             return settings.quicklinksEnabled && quicklinks.quicklink(id: id)?.isEnabled == true
         case .appleShortcut: return settings.appleShortcutsEnabled
-        case .extensionCommand(let id):
-            return extensionCoordinator.isEnabled(id.extensionID)
-                && extensionCoordinator.command(for: id) != nil
+        case .extensionCommand(let id): return extensionCoordinator.allowsHotKey(id)
         case .togglePalette, .app, .settingsPane, .systemAction: return true
         }
     }

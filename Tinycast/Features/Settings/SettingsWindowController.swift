@@ -28,7 +28,9 @@ final class SettingsWindowController {
         case .editWindowLayout(let edit): core.pendingWindowLayoutEdit = edit
         case nil: break
         }
-        if isOpen, request.tab == .extensions { core.extensionCoordinator.refresh() }
+        if isOpen, request.tab == .extensions, navigation.tab == .extensions {
+            core.mainApp?.send(.refreshExtensions)
+        }
         if let tab = request.tab { navigation.select(tab, revealing: request.target) }
         guard !isOpen else { return }
         let editorPresenter = SettingsEditorPresenter(core: core, navigation: navigation)

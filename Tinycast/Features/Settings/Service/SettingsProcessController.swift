@@ -60,7 +60,6 @@ final class SettingsProcessController {
         self.mirror = mirror
         link.start()
         mirror.start()
-        core.extensionCoordinator.refresh()
         show(request)
         observeStatus()
     }
@@ -90,15 +89,10 @@ final class SettingsProcessController {
         case .call(let id, let call): start(call, id: id)
         case .editExtension(let id, let call):
             // Apply edits in wire order, before a subsequent close or uninstall.
-            let reply: SettingsWire.Reply
-            do {
-                reply = try performExtensions(call)
-            } catch {
-                reply = .failure(error.localizedDescription)
-            }
+            let outcome = performExtensions(call)
             mirror?.flush()
             send(makeStatus())
-            link?.send(.reply(id, reply))
+            link?.send(.reply(id, .extensions(outcome)))
         case .cancelCall(let id):
             calls.removeValue(forKey: id)?.cancel()
             if stagedBackup?.preview.id == id { discardStagedBackup() }
@@ -208,7 +202,10 @@ final class SettingsProcessController {
         case .refreshFileAccess:
             core.fileIndexer.refreshAccess()
         case .refreshExtensions:
-            core.extensionCoordinator.refresh()
+            guard core.settings.extensionsEnabled else { return }
+            let extensions = core.extensionCoordinator
+            extensions.refresh()
+            extensions.whenCommandsReady { [weak link] in link?.send(.extensionsReady) }
         case .reloadCalendar:
             core.calendarCoordinator.applyEnabled()
         case .downloadDictationModel(let model):
@@ -298,16 +295,21 @@ final class SettingsProcessController {
         return .mcp(nil)
     }
 
-    private func performExtensions(_ call: ExtensionCall) throws -> SettingsWire.Reply {
-        switch call {
-        case .setEnabled(let id, let enabled):
-            try core.extensionCoordinator.setEnabled(enabled, for: id)
-        case .edit(let id, let change):
-            try core.extensionCoordinator.editSettings(change, for: id)
-        case .uninstall(let id):
-            try core.extensionCoordinator.uninstall(id)
+    private func performExtensions(_ call: ExtensionCall) -> ExtensionCall.Outcome {
+        let extensions = core.extensionCoordinator
+        do {
+            switch call {
+            case .setEnabled(let id, let enabled):
+                try extensions.setEnabled(enabled, for: id)
+            case .edit(let id, let change):
+                try extensions.editSettings(change, for: id)
+            case .uninstall(let id):
+                return extensions.uninstall(id)
+            }
+            return .success
+        } catch {
+            return .failure
         }
-        return .extensions
     }
 
     private func performBackup(_ call: BackupSettingsCall, id: UUID) async throws -> SettingsWire.Reply {

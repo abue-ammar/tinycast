@@ -6,6 +6,7 @@ enum SettingsWire {
         case show(UUID, SettingsRequest)
         case changed(SharedChange)
         case status(MainAppStatus)
+        case extensionsReady
         case reply(UUID, Reply)
         case readyToClose
     }
@@ -37,7 +38,7 @@ enum SettingsWire {
         case mcp(MCPServerStatus?)
         case backupPreview(BackupPreview)
         case backupReport(BackupReport)
-        case extensions
+        case extensions(ExtensionCall.Outcome)
         #if DEBUG
             case extensionLog(ExtensionDeveloperLog?)
         #endif

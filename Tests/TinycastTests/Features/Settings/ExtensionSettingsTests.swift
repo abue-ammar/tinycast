@@ -88,6 +88,55 @@ extension SettingsSuite {
             #expect(history.current == .general)
         }
 
+        @Test func failedUninstallKeepsThePageUntilTheBundleIsRemoved() {
+            let navigation = SettingsNavigationState(tab: .general)
+            let page = ExtensionPage(id: manifest.id, command: "timer")
+            navigation.select(.extensions, revealing: .installed(page))
+            navigation.finishedUninstall(of: manifest, outcome: .failure)
+            #expect(navigation.extensionPage == page)
+            #expect(navigation.scrollRequest?.target == .installed(page))
+            #expect(navigation.extensionFailure == "Example couldn't be uninstalled.")
+
+            navigation.extensionFailure = nil
+            navigation.finishedUninstall(of: manifest, outcome: .cleanupFailed)
+            #expect(navigation.extensionPage == nil)
+            #expect(navigation.scrollRequest == nil)
+            #expect(
+                navigation.extensionFailure
+                    == "Example was removed, but some data, shortcuts or saved credentials may remain.")
+            navigation.goBack()
+            #expect(navigation.tab == .general)
+            navigation.goForward()
+            #expect(navigation.extensionPage == nil)
+        }
+
+        @Test func uninstallCollapsesRepeatedNeighborsInsideBothStacks() {
+            let page = ExtensionPage(id: manifest.id)
+            var history = SettingsHistory(current: .general)
+            history.select(.extensions, page: page)
+            history.select(.general)
+            history.select(.notes)
+            history.select(.extensions, page: page)
+            history.select(.widgets)
+            history.select(.general)
+            history.select(.extensions, page: page)
+            history.select(.general)
+            for _ in 0..<4 { history.goBack() }
+
+            history.removeExtension(page.id)
+            #expect(history.current == .extensions)
+            history.goBack()
+            #expect(history.current == .notes)
+            history.goBack()
+            #expect(history.current == .general)
+            #expect(!history.canGoBack)
+            for tab in [SettingsTab.notes, .extensions, .widgets, .general] {
+                history.goForward()
+                #expect(history.current == tab)
+            }
+            #expect(!history.canGoForward)
+        }
+
         @Test func launcherRequestAndHistoryRestoreTheSelectedCommand() throws {
             let page = ExtensionPage(id: manifest.id, command: "timer")
             let request = SettingsRequest(tab: .extensions, target: .installed(page))
@@ -107,7 +156,8 @@ extension SettingsSuite {
             navigation.goBack()
             #expect(navigation.tab == .general)
             navigation.goForward()
-            navigation.removedExtension(manifest.id)
+            navigation.finishedUninstall(of: manifest, outcome: .success)
+            #expect(navigation.extensionFailure == nil)
             #expect(navigation.extensionPage == nil)
             #expect(navigation.scrollRequest == nil)
             navigation.goForward()

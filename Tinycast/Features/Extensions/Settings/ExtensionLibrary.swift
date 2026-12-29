@@ -22,6 +22,7 @@ struct ExtensionLibrary {
 
     let coordinator: ExtensionCoordinator
     let mainApp: MainAppLink
+    let navigation: SettingsNavigationState
 
     /// Empty until the main app has sent the records.
     var items: [Item] {
@@ -36,13 +37,19 @@ struct ExtensionLibrary {
     }
 
     func apply(_ call: ExtensionCall, completion: @escaping (Bool) -> Void = { _ in }) {
-        mainApp.editExtension(call) { success in
-            if case .uninstall = call {
-                coordinator.refresh()
-            } else if !success {
-                mainApp.extensionSaveFailed = true
+        mainApp.editExtension(call) { outcome in
+            if outcome != .success {
+                navigation.extensionFailure = String(localized: "The settings couldn't be saved.")
             }
-            completion(success)
+            completion(outcome == .success)
+        }
+    }
+
+    func uninstall(_ manifest: ExtensionManifest, completion: @escaping () -> Void) {
+        mainApp.editExtension(.uninstall(id: manifest.id)) { outcome in
+            navigation.finishedUninstall(of: manifest, outcome: outcome)
+            mainApp.send(.refreshExtensions)
+            completion()
         }
     }
 }

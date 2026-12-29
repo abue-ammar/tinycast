@@ -127,11 +127,15 @@ final class DeepLinkCoordinator {
         core.showMessage(String(localized: "Tinycast can’t open this link"), tone: .danger)
     }
 
+    private func reportTurnedOff(_ action: HotKeyAction) {
+        let name = hotKeys.displayName(of: action)
+        core.showMessage(String(localized: "“\(name)” is turned off"), tone: .danger)
+    }
+
     /// The gate hotkeys use, reported rather than silent: a link has no other way to say no.
     private func isAllowed(_ action: HotKeyAction) -> Bool {
         guard core.allowsHotKeyAction(action) else {
-            let name = hotKeys.displayName(of: action)
-            core.showMessage(String(localized: "“\(name)” is turned off"), tone: .danger)
+            reportTurnedOff(action)
             return false
         }
         return true
@@ -166,8 +170,8 @@ final class DeepLinkCoordinator {
 
     private func runExtensionCommand(_ id: ExtensionCommandID, input: DeepLinkInput, source: DeepLinkSource) {
         let action = HotKeyAction.extensionCommand(id)
-        guard isAllowed(action) else { return }
         let extensions = core.extensionCoordinator
+        guard extensions.isEnabled(id.extensionID) else { return reportTurnedOff(action) }
         guard let target = extensions.launchTarget(for: id),
             let arguments = input.arguments(for: target.command)
         else { return reportUnknownLink() }

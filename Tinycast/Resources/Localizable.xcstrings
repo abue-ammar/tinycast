@@ -2762,6 +2762,58 @@
         }
       }
     },
+    "%@ was removed, but some data, shortcuts or saved credentials may remain." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde entfernt. Einige Daten, Tastaturkurzbefehle oder gespeicherte Anmeldedaten sind möglicherweise noch vorhanden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminó %@, pero es posible que queden algunos datos, atajos de teclado o credenciales guardadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a été supprimé, mais des données, des raccourcis clavier ou des identifiants enregistrés peuvent subsister."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を削除しましたが、一部のデータ、キーボードショートカット、保存済みの認証情報が残っている可能性があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@을(를) 제거했지만 일부 데이터, 단축키 또는 저장된 자격 증명이 남아 있을 수 있습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi removido, mas alguns dados, atalhos de teclado ou credenciais salvas podem ter sido mantidos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Расширение «%@» удалено, но некоторые данные, сочетания клавиш или сохранённые учётные данные могли остаться."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移除“%@”，但部分数据、快捷键或已存储的凭证可能仍然保留。"
+          }
+        }
+      }
+    },
     "%@ weekly" : {
       "localizations" : {
         "de" : {

@@ -28,13 +28,19 @@ struct SettingsHistory {
     }
 
     mutating func removeExtension(_ id: String) {
-        back.removeAll { $0.page?.id == id }
-        forward.removeAll { $0.page?.id == id }
         if location.page?.id == id {
             location = Location(tab: .extensions, page: nil)
         }
-        while back.last == location { back.removeLast() }
-        while forward.last == location { forward.removeLast() }
+        func remaining(_ stack: [Location]) -> [Location] {
+            var kept: [Location] = []
+            for entry in stack where entry.page?.id != id && entry != kept.last {
+                kept.append(entry)
+            }
+            if kept.last == location { kept.removeLast() }
+            return kept
+        }
+        back = remaining(back)
+        forward = remaining(forward)
     }
 
     mutating func goBack() {

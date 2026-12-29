@@ -5,7 +5,6 @@ import AppKit
 @Observable
 final class MainAppLink {
     private(set) var status = MainAppStatus()
-    var extensionSaveFailed = false
     /// Cmd-W can close the link before SwiftUI reports focus loss for the current text field.
     @ObservationIgnored var pendingExtensionText: (id: String, key: String, value: String)?
 
@@ -67,12 +66,13 @@ final class MainAppLink {
     }
 
     /// Send on the edit itself so switching panes or closing the window cannot cancel a commit.
-    func editExtension(_ call: ExtensionCall, completion: @escaping (Bool) -> Void) {
-        guard acceptsRequests else { return completion(false) }
+    func editExtension(_ call: ExtensionCall, completion: @escaping (ExtensionCall.Outcome) -> Void) {
+        guard acceptsRequests else { return completion(.failure) }
         mirror.flush()
         let id = UUID()
         calls[id] = { result in
-            if case .success(.extensions) = result { completion(true) } else { completion(false) }
+            guard case .success(.extensions(let outcome)) = result else { return completion(.failure) }
+            completion(outcome)
         }
         link.send(.editExtension(id, call))
     }
@@ -180,6 +180,8 @@ final class MainAppLink {
             link.send(.activate(id))
         case .changed(let change):
             mirror.apply(change)
+        case .extensionsReady:
+            core.extensionCoordinator.refresh()
         case .reply(let id, let reply):
             calls.removeValue(forKey: id)?(.success(reply))
         case .readyToClose:

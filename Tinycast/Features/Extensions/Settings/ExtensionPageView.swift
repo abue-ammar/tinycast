@@ -8,7 +8,6 @@ struct ExtensionPageView: View {
 
     @State private var confirmingRemoval = false
     @State private var removing = false
-    @State private var removalFailed = false
     @State private var appControl: Permissions.AppControlAccess?
 
     private var manifest: ExtensionManifest { item.manifest }
@@ -65,7 +64,6 @@ struct ExtensionPageView: View {
         } message: {
             Text("The extension and its data move to the Trash. Its settings and shortcuts are deleted.")
         }
-        .alert("\(manifest.name) couldn't be uninstalled.", isPresented: $removalFailed) {}
     }
 
     @ViewBuilder private var preferences: some View {
@@ -148,9 +146,6 @@ struct ExtensionPageView: View {
 
     private func uninstall() {
         removing = true
-        library.apply(.uninstall(id: item.id)) { success in
-            removing = false
-            if success { navigation.removedExtension(item.id) } else { removalFailed = true }
-        }
+        library.uninstall(manifest) { removing = false }
     }
 }
