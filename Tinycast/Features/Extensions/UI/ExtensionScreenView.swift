@@ -76,8 +76,9 @@ struct ExtensionScreenView: View {
                 detail: detail, bundle: bundle, loadImage: loadImage, openQuickLook: quickLookAction,
                 restoredOffset: restoredOffset,
                 noteScroll: { session?.noteScroll(.offset($0), on: token) })
-        case .list, .grid, .detail:
-            if session?.isLoading == true {
+        case .list, .grid, .detail, nil:
+            // Keep one spinner mounted while the command starts and its first page loads.
+            if ui == nil || session?.isLoading == true {
                 LoadingResults()
             } else {
                 empty(state: session?.emptyState, loadImage: loadImage)
@@ -92,8 +93,6 @@ struct ExtensionScreenView: View {
             }
         case .menuBar:
             Color.clear
-        case nil:
-            LoadingResults()
         }
     }
 
