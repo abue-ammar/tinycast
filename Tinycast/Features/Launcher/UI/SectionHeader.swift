@@ -18,7 +18,6 @@ struct SectionHeader: View {
             }
             if let subtitle {
                 Text(subtitle)
-                    .font(metrics.typography.rowTrailing)
                     .foregroundStyle(Theme.Colors.textSecondary)
                     .lineLimit(1)
             }
