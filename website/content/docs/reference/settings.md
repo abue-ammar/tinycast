@@ -61,15 +61,15 @@ depends on your macOS version.
 
 ## Launcher
 
-| Pane            | What's in it                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Applications    | [Search Scopes](/docs/launcher#search-scopes), **Enable Applications**, and a row per app                                             |
-| System Settings | **Enable System Settings**, and a row per pane                                                                                        |
-| System Actions  | **Enable System Actions**, and a row per action                                                                                       |
-| Commands        | **Enable Commands**, a row per built-in command, and [Custom Commands](/docs/launcher/commands#custom-commands)                       |
-| Quicklinks      | [Quicklinks](/docs/launcher/quicklinks) switch, its commands, behavior, import and export                                             |
-| Apple Shortcuts | [Apple Shortcuts](/docs/features/apple-shortcuts) switch (**Off**), a row per shortcut from the Shortcuts app, and **Open Shortcuts** |
-| Fallbacks       | Which [fallbacks](/docs/launcher/fallbacks) show under a search, and their order                                                      |
+| Pane            | What's in it                                                                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Applications    | [Search Scopes](/docs/launcher#search-scopes), **Enable Applications**, and a row per app                                              |
+| System Settings | **Enable System Settings**, and a row per pane                                                                                         |
+| System Actions  | **Enable System Actions**, and a row per action                                                                                        |
+| Commands        | **Enable Commands**, a row per built-in command, and [Custom Commands](/docs/launcher/commands#custom-commands)                        |
+| Quicklinks      | [Quicklinks](/docs/launcher/quicklinks) switch, its commands, behavior, import and export                                              |
+| Apple Shortcuts | [Apple Shortcuts](/docs/features/apple-shortcuts) switch (**Off**), a row per shortcut from the Shortcuts app, and **Open Shortcuts**  |
+| Fallbacks       | Which [fallbacks](/docs/launcher/fallbacks) show under a search, and their order                                                       |
 | Widgets         | [Widget Gallery](/docs/launcher/widgets), order and width, weather city, flight number, world clocks and **Hide note and chat titles** |
 
 Most rows have a launcher checkbox, a shortcut recorder and an [alias](/docs/launcher/aliases)
@@ -95,7 +95,9 @@ Everything here is **off** by default, except Clipboard and Emoji & Symbols.
 | [Dictation](/docs/features/dictation)                 | Enable Dictation                  | Shortcut behavior (**Press to start or stop**), Shortcut, Play sounds (**On**), Engine (**Parakeet**), Model (**Redux**) with Download and Remove, Language (Qwen only, **Auto**), Release model from memory (**1 minute**), Microphone (**System default**), When finished (**Paste in active app**), Insert while recording (**Off**), Adapt capitalization (**On**) |
 | [AI](/docs/ai)                                        | Enable AI                         | Providers, AI commands, Default model, Reasoning effort, Web search, Suggested replies, Expand thinking, Tool call rounds, Opens to, Start a new conversation after, Keep conversations, System prompt, [MCP servers](/docs/ai/mcp)                                                                                                                                    |
 | [Quick Actions](/docs/ai/quick-actions)               | Enable Quick Actions              | Actions (Replace or Preview, shortcut, prompt, model), Add Quick Action, Model, Reasoning effort, Translate to                                                                                                                                                                                                                                                         |
-| [Extensions](/docs/extensions)                        | Enable extensions                 | Show in launcher, Search extensions, Install from GitHub, Import from Raycast, Add from folder, installed extensions, Compatibility, Leftover files                                                                                                                                                                                                                    |
+
+Tinycast 0.22.0 was the last version to support [Raycast extensions](/docs/extensions).
+Tinycast 0.23.0 removed that support.
 
 ## Advanced
 

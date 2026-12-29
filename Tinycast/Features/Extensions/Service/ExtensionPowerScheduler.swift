@@ -87,28 +87,32 @@ final class ExtensionPowerScheduler {
         }
     }
 
-    func setExtensions(_ extensionIDs: Set<String>) {
-        guard enabled != extensionIDs || owners.keys.contains(where: { !extensionIDs.contains($0) })
-        else { return }
-        enabled = extensionIDs
-        let accessible = owners.filter { extensionIDs.contains($0.key) }
-        if accessible.count != owners.count { discard(accessible) }
-        reconcile()
-    }
-
-    func disable() {
-        let previouslyEnabled = enabled
-        stop()
+    /// Disabled owners keep recurring schedules. Removed or ineligible owners keep nothing.
+    func setExtensions(_ extensionIDs: Set<String>, disabled: Set<String> = []) {
+        let active = extensionIDs.subtracting(disabled)
         var updated = owners
         var changed = false
-        for (id, owner) in owners {
+        for (id, owner) in owners where !active.contains(id) {
+            guard extensionIDs.contains(id) else {
+                updated[id] = nil
+                changed = true
+                continue
+            }
             let schedules = owner.entries.filter { $0.value.isRecurring }
-            if schedules.count != owner.entries.count || previouslyEnabled.contains(id) {
+            if schedules.count != owner.entries.count || enabled.contains(id) {
                 updated[id] = Owner(entries: schedules)
                 changed = true
             }
         }
+        guard active != enabled || changed else { return }
+        enabled = active
         if changed { discard(updated) }
+        reconcile()
+    }
+
+    func disable() {
+        let all = Set(owners.keys)
+        setExtensions(all, disabled: all)
     }
 
     func stop() {

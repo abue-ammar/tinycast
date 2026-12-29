@@ -3,14 +3,14 @@ import SwiftUI
 struct IconTile: View {
     @Environment(\.colorScheme) private var colorScheme
     let icon: TileArtwork
-    let preview: SystemIconTheme?
+    private let style: IconStyleSignal
     /// The share of the frame the tile paints, so it can sit among app icons' built-in margin.
     let extent: CGFloat
 
-    init(_ icon: TileArtwork, extent: CGFloat = 1, preview: SystemIconTheme? = nil) {
+    init(_ icon: TileArtwork, extent: CGFloat = 1, style: IconStyleSignal = IconCache.style) {
         self.icon = icon
         self.extent = extent
-        self.preview = preview
+        self.style = style
     }
 
     init(symbol: String, tint: IconTint, extent: CGFloat = 1) {
@@ -18,8 +18,7 @@ struct IconTile: View {
     }
 
     var body: some View {
-        let paint = Paint(
-            icon.tint, preview ?? IconCache.style.tileTheme, onDarkSurface: colorScheme == .dark)
+        let paint = Paint(icon.tint, style.tileTheme, onDarkSurface: colorScheme == .dark)
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height) * extent
             let shape = RoundedRectangle(

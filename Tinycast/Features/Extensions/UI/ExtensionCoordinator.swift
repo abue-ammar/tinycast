@@ -11,7 +11,9 @@ final class ExtensionCoordinator {
         let screen: ExtensionScreenSession
     }
 
+    private(set) var entries: [AppEntry] = []
     private(set) var bundles: [String: ExtensionBundle] = [:]
+    private(set) var hasScanned = false
     private(set) var shown: Shown?
     private(set) var widgets: [ExtensionCommandID: ExtensionWidgetSession] = [:]
     let remoteImages = ExtensionDataImage.RemoteCache()
@@ -55,6 +57,24 @@ final class ExtensionCoordinator {
 
     var listingKey: [Bool] { [settings.extensionsEnabled, isDeveloperModeOn] }
 
+    func isEnabled(_ id: String) -> Bool {
+        guard settings.extensionsEnabled else { return false }
+        if let mainApp = core.mainApp { return mainApp.status.extensions?[id]?.isEnabled ?? true }
+        return core.installedExtensions.record(for: id).isEnabled
+    }
+
+    func allowsHotKey(_ id: ExtensionCommandID) -> Bool {
+        isEnabled(id.extensionID) && (isDeveloperModeOn || command(for: id) != nil)
+    }
+
+    func setEnabled(_ enabled: Bool, for id: String) throws {
+        guard bundles[id] != nil else { throw CocoaError(.fileNoSuchFile) }
+        try core.extensions.setEnabled(enabled, for: id)
+        if !enabled { core.extensionSnapshots.invalidateMenuBars(for: id) }
+        publish(bundles)
+        applyBackground()
+    }
+
     /// Stop processes before closing their screens.
     func applySettings() {
         let enabled = settings.extensionsEnabled
@@ -63,8 +83,7 @@ final class ExtensionCoordinator {
             core.extensions.setDeveloperMode(isDeveloperModeOn)
             if enabled, !isDeveloperModeOn {
                 let storeBundles = bundles.filter { $0.value.origin != .developer }
-                core.extensionDeadlines.setExtensions(storeBundles.mapValues(\.manifest.name))
-                if storeBundles.count != bundles.count { applyPowerExtensions(storeBundles) }
+                if storeBundles.count != bundles.count { applySchedules(storeBundles) }
             }
         #endif
         if enabled {
@@ -74,32 +93,31 @@ final class ExtensionCoordinator {
             refreshTask = nil
             core.extensionDeadlines.disable()
             core.extensionPower.disable()
-            publish([])
+            publish([:])
         }
         applyBackground()
     }
 
     /// A newer refresh replaces one in flight, so a switch flipped meanwhile is never lost.
-    @discardableResult
-    func refresh() -> Task<Void, Never>? {
-        guard settings.extensionsEnabled else { return nil }
+    func refresh() {
+        guard settings.extensionsEnabled else { return }
         refreshTask?.cancel()
         let developerMode = isDeveloperModeOn
-        let task = Task {
+        refreshTask = Task {
             let found = await Self.scan(developerMode: developerMode)
-            guard !Task.isCancelled, settings.extensionsEnabled else { return }
+            guard !Task.isCancelled else { return }
             refreshTask = nil
+            guard settings.extensionsEnabled else { return }
             publish(found)
+            hasScanned = true
         }
-        refreshTask = task
-        return task
     }
 
     func whenCommandsReady(_ perform: @escaping @MainActor () -> Void) {
-        guard let scan = refreshTask else { return perform() }
+        guard refreshTask != nil else { return perform() }
         Task {
-            await scan.value
-            guard !scan.isCancelled, !Task.isCancelled else { return }
+            while let scan = refreshTask { await scan.value }
+            guard !Task.isCancelled, settings.extensionsEnabled else { return }
             perform()
         }
     }
@@ -113,65 +131,58 @@ final class ExtensionCoordinator {
     }
 
     @concurrent
-    private static func scan(developerMode: Bool) async -> [ExtensionBundle] {
-        ExtensionBundle.available(developerMode: developerMode)
+    private static func scan(developerMode: Bool) async -> [String: ExtensionBundle] {
+        let found = ExtensionBundle.available(developerMode: developerMode)
+        return Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// A screen whose extension is no longer listed is left, so it never shows a command that's gone.
-    private func publish(_ found: [ExtensionBundle]) {
-        let listed = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    /// Disabled bundles stay available for Settings but lose their running commands.
+    private func publish(_ listed: [String: ExtensionBundle]) {
+        if let draft = palette.extensionArgumentDraft,
+            let id = ExtensionCommandID(entryID: draft.entryID),
+            listed[id.extensionID] != bundles[id.extensionID] || !isEnabled(id.extensionID)
+        {
+            palette.clearExtensionArguments()
+        }
         if listed != bundles {
-            if let draft = palette.extensionArgumentDraft,
-                let id = ExtensionCommandID(entryID: draft.entryID),
-                listed[id.extensionID] != bundles[id.extensionID]
-            {
-                palette.clearExtensionArguments()
-            }
             remoteImages.removeAll()
             bundles = listed
         }
-        if ProcessRole.current == .main {
-            core.extensionDeadlines.setExtensions(listed.mapValues(\.manifest.name))
-            if settings.extensionsEnabled { applyPowerExtensions(listed) }
+        if ProcessRole.current == .main, settings.extensionsEnabled { applySchedules(listed) }
+        if let shown, bundles[shown.id.extensionID] == nil || !isEnabled(shown.id.extensionID) {
+            leaveScreen()
         }
-        if let shown, bundles[shown.id.extensionID] == nil { leaveScreen() }
         publishRows()
     }
 
-    private func applyPowerExtensions(_ bundles: [String: ExtensionBundle]) {
+    private func applySchedules(_ bundles: [String: ExtensionBundle]) {
+        let disabled = Set(bundles.keys.filter { !isEnabled($0) })
+        core.extensionDeadlines.setExtensions(bundles.mapValues(\.manifest.name), disabled: disabled)
         let eligible = bundles.values.compactMap { bundle -> String? in
             guard bundle.manifest.permissions.contains(.powerAssertions),
                 let api = bundle.manifest.api, ExtensionAPIVersion.current.canRun(api)
             else { return nil }
             return bundle.id
         }
-        core.extensionPower.setExtensions(Set(eligible))
+        core.extensionPower.setExtensions(Set(eligible), disabled: disabled)
     }
 
     func icon(for id: ExtensionCommandID) -> TileArtwork? {
         guard let target = lookUp(id) else { return nil }
-        return target.bundle.icon(for: target.command, record: record(for: id.extensionID))
-    }
-
-    private func record(for id: String) -> ExtensionRecord {
-        if let mainApp = core.mainApp { return mainApp.status.extensions?[id] ?? ExtensionRecord() }
-        return core.installedExtensions.record(for: id)
-    }
-
-    var entries: [AppEntry] {
-        bundles.values.sorted { $0.id < $1.id }.flatMap { bundle in
-            let record = record(for: bundle.id)
-            return bundle.manifest.commands.map { command in
-                let id = ExtensionCommandID(extensionID: bundle.id, command: command.name)
-                return AppEntry(
-                    bundle, command: command, record: record,
-                    subtitle: core.extensionSnapshots.subtitle(for: id))
-            }
-        }
+        return target.bundle.icon(for: target.command)
     }
 
     private func publishRows() {
-        appIndex.setExtensionCommands(entries)
+        let enabled = bundles.values.filter { isEnabled($0.id) }
+        let rows = enabled.sorted { $0.id < $1.id }.flatMap { bundle in
+            bundle.manifest.commands.map { command in
+                let id = ExtensionCommandID(extensionID: bundle.id, command: command.name)
+                return AppEntry(bundle, command: command, subtitle: core.extensionSnapshots.subtitle(for: id))
+            }
+        }
+        guard rows != entries else { return }
+        entries = rows
+        appIndex.setExtensionCommands(rows)
     }
 
     func setSubtitle(_ subtitle: String?, for id: ExtensionCommandID) {
@@ -180,19 +191,25 @@ final class ExtensionCoordinator {
     }
 
     /// Files first, so a bundle that can't be moved keeps its settings and shortcuts.
-    func uninstall(_ id: String) throws {
-        guard let bundle = bundles[id] else { return }
-        core.extensions.stop(id)
-        try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder) {
-            core.extensionPower.remove(extensionID: id)
+    func uninstall(_ id: String) -> ExtensionCall.Outcome {
+        guard let bundle = bundles[id] else { return .failure }
+        core.extensions.invalidate(id)
+        do {
+            try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder) {
+                // A scan started before removal must not put this bundle back.
+                if refreshTask != nil { refresh() }
+                core.extensionPower.remove(extensionID: id)
+                core.extensionAuthorization.cancel(for: id)
+                core.extensionDeadlines.remove(extensionID: id)
+                publish(bundles.filter { $0.key != id })
+                applyBackground()
+            }
+            removeReferences(to: bundle)
+            try core.installedExtensions.remove(id)
+            return .success
+        } catch {
+            return bundles[id] == nil ? .cleanupFailed : .failure
         }
-        core.extensionAuthorization.cancel(for: id)
-        core.extensionDeadlines.remove(extensionID: id)
-        publish(bundles.values.filter { $0.id != id })
-        // Items before snapshots, so a late render from its stopping run can't save them again.
-        applyBackground()
-        removeReferences(to: bundle)
-        try core.installedExtensions.remove(id)
     }
 
     private func removeReferences(to bundle: ExtensionBundle) {
@@ -219,7 +236,7 @@ final class ExtensionCoordinator {
 
     /// The one funnel for a launcher row, a global shortcut and a link.
     func run(_ id: ExtensionCommandID, arguments: [String: String] = [:], launchContext: String? = nil) {
-        guard settings.extensionsEnabled else { return }
+        guard isEnabled(id.extensionID) else { return }
         // A second press of the command's shortcut closes its screen, as in every palette mode.
         if arguments.isEmpty, isShowingScreen(of: id) { return paletteCoordinator.hidePalette() }
         if let found = lookUp(id) {
@@ -231,7 +248,7 @@ final class ExtensionCoordinator {
         guard arguments.isEmpty, launchContext == nil else { return }
         if refreshTask == nil { refresh() }
         whenCommandsReady { [weak self] in
-            guard let self, settings.extensionsEnabled, let found = lookUp(id) else { return }
+            guard let self, isEnabled(id.extensionID), let found = lookUp(id) else { return }
             start(id, bundle: found.bundle, command: found.command, arguments: [:], launchContext: nil)
         }
     }
@@ -239,7 +256,7 @@ final class ExtensionCoordinator {
     func launchTarget(
         for id: ExtensionCommandID
     ) -> (bundle: ExtensionBundle, command: ExtensionManifest.Command)? {
-        guard settings.extensionsEnabled, let found = lookUp(id),
+        guard isEnabled(id.extensionID), let found = lookUp(id),
             let api = found.bundle.manifest.api, ExtensionAPIVersion.current.canRun(api)
         else { return nil }
         return found
@@ -276,7 +293,7 @@ final class ExtensionCoordinator {
     ) {
         if command.missingArgument(in: arguments) != nil {
             paletteCoordinator.showArguments(
-                of: AppEntry(bundle, command: command, record: record(for: id.extensionID), subtitle: nil),
+                of: AppEntry(bundle, command: command, subtitle: nil),
                 values: arguments, launchContext: launchContext)
             return
         }
@@ -372,20 +389,9 @@ final class ExtensionCoordinator {
 
     // MARK: - Menu bar, launcher widgets and background
 
-    func saveSettings(_ record: ExtensionRecord, secrets: [String: String], for id: String) throws {
-        let installed = core.installedExtensions
-        let previous = installed.record(for: id)
-        let changed =
-            if let bundle = bundles[id], previous.preferences == record.preferences,
-                previous.filePreferences == record.filePreferences
-            {
-                try installed.secrets(for: bundle.manifest) != secrets.filter { !$0.value.isEmpty }
-            } else {
-                true
-            }
-        try installed.save(record, secrets: secrets, for: id)
-        if previous.iconGlyph != record.iconGlyph || previous.iconTint != record.iconTint { publishRows() }
-        guard changed else { return }
+    func editSettings(_ change: ExtensionEdit, for id: String) throws {
+        guard let bundle = bundles[id] else { throw CocoaError(.fileNoSuchFile) }
+        guard try core.installedExtensions.apply(change, to: bundle.manifest) else { return }
         core.extensions.invalidate(id)
         clearSnapshots(for: id)
         applyBackground()
@@ -585,17 +591,14 @@ final class ExtensionCoordinator {
     }
 }
 
-private extension AppEntry {
+extension AppEntry {
     /// A live subtitle temporarily takes the place of the manifest subtitle.
-    @MainActor init(
-        _ bundle: ExtensionBundle, command: ExtensionManifest.Command, record: ExtensionRecord,
-        subtitle: String?
-    ) {
+    @MainActor init(_ bundle: ExtensionBundle, command: ExtensionManifest.Command, subtitle: String? = nil) {
         self.init(
             id: ExtensionCommandID(extensionID: bundle.id, command: command.name).entryID,
             name: command.title, url: bundle.url, bundleID: nil, kind: .extensionCommand,
             subtitle: subtitle ?? command.subtitle ?? bundle.manifest.name,
             keywords: (command.keywords ?? []) + [bundle.manifest.name],
-            iconOverride: .tile(bundle.icon(for: command, record: record)))
+            iconOverride: .tile(bundle.icon(for: command)))
     }
 }

@@ -5,7 +5,7 @@
 // description near 160 characters, so `summary` is written to land under it rather than be cut.
 export const pageTitle = "Tinycast: a native, open source launcher for macOS";
 export const summary =
-  "A lightweight, open source macOS launcher with app search, clipboard history, snippets, window management, your own AI keys and Raycast extensions.";
+  "A lightweight, open source macOS launcher with app search, clipboard history, snippets, window management and your own AI keys.";
 
 // A page that sets its own `openGraph` replaces the layout's whole object, so it names this too.
 export const ogImage = {

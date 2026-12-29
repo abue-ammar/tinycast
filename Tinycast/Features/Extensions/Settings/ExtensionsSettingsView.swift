@@ -5,9 +5,31 @@ import SwiftUI
         nonisolated static let searchRows = SettingsSearchCatalog.extensionRows
 
         @Environment(ExtensionCoordinator.self) private var coordinator
+        @Environment(MainAppLink.self) private var mainApp
         @Environment(AppSettings.self) private var settings
+        @Environment(SettingsNavigationState.self) private var navigation
 
         var body: some View {
+            let library = ExtensionLibrary(coordinator: coordinator, mainApp: mainApp, navigation: navigation)
+            if settings.extensionsEnabled, let page = navigation.extensionPage {
+                if let item = library.items.first(where: { $0.id == page.id }) {
+                    ExtensionPageView(page: page, item: item, library: library)
+                        .id(item.id)
+                } else if !coordinator.hasScanned || mainApp.status.extensions == nil {
+                    ProgressView()
+                } else {
+                    ContentUnavailableView {
+                        Label("Extension unavailable", systemImage: "puzzlepiece.extension")
+                    } actions: {
+                        Button("Manage Extensions") { navigation.select(.extensions) }
+                    }
+                }
+            } else {
+                manage(library)
+            }
+        }
+
+        private func manage(_ library: ExtensionLibrary) -> some View {
             @Bindable var settings = settings
             return Form {
                 Section {
@@ -20,21 +42,52 @@ import SwiftUI
                 .settingsAnchor(.extensionsExtensions)
 
                 if settings.extensionsEnabled {
-                    InstalledExtensionsSection()
-                    Section {
-                        LauncherItemsList(entries: coordinator.entries, query: "", isEnabled: true)
-                    } header: {
-                        SettingsSectionHeader(.extensionsCommands)
+                    Section("Installed") {
+                        let items = library.items
+                        if items.isEmpty {
+                            Text("Nothing here yet.").foregroundStyle(.secondary)
+                        }
+                        ForEach(items) { item in
+                            Button {
+                                navigation.select(
+                                    .extensions, revealing: .installed(ExtensionPage(id: item.id)))
+                            } label: {
+                                SettingsRow(
+                                    title: item.manifest.name,
+                                    subtitle: item.manifest.description, subtitleLineLimit: 2
+                                ) {
+                                    IconTile(item.bundle.icon())
+                                        .frame(
+                                            width: Theme.Size.settingsRowIcon,
+                                            height: Theme.Size.settingsRowIcon)
+                                } trailing: {
+                                    if !item.record.isEnabled { Text("Off").foregroundStyle(.secondary) }
+                                    Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
-
-                ExtensionDeveloperModeSection()
             }
             .formStyle(.grouped)
             .settingsScrollTarget(.extensions)
-            .releasesFocusOnOutsideClick()
-            // Bundles change while Settings sits closed, so the pane reads the manifests fresh.
-            .task(id: coordinator.listingKey) { coordinator.refresh() }
+        }
+    }
+
+    struct ExtensionDeveloperModeView: View {
+        @Environment(AppSettings.self) private var settings
+        @Environment(SettingsNavigationState.self) private var navigation
+
+        var body: some View {
+            Form {
+                if !settings.extensionsEnabled {
+                    Button("Manage Extensions") { navigation.select(.extensions) }
+                }
+                ExtensionDeveloperModeSection()
+            }
+            .formStyle(.grouped)
         }
     }
 
@@ -51,7 +104,7 @@ import SwiftUI
                     Button {
                         showFolder()
                     } label: {
-                        Text(verbatim: "Show in Finder")
+                        Text("Show in Finder")
                     }
                 } label: {
                     Text(verbatim: ExtensionBundle.developerFolder.path)
@@ -59,7 +112,7 @@ import SwiftUI
                         .truncationMode(.middle)
                 }
             } header: {
-                Text(verbatim: "Developer Mode")
+                Text("Developer Mode")
             } footer: {
                 Text(
                     verbatim: """

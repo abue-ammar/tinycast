@@ -186,6 +186,19 @@ extension ExtensionsSuite.Storage {
             #expect(record.refreshIntervals(of: Self.background).isEmpty)
         }
 
+        @Test func disablingStopsBackgroundWorkAndKeepsTheCommandSwitches() throws {
+            let original = ExtensionRecord(menuBarCommands: ["now"], backgroundRefresh: ["sync": true])
+            var disabled = original
+            disabled.isEnabled = false
+            let data = try JSONEncoder().encode(disabled)
+            var restored = try JSONDecoder().decode(ExtensionRecord.self, from: data)
+            #expect(restored.shownMenuBarCommands(of: Self.background).isEmpty)
+            #expect(restored.refreshIntervals(of: Self.background).isEmpty)
+            restored.isEnabled = true
+            #expect(restored == original)
+            #expect(restored.refreshIntervals(of: Self.background) == ["now": .minimum, "sync": Self.hourly])
+        }
+
         @Test func aShownMenuBarCommandRefreshesOnItsInterval() {
             let record = ExtensionRecord(menuBarCommands: ["now"])
             #expect(record.shownMenuBarCommands(of: Self.background).map(\.name) == ["now"])

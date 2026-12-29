@@ -6,6 +6,7 @@ enum SettingsWire {
         case show(UUID, SettingsRequest)
         case changed(SharedChange)
         case status(MainAppStatus)
+        case extensionsReady
         case reply(UUID, Reply)
         case readyToClose
     }
@@ -16,6 +17,7 @@ enum SettingsWire {
         case recordingShortcut(Bool)
         case perform(SettingsAction)
         case call(UUID, Call)
+        case editExtension(UUID, ExtensionCall)
         case cancelCall(UUID)
         /// LaunchServices may hand either instance a link; only the main app acts on one.
         case openURL(URL)
@@ -27,7 +29,6 @@ enum SettingsWire {
     enum Call: Codable, Sendable {
         case mcp(MCPSettingsCall)
         case backup(BackupSettingsCall)
-        case extensions(ExtensionCall)
         #if DEBUG
             case extensionLog(String)
         #endif
@@ -37,7 +38,7 @@ enum SettingsWire {
         case mcp(MCPServerStatus?)
         case backupPreview(BackupPreview)
         case backupReport(BackupReport)
-        case extensions
+        case extensions(ExtensionCall.Outcome)
         #if DEBUG
             case extensionLog(ExtensionDeveloperLog?)
         #endif

@@ -70,9 +70,8 @@ Other screens, like Calculator History or Search Quicklinks, aren't part of the 
 that don't use <kbd>tab</kbd> themselves, it returns to the launcher with your search text. Rooms
 uses it to try layouts, and forms use it to move between fields.
 
-There's one exception: when the selected row takes arguments, like a
-[quicklink](/docs/launcher/quicklinks), a [custom command](/docs/launcher/commands#arguments) or an
-[extension command](/docs/extensions), <kbd>tab</kbd> moves through its fields first.
+When a [quicklink](/docs/launcher/quicklinks) or [custom command](/docs/launcher/commands#arguments)
+takes arguments, <kbd>tab</kbd> moves through its fields first.
 
 ## How screens stack
 

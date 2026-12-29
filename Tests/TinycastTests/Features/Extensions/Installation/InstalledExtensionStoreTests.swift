@@ -38,6 +38,59 @@ extension ExtensionsSuite.Installation {
                 commands: [ExtensionManifest.Command(name: "run", title: "Run", mode: .view)])
         }
 
+        @Test func editsMergeIntoTheLatestRecordWithoutOverwritingSecretsOrMenuState() throws {
+            let store = makeStore()
+            let extensionInfo = manifest(.secret)
+            try store.save(record, secrets: ["key": "old", "other": "keep"], for: "weather")
+            #expect(try store.apply(.secret("key", "new"), to: extensionInfo))
+            #expect(try !store.apply(.secret("key", "new"), to: extensionInfo))
+            #expect(try store.secrets(for: extensionInfo) == ["key": "new", "other": "keep"])
+            #expect(try store.apply(.secret("key", ""), to: extensionInfo))
+            #expect(try store.secrets(for: extensionInfo) == ["other": "keep"])
+            #expect(makeStore().record(for: "weather") == record)
+            #expect(try !String(contentsOf: fileURL, encoding: .utf8).contains("new"))
+        }
+
+        @Test func staleOrMistypedSettingsDoNotOverwriteTheCurrentManifest() throws {
+            let store = makeStore()
+            try store.save(record, for: "weather")
+            let extensionInfo = manifest(.secret)
+            let changes: [ExtensionEdit] = [
+                .text("key", "never in preferences"), .secret("missing", "ignored"),
+                .menuBar("run", true), .refresh("run", true), .checkbox("run/gone", true)
+            ]
+            for change in changes {
+                #expect(throws: (any Error).self) { try store.apply(change, to: extensionInfo) }
+            }
+            #expect(try !keychain.hasSecret(for: "weather"))
+            #expect(makeStore().record(for: "weather") == record)
+        }
+
+        @Test func commandOptionsDoNotCollideWithSharedPreferences() throws {
+            let store = makeStore()
+            let flag = ExtensionManifest.Preference(name: "show", title: "Show", kind: .checkbox)
+            let extensionInfo = ExtensionManifest(
+                id: "weather", name: "Weather", version: "1.0.0", description: "",
+                author: .init(name: "Test", github: "test"), categories: [],
+                icon: .init(symbol: "star.fill", tint: .blue), permissions: [], preferences: [flag],
+                commands: [
+                    .init(
+                        name: "now", title: "Now", mode: .menuBar, interval: .minimum,
+                        preferences: [flag])
+                ])
+            try store.save(record, for: "weather")
+            #expect(try store.apply(.checkbox("show", true), to: extensionInfo))
+            #expect(try !store.apply(.menuBar("now", true), to: extensionInfo))
+            #expect(try !store.apply(.refresh("now", false), to: extensionInfo))
+            #expect(try store.apply(.checkbox("now/show", false), to: extensionInfo))
+            let saved = makeStore().record(for: "weather")
+            #expect(saved[isOn: "show"])
+            #expect(saved.preferences["now/show"] == .bool(false))
+            #expect(saved.menuBarCommands == ["clock", "now"])
+            #expect(!saved[refreshes: "now", mode: .menuBar])
+            #expect(saved.isPinned)
+        }
+
         @Test func anExtensionNeverSavedHasAnEmptyRecord() {
             #expect(makeStore().record(for: "weather") == ExtensionRecord())
         }

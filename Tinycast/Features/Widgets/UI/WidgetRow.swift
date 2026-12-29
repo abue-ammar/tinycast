@@ -3,7 +3,7 @@ import SwiftUI
 extension LauncherWidget {
     @MainActor func title(in extensions: ExtensionCoordinator) -> String {
         guard case .extensionCommand(let id) = self else { return title }
-        return extensions.widgetTarget(id)?.command.title ?? title
+        return extensions.name(of: id) ?? title
     }
 
     @MainActor func icon(in extensions: ExtensionCoordinator) -> TileArtwork {

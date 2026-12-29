@@ -1034,6 +1034,20 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
 
 ### Settings and backup
 
+- With two packed extensions in Tinycast Dev, select each under Installed. Check that only the
+  selected extension's commands appear. Set an alias and shortcut on a command and open it
+  from the launcher with ⌘E. Search Settings for the alias and for a command preference. Check the
+  selected row, Back and Forward, and the layout at minimum window width.
+- Press a menu bar command's sliders using its accessibility action. Verify that the page
+  scrolls to the command's preferences. Toggle the menu item, then use Back and check that its
+  search visibility is unchanged. Check that search can reveal a hidden menu preference.
+- Edit a shared preference and close Settings with ⌘W. Reopen it to verify the change. Repeat with
+  Escape before closing and verify that the old value remains. Cancel a file picker and an
+  uninstall. Check that a failed save reports the error and leaves unrelated fields intact.
+- Turn off an extension with an active command, shortcut and menu item. Check that the worker,
+  shortcut and menu item stop, the other extension still works and the disabled page stays
+  available. Turn it back on and check that its settings and shortcut return.
+
 - General → Automatically check for updates defaults on; turn it off and relaunch: it stays off,
   no background check or update offer occurs, and Check for Updates still works. Re-enable it:
   checks resume. Settings search for "updates" reveals the toggle; settings.json edits and a backup

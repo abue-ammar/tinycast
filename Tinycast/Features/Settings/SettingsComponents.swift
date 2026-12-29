@@ -92,7 +92,7 @@ struct SettingsRow<Icon: View, Trailing: View>: View {
     var subtitleLineLimit = 1
     var alignment: VerticalAlignment = .center
     /// Set when a search result points at this row, so its title can carry the pulse.
-    var anchor: SettingsAnchor?
+    var searchTarget: SettingsTarget?
     @ViewBuilder var icon: Icon
     @ViewBuilder var trailing: Trailing
 
@@ -101,8 +101,8 @@ struct SettingsRow<Icon: View, Trailing: View>: View {
             icon
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Group {
-                    if let anchor {
-                        SettingsRowTitle(anchor, verbatim: title)
+                    if let searchTarget {
+                        Text(title).settingsSearchHighlight(searchTarget)
                     } else {
                         Text(title)
                     }
@@ -147,9 +147,10 @@ extension SettingsRow where Icon == EmptyView {
         alignment: VerticalAlignment = .center, anchor: SettingsAnchor,
         @ViewBuilder trailing: () -> Trailing
     ) {
+        let title = title.resolved()
         self.init(
-            title: title.resolved(), subtitle: subtitle,
-            subtitleLineLimit: subtitleLineLimit, alignment: alignment, anchor: anchor,
+            title: title, subtitle: subtitle,
+            subtitleLineLimit: subtitleLineLimit, alignment: alignment, searchTarget: .row(anchor, title),
             icon: { EmptyView() }, trailing: trailing)
     }
 }

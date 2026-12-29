@@ -8,6 +8,54 @@ extension ExtensionsSuite.UI {
     @Suite("AppKit")
     struct ExtensionUIAppKitTests {
         @MainActor
+        @Test(arguments: [
+            Theme.Size.settingsDetailMinimum, Theme.Size.settingsWindow.width - Theme.Size.settingsSidebar
+        ])
+        func commandColumnsStayAlignedAndInsideThePane(width: CGFloat) throws {
+            let scratch = try ScratchDefaults("extension-row")
+            let manifest = ExtensionManifest(
+                id: "hello", name: "Hello", version: "1.0.0", description: "Test",
+                author: .init(name: "Author", github: "author"), categories: [],
+                icon: .init(symbol: "clock", tint: .blue), permissions: [], preferences: [],
+                commands: [
+                    .init(name: "start", title: "Start timer", mode: .view),
+                    .init(name: "clock", title: "Clock with a very long command title", mode: .menuBar)
+                ])
+            let url = URL(filePath: "/nonexistent/hello.tcext")
+            let bundle = ExtensionBundle(
+                url: url, location: url, manifest: manifest, origin: .store, iconStamp: 0)
+            let item = ExtensionLibrary.Item(bundle: bundle, record: ExtensionRecord())
+            let visibility = VisibilityStore(defaults: scratch.defaults)
+            let entry = AppEntry(bundle, command: manifest.commands[1])
+            visibility.setItemVisible(false, for: entry)
+            let aliases = AliasStore(defaults: scratch.defaults)
+            // Give both editors a clear button so their text areas have the same insets.
+            aliases.setAlias("start", for: AppEntry(bundle, command: manifest.commands[0]).preferenceKey)
+            aliases.setAlias("time", for: entry.preferenceKey)
+            let content = Form {
+                ExtensionCommandsSection(item: item)
+            }
+            .formStyle(.grouped)
+            .environment(SettingsNavigationState(tab: .extensions))
+            .environment(visibility)
+            .environment(aliases)
+            .environment(HotKeyManager(defaults: scratch.defaults, center: FakeHotKeyCenter()))
+            .frame(width: width, height: Theme.Size.settingsWindow.height)
+
+            try Self.withWindow(content) { host in
+                let fields = Self.controls(ofType: NSTextView.self, in: host).filter { !$0.isFieldEditor }
+                #expect(fields.count == 2)
+                let editable = try #require(fields.first(where: { $0.isEditable }))
+                let hidden = try #require(fields.first(where: { !$0.isEditable }))
+                let first = editable.convert(editable.bounds, to: host)
+                let second = hidden.convert(hidden.bounds, to: host)
+                #expect(abs(first.minX - second.minX) < 1)
+                #expect(first.width == second.width)
+                #expect(host.bounds.contains(first) && host.bounds.contains(second))
+            }
+        }
+
+        @MainActor
         @Test(arguments: InterfaceSize.allCases)
         func extensionFormWrapsSpanningFieldsAtEveryInterfaceSize(_ size: InterfaceSize) throws {
             let metrics = size.metrics
@@ -133,6 +181,13 @@ extension ExtensionsSuite.UI {
             .environment(PaletteState())
             .environment(\.metrics, metrics)
             .frame(width: width, height: metrics.size.panelHeight)
+            return try withWindow(content, inspect: inspect)
+        }
+
+        @MainActor
+        private static func withWindow<Result>(
+            _ content: some View, inspect: (NSView) throws -> Result
+        ) rethrows -> Result {
             let host = NSHostingView(rootView: content)
             let window = NSWindow(
                 contentRect: NSRect(origin: .zero, size: host.fittingSize),

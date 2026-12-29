@@ -621,28 +621,33 @@ offers the pane itself. Tinycast Dev keeps the controls, search results and live
 
 `ExtensionCoordinator` scans bundles off the main thread when extensions turn on, the launcher opens
 or the Extensions pane opens. It builds one `AppEntry.Kind.extensionCommand` row per command
-without launching the extension. These rows appear after System Settings.
+without launching the extension. These rows appear after System Settings. In Developer Mode,
+a saved shortcut can rescan for a command that was missing during the last scan.
 
 The row uses the command title. For the subtitle, Tinycast uses the saved live subtitle when available,
-then the command subtitle, then the extension name. A valid command PNG takes precedence over the
-bundle icon. Both use `EntryIcon.image`.
+then the command subtitle, then the extension name. `ExtensionBundle.icon(for:)` uses the command's
+SF Symbol or monochrome SVG. If the glyph is missing or unavailable it uses the extension's
+glyph and tint together. `IconTile` applies the same appearance as other launcher rows.
 
 The entry ID is `extension-command:<id>/<command>`, spelled and read only by `ExtensionCommandID`.
-Favorites, aliases, hiding and learned ranking key on it like every other row; the shortcut is
-`HotKeyAction.extensionCommand`, indexed in `boundExtensionCommandIDs`. Settings › Extensions lists
-the commands with the same alias field, recorder and checkbox as every launcher pane. Extensions carry
-their own switch, so `VisibilityStore` gates no category for them and `allowsHotKeyAction` follows
-`extensionsEnabled`: off removes the rows, unregisters the chords and stops every process.
+Favorites, aliases, hiding and learned ranking use this ID. The shortcut is
+`HotKeyAction.extensionCommand`, indexed in `boundExtensionCommandIDs`. Turning off an extension
+removes its launcher entries, unregisters its shortcuts and stops its workers. Its page and saved
+choices remain available. **Manage Extensions** controls all extensions on this Mac.
 
-Each extension's page shows its permissions, preferences and Uninstall button. Menu bar commands
-have a visibility switch. Commands with a refresh interval have a background refresh switch. For a
-menu bar command, that switch is disabled while the item is hidden.
+Select an extension under **Installed** in Settings, or press ⌘E on a launcher result to go
+straight to its command. The row uses the same alias field, recorder and visibility checkbox as
+Applications. **Configure Extension** in the actions menu jumps to shared preferences. If there
+are none, it opens the first command with settings or the top of the page. A menu bar command
+shows its refresh switch only while the item is enabled.
 
 Only the main app writes records to `extensions.json` and secrets to the Keychain. Settings
-sends changes through `ExtensionCall`. A command with a missing required preference can't run.
+sends changes through `ExtensionCall`. Settings waits for the main app to refresh its manifests
+before listing new fields, even when ⌘E targets the pane that's already open.
+A command with a missing required preference can't run.
 If the user starts it, Tinycast opens the extension's page so they can fill it in.
 
-The Extensions pane shows the Mac's current app control setting. A grant can cover only
+An extension that needs app control shows the Mac's current access on its page. A grant can cover only
 selected apps. The host checks the target app without prompting before pasting or reading
 selected text. It returns `permissionOff` for denied access or Secure Input. An empty selection
 returns no text. A file paste rechecks the target and permission after staging and before posting.

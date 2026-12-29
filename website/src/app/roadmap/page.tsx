@@ -55,18 +55,6 @@ export default async function RoadmapPage() {
                 {section.title}
               </h2>
               <RoadmapList items={section.items} />
-              {"note" in section && (
-                <p className="mt-3 text-pretty text-small">
-                  {section.note.text}{" "}
-                  <Link
-                    href={`${site.repo}/releases/tag/v${section.note.version}`}
-                    className="whitespace-nowrap text-fg underline decoration-border-strong underline-offset-4 transition-colors hover:decoration-fg"
-                  >
-                    Tinycast {section.note.version}
-                  </Link>
-                  .
-                </p>
-              )}
             </section>
           ))}
           <section className="mt-10 sm:mt-12">

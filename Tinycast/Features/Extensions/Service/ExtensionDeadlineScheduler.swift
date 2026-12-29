@@ -44,18 +44,25 @@ final class ExtensionDeadlineScheduler {
             .flatMap { try? JSONDecoder().decode(Entries.self, from: $0) } ?? [:]
     }
 
-    func setExtensions(_ names: [String: String]) {
-        guard extensionNames != names else { return }
-        extensionNames = names
+    func setExtensions(_ names: [String: String], disabled: Set<String> = []) {
+        let active = names.filter { !disabled.contains($0.key) }
+        var updated = entries
+        var changed = false
+        for id in disabled {
+            guard let timers = entries[id], timers.values.contains(where: { $0.pending != nil }) else {
+                continue
+            }
+            updated[id] = timers.mapValues { Entry(generation: $0.generation) }
+            changed = true
+        }
+        guard extensionNames != active || changed else { return }
+        extensionNames = active
+        if changed { discard(updated) }
         reconcile()
     }
 
     func disable() {
-        extensionNames = [:]
-        if entries.values.contains(where: { $0.values.contains { $0.pending != nil } }) {
-            discard(entries.mapValues { $0.mapValues { Entry(generation: $0.generation) } })
-        }
-        reconcile()
+        setExtensions([:], disabled: Set(entries.keys))
     }
 
     func remove(extensionID: String) {

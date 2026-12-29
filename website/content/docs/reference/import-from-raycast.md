@@ -35,8 +35,7 @@ as a wrong passphrase, not as "this is not a Raycast file".
 **Raycast always encrypts the export.** Raycast 2.0 and later ask for a passphrase of at least 8
 characters the first time you run **Export Settings & Data**, and remember it for later exports.
 
-To set or change it, go to **Raycast → Settings → Advanced → Export**. Export is a command in
-Raycast 2.0, so it's no longer under **Settings → Extensions**.
+To set or change it, go to **Raycast → Settings → Advanced → Export**.
 
 **Tinycast never reads your Keychain.** You paste the passphrase yourself.
 
@@ -60,6 +59,9 @@ The list of apps excluded from clipboard history is imported along with Clipboar
 
 If a shortcut uses a modifier Tinycast doesn't recognize, the **whole shortcut is skipped** rather
 than imported as something slightly different.
+
+Tinycast 0.22.0 was the last version to support [Raycast extensions](/docs/extensions).
+Tinycast 0.23.0 removed that support.
 
 ## Clipboard history
 
@@ -95,18 +97,13 @@ Importing at least one quicklink turns on the Quicklinks feature.
 
 ## Other things you can import
 
-Two things aren't part of a `.rayconfig`, so they have their own importers:
-
-- **Extensions.** **Settings → Extensions → Import from Raycast** copies your installed extensions.
-  See [Installing extensions](/docs/extensions/installing#import-from-raycast).
-- **Script commands.** **Settings → Commands → Import Raycast Scripts** turns a folder of scripts
-  into custom commands. Scripts that are symlinks are imported too, and run the file they point to.
-  See [Commands](/docs/launcher/commands#importing-raycast-script-commands).
+Script commands live outside the export. In **Settings → Commands**, you can
+[import a folder of scripts](/docs/launcher/commands) separately. If a script is a symbolic link,
+Tinycast runs the file it points to.
 
 ## Afterward
 
 While Raycast is running, the pane shows a **Quit Raycast** button, so its shortcuts stop clashing
 with yours.
 
-Tinycast doesn't need Raycast to be installed, except to import extensions from it, since that reads
-Raycast's folder.
+Once you have the file, you can import it on a Mac without the original app installed.

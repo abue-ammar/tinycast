@@ -17,6 +17,12 @@ struct SettingsRootView: View {
                 .frame(minWidth: Theme.Size.settingsDetailMinimum)
         }
         .navigationTitle(navigation.tab.title)
+        .alert(
+            navigation.extensionFailure ?? "",
+            isPresented: Binding(
+                get: { navigation.extensionFailure != nil },
+                set: { if !$0 { navigation.extensionFailure = nil } })
+        ) {}
         .toolbar {
             ToolbarItem(placement: .navigation) {
                 ControlGroup {

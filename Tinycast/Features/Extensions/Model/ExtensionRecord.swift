@@ -16,13 +16,16 @@ nonisolated struct ExtensionRecord: Codable, Sendable, Equatable {
 
     var preferences: [String: ExtensionWire.Value] = [:]
     var filePreferences: [String: FilePreference]?
-    // Personal artwork stays with this Mac's installation, outside the signed bundle and worker preferences.
-    var iconGlyph: TileArtwork.Glyph?
-    var iconTint: IconTint?
+    private(set) var disabled: Bool?
     var isPinned = false
     var menuBarCommands: Set<String> = []
     /// Only the commands the user switched; the rest follow their mode.
     var backgroundRefresh: [String: Bool] = [:]
+
+    var isEnabled: Bool {
+        get { disabled != true }
+        set { disabled = newValue ? nil : true }
+    }
 
     subscript(text preference: String) -> String {
         get {
@@ -55,12 +58,14 @@ nonisolated struct ExtensionRecord: Codable, Sendable, Equatable {
     }
 
     func shownMenuBarCommands(of manifest: ExtensionManifest) -> [ExtensionManifest.Command] {
-        manifest.commands.filter { $0.mode == .menuBar && self[showsInMenuBar: $0.name] }
+        guard isEnabled else { return [] }
+        return manifest.commands.filter { $0.mode == .menuBar && self[showsInMenuBar: $0.name] }
     }
 
     /// A hidden menu bar command never refreshes: nothing would draw what it renders.
     func refreshIntervals(of manifest: ExtensionManifest) -> [String: ExtensionManifest.Interval] {
-        manifest.commands.reduce(into: [:]) { intervals, command in
+        guard isEnabled else { return [:] }
+        return manifest.commands.reduce(into: [:]) { intervals, command in
             guard let interval = command.interval, self[refreshes: command.name, mode: command.mode],
                 command.mode != .menuBar || self[showsInMenuBar: command.name]
             else { return }

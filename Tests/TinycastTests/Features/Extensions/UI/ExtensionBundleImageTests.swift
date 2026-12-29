@@ -151,15 +151,8 @@ extension ExtensionsSuite.UI {
             }
             #expect(bundle.icon(for: commands[4]) == TileArtwork(symbol: "stop.fill", tint: .red))
 
-            var record = ExtensionRecord()
-            record.iconTint = .pink
-            #expect(
-                bundle.icon(for: commands[4], record: record) == TileArtwork(symbol: "stop.fill", tint: .pink)
-            )
-            record.iconGlyph = .symbol("leaf.fill")
-            #expect(
-                bundle.icon(for: commands[0], record: record) == TileArtwork(symbol: "leaf.fill", tint: .pink)
-            )
+            let source = EntryIcon.tile(bundle.icon(for: commands[0]))
+            #expect(try #require(IconCache.cached(source, fileURL: url)).isTemplate)
 
             let updated = Data(String(decoding: Self.svg, as: UTF8.self).replacing("10", with: "11").utf8)
             try updated.write(to: icon)
@@ -168,32 +161,23 @@ extension ExtensionsSuite.UI {
             #expect(bundle != replacement)
         }
 
-        @Test func customSVGImportsAsABoundedTemplateAndStaysLocal() async throws {
-            let scratch = try ScratchDirectory("import-icon")
-            let url = scratch.url.appending(path: "Custom icon.svg")
+        @Test func bundledSVGsLoadAsBoundedTemplates() async throws {
+            let scratch = try ScratchDirectory("bundle-icon")
+            let url = scratch.url.appending(path: "icon.svg")
             try Self.svg.write(to: url)
-            let data = try #require(await ExtensionIconEditor.importSVG(url))
-            let mask = try #require(IconCache.cachedMask(data))
+            let mask = try #require(await ExtensionBundle.loadSVGMask("icon.svg", in: scratch.url))
             #expect(mask.width == 128)
             #expect(mask.height == 64)
-            var record = ExtensionRecord()
-            record.iconGlyph = .svg(data)
-            record.iconTint = .purple
-            let saved = try JSONEncoder().encode(record)
-            try Data(count: 65537).write(to: url)
-            #expect(await ExtensionIconEditor.importSVG(url) == nil)
+            #expect(IconCache.cachedMask(Self.svg) === mask)
+            try Data(count: ExtensionManifest.Icon.maximumSVGBytes + 1).write(to: url)
+            #expect(await ExtensionBundle.loadSVGMask("icon.svg", in: scratch.url) == nil)
             try Data("<svg/>".utf8).write(to: url)
-            #expect(await ExtensionIconEditor.importSVG(url) == nil)
-            let restored = try JSONDecoder().decode(ExtensionRecord.self, from: saved)
-            #expect(restored.values(for: [], secrets: [:]).isEmpty)
-            #expect(Self.bundle.icon(record: restored) == TileArtwork(glyph: .svg(Self.svg), tint: .purple))
-            let source = EntryIcon.tile(Self.bundle.icon(record: restored))
-            #expect(try #require(IconCache.cached(source, fileURL: url)).isTemplate)
+            #expect(await ExtensionBundle.loadSVGMask("icon.svg", in: scratch.url) == nil)
         }
 
-        @Test func invisibleUnsafeAndCancelledImportsAreRejected() async throws {
+        @Test func invisibleUnsafeAndCancelledSVGsAreRejected() async throws {
             let scratch = try ScratchDirectory("bad-icon")
-            let url = scratch.url.appending(path: "import.svg")
+            let url = scratch.url.appending(path: "icon.svg")
             let glyphs = [
                 #"<script/><circle cx="12" cy="12" r="10"/>"#,
                 #"<path d="M0 0H24V24H0Z"/>"#,
@@ -202,12 +186,12 @@ extension ExtensionsSuite.UI {
             for glyph in glyphs {
                 let document = #"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">\#(glyph)</svg>"#
                 try Data(document.utf8).write(to: url)
-                #expect(await ExtensionIconEditor.importSVG(url) == nil)
+                #expect(await ExtensionBundle.loadSVGMask("icon.svg", in: scratch.url) == nil)
             }
             try Self.svg.write(to: url)
             let result = await Task {
                 withUnsafeCurrentTask { $0?.cancel() }
-                return await ExtensionIconEditor.importSVG(url)
+                return await ExtensionBundle.loadSVGMask("icon.svg", in: scratch.url)
             }.value
             #expect(result == nil)
         }
@@ -229,34 +213,51 @@ extension ExtensionsSuite.UI {
             #expect(await ExtensionBundle.loadSVGMask("../card.svg", in: hello.assetsURL) == nil)
         }
 
-        @Test func symbolNamesAndPaletteCoverTheSDK() {
-            #expect(IconTint.allCases.map(\.rawValue) == ExtensionManifest.Icon.Tint.allCases.map(\.rawValue))
-            #expect(ExtensionIconEditor.symbols(matching: "coffee").contains("mug.fill"))
-            #expect(
-                ExtensionIconEditor.symbols(matching: "  Calendar.Badge.Clock ").first
-                    == "calendar.badge.clock")
-            #expect(ExtensionIconEditor.symbols(matching: "not.a.real.glyph").isEmpty)
+        @Test func tileColorsCoverTheSDKPalette() {
+            for tint in ExtensionManifest.Icon.Tint.allCases {
+                #expect(IconTint(rawValue: tint.rawValue) != nil)
+            }
         }
 
-        @Test func bothGlyphsFollowTheSameTheme() throws {
-            func pixels(_ icon: TileArtwork, _ theme: SystemIconTheme) throws -> Data {
-                let renderer = ImageRenderer(
-                    content: IconTile(icon, preview: theme).frame(width: 26, height: 26))
+        @Test func symbolsAndSVGsFollowSystemStyleAndTintChanges() throws {
+            let scratch = try ScratchDefaults("extension-icon-style")
+            let style = IconStyleSignal(defaults: scratch.defaults)
+            func apply(_ theme: String, tint: String = "Purple") {
+                scratch.defaults.set(theme, forKey: "AppleIconAppearanceTheme")
+                scratch.defaults.set(tint, forKey: "AppleIconAppearanceTintColor")
+                style.bump()
+            }
+            func pixels(_ tile: IconTile) throws -> Data {
+                let renderer = ImageRenderer(content: tile.frame(width: 26, height: 26))
                 renderer.scale = 2
                 let image = try #require(renderer.cgImage)
                 return try #require(image.dataProvider?.data as Data?)
             }
-            let dark = SystemIconTheme(material: .regular, shade: .dark, tint: .accent)
-            let clear = SystemIconTheme(material: .clear, shade: .light, tint: .accent)
-            let tinted = SystemIconTheme(material: .tinted, shade: .dark, tint: .preset(.purple))
+            func matches(_ tile: IconTile, _ reference: Data) throws -> Bool {
+                let actual = try pixels(tile)
+                // Repeated renders of the same SVG can differ by one level per 8-bit channel.
+                return actual.count == reference.count
+                    && zip(actual, reference).allSatisfy { abs(Int($0) - Int($1)) <= 1 }
+            }
             _ = try #require(IconCache.mask(for: Self.svg))
             for glyph in [TileArtwork.Glyph.svg(Self.svg), .symbol("mug.fill")] {
-                let red = TileArtwork(glyph: glyph, tint: .red)
-                let blue = TileArtwork(glyph: glyph, tint: .blue)
-                #expect(try pixels(red, .standard) != pixels(blue, .standard))
-                #expect(try pixels(red, dark) != pixels(blue, dark))
-                #expect(try pixels(red, clear) == pixels(blue, clear))
-                #expect(try pixels(red, tinted) == pixels(blue, tinted))
+                let red = IconTile(TileArtwork(glyph: glyph, tint: .red), style: style)
+                let blue = IconTile(TileArtwork(glyph: glyph, tint: .blue), style: style)
+                apply("RegularLight")
+                let light = try pixels(red)
+                #expect(try !matches(blue, light))
+                apply("RegularDark")
+                #expect(try !matches(red, light))
+                #expect(try !matches(red, pixels(blue)))
+                apply("ClearLight")
+                #expect(try matches(red, pixels(blue)))
+                apply("TintedDark")
+                let purple = try pixels(red)
+                #expect(try matches(blue, purple))
+                apply("TintedDark", tint: "Green")
+                #expect(try !matches(red, purple))
+                apply("RegularLight")
+                #expect(try matches(red, light))
             }
         }
 

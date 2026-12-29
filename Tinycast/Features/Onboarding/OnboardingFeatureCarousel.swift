@@ -3,8 +3,13 @@ import SwiftUI
 struct OnboardingFeatureCarousel: View {
     let animates: Bool
 
+    /// Tinycast Dev lists Extensions outside Features.
+    private static let tabs: [SettingsTab] =
+        SettingsSection.features.tabs.filter { $0 != .extensions } + [.extensions]
+        + SettingsSection.launcher.tabs
+
     private static let symbols =
-        (SettingsSection.features.tabs + SettingsSection.launcher.tabs).map(\.systemImage)
+        tabs.map(\.systemImage)
         + [
             CommandID.calculatorHistory.sfSymbol, CommandID.openCamera.sfSymbol,
             CommandID.define.sfSymbol, "keyboard", SettingsTab.backup.systemImage

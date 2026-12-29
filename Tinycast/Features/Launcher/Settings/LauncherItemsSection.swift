@@ -102,12 +102,14 @@ struct LauncherItemsList: View {
 /// One launcher item's row; a table cell hosts it and hands it new entries as the list scrolls.
 struct LauncherItemRow: View {
     let entry: AppEntry
+    var searchTarget: SettingsTarget?
+    var configure: (() -> Void)?
     @Environment(VisibilityStore.self) private var visibility
     @Environment(HotKeyManager.self) private var hotKeys
     @Environment(\.isEnabled) private var isEnabled
 
     private var shortcutStatus: String? {
-        guard entry.kind == .command || entry.kind == .quickAction,
+        guard entry.kind == .command || entry.kind == .quickAction || entry.kind == .extensionCommand,
             let action = entry.hotKeyAction, let binding = hotKeys.binding(for: action)
         else { return nil }
         if !isEnabled { return String(localized: "Shortcut saved while this feature is off.") }
@@ -119,19 +121,57 @@ struct LauncherItemRow: View {
     }
 
     var body: some View {
-        SettingsRow(title: entry.name, subtitle: shortcutStatus) {
-            // Keyed so a reused cell seeds the new entry's icon on its first frame.
-            AppIconView(app: entry)
-                .frame(width: SettingsListMetrics.iconSize, height: SettingsListMetrics.iconSize)
-                .id(entry.iconKey)
-        } trailing: {
-            AliasField(entry: entry)
-                .settingsEnabled(visibility.isItemVisible(entry))
-            if let action = entry.hotKeyAction {
-                ShortcutRecorder(action: action)
+        if entry.kind == .extensionCommand {
+            ViewThatFits(in: .horizontal) {
+                row
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                    SettingsRow(title: entry.name, subtitle: shortcutStatus, searchTarget: searchTarget) {
+                        icon
+                    } trailing: {
+                        settingsButton
+                    }
+                    HStack(spacing: Theme.Spacing.lg) { controls }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                }
             }
-            LauncherVisibilityToggle(entry: entry)
+        } else {
+            row
         }
+    }
+
+    private var row: some View {
+        SettingsRow(title: entry.name, subtitle: shortcutStatus, searchTarget: searchTarget) {
+            icon
+        } trailing: {
+            settingsButton
+            controls
+        }
+    }
+
+    private var icon: some View {
+        // A reused cell must seed the new entry's icon on its first frame.
+        AppIconView(app: entry)
+            .frame(width: SettingsListMetrics.iconSize, height: SettingsListMetrics.iconSize)
+            .id(entry.iconKey)
+    }
+
+    @ViewBuilder private var settingsButton: some View {
+        if let configure {
+            Button("Preferences for \(entry.name)", systemImage: "slider.horizontal.3", action: configure)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help("Configure Command")
+        }
+    }
+
+    @ViewBuilder private var controls: some View {
+        AliasField(entry: entry)
+            .settingsEnabled(visibility.isItemVisible(entry))
+        if let action = entry.hotKeyAction {
+            ShortcutRecorder(action: action)
+        }
+        LauncherVisibilityToggle(entry: entry)
     }
 }
 

@@ -136,6 +136,25 @@ extension ExtensionsSuite.Scheduling {
             }
         }
 
+        @Test func disablingOneOwnerKeepsItsSchedulesAndTheOtherOwnersActive() throws {
+            inputs.time = date("2026-06-08T12:05:00Z")
+            let host = scheduler()
+            let manual = Definition(id: UUID(), reason: "Manual", trigger: .manual(restoreOnLaunch: true))
+            let recurring = schedule(start: 720, end: 780)
+            _ = try set(manual, on: host)
+            let original = try set(recurring, on: host)
+            let other = try set(manual, on: host, owner: Self.other)
+            host.setExtensions([Self.owner, Self.other], disabled: [Self.owner])
+            #expect(inputs.released == [1])
+            #expect(throws: ExtensionWire.HostCallError.permissionOff) { try host.status(for: Self.owner) }
+            #expect(try host.status(for: Self.other) == other)
+            host.setExtensions([Self.owner, Self.other])
+            let resumed = try host.status(for: Self.owner)
+            #expect(resumed.assertions.map(\.definition) == [recurring])
+            #expect(resumed.generation != original.generation)
+            #expect(try host.status(for: Self.other) == other)
+        }
+
         @Test func appLifetimeAndPowerSourceChangesReleaseOnlyTheAffectedModes() throws {
             let host = scheduler()
             let watched = "example.watched-app"

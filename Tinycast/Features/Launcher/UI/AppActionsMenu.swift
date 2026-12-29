@@ -120,6 +120,21 @@ enum AppActionsMenu {
                     core.snippetCoordinator.editSnippet(record)
                 })
         }
+        if app.kind == .extensionCommand, let id = ExtensionCommandID(entryID: app.id) {
+            items.append(
+                PopoverMenuItem(
+                    title: String(localized: "Configure Command"), systemImage: "slider.horizontal.3",
+                    shortcut: "⌘E"
+                ) {
+                    core.openExtensionSettings(ExtensionPage(id: id.extensionID, command: id.command))
+                })
+            items.append(
+                PopoverMenuItem(
+                    title: String(localized: "Configure Extension"), systemImage: "puzzlepiece.extension"
+                ) {
+                    core.openExtensionPreferences(id.extensionID)
+                })
+        }
         if app.canRevealInFinder {
             items.append(
                 PopoverMenuItem(
