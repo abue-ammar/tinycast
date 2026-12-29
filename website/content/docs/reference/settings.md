@@ -61,15 +61,15 @@ depends on your macOS version.
 
 ## Launcher
 
-| Pane            | What's in it                                                                                                                          |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Applications    | [Search Scopes](/docs/launcher#search-scopes), **Enable Applications**, and a row per app                                             |
-| System Settings | **Enable System Settings**, and a row per pane                                                                                        |
-| System Actions  | **Enable System Actions**, and a row per action                                                                                       |
-| Commands        | **Enable Commands**, a row per built-in command, and [Custom Commands](/docs/launcher/commands#custom-commands)                       |
-| Quicklinks      | [Quicklinks](/docs/launcher/quicklinks) switch, its commands, behavior, import and export                                             |
-| Apple Shortcuts | [Apple Shortcuts](/docs/features/apple-shortcuts) switch (**Off**), a row per shortcut from the Shortcuts app, and **Open Shortcuts** |
-| Fallbacks       | Which [fallbacks](/docs/launcher/fallbacks) show under a search, and their order                                                      |
+| Pane            | What's in it                                                                                                                           |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Applications    | [Search Scopes](/docs/launcher#search-scopes), **Enable Applications**, and a row per app                                              |
+| System Settings | **Enable System Settings**, and a row per pane                                                                                         |
+| System Actions  | **Enable System Actions**, and a row per action                                                                                        |
+| Commands        | **Enable Commands**, a row per built-in command, and [Custom Commands](/docs/launcher/commands#custom-commands)                        |
+| Quicklinks      | [Quicklinks](/docs/launcher/quicklinks) switch, its commands, behavior, import and export                                              |
+| Apple Shortcuts | [Apple Shortcuts](/docs/features/apple-shortcuts) switch (**Off**), a row per shortcut from the Shortcuts app, and **Open Shortcuts**  |
+| Fallbacks       | Which [fallbacks](/docs/launcher/fallbacks) show under a search, and their order                                                       |
 | Widgets         | [Widget Gallery](/docs/launcher/widgets), order and width, weather city, flight number, world clocks and **Hide note and chat titles** |
 
 Most rows have a launcher checkbox, a shortcut recorder and an [alias](/docs/launcher/aliases)

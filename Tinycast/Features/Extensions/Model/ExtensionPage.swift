@@ -1,4 +1,3 @@
-/// A Settings destination shared by the launcher, sidebar, search and history.
 nonisolated struct ExtensionPage: Hashable, Codable, Sendable {
     enum Section: String, Codable, Sendable {
         case commands, preferences, about

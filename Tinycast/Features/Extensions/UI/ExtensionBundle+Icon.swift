@@ -1,7 +1,6 @@
 import AppKit
 
 extension ExtensionBundle {
-    /// An unavailable command icon falls back to the extension's glyph and tint together.
     @MainActor func icon(for command: ExtensionManifest.Command? = nil) -> TileArtwork {
         let commandGlyph = command?.icon.flatMap(glyph)
         let commandTint = commandGlyph == nil ? nil : command?.icon?.tint

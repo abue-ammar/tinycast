@@ -31,7 +31,6 @@ struct ExtensionLibrary {
             .sorted { $0.manifest.name.localizedStandardCompare($1.manifest.name) == .orderedAscending }
     }
 
-    /// Read only for a visible credential field, off the UI thread.
     @concurrent static func secret(_ key: String, for id: String) async throws -> String {
         try KeychainSecretStore.extensionSecrets.values(for: id)[key] ?? ""
     }

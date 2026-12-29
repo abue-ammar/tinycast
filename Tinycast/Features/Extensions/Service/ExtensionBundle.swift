@@ -83,7 +83,6 @@ struct ExtensionBundle: Sendable, Equatable {
         return assets
     }
 
-    /// Check both the SVG source and the pixels rendered from the bundle asset.
     private static func readSVG(_ path: String, in directory: URL) -> (data: Data, mask: CGImage)? {
         guard !Task.isCancelled,
             let data = try? ExtensionStagedFile.read(

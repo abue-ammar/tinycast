@@ -22,7 +22,6 @@ nonisolated struct ExtensionRecord: Codable, Sendable, Equatable {
     /// Only the commands the user switched; the rest follow their mode.
     var backgroundRefresh: [String: Bool] = [:]
 
-    /// Only an explicit opt-out is stored.
     var isEnabled: Bool {
         get { disabled != true }
         set { disabled = newValue ? nil : true }

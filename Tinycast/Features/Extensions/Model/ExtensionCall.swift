@@ -7,7 +7,6 @@ nonisolated enum ExtensionCall: Codable, Sendable {
     case uninstall(id: String)
 }
 
-/// A single change applied to the latest record in the main app.
 nonisolated enum ExtensionEdit: Codable, Sendable {
     case text(String, String)
     case checkbox(String, Bool)
