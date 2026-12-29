@@ -7,6 +7,54 @@ import Testing
 extension ExtensionsSuite.UI {
     @Suite("Action Shortcuts")
     struct ExtensionActionShortcutTests {
+        @MainActor
+        @Test func menuPlacesDestructiveActionsAfterToolsAndRetries() throws {
+            var activated: [String] = []
+            func item(_ title: String, destructive: Bool = false, shortcut: String? = nil) -> PopoverMenuItem
+            {
+                PopoverMenuItem(
+                    title: title, systemImage: "circle", shortcut: shortcut, isDestructive: destructive
+                ) { activated.append(title) }
+            }
+            let menu = ExtensionScreen.actionMenu([
+                item("Copy"), item("Remove from History", destructive: true), item("Pick Color"),
+                item("Reload", shortcut: "⌘R"), item("Clear History", destructive: true), item("Retry")
+            ])
+            #expect(
+                menu.items.map(\.title) == [
+                    "Copy", "Pick Color", "Reload", "Retry", "Remove from History", "Clear History"
+                ])
+            #expect(menu.items.filter(\.startsSection).map(\.title) == ["Remove from History"])
+            #expect(menu.items[2].shortcut == "⌘R")
+            let matches = menu.matching(ActionMenuSearchQuery("history")).content.items
+            #expect(matches.map(\.title) == ["Remove from History", "Clear History"])
+            let first = try #require(matches.first)
+            #expect(!first.startsSection)
+            first.action()
+            #expect(activated == ["Remove from History"])
+        }
+
+        @MainActor
+        @Test func submenuKeepsTitlesAndBindingsWhenItsFirstActionIsDestructive() {
+            let menu = ExtensionScreen.actionMenu(
+                [
+                    PopoverMenuItem(
+                        title: "Quit", icon: .symbol("stop.circle"), sectionTitle: "Process",
+                        startsSection: true, shortcut: "↵", isDestructive: true),
+                    PopoverMenuItem(title: "Copy PID", icon: .symbol("number")),
+                    PopoverMenuItem(
+                        title: "Reload", icon: .symbol("arrow.clockwise"), sectionTitle: "Tools",
+                        startsSection: true),
+                    PopoverMenuItem(
+                        title: "Clear", icon: .symbol("trash"), isEnabled: false, isDestructive: true)
+                ], header: "More")
+            #expect(menu.header == "More")
+            #expect(menu.items.map(\.title) == ["Copy PID", "Reload", "Quit", "Clear"])
+            #expect(menu.items.map(\.sectionTitle) == ["Process", "Tools", "Process", "Tools"])
+            #expect(menu.items[2].shortcut == "↵")
+            #expect(!menu.items[3].isSelectable)
+        }
+
         @Test(arguments: [
             ExtensionUI.Shortcut(key: "k", modifiers: [.command]),
             .init(key: "p", modifiers: [.command, .shift]),

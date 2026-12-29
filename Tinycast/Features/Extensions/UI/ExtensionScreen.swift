@@ -92,7 +92,29 @@ struct ExtensionScreen: PaletteScreen {
             }
             items.append(retry)
         }
-        return items.isEmpty ? nil : PopoverMenuContent(items: items)
+        return items.isEmpty ? nil : Self.actionMenu(items)
+    }
+
+    static func actionMenu(_ items: [PopoverMenuItem], header: String? = nil) -> PopoverMenuContent {
+        guard items.contains(where: \.isDestructive) else {
+            return PopoverMenuContent(header: header, items: items)
+        }
+        var ordered: [PopoverMenuItem] = []
+        var lastSection: Int?
+        for destructive in [false, true] {
+            var section = 0
+            for (index, var item) in items.enumerated() {
+                if item.startsSection { section = index }
+                guard item.isDestructive == destructive else { continue }
+                // A section title belongs to its group even when its first action moves.
+                item.sectionTitle = section == lastSection ? nil : items[section].sectionTitle
+                item.startsSection =
+                    !ordered.isEmpty && (section != lastSection || ordered.last?.isDestructive != destructive)
+                ordered.append(item)
+                lastSection = section
+            }
+        }
+        return PopoverMenuContent(header: header, items: ordered)
     }
 
     private func menuItems(
@@ -127,7 +149,7 @@ struct ExtensionScreen: PaletteScreen {
                         isEnabled: action.isEnabled && !children.isEmpty, startsSection: followsSection,
                         submenu: .init(
                             id: "\(scope.utf8.count):\(scope)\(action.id)",
-                            content: PopoverMenuContent(header: action.title, items: children))
+                            content: Self.actionMenu(children, header: action.title))
                     ))
             } else {
                 let enabled = action.isEnabled && session?.form?.isSubmitting != true
