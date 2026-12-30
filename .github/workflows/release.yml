@@ -2,10 +2,14 @@ name: Release
 
 run-name: "Tinycast ${{ inputs.version }} · ${{ inputs.channel }} #${{ github.run_number }}"
 
-# A new dispatch increments the beta suffix. A queue retry keeps the same build number.
 on:
   workflow_dispatch:
     inputs:
+      runner:
+        description: Runner for the release and stable website rebuild
+        type: choice
+        options: [GitHub, Groundbox]
+        default: GitHub
       channel:
         description: "Release channel"
         type: choice
@@ -26,9 +30,7 @@ env:
 
 jobs:
   build:
-    runs-on: >-
-      ${{ vars.MACOS_FALLBACK == 'groundbox-macos' && github.run_attempt == '2' &&
-          github.triggering_actor == 'github-actions[bot]' && 'groundbox-macos' || 'xcode-27' }}
+    runs-on: ${{ inputs.runner == 'Groundbox' && 'groundbox-macos-27-6vcpu' || 'xcode-27' }}
     concurrency: release-${{ inputs.channel }}-${{ inputs.version }}
     environment: release
     steps:
@@ -215,7 +217,8 @@ jobs:
         if: github.event.inputs.channel == 'stable'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main
+          WEBSITE_RUNNER: ${{ inputs.runner }}
+        run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main -f runner="$WEBSITE_RUNNER"
 
       - name: Announce on Discord
         if: success()

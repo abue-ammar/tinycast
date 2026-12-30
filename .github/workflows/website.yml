@@ -15,6 +15,12 @@ on:
   schedule:
     - cron: "17 3 * * 1"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner
+        type: choice
+        options: [GitHub, Groundbox]
+        default: GitHub
 
 permissions:
   contents: read
@@ -31,7 +37,7 @@ concurrency:
 jobs:
   cloudflare:
     if: github.repository == 'abue-ammar/tinycast'
-    runs-on: ubuntu-latest
+    runs-on: &linux ${{ inputs.runner == 'Groundbox' && 'groundbox-2vcpu' || 'ubuntu-latest' }}
     environment:
       name: cloudflare
       url: https://tinycast.dev/
@@ -62,7 +68,7 @@ jobs:
   # job on purpose: a failed deploy there must not take the forwarder down with it.
   redirect:
     if: github.repository == 'abue-ammar/tinycast' && github.event_name != 'schedule'
-    runs-on: ubuntu-latest
+    runs-on: *linux
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

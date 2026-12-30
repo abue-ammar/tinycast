@@ -55,14 +55,16 @@ There is no CI workflow and no automated reviewer, so the whole bar in
 ## Releasing
 
 `.github/workflows/release.yml` builds and publishes the release on GitHub Actions.
-Choose **Actions** → **Release** → **Run workflow** and set the channel and version.
+Choose **Actions** → **Release** → **Run workflow** and set the runner, channel and version.
 
+- **Runner** defaults to **GitHub**. Choose **Groundbox** to use its Mac for this release
+  and its Linux runner for the stable website rebuild.
 - **channel**: `beta` or `stable`. Each builds a distinct app (`Tinycast Beta.app` / `Tinycast.app`)
   with its own bundle id, alongside the local `Tinycast Dev.app`. A new beta dispatch adds
   `-beta.N` using the Actions run number. A retry keeps that number. Stable ships the version as-is.
 - **version**: base semver, e.g. `0.2.0`.
 
-The workflow requests GitHub's `xcode-27` runner first and selects a released Xcode 27. It checks
+The workflow selects a released Xcode 27 on the chosen Mac. It checks
 the remote for an existing tag or release before signing and rechecks the tag before publication.
 It publishes the DMG, zip and signature under
 `v<full-version>` at the original commit. Beta is marked as a prerelease. On success
@@ -96,26 +98,17 @@ the channel name. A global `PRODUCT_NAME` override makes both Swift packages emi
 The Dictation helper derives its own identifier with a `.dictation` suffix. Signature verification
 checks that its bundle and signing identifiers agree and remain distinct from the main app.
 
-### Automatic macOS fallback
+### Choosing a runner
 
-The [fallback workflow](../.github/workflows/macos-fallback.yml) runs from `main`. Enable it separately
-in each repository.
+**Release** uses GitHub's `xcode-27` or [Groundbox's 6-vCPU Mac](https://groundbox.dev/docs/ci/macos)
+on macOS 27. Connect the repository to Groundbox before selecting it. The chosen provider runs
+the [signing and notarization steps](signing.md#2-the-release-secrets).
 
-1. Connect the repository to [Groundbox](https://groundbox.dev/docs/ci) and check its macOS capacity.
-2. In **Actions → macOS fallback → Run workflow**, select `main`. Run once on `xcode-27` and once
-   on `groundbox-macos` at the same commit. Check pickup time, the Xcode 27 build number, release
-   tools and unsigned build. These checks have read-only access and skip the release environment.
-3. Once the provider is trusted with [release credentials](signing.md#2-the-release-secrets), set
-   the **repository variable** `MACOS_FALLBACK` to `groundbox-macos` under **Settings → Secrets and
-   variables → Actions → Variables**. Remove it to disable automatic fallback.
+**Website** also offers a runner choice on manual runs. Its scheduled and push builds use
+GitHub. Stable releases pass their runner choice to Website.
 
-GitHub keeps the job until a Mac starts it or GitHub reports that it failed to acquire a runner.
-A late pickup runs on GitHub. The fallback never cancels a queued job.
-
-Only a failed first attempt with GitHub's runner acquisition error, no assigned runner and zero
-steps qualifies for a single [retry of the same run](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
-The retry keeps the original commit and build number. A manual cancellation, a failed build or
-missing evidence stops recovery. Manual retries use GitHub.
+To switch providers, start a new run. Re-running an existing job keeps its original choice.
+Check for a published release or tag before starting another release.
 
 ### Release notes
 
