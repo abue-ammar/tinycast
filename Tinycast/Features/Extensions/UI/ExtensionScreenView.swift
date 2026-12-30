@@ -58,7 +58,9 @@ struct ExtensionScreenView: View {
             let rows = ExtensionListView(
                 list: list, bundle: bundle, selection: selection, scroll: scroll,
                 onSelect: { vm.selection = $0 }, onActivate: onActivate, onActions: onActions,
-                noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage)
+                noteScroll: noteItem, pageEnd: pageEnd, loadImage: loadImage
+            )
+            .id(list.handlesSearch || list.usesPagination == true ? nil : vm.query)
             if list.showsPreview == true {
                 listWithPreview(rows, loadImage: loadImage)
             } else {
@@ -97,7 +99,7 @@ struct ExtensionScreenView: View {
     }
 
     private func listWithPreview(
-        _ rows: ExtensionListView, loadImage: @escaping (String) async -> String?
+        _ rows: some View, loadImage: @escaping (String) async -> String?
     ) -> some View {
         GeometryReader { geometry in
             let divider = Theme.Size.hairline
