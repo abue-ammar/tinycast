@@ -8,7 +8,7 @@ on:
       runner:
         description: Runner for the release and stable website rebuild
         type: choice
-        options: [GitHub, Groundbox]
+        options: [GitHub, Groundbox, Self-hosted]
         default: GitHub
       channel:
         description: "Release channel"
@@ -30,7 +30,10 @@ env:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner == 'Groundbox' && 'groundbox-macos-27-6vcpu' || 'xcode-27' }}
+    if: inputs.runner != 'Self-hosted' || github.ref == 'refs/heads/main'
+    runs-on: >-
+      ${{ inputs.runner == 'Self-hosted' && format('tinycast-mac-{0}-{1}', github.run_id, github.run_attempt) ||
+          inputs.runner == 'Groundbox' && 'groundbox-macos-27-6vcpu' || 'xcode-27' }}
     concurrency: release-${{ inputs.channel }}-${{ inputs.version }}
     environment: release
     steps:
@@ -82,6 +85,7 @@ jobs:
 
       - name: Import signing certificate
         env:
+          RUNNER_PROVIDER: ${{ inputs.runner }}
           P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
           P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
         run: ./Scripts/import-signing-identity.sh
@@ -169,6 +173,13 @@ jobs:
         run: |
           ./Scripts/package-release.sh "$RUNNER_TEMP/DerivedData/Build/Products/Release/${DISPLAY_NAME}.app" \
             "dist/${DMG_FILE}" "dist/${ZIP_FILE}"
+
+      - name: Remove temporary signing keychain
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/signing.keychain-db" ]]; then
+            security delete-keychain "$RUNNER_TEMP/signing.keychain-db"
+          fi
 
       - uses: actions/upload-artifact@v7
         with:

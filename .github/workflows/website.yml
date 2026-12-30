@@ -19,7 +19,7 @@ on:
       runner:
         description: Runner
         type: choice
-        options: [GitHub, Groundbox]
+        options: [GitHub, Groundbox, Self-hosted]
         default: GitHub
 
 permissions:
@@ -36,8 +36,12 @@ concurrency:
 
 jobs:
   cloudflare:
-    if: github.repository == 'abue-ammar/tinycast'
-    runs-on: &linux ${{ inputs.runner == 'Groundbox' && 'groundbox-2vcpu' || 'ubuntu-latest' }}
+    if: >-
+      github.repository == 'abue-ammar/tinycast' &&
+      (inputs.runner != 'Self-hosted' || github.ref == 'refs/heads/main')
+    runs-on: &machine >-
+      ${{ inputs.runner == 'Self-hosted' && format('tinycast-mac-{0}-{1}', github.run_id, github.run_attempt) ||
+          inputs.runner == 'Groundbox' && 'groundbox-2vcpu' || 'ubuntu-latest' }}
     environment:
       name: cloudflare
       url: https://tinycast.dev/
@@ -67,15 +71,22 @@ jobs:
   # to tinycast.dev/* at its own edge — no HTML, no meta refresh. Independent of the Cloudflare
   # job on purpose: a failed deploy there must not take the forwarder down with it.
   redirect:
-    if: github.repository == 'abue-ammar/tinycast' && github.event_name != 'schedule'
-    runs-on: *linux
+    if: >-
+      github.repository == 'abue-ammar/tinycast' && github.event_name != 'schedule' &&
+      (inputs.runner != 'Self-hosted' || github.ref == 'refs/heads/main')
+    runs-on: *machine
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/upload-pages-artifact@v5
+      # The redirect contains only CNAME. Both macOS tar and GNU tar can archive it.
+      - run: tar -cf "$RUNNER_TEMP/artifact.tar" -C website/redirect ./CNAME
+      - uses: actions/upload-artifact@v7
         with:
-          path: website/redirect
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
       - id: deployment
         uses: actions/deploy-pages@v5

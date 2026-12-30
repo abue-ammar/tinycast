@@ -16,7 +16,10 @@ security create-keychain -p "$KPW" "$KEYCHAIN"
 security set-keychain-settings -lut 21600 "$KEYCHAIN"
 security unlock-keychain -p "$KPW" "$KEYCHAIN"
 security import "$CA" -k "$KEYCHAIN"
-security import "$P12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -A -T /usr/bin/codesign
+security import "$P12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
 # Let codesign use the key without an interactive prompt.
 security set-key-partition-list -S apple-tool:,apple: -s -k "$KPW" "$KEYCHAIN" >/dev/null
-security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | sed 's/"//g')
+# create-keychain already added the identity. Leave the local user's search list intact.
+if [[ ${RUNNER_PROVIDER:-} != Self-hosted ]]; then
+    security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | sed 's/"//g')
+fi

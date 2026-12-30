@@ -58,7 +58,7 @@ There is no CI workflow and no automated reviewer, so the whole bar in
 Choose **Actions** → **Release** → **Run workflow** and set the runner, channel and version.
 
 - **Runner** defaults to **GitHub**. Choose **Groundbox** to use its Mac for this release
-  and its Linux runner for the stable website rebuild.
+  and its Linux runner for the stable website rebuild. Choose **Self-hosted** for your Mac.
 - **channel**: `beta` or `stable`. Each builds a distinct app (`Tinycast Beta.app` / `Tinycast.app`)
   with its own bundle id, alongside the local `Tinycast Dev.app`. A new beta dispatch adds
   `-beta.N` using the Actions run number. A retry keeps that number. Stable ships the version as-is.
@@ -100,9 +100,14 @@ checks that its bundle and signing identifiers agree and remain distinct from th
 
 ### Choosing a runner
 
-**Release** uses GitHub's `xcode-27` or [Groundbox's 6-vCPU Mac](https://groundbox.dev/docs/ci/macos)
+**Release** can use GitHub's `xcode-27` or [Groundbox's 6-vCPU Mac](https://groundbox.dev/docs/ci/macos)
 on macOS 27. Connect the repository to Groundbox before selecting it. The chosen provider runs
 the [signing and notarization steps](signing.md#2-the-release-secrets).
+
+For **Self-hosted**, run `./runner.sh start` in `~/Dev/tinycast-runner`, then dispatch
+**Release** or **Website** on reviewed `main`. Your Mac runs the same signing or deployment
+steps with their credentials. Keep Terminal open through any stable website rebuild.
+Press **Ctrl+C** when idle to stop.
 
 **Website** also offers a runner choice on manual runs. Its scheduled and push builds use
 GitHub. Stable releases pass their runner choice to Website.

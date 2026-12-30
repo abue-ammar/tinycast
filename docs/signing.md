@@ -47,7 +47,7 @@ Now local builds (Xcode, VS Code F5, `xcodebuild`) sign with it, and you grant A
 Releases read seven secrets from the repo's `release` environment (**Settings → Environments**). The
 environment deploys from `main` only, so a workflow pushed to any other branch can never read them.
 The [selected runner](release.md#choosing-a-runner) handles signing and notarization. Choose
-Groundbox only if you trust it with these credentials. Keep the secrets in this environment.
+only a runner you trust with these credentials. Keep the secrets in this environment.
 
 | Secret                              | Holds                                                                                           |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------- |
