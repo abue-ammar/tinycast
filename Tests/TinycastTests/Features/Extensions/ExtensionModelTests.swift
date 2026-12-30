@@ -13,20 +13,26 @@ extension ExtensionsSuite {
             api: ExtensionAPIVersion = ExtensionAPIVersion(major: 1, minor: 0)
         ) -> ExtensionIndexFile.Entry {
             ExtensionIndexFile.Entry(
-                id: id, name: id, version: version, api: api, description: "A test extension.",
+                id: id, name: id, version: version, firstPublishedAt: "2026-10-10T12:00:00Z",
+                versionPublishedAt: "2026-12-01T09:00:00Z", api: api, description: "A test extension.",
                 author: ExtensionManifest.Author(name: "Test", github: "test"), categories: ["test"],
                 permissions: [],
                 commands: [ExtensionManifest.Command(name: "run", title: "Run", mode: .view)],
-                archive: ExtensionIndexFile.Archive(path: "\(id)/\(version)/\(id).zip", sha256: "", size: 1),
-                icon: .init(symbol: "star.fill", tint: .blue), screenshots: [],
-                readme: "\(id)/media/readme.md",
-                changelog: "\(id)/media/changelog.md")
+                archive: ExtensionIndexFile.Archive(
+                    path: "packages/\(id)/\(version)/\(id).zip", sha256: "", size: 1),
+                icon: .init(symbol: "star.fill", tint: .blue),
+                iconMedia: .init(light: "media/light.png", dark: "media/dark.png", glyph: "media/glyph.png"),
+                screenshots: [],
+                readme: "media/readme.md",
+                changelog: "media/changelog.md")
         }
 
         private static func index(
             _ entries: [ExtensionIndexFile.Entry], revoked: [ExtensionIndexFile.Revocation] = []
         ) -> ExtensionIndex {
-            ExtensionIndex(ExtensionIndexFile(extensions: entries, revoked: revoked), host: host)
+            ExtensionIndex(
+                ExtensionIndexFile(revision: 1, featured: [], extensions: entries, revoked: revoked),
+                host: host)
         }
 
         private static func installed(
@@ -117,12 +123,17 @@ extension ExtensionsSuite {
         @Test func anUnreadableEntryIsDroppedAndNeedsANewerTinycast() throws {
             let readable = String(
                 decoding: try JSONEncoder().encode(Self.entry("weather", "1.3.0")), as: UTF8.self)
+            let future = try JSONSerialization.jsonObject(
+                with: JSONEncoder().encode(Self.entry("notes", "1.1.0")))
+            var entry = try #require(future as? [String: Any])
+            entry["permissions"] = ["unknown-future-permission"]
+            let unreadable = String(
+                decoding: try JSONSerialization.data(withJSONObject: entry), as: UTF8.self)
             let json = """
                 {
-                  "extensions": [
-                    \(readable),
-                    { "id": "notes", "name": "Notes", "version": "1.1.0", "permissions": ["camera"] }
-                  ],
+                  "revision": 1,
+                  "featured": ["weather"],
+                  "extensions": [\(readable), \(unreadable)],
                   "revoked": []
                 }
                 """

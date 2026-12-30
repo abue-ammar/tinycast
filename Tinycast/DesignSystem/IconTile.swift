@@ -18,27 +18,13 @@ struct IconTile: View {
     }
 
     var body: some View {
-        let paint = Paint(icon.tint, style.tileTheme, onDarkSurface: colorScheme == .dark)
+        let paint = IconTilePaint(icon.tint, style.tileTheme, onDarkSurface: colorScheme == .dark)
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height) * extent
-            let shape = RoundedRectangle(
-                cornerRadius: side * IconCache.appIconCornerRatio, style: .continuous)
             glyph
-                .scaledToFit()
-                .fontWeight(.semibold)
-                .fontDesign(.rounded)
-                .foregroundStyle(paint.ink)
-                .frame(width: side * Theme.IconTile.glyphRatio, height: side * Theme.IconTile.glyphRatio)
-                .frame(width: side, height: side)
-                .background(paint.ground, in: shape)
-                .overlay {
-                    shape.strokeBorder(
-                        Theme.IconTile.edgeLight, lineWidth: side * Theme.IconTile.edgeLightRatio)
-                }
+                .modifier(IconTileFace(paint: paint, side: side))
                 .frame(width: proxy.size.width, height: proxy.size.height)
         }
-        // Pin the symbol variant independently of the tile's paint.
-        .environment(\.colorScheme, .light)
     }
 
     @ViewBuilder private var glyph: some View {
@@ -71,21 +57,22 @@ struct IconTile: View {
             }
         }
     }
+}
 
-    private struct Paint {
-        let ground: LinearGradient
-        let ink: LinearGradient
-
-        init(_ tint: IconTint, _ theme: SystemIconTheme, onDarkSurface: Bool) {
-            let tile = Theme.IconTile.self
-            switch (theme.material, theme.isDark(onDarkSurface: onDarkSurface)) {
-            case (.regular, false): (ground, ink) = (tile.fill(tint), tile.whiteInk)
-            case (.regular, true): (ground, ink) = (tile.darkGround, tile.darkInk(tint))
-            case (.clear, false): (ground, ink) = (tile.clearLightGround, tile.clearLightInk)
-            case (.clear, true): (ground, ink) = (tile.clearDarkGround, tile.clearDarkInk)
-            case (.tinted, false): (ground, ink) = (tile.tinted(theme.tint, isDark: false), tile.whiteInk)
-            case (.tinted, true): (ground, ink) = (tile.darkGround, tile.tinted(theme.tint, isDark: true))
-            }
+private extension IconTilePaint {
+    init(_ tint: IconTint, _ theme: SystemIconTheme, onDarkSurface: Bool) {
+        let tile = Theme.IconTile.self
+        let dark = theme.isDark(onDarkSurface: onDarkSurface)
+        switch theme.material {
+        case .regular:
+            self.init(tint, dark: dark)
+        case .clear:
+            self.init(
+                ground: dark ? tile.clearDarkGround : tile.clearLightGround,
+                ink: dark ? tile.clearDarkInk : tile.clearLightInk, dark: dark)
+        case .tinted:
+            let shade = tile.tinted(theme.tint, isDark: dark)
+            self.init(ground: dark ? Self.darkGround : shade, ink: dark ? shade : Self.whiteInk, dark: dark)
         }
     }
 }
