@@ -458,12 +458,12 @@ feature lists use the same plain symbols as Clipboard History.
   highlight fades toward the sides with a softer reflection at the bottom. Small icons use a
   single stroke. A tile fills its frame. In a row of apps use `extent: IconCache.appIconBody`
   to match the system icon's 824-of-1024 body.
-- **Glyph.** Semibold, `.rounded` design, white, one tone. The `.fill` variant whenever one exists,
-  scaled so its longer side is 60% of the tile. The tile pins `.light`, so a glyph that swaps in Dark
-  (`face.smiling.inverse`) keeps one look.
+- **Glyph.** Use a semibold, rounded symbol and the `.fill` variant when available. Its longer
+  side fills 60% of the tile. The renderer shades the glyph and lights its contours, leaving the
+  source mask untouched. The tile pins `.light` so symbols keep the same shape across appearances.
 - **Tint.** One of the 13 `IconTint`s, chosen by feature: every Notes icon is yellow, every Calendar
   icon red. Red also marks an action that ends or deletes something. Two sidebar neighbours never share
-  one. The shared `IconTilePaint.fill(_:)` defines the gradient for each tint.
+  one. The shared `IconTilePaint.fill(_:shaded:)` defines the gradient for each tint.
 - **Style.** General → Appearance → **Icon style** (`AppSettings.iconStyle`, `.system` by default)
   either follows System Settings → Appearance → **Icon & widget style** or keeps Default's colours.
   `SystemIconTheme` reads the style from the `AppleIconAppearanceTheme` global default, since no API

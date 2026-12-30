@@ -3,19 +3,33 @@ import SwiftUI
 
 struct IconTilePaint {
     let ground: LinearGradient
-    let ink: LinearGradient
-    let edge: AngularGradient
+    private let ink: LinearGradient
+    private let dark: Bool
+
+    var edge: AngularGradient { dark ? Self.darkEdge : Self.lightEdge }
 
     init(ground: LinearGradient, ink: LinearGradient, dark: Bool) {
         self.ground = ground
         self.ink = ink
-        edge = dark ? Self.darkEdge : Self.lightEdge
+        self.dark = dark
     }
 
     init(_ tint: IconTint, dark: Bool) {
         self.init(
             ground: dark ? Self.darkGround : Self.fill(tint),
-            ink: dark ? Self.fill(tint == .graphite ? .gray : tint) : Self.whiteInk, dark: dark)
+            ink: dark ? Self.fill(tint == .graphite ? .gray : tint, shaded: true) : Self.whiteInk, dark: dark)
+    }
+
+    func glyphStyle(side: CGFloat) -> some ShapeStyle {
+        let depth = max(0.3, side * 0.003)
+        let radius = depth * 0.75
+        let shadow: ShadowStyle =
+            dark
+            ? .drop(color: .black.opacity(0.75), radius: depth, y: depth * 0.5)
+            : .drop(color: .black.opacity(0.16), radius: side * 0.02, y: side * 0.025)
+        return ink.shadow(.inner(color: .white.opacity(0.5), radius: radius, y: depth))
+            .shadow(.inner(color: .white.opacity(0.35), radius: radius, y: -depth))
+            .shadow(shadow)
     }
 
     private static let darkEdge = edge(shade: .black.opacity(0.85))
@@ -31,34 +45,42 @@ struct IconTilePaint {
             ], center: .center)
     }
 
-    static let whiteInk = ramp(0xFFFFFF, 0xFFFFFF)
+    static let whiteInk = ramp(0xFBFBFE, 0xE6E6EF)
     static let darkGround = ramp(0x202020, 0x0E0E0E)
 
-    static func fill(_ tint: IconTint) -> LinearGradient {
-        switch tint {
-        case .gray: ramp(0xA9A9AF, 0x77777D)
-        case .graphite: ramp(0x55555B, 0x1F1F22)
-        case .blue: ramp(0x4AA3FF, 0x0B6BF5)
-        case .cyan: ramp(0x5CC8F7, 0x1B9BE0)
-        case .mint: ramp(0x56D6C4, 0x12B2A0)
-        case .green: ramp(0x5FDD70, 0x2DBB49)
-        case .yellow: ramp(0xFFD43B, 0xF5AB00)
-        case .orange: ramp(0xFFAD42, 0xFF8600)
-        case .red: ramp(0xFF6A60, 0xEE3B31)
-        case .pink: ramp(0xFF6B87, 0xF52E57)
-        case .purple: ramp(0xC96BF7, 0xA235DB)
-        case .indigo: ramp(0x8583FF, 0x5451E0)
-        case .brown: ramp(0xC2A07A, 0x96744F)
-        }
+    static func fill(_ tint: IconTint, shaded: Bool = false) -> LinearGradient {
+        let (top, bottom): (UInt32, UInt32) =
+            switch tint {
+            case .gray: (0xA9A9AF, 0x77777D)
+            case .graphite: (0x55555B, 0x1F1F22)
+            case .blue: (0x4AA3FF, 0x0B6BF5)
+            case .cyan: (0x5CC8F7, 0x1B9BE0)
+            case .mint: (0x56D6C4, 0x12B2A0)
+            case .green: (0x5FDD70, 0x2DBB49)
+            case .yellow: (0xFFD43B, 0xF5AB00)
+            case .orange: (0xFFAD42, 0xFF8600)
+            case .red: (0xFF6A60, 0xEE3B31)
+            case .pink: (0xFF6B87, 0xF52E57)
+            case .purple: (0xC96BF7, 0xA235DB)
+            case .indigo: (0x8583FF, 0x5451E0)
+            case .brown: (0xC2A07A, 0x96744F)
+            }
+        return ramp(top, bottom, shaded: shaded)
     }
 
-    private static func ramp(_ top: UInt32, _ bottom: UInt32) -> LinearGradient {
+    private static func ramp(_ top: UInt32, _ bottom: UInt32, shaded: Bool = false) -> LinearGradient {
         func color(_ hex: UInt32) -> Color {
             Color(
                 .sRGB, red: Double(hex >> 16) / 255, green: Double((hex >> 8) & 255) / 255,
                 blue: Double(hex & 255) / 255)
         }
-        return LinearGradient(colors: [color(top), color(bottom)], startPoint: .top, endPoint: .bottom)
+        let upper = color(top)
+        let lower = color(bottom)
+        let colors =
+            shaded
+            ? [upper, upper.mix(with: lower, by: 0.6), lower.mix(with: .black, by: 0.22)]
+            : [upper, lower]
+        return LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
     }
 }
 
@@ -72,7 +94,7 @@ struct IconTileFace: ViewModifier {
             .scaledToFit()
             .fontWeight(.semibold)
             .fontDesign(.rounded)
-            .foregroundStyle(paint.ink)
+            .foregroundStyle(paint.glyphStyle(side: side))
             .frame(width: side * 0.6, height: side * 0.6)
             .frame(width: side, height: side)
             .background(paint.ground, in: shape)
