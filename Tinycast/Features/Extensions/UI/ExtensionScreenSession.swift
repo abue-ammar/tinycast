@@ -433,7 +433,11 @@ final class ExtensionScreenSession {
         filterID = frame?.filterID
         scrollAnchor = nil
         restoredScroll = nil
-        palette.query = frame?.query ?? ""
+        if let frame, !frame.query.isEmpty {
+            palette.rewriteQuery(frame.query)
+        } else {
+            palette.query = ""
+        }
         palette.selection = 0
         palette.focusToken = UUID()
         palette.resetToken = UUID()

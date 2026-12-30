@@ -41,6 +41,29 @@ extension DesktopTests {
             }
         }
 
+        @Test(
+            .enabled(if: EndToEnd.helloPath != nil, "TINYCAST_TEST_HELLO_BUNDLE names a packed hello.tcext."),
+            arguments: Launch.palettes)
+        func narrowingAScrolledListShowsTheRemainingTask(_ layout: Launch) async throws {
+            try await EndToEnd.run(
+                layout, preferences: ["extensionsEnabled": "YES", "extensionDeveloperMode": "YES"],
+                prepare: Self.installHello
+            ) { desktop in
+                try desktop.launch("Browse Sample Tasks")
+                let rows = desktop.app.scrollViews.firstMatch.staticTexts
+                try rows["Sample Task 1"].firstMatch.requireVisible()
+                for _ in 1..<23 { desktop.key(.downArrow) }
+                try desktop.app.descendants(matching: .any)["Task, 23"].firstMatch.requireVisible()
+
+                desktop.app.typeText("10")
+                try desktop.search("extensionCommand").requireText("10")
+                try desktop.app.descendants(matching: .any)["Task, 10"].firstMatch.requireVisible()
+                let match = rows["Sample Task 10"].firstMatch
+                try match.requireVisible()
+                #expect(match.isHittable)
+            }
+        }
+
         private static func installHello(in support: URL) throws {
             let bundle = URL(filePath: try #require(EndToEnd.helloPath))
             let directory = support.appending(path: "DeveloperExtensions")
