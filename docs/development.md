@@ -104,9 +104,15 @@ swift run tinycast build hello && swift run tinycast pack hello &&
   ln -s "$PWD/extensions/hello/.build/hello.tcext" "$folder/"
 ```
 
-Open the launcher to find Hello, or run
-`open -g "tinycast-dev://extension-command/hello/greet"`. The URL scheme belongs to the
-[app build](#the-debug-build). Developer Mode controls local bundle loading.
+After linking or repacking Hello, reopen the launcher in **Tinycast (Debug)** to refresh the
+command list. Search for **Greet**. Once it appears, you can also run it from Terminal.
+
+```sh
+open -g "tinycast-dev://extension-command/hello/greet"
+```
+
+The URL scheme belongs to the [app build](#the-debug-build). Developer Mode controls local
+bundle loading.
 
 Select a command and press **⌘E** to configure it. You can also select **Hello** under
 **Installed** in Settings to see all its commands and preferences.
@@ -200,27 +206,19 @@ PR.
 
 ## Generated data
 
-Three Swift files and the extension protocol are emitted by scripts and must never be hand-edited.
-Each downloads its source, so run them online, then commit the result:
+Use the checked-in files for normal builds. To update generated data, run the relevant script
+and commit the result. Never edit generated files by hand.
+
+### Emoji, currencies and countries
+
+These scripts download their source data, so run them online.
 
 ```sh
 node Scripts/gen-emoji.js            # -> Tinycast/Features/Emoji/Model/EmojiData.generated.swift
                                      #    + Tinycast/Resources/EmojiKeywords/<language>.txt
 node Scripts/gen-currencies.js       # -> Packages/CalculatorEngine/Sources/CalculatorEngine/Currency/CurrencyData.generated.swift
 node Scripts/gen-countries.js        # -> Packages/CalculatorEngine/Sources/CalculatorEngine/Dates/CountryZoneData.generated.swift
-./Scripts/sync-extension-protocol.sh v1.0.0
-                                     # -> Tinycast/Features/Extensions/Model/Protocol/*.generated.swift
-                                     # -> Tinycast/DesignSystem/IconTileFace.generated.swift
 ```
-
-`sync-extension-protocol.sh` clones the SDK tag over SSH and copies `Sources/TinycastProtocol/`
-and `Sources/TinycastCLI/IconTileFace.swift`. Each generated file names the tag in its header.
-Xcode picks up changes to the synchronized folder automatically.
-
-Use a new SDK version for each release. Published tags are immutable. To test a protocol change
-locally, pass the proposed new tag and the SDK checkout, for example
-`./Scripts/sync-extension-protocol.sh v1.1.0 ../tinycast-extensions`. Once the SDK is tagged,
-run the command again with just that tag and verify that the generated files match.
 
 `gen-emoji.js` also writes one CLDR keyword pack per language in its `KEYWORD_LOCALES`; adding a
 language is one line there. Pass a directory to keep the downloads between runs:
@@ -242,3 +240,27 @@ left out and decided by hand in `CalcCurrency.contested`. The crypto tickers are
 they have no external source of truth, so `CalcCurrency.crypto` is hand-written, and that same list is
 the set of symbols the fetch asks for. Re-run the script when a currency is added or retired; nothing
 breaks in the meantime, since an unquoted code just reports "no exchange rate".
+
+### Extension protocol and icon renderer
+
+Only sync when updating the protocol or the shared icon renderer. The script copies two
+parts of `tinycast-extensions` into the app.
+
+- `Sources/TinycastProtocol/` → `Tinycast/Features/Extensions/Model/Protocol/*.generated.swift`
+- `Sources/TinycastCLI/IconTileFace.swift` → `Tinycast/DesignSystem/IconTileFace.generated.swift`
+
+For a published SDK, run `./Scripts/sync-extension-protocol.sh <tag>` with a release tag that
+includes every change the app uses. The script clones that tag over SSH. An older tag can
+remove fields the app needs, even when the Extension API version is the same.
+
+If the app needs changes that haven't shipped yet, check out the matching SDK revision in
+`../tinycast-extensions`. Pass the proposed SDK tag and that folder, as in this example for
+`v1.1.0`.
+
+```sh
+./Scripts/sync-extension-protocol.sh v1.1.0 ../tinycast-extensions
+```
+
+With a local checkout, the tag only labels the generated files. Once the SDK is published,
+run the command again with just the tag and verify that the generated files match.
+Use a new tag for each SDK release. Published tags are immutable.
