@@ -78,9 +78,11 @@ credentials (`wrangler login`). A new file extension also needs its content type
 
 ## Deploy
 
-Deploys are manual: run the **Website** workflow on `main` from the Actions tab. Merging a change to
-`website/` does not deploy it. Each stable release also starts the workflow. The build reads the
-latest version, changelog and GitHub star count using CI’s `GITHUB_TOKEN`, so they refresh only
-with a deploy.
+Open **Actions** → **Publish tinycast.dev** → **Run workflow** on `main`. Choose a runner to build
+and publish the site to Cloudflare. Each stable Tinycast release also starts this workflow with
+the same runner choice. Merging a website change alone does not deploy it.
+
+The build reads the latest version, changelog and GitHub star count using CI’s `GITHUB_TOKEN`,
+so they refresh with each deployment.
 
 Run `npm run preview` to check the exported site at <http://localhost:8787>.

@@ -1,86 +1,54 @@
-name: Website
+name: Publish tinycast.dev
+run-name: Publish tinycast.dev · ${{ inputs.runner }}
 
-# Builds the Next.js site in website/ and deploys it to Cloudflare at https://tinycast.dev/.
-# The old GitHub Pages URL stays alive purely to 301 to it — see the `redirect` job.
-# Requires: CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID secrets, repo Settings → Pages →
-# Source = "GitHub Actions", and Custom domain = tinycast.dev (all one-time setup). None of which a
-# fork has, so both jobs check the repository first rather than failing in someone else's Actions tab.
-#
-# Runs only by hand, or when a stable release dispatches it.
+# Run manually or from a stable Tinycast release.
 on:
   workflow_dispatch:
     inputs:
       runner:
-        description: Runner
+        description: Runner for building and publishing the website
         type: choice
         options: [GitHub, Groundbox, Self-hosted]
         default: GitHub
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Allow only one website deploy at a time, but never cancel an in-progress one:
-# cancelling a live deploy-pages run corrupts the deployment and the next run
-# fails with "Deployment failed, try again later". Queued runs coalesce instead.
 concurrency:
   group: website
   cancel-in-progress: false
 
 jobs:
   cloudflare:
+    name: Build and deploy to Cloudflare
     if: >-
       github.repository == 'abue-ammar/tinycast' &&
       (inputs.runner != 'Self-hosted' || github.ref == 'refs/heads/main')
-    runs-on: &machine >-
+    runs-on: >-
       ${{ inputs.runner == 'Self-hosted' && format('tinycast-mac-{0}-{1}', github.run_id, github.run_attempt) ||
           inputs.runner == 'Groundbox' && 'groundbox-2vcpu' || 'ubuntu-latest' }}
     environment:
       name: cloudflare
       url: https://tinycast.dev/
+    defaults:
+      run:
+        working-directory: website
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: website
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - name: Install
-        working-directory: website
-        run: npm install
-      # The build reads the version, stars and changelog from the GitHub API; the token lifts
-      # those lookups off the runner IP's anonymous limit, and install scripts never see it.
-      - name: Build
-        working-directory: website
+      - name: Install website dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build the website
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: npm run build
-      - name: Deploy to Cloudflare
-        working-directory: website
+      - name: Publish to tinycast.dev
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npm run deploy
-
-  # Publishes nothing but a CNAME, which is what makes GitHub 301 abue-ammar.github.io/tinycast/*
-  # to tinycast.dev/* at its own edge — no HTML, no meta refresh. Independent of the Cloudflare
-  # job on purpose: a failed deploy there must not take the forwarder down with it.
-  redirect:
-    if: >-
-      github.repository == 'abue-ammar/tinycast' &&
-      (inputs.runner != 'Self-hosted' || github.ref == 'refs/heads/main')
-    runs-on: *machine
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v7
-      # The redirect contains only CNAME. Both macOS tar and GNU tar can archive it.
-      - run: tar -cf "$RUNNER_TEMP/artifact.tar" -C website/redirect ./CNAME
-      - uses: actions/upload-artifact@v7
-        with:
-          name: github-pages
-          path: ${{ runner.temp }}/artifact.tar
-          retention-days: 1
-          if-no-files-found: error
-      - id: deployment
-        uses: actions/deploy-pages@v5

@@ -1,4 +1,4 @@
-name: GitLab mirror
+name: Sync main to GitLab
 
 # GITLAB_TOKEN is a GitLab token with write_repository; when it expires the push fails, so renew it.
 on:
@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   push:
-    if: github.repository == 'abue-ammar/tinycast'
+    name: Update the GitLab mirror
+    if: github.repository == 'abue-ammar/tinycast' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

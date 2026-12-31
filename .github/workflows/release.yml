@@ -1,28 +1,28 @@
-name: Release
+name: Release Tinycast
 
-run-name: "Tinycast ${{ inputs.version }} · ${{ inputs.channel }} #${{ github.run_number }}"
+run-name: "Tinycast ${{ inputs.version }} · ${{ inputs.channel }} #${{ github.run_number }} · ${{ inputs.runner }}"
 
 on:
   workflow_dispatch:
     inputs:
-      runner:
-        description: Runner for the release and stable website rebuild
-        type: choice
-        options: [GitHub, Groundbox, Self-hosted]
-        default: GitHub
+      version:
+        description: Version (e.g. 0.24.0, without v or a beta suffix)
+        type: string
+        required: true
       channel:
-        description: "Release channel"
+        description: Release channel (stable also updates tinycast.dev)
         type: choice
         options: [beta, stable]
         default: beta
-      version:
-        description: "Base version, e.g. 0.2.0 (no channel suffix)"
-        type: string
-        required: true
+      runner:
+        description: Runner for signing and publishing
+        type: choice
+        options: [GitHub, Groundbox, Self-hosted]
+        default: GitHub
 
 permissions:
   contents: write
-  # Dispatches the Website workflow, whose version and changelog are read at build time.
+  # Stable releases start the website workflow to refresh the version and changelog.
   actions: write
 
 env:
@@ -30,6 +30,7 @@ env:
 
 jobs:
   build:
+    name: Build, sign and publish Tinycast
     if: inputs.runner != 'Self-hosted' || github.ref == 'refs/heads/main'
     runs-on: >-
       ${{ inputs.runner == 'Self-hosted' && format('tinycast-mac-{0}-{1}', github.run_id, github.run_attempt) ||
@@ -42,14 +43,14 @@ jobs:
       - name: Select Xcode 27
         run: ./Scripts/select-xcode.sh
 
-      - name: Compute release metadata
+      - name: Prepare the version and filenames
         id: meta
         env:
           CHANNEL: ${{ inputs.channel }}
           BASE_VERSION: ${{ inputs.version }}
         run: |
           if [[ ! "$BASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Expected a base version such as 0.2.0"
+            echo "::error::Enter a version like 0.24.0 without v or a beta suffix."
             exit 1
           fi
           # Each channel is a distinct side-by-side app with its own name, bundle id and cask.
@@ -102,7 +103,7 @@ jobs:
           BUNDLE_ID: ${{ steps.meta.outputs.bundle_id }}
         run: ./Scripts/check-cloudkit-schema.sh "iCloud.$BUNDLE_ID"
 
-      - name: Build app
+      - name: Build ${{ steps.meta.outputs.display_name }} ${{ steps.meta.outputs.full_version }}
         env:
           VERSION: ${{ steps.meta.outputs.full_version }}
           DISPLAY_NAME: ${{ steps.meta.outputs.display_name }}
@@ -147,13 +148,13 @@ jobs:
           done
 
       # Notarization rejects a nested binary without the hardened runtime; don't trust Xcode.
-      - name: Assert the signature is notarizable
+      - name: Verify the app signature before notarization
         env:
           DISPLAY_NAME: ${{ steps.meta.outputs.display_name }}
         run: ./Scripts/verify-signature.sh "$RUNNER_TEMP/DerivedData/Build/Products/Release/${DISPLAY_NAME}.app"
 
       # A build the last release cannot install strands every copy of it, so it never ships.
-      - name: Assert the last release can install this build
+      - name: Verify updates from the previous ${{ inputs.channel }} release
         env:
           GH_TOKEN: ${{ github.token }}
           DISPLAY_NAME: ${{ steps.meta.outputs.display_name }}
@@ -161,7 +162,8 @@ jobs:
           ./Scripts/check-update-path.sh "$RUNNER_TEMP/DerivedData/Build/Products/Release/${DISPLAY_NAME}.app" \
             "${{ github.event.inputs.channel }}"
 
-      - name: Notarize DMG and ZIP
+      - name: Notarize the DMG and sign the update ZIP
+        id: package
         env:
           DISPLAY_NAME: ${{ steps.meta.outputs.display_name }}
           DMG_FILE: ${{ steps.meta.outputs.dmg_file }}
@@ -181,12 +183,7 @@ jobs:
             security delete-keychain "$RUNNER_TEMP/signing.keychain-db"
           fi
 
-      - uses: actions/upload-artifact@v7
-        with:
-          name: Tinycast-${{ steps.meta.outputs.full_version }}
-          path: dist/
-
-      - name: Compose release notes
+      - name: Generate release notes
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -199,7 +196,7 @@ jobs:
           CASK: ${{ steps.meta.outputs.cask_name }}
         run: ./Scripts/release-notes.sh "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP/changelog.md"
 
-      - name: Publish GitHub Release
+      - name: Publish the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -223,8 +220,14 @@ jobs:
             --notes-file "$RUNNER_TEMP/notes.md" \
             $PRERELEASE_FLAG
 
-      # A dispatch is the one event GITHUB_TOKEN may start another workflow with.
-      - name: Rebuild the website
+      - name: Save the signed files if publication fails
+        if: failure() && steps.package.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: Tinycast-${{ steps.meta.outputs.full_version }}
+          path: dist/
+
+      - name: Start publishing tinycast.dev
         if: github.event.inputs.channel == 'stable'
         env:
           GH_TOKEN: ${{ github.token }}

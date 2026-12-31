@@ -54,23 +54,22 @@ There is no CI workflow and no automated reviewer, so the whole bar in
 
 ## Releasing
 
-`.github/workflows/release.yml` builds and publishes the release on GitHub Actions.
-Choose **Actions** → **Release** → **Run workflow** and set the runner, channel and version.
+Open **Actions** → [**Release Tinycast**](../.github/workflows/release.yml) → **Run workflow**
+on `main`.
 
-- **Runner** defaults to **GitHub**. Choose **Groundbox** to use its Mac for this release
-  and its Linux runner for the stable website rebuild. Choose **Self-hosted** for your Mac.
-- **channel**: `beta` or `stable`. Each builds a distinct app (`Tinycast Beta.app` / `Tinycast.app`)
-  with its own bundle id, alongside the local `Tinycast (Debug).app`. A new beta dispatch adds
-  `-beta.N` using the Actions run number. A retry keeps that number. Stable ships the version as-is.
-- **version**: base semver, e.g. `0.2.0`.
+1. Enter a version such as `0.24.0`. Leave off the `v` and any beta suffix.
+2. Choose `beta` (default) for Tinycast Beta or `stable` for Tinycast. A new beta run adds
+   `-beta.N` using the Actions run number. A retry keeps that number. Stable uses the version
+   as entered and also updates [tinycast.dev](https://tinycast.dev/).
+3. Choose a [runner](#choosing-a-runner) and select **Run workflow**.
+
+Each channel has its own bundle ID, so both apps can run alongside `Tinycast (Debug).app`.
 
 The workflow selects a released Xcode 27 on the chosen Mac. It checks
 the remote for an existing tag or release before signing and rechecks the tag before publication.
-It publishes the DMG, zip and signature under
-`v<full-version>` at the original commit. Beta is marked as a prerelease. On success
-it also announces the release on Discord. A stable run also dispatches the Website workflow, because
-the site reads the latest version and the [changelog](https://tinycast.dev/changelog/) from GitHub at
-build time.
+It publishes the DMG, ZIP and signature under `v<full-version>` at the original commit and
+announces the release on Discord. Beta is marked as a prerelease. If packaging succeeds but
+publication fails, download the signed files from the run's **Artifacts** section.
 
 The workflow verifies that the app, `ClipboardTextHelper`, `FileIndexHelper` and `Tinycast Dictation`
 each contain only arm64 code and target macOS 26.0. The app’s `LSMinimumSystemVersion` must
@@ -100,20 +99,25 @@ checks that its bundle and signing identifiers agree and remain distinct from th
 
 ### Choosing a runner
 
-**Release** can use GitHub's `xcode-27` or [Groundbox's 6-vCPU Mac](https://groundbox.dev/docs/ci/macos)
+**GitHub** (default) uses `xcode-27`. **Groundbox** uses its [6-vCPU Mac](https://groundbox.dev/docs/ci/macos)
 on macOS 27. Connect the repository to Groundbox before selecting it. The chosen provider runs
-the [signing and notarization steps](signing.md#2-the-release-secrets).
+the [signing and notarization steps](signing.md#2-the-release-secrets) and uses Linux for the website.
 
 For **Self-hosted**, run `./runner.sh start` in `~/Dev/tinycast-runner`, then dispatch
-**Release** or **Website** on reviewed `main`. Your Mac runs the same signing or deployment
-steps with their credentials. Keep Terminal open through any stable website rebuild.
+**Release Tinycast** or **Publish tinycast.dev** on reviewed `main`. Your Mac runs the signing or
+deployment steps with their credentials. Keep Terminal open through any stable website rebuild.
 Press **Ctrl+C** when idle to stop.
-
-**Website** offers the same runner choice. It runs only when you dispatch it or when a stable
-release starts it, and a release passes on its own runner choice.
 
 To switch providers, start a new run. Re-running an existing job keeps its original choice.
 Check for a published release or tag before starting another release.
+
+### Website and GitLab
+
+- [**Publish tinycast.dev**](../.github/workflows/website.yml) builds the site and deploys it to
+  Cloudflare. A stable release starts this workflow with the same runner choice. To publish only
+  the website or retry a deployment, run it directly on `main`.
+- [**Sync main to GitLab**](../.github/workflows/gitlab-mirror.yml) copies each push to `main`
+  to the GitLab mirror. Run it manually on `main` to retry a failed sync.
 
 ### Release notes
 
