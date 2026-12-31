@@ -4,8 +4,12 @@ import Lightbox, { type Slide } from "yet-another-react-lightbox";
 import Captions from "yet-another-react-lightbox/plugins/captions";
 import Thumbnails from "yet-another-react-lightbox/plugins/thumbnails";
 import Video from "yet-another-react-lightbox/plugins/video";
+
+// Base styles come first. The blank lines stop editors from sorting them.
 import "yet-another-react-lightbox/styles.css";
+
 import "yet-another-react-lightbox/plugins/captions.css";
+
 import "yet-another-react-lightbox/plugins/thumbnails.css";
 
 // Split out so the lightbox and its three plugins load on the first tile click
