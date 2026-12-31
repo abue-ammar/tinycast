@@ -648,7 +648,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(TINYCAST_BUNDLE_IDENTIFIER).tests";
 				SDKROOT = macosx;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tinycast Dev.app/Contents/MacOS/Tinycast Dev";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/$(TINYCAST_PRODUCT_NAME).app/Contents/MacOS/$(TINYCAST_PRODUCT_NAME)";
 			};
 			name = Debug;
 		};
@@ -671,7 +671,7 @@
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = "$(TINYCAST_BUNDLE_IDENTIFIER)";
 				PRODUCT_MODULE_NAME = Tinycast;
-				PRODUCT_NAME = "Tinycast Dev";
+				PRODUCT_NAME = "$(TINYCAST_PRODUCT_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "$(TINYCAST_PROVISIONING_PROFILE)";
 				SDKROOT = macosx;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -743,7 +743,6 @@
 				PROVISIONING_PROFILE_SPECIFIER = "$(TINYCAST_PROVISIONING_PROFILE)";
 				SDKROOT = macosx;
 				SWIFT_EMIT_LOC_STRINGS = YES;
-				TINYCAST_PRODUCT_NAME = Tinycast;
 			};
 			name = Release;
 		};
@@ -787,7 +786,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
-				DICTATION_EXECUTABLE_NAME = "Tinycast Dev Dictation";
+				DICTATION_EXECUTABLE_NAME = "Tinycast Dictation (Debug)";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
@@ -819,6 +818,7 @@
 				TINYCAST_BUNDLE_IDENTIFIER = com.abueammar.tinycast.dev;
 				TINYCAST_CLOUDKIT_ENVIRONMENT = Development;
 				TINYCAST_ENTITLEMENTS = Tinycast/Tinycast.entitlements;
+				TINYCAST_PRODUCT_NAME = "Tinycast (Debug)";
 				TINYCAST_PROVISIONING_PROFILE = "";
 				TINYCAST_URL_SCHEME = "tinycast-dev";
 			};
@@ -871,7 +871,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = "$(TINYCAST_BUNDLE_IDENTIFIER).tests";
 				SDKROOT = macosx;
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tinycast Dev.app/Contents/MacOS/Tinycast Dev";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/$(TINYCAST_PRODUCT_NAME).app/Contents/MacOS/$(TINYCAST_PRODUCT_NAME)";
 			};
 			name = Release;
 		};
@@ -962,6 +962,7 @@
 				TINYCAST_BUNDLE_IDENTIFIER = com.abueammar.tinycast;
 				TINYCAST_CLOUDKIT_ENVIRONMENT = Production;
 				TINYCAST_ENTITLEMENTS = Tinycast/Tinycast.entitlements;
+				TINYCAST_PRODUCT_NAME = Tinycast;
 				TINYCAST_PROVISIONING_PROFILE = "";
 				TINYCAST_URL_SCHEME = tinycast;
 			};

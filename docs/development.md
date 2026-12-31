@@ -51,22 +51,28 @@ The app target builds and embeds `ClipboardTextHelper` under `Contents/Helpers`,
 Build the app scheme to include it; copying only the main executable omits OCR support. The helper's
 executable name stays fixed even when release builds override the app's product name for a channel.
 
-Dictation similarly embeds its Swift/Core ML helper, named `Tinycast Dev Dictation` in Debug and
+Dictation embeds its Swift/Core ML helper, named `Tinycast Dictation (Debug)` in Debug and
 `Tinycast Dictation` in Release, in an accessory `.app` bundle without a bundled icon. Model weights
 download on demand; none are app resources.
 
-### The dev channel
+### The Debug build
 
-Debug builds are a separate channel: **`Tinycast Dev.app`**, bundle id `com.abueammar.tinycast.dev`.
-Every persisted thing is keyed by bundle id: `~/Library/Preferences/<id>.plist` (settings and hotkey
-bindings), `~/Library/Application Support/<id>/` (the onboarding marker, Notes, snippets, quicklinks,
-clipboard history, calculator history, launch ranking and frequent emoji; Notes and snippets unless
-a folder is chosen),
-`~/Library/Caches/<id>/` (exchange rates, the update check, staged downloads), the opt-in
-`~/.config/tinycast-dev/settings.json` (`tinycast` on stable), the `tinycast-dev://` link scheme
-(`tinycast://` on stable), the `SMAppService`
-login item, and the Accessibility / Input Monitoring (TCC) grants, so a local build can neither read
-nor clobber an installed app's state, and both run side by side.
+Xcode's **Debug** configuration builds `Tinycast (Debug).app`. You can run it alongside
+`Tinycast.app`. Each build has its own settings, login item and macOS permissions.
+
+| Setting | Debug build | Release build |
+| --- | --- | --- |
+| Bundle ID | `com.abueammar.tinycast.dev` | `com.abueammar.tinycast` |
+| Deeplink prefix | `tinycast-dev://` | `tinycast://` |
+| Optional settings file | `~/.config/tinycast-dev/settings.json` | `~/.config/tinycast/settings.json` |
+
+The bundle ID determines where each build stores its data.
+
+- `~/Library/Preferences/<id>.plist` holds settings and hotkey bindings.
+- `~/Library/Application Support/<id>/` holds the onboarding marker, quicklinks, clipboard and
+  calculator history, launch ranking and frequent emoji. Notes and snippets live here unless
+  you choose a different folder.
+- `~/Library/Caches/<id>/` holds exchange rates, the update check and staged downloads.
 
 **What earns a place in Caches is refetchable, and nothing else.** Anything the user would notice the
 loss of goes in Application Support: `~/Library/Caches` is excluded from Time Machine and the system
@@ -74,9 +80,9 @@ reclaims it under disk pressure without saying so.
 
 Consequences worth knowing:
 
-- The dev build asks for Accessibility on its own the first time, and starts with **no** hotkeys bound
-  and onboarding unseen. Grant and bind once; it persists across rebuilds, because the fixed build path
-  and the `Tinycast Self-Signed` identity keep the TCC grant alive.
+- The Debug build starts with its own onboarding and no hotkeys. Grant Accessibility to
+  **Tinycast (Debug)** in System Settings. Input Monitoring permissions are separate too.
+  Keep the build path and signing identity consistent across rebuilds.
 - Don't bind the same global hotkey in both; whichever registered first wins.
 - The Hyper Key's Caps Lock remap lives on the keyboards, which are **shared, not per-bundle**:
   enable Hyper in one build at a time so their keyboard owners do not compete. An identical mapping
@@ -84,11 +90,12 @@ Consequences worth knowing:
 
 ### Developer mode for extensions
 
-In Tinycast Dev (Debug), open **Settings › Manage Extensions** and turn on **Enable Extensions**.
+In the Debug build of Tinycast, open **Settings › Manage Extensions** and turn on **Enable Extensions**.
 Select **Developer Mode** in the sidebar and turn on **Run bundles from the developer folder**.
 Developer Mode skips signature checks, so only link bundles you trust.
 
-To set up Hello, run these commands once from the root of `tinycast-extensions`.
+The Hello example comes with the full `tinycast-extensions` repository. Run these commands
+once from the root of the clone.
 
 ```sh
 folder="$HOME/Library/Application Support/com.abueammar.tinycast.dev/DeveloperExtensions"
@@ -97,8 +104,12 @@ swift run tinycast build hello && swift run tinycast pack hello &&
   ln -s "$PWD/extensions/hello/.build/hello.tcext" "$folder/"
 ```
 
-Open the launcher to find Hello. Select a command and press **⌘E** to configure it. You can also
-select **Hello** under **Installed** in Settings to see all its commands and preferences.
+Open the launcher to find Hello, or run
+`open -g "tinycast-dev://extension-command/hello/greet"`. The URL scheme belongs to the
+[app build](#the-debug-build). Developer Mode controls local bundle loading.
+
+Select a command and press **⌘E** to configure it. You can also select **Hello** under
+**Installed** in Settings to see all its commands and preferences.
 After editing the extension, rerun the build and pack commands.
 Repacking replaces the bundle at the same path, so the link keeps working.
 
@@ -110,7 +121,7 @@ The log clears when the run ends or you turn Developer Mode off.
 
 Settings runs as a second instance of the app, started with `--role=settings` and linked to the main app
 over its stdin and stdout, so it cannot be launched on its own. Open Settings, then attach Xcode's
-debugger to that process (Debug › Attach to Process, the `Tinycast Dev` entry whose arguments name the
+debugger to that process (Debug › Attach to Process, the `Tinycast (Debug)` entry whose arguments name the
 role). See [architecture.md](architecture.md#the-settings-process).
 
 ## Editor
@@ -199,14 +210,17 @@ node Scripts/gen-currencies.js       # -> Packages/CalculatorEngine/Sources/Calc
 node Scripts/gen-countries.js        # -> Packages/CalculatorEngine/Sources/CalculatorEngine/Dates/CountryZoneData.generated.swift
 ./Scripts/sync-extension-protocol.sh v1.0.0
                                      # -> Tinycast/Features/Extensions/Model/Protocol/*.generated.swift
+                                     # -> Tinycast/DesignSystem/IconTileFace.generated.swift
 ```
 
-`sync-extension-protocol.sh` copies `Sources/TinycastProtocol/` from `tinycast-extensions` at the tag
-it is given, one `.generated.swift` per file with a header naming the tag. That repo is private, so
-the script clones it over SSH. Xcode picks up changes to the synchronized folder automatically.
-To test a pre-release contract before moving its tag, pass a local checkout as the second argument,
-for example `./Scripts/sync-extension-protocol.sh v1.0.0 ../tinycast-extensions`. After tagging,
-run the tag-only command and check that it produces the same files.
+`sync-extension-protocol.sh` clones the SDK tag over SSH and copies `Sources/TinycastProtocol/`
+and `Sources/TinycastCLI/IconTileFace.swift`. Each generated file names the tag in its header.
+Xcode picks up changes to the synchronized folder automatically.
+
+Use a new SDK version for each release. Published tags are immutable. To test a protocol change
+locally, pass the proposed new tag and the SDK checkout, for example
+`./Scripts/sync-extension-protocol.sh v1.1.0 ../tinycast-extensions`. Once the SDK is tagged,
+run the command again with just that tag and verify that the generated files match.
 
 `gen-emoji.js` also writes one CLDR keyword pack per language in its `KEYWORD_LOCALES`; adding a
 language is one line there. Pass a directory to keep the downloads between runs:

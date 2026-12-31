@@ -615,9 +615,10 @@ Shortcuts. See [apple-shortcuts.md](apple-shortcuts.md).
 
 ## Extension commands
 
-**Enable Extensions** is local to this Mac and defaults to off.
-Release and public beta show only **Coming Soon** in Settings → Extensions. Settings search
-offers the pane itself. Tinycast Dev keeps the controls, search results and live logs described below.
+**Enable Extensions** is local to this Mac and defaults to off. For packed bundles and Live Logs,
+use [Developer Mode](../development.md#developer-mode-for-extensions) in the Debug build of Tinycast.
+If both builds are running, use the launcher in **Tinycast (Debug)** or a `tinycast-dev://` link
+to open a local command.
 
 `ExtensionCoordinator` scans bundles off the main thread when extensions turn on, the launcher opens
 or the Extensions pane opens. It builds one `AppEntry.Kind.extensionCommand` row per command

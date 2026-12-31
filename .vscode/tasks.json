@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Build Tinycast.app (debug)",
+      "label": "Build Tinycast (Debug)",
       "type": "process",
       "command": "xcodebuild",
       "args": [
@@ -22,11 +22,11 @@
     },
     {
       // Rebuild, then relaunch the menu-bar app. Default build task (⌘⇧B).
-      "label": "Build & Run Tinycast (debug)",
+      "label": "Build & Run Tinycast (Debug)",
       "type": "shell",
-      "command": "killall 'Tinycast Dev' 2>/dev/null; open 'build/DerivedData/Build/Products/Debug/Tinycast Dev.app'",
+      "command": "killall 'Tinycast (Debug)' 2>/dev/null; open 'build/DerivedData/Build/Products/Debug/Tinycast (Debug).app'",
       "options": { "cwd": "${workspaceFolder}" },
-      "dependsOn": "Build Tinycast.app (debug)",
+      "dependsOn": "Build Tinycast (Debug)",
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
     },

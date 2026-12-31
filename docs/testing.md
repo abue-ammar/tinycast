@@ -57,7 +57,7 @@ and [VS Code’s Testing view](development.md#tests-in-the-editor) can run a sin
 The Test action runs the host in English so assertions on localized text use the same language
 on every Mac. The Run action uses the system language.
 
-In Xcode, `Tinycast Dev.app` hosts `TinycastTests`. The SwiftPM runner used by VS Code loads the
+In Xcode, `Tinycast (Debug).app` hosts `TinycastTests`. The SwiftPM runner used by VS Code loads the
 same tests without launching the app. Both use `@testable import Tinycast`. Use `Bundle.tinycast`
 for app resources and `Fixture.url` for files in the test bundle.
 The hosted test target includes the clipboard extractor and the dictation tensor, tokenizer and mel
@@ -237,8 +237,8 @@ with the reason in the message.
 
 ### Isolation
 
-Under the default Xcode scheme, `Bundle.main` in `TinycastTests` is `Tinycast Dev.app`, with access to the dev channel's
-real state. Under SwiftPM the runner supplies `Bundle.main`. Both have access to your login session.
+Under the default Xcode scheme, `Bundle.main` in `TinycastTests` is `Tinycast (Debug).app`, with access to the
+Debug build's real state. Under SwiftPM the runner supplies `Bundle.main`. Both have access to your login session.
 Keep test state separate from the apps you use.
 
 - **Preferences:** a `UserDefaults(suiteName:)` unique to the test, removed afterwards: a
@@ -402,7 +402,7 @@ so any of them can be taken from `main` whenever a change makes it worth knowing
 Run the core sweep for any change that touches the palette. Run the scoped section for each
 feature you touched. Budget about five minutes plus three per section.
 
-Run against the **Debug channel** (`Tinycast Dev.app`, `com.abueammar.tinycast.dev`). It has its own
+Run against the **Debug build** (`Tinycast (Debug).app`, `com.abueammar.tinycast.dev`). It has its own
 prefs, caches, TCC grants and login item, so this cannot disturb an installed copy.
 
 ### Core
@@ -601,8 +601,8 @@ prefs, caches, TCC grants and login item, so this cannot disturb an installed co
   input-source switching on, a short press switches sources only while Caps Lock is off
 - Right Command as Hyper with Left Command held keeps the chord; Left Shift as Hyper with Include
   Shift off sends ⌃⌥⇧⌘K when Right Shift is held with K
-- Run Tinycast Dev next to Tinycast: the second reads Blocked and names the first; quitting the
-  first hands the Hyper Key over without a relaunch
+- Run the Debug and release builds side by side. The second shows Blocked and names the first.
+  Quitting the first hands the Hyper Key over without a relaunch
 - Revoke Accessibility while Hyper is live: the key goes back to normal. Grant it again: Hyper
   returns within a couple of seconds without a relaunch
 - Lock the screen: Caps Lock types capitals in the password field; unlocking restores Hyper. Sleep
@@ -988,7 +988,7 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
 - Type into a quicklink's and a custom command's argument fields, then ⇧⌘C: the link carries the
   values, and opening it fills the same fields
 - Copy an extension command link with text, a choice and a secure field filled. Open it in a
-  fresh Dev process. Only text and choice travel in the URL, and the launcher asks for the secure
+  fresh Debug process. Only text and choice travel in the URL, and the launcher asks for the secure
   field again. Try an invalid choice and check that no consent dialog appears.
 - Remove a developer link while the consent dialog is open. Always Allow must leave the worker
   stopped and the allowance list unchanged.
@@ -1037,7 +1037,7 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
 
 ### Settings and backup
 
-- With two packed extensions in Tinycast Dev, select each under Installed. Check that only the
+- With two packed extensions in the Debug build, select each under Installed. Check that only the
   selected extension's commands appear. Set an alias and shortcut on a command and open it
   from the launcher with ⌘E. Search Settings for the alias and for a command preference. Check the
   selected row, Back and Forward, and the layout at minimum window width.
@@ -1056,9 +1056,9 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
   checks resume. Settings search for "updates" reveals the toggle; settings.json edits and a backup
   round trip preserve the choice.
 - Settings → About shows the update row: "Last checked" with a relative time after a check, "Checking
-  for updates…" while Check Now runs, and the local-build line in a Dev build
+  for updates…" while Check Now runs, and the local-build line in a Debug build
 - Every pane renders and the sidebar switches without flicker
-- Activity Monitor shows a Tinycast Dev (Settings) row while Settings is open, and it is gone a moment
+- Activity Monitor shows a `Tinycast (Debug) (Settings)` row while Settings is open, and it is gone a moment
   after the window closes; the main app's own footprint stays flat after visiting every pane
 - Settings comes to the front from the menu bar, ⌘, in the palette, the launcher's Settings command,
   About, `tinycast-dev://settings/<pane>` sent from another app, and the Dock icon's reopen
@@ -1119,7 +1119,7 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
 
 ### iCloud Sync
 
-Needs a Dev build signed with `Config/Local.xcconfig` ([signing.md](signing.md)). A second macOS user
+Needs a Debug build signed with `Config/Local.xcconfig` ([signing.md](signing.md)). A second macOS user
 signed in to the same Apple ID is a second Mac on one machine.
 
 - A self-signed contributor build shows "iCloud Sync needs a signed release build" and nothing crashes
@@ -1142,7 +1142,7 @@ signed in to the same Apple ID is a second Mac on one machine.
 ### Clean install
 
 The realistic storage failure is a store that crashes on an absent file rather than starting empty.
-Wipe the Dev channel and check that path directly:
+Clear the Debug build's data and check that path directly.
 
 ```sh
 rm -rf ~/Library/Caches/com.abueammar.tinycast.dev
@@ -1199,4 +1199,4 @@ tccutil reset Accessibility com.abueammar.tinycast.dev 2>/dev/null || true
   absence-versus-`false` read
 - Quit and relaunch: everything created above persisted
 - Nothing was written outside `com.abueammar.tinycast.dev/`. Channel isolation is not negotiable: a
-  Dev build writing into the stable app's directory is a defect even though the data is disposable
+  Debug build writing into the stable app's directory is a defect even though the data is disposable

@@ -60,7 +60,7 @@ Choose **Actions** → **Release** → **Run workflow** and set the runner, chan
 - **Runner** defaults to **GitHub**. Choose **Groundbox** to use its Mac for this release
   and its Linux runner for the stable website rebuild. Choose **Self-hosted** for your Mac.
 - **channel**: `beta` or `stable`. Each builds a distinct app (`Tinycast Beta.app` / `Tinycast.app`)
-  with its own bundle id, alongside the local `Tinycast Dev.app`. A new beta dispatch adds
+  with its own bundle id, alongside the local `Tinycast (Debug).app`. A new beta dispatch adds
   `-beta.N` using the Actions run number. A retry keeps that number. Stable ships the version as-is.
 - **version**: base semver, e.g. `0.2.0`.
 

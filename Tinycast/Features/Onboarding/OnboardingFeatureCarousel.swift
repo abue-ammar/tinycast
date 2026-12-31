@@ -3,7 +3,7 @@ import SwiftUI
 struct OnboardingFeatureCarousel: View {
     let animates: Bool
 
-    /// Tinycast Dev lists Extensions outside Features.
+    /// The Debug build lists Extensions outside Features.
     private static let tabs: [SettingsTab] =
         SettingsSection.features.tabs.filter { $0 != .extensions } + [.extensions]
         + SettingsSection.launcher.tabs

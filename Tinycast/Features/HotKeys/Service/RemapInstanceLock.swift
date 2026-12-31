@@ -1,6 +1,6 @@
 import Foundation
 
-/// Lets one Tinycast process — release or Dev — drive a key remap; the kernel frees it on exit.
+/// Only one build of Tinycast can remap a key at a time. The kernel frees the lock on exit.
 @MainActor
 final class RemapInstanceLock {
     private let url: URL
