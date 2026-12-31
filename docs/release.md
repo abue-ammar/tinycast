@@ -13,13 +13,13 @@ the signing identity itself is in [signing.md](signing.md).
 It builds a Release `Tinycast.app` signed with `Tinycast Self-Signed` and packs it with
 `Scripts/make-dmg.sh`, which CI uses too. Official per-channel releases are built by CI, below.
 
-The DMG opens as a styled install window: the Applications folder on the left, the app on the right
-and an arrow between them. `make-dmg.sh` mounts a writable image, and `Scripts/dmg-layout.swift`
-draws the background and writes the volume's `.DS_Store` directly, so packaging never scripts
-Finder and runs the same on a headless runner. Finder picks the label colour from the pixels behind
-each name, so the light pills under the labels make it draw dark text. The `.DS_Store` bookmark to
-the background names the image's own volume, so the layout must happen on the mounted image, not
-on the staging folder.
+The DMG opens with the app on the left and the Applications folder on the right. Finder draws
+both icons and their labels. The light gradient keeps the labels legible. The install instruction
+and chevrons are part of the background, with the app name taken from the bundle filename.
+
+`make-dmg.sh` mounts a writable image, and `Scripts/dmg-layout.swift` draws the background and writes
+the volume's `.DS_Store` directly. This works on a headless runner without scripting Finder. The
+background bookmark refers to the image's own volume, so the layout must run on the mounted image.
 
 ## Signing & Gatekeeper
 

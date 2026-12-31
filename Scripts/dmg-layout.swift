@@ -16,71 +16,93 @@ guard arguments.count == 2 else { fail("usage: dmg-layout.swift <volume> <app>")
 let volume = URL(fileURLWithPath: arguments[0], isDirectory: true)
 let appName = arguments[1]
 
-// Points, from the window content's top-left. Finder centres each label 83pt below its icon.
 enum Layout {
-    static let canvas = CGSize(width: 640, height: 360)
-    // Icon art starts ~51pt above centre and pills end 96pt below; this centres that span, lifted.
-    static let iconRow: CGFloat = 152
-    static let applications = CGPoint(x: 160, y: iconRow)
-    static let app = CGPoint(x: 480, y: iconRow)
-    static let labelOffset: CGFloat = 83
-    static let iconSize = 128.0
+    // Keep 290 pt for the icons and labels even when Finder shows its 28 pt path bar.
+    static let canvas = CGSize(width: 640, height: 328)
+    static let iconRow: CGFloat = 148
+    static let app = CGPoint(x: 152, y: iconRow)
+    static let applications = CGPoint(x: canvas.width - app.x, y: iconRow)
+    static let iconSize = 160.0
     static let textSize = 13.0
     static let titleBarHeight: CGFloat = 32
     static let windowOrigin = CGPoint(x: 200, y: 200)
 }
 
 enum Palette {
-    static let ink = CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
-    static let lavender = CGColor(srgbRed: 0.886, green: 0.835, blue: 1, alpha: 1)
-    static func brand(_ alpha: CGFloat) -> CGColor {
-        CGColor(srgbRed: 0.525, green: 0.231, blue: 1, alpha: alpha)
-    }
+    static let paper = CGColor(srgbRed: 0.985, green: 0.98, blue: 1, alpha: 1)
+    static let lavender = CGColor(srgbRed: 0.76, green: 0.68, blue: 1, alpha: 1)
+    static let sky = CGColor(srgbRed: 0.67, green: 0.86, blue: 1, alpha: 1)
+    static let rose = CGColor(srgbRed: 1, green: 0.79, blue: 0.92, alpha: 1)
+    static let ink = CGColor(srgbRed: 0.12, green: 0.1, blue: 0.18, alpha: 1)
+    static let secondary = CGColor(srgbRed: 0.36, green: 0.35, blue: 0.41, alpha: 1)
 }
 
 // MARK: - Background
 
-func drawArrow(in context: CGContext) {
-    let tip = CGPoint(x: Layout.canvas.width / 2 - 57, y: Layout.applications.y)
-    let length: CGFloat = 114, shaft: CGFloat = 11, headLength: CGFloat = 26, headHeight: CGFloat = 40
-    context.setFillColor(Palette.lavender)
-    context.addPath(
-        CGPath(
-            roundedRect: CGRect(
-                x: tip.x + headLength - 2, y: tip.y - shaft / 2,
-                width: length - headLength + 2, height: shaft),
-            cornerWidth: shaft / 2, cornerHeight: shaft / 2, transform: nil))
-    context.move(to: tip)
-    context.addLine(to: CGPoint(x: tip.x + headLength, y: tip.y - headHeight / 2))
-    context.addLine(to: CGPoint(x: tip.x + headLength, y: tip.y + headHeight / 2))
-    context.closePath()
-    context.fillPath()
+func drawGradient(in context: CGContext) {
+    let canvas = Layout.canvas
+    context.setFillColor(Palette.paper)
+    context.fill(CGRect(origin: .zero, size: canvas))
+
+    func glow(_ color: CGColor, x: CGFloat, y: CGFloat, radiusX: CGFloat, radiusY: CGFloat) {
+        guard let fade = color.copy(alpha: 0.18), let clear = color.copy(alpha: 0),
+            let gradient = CGGradient(
+                colorsSpace: context.colorSpace, colors: [color, fade, clear] as CFArray,
+                locations: [0, 0.65, 1])
+        else { fail("cannot create the background gradient") }
+        context.saveGState()
+        context.translateBy(x: x, y: y)
+        context.scaleBy(x: radiusX, y: radiusY)
+        context.drawRadialGradient(
+            gradient, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 1, options: [])
+        context.restoreGState()
+    }
+
+    glow(Palette.lavender, x: 0, y: 0, radiusX: 360, radiusY: 230)
+    glow(Palette.rose, x: canvas.width, y: -32, radiusX: 320, radiusY: 210)
+    glow(Palette.sky, x: 96, y: canvas.height + 32, radiusX: 390, radiusY: 160)
+    glow(Palette.lavender, x: canvas.width, y: canvas.height + 28, radiusX: 440, radiusY: 196)
 }
 
-// Both pills share one width, sized for the longest label Finder may show, extension included.
-func drawLabelPills(in context: CGContext) {
-    let font = CTFontCreateUIFontForLanguage(.system, Layout.textSize, nil)
-    let textWidth =
-        ["Applications", appName].map { text in
-            let line = CTLineCreateWithAttributedString(
-                NSAttributedString(
-                    string: text,
-                    attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font as Any]))
-            return CTLineGetTypographicBounds(line, nil, nil, nil)
-        }.max() ?? 0
-    let size = CGSize(width: (textWidth + 38).rounded(.up), height: 26)
-    context.setFillColor(Palette.lavender)
-    for icon in [Layout.applications, Layout.app] {
-        let center = CGPoint(x: icon.x, y: icon.y + Layout.labelOffset)
-        let pill = CGRect(
-            x: center.x - size.width / 2, y: center.y - size.height / 2,
-            width: size.width, height: size.height)
-        context.addPath(
-            CGPath(
-                roundedRect: pill, cornerWidth: size.height / 2,
-                cornerHeight: size.height / 2, transform: nil))
+func drawInstruction(in context: CGContext) {
+    let text = NSMutableAttributedString()
+    func append(_ part: String, emphasized: Bool = false) {
+        guard let font = CTFontCreateUIFontForLanguage(emphasized ? .emphasizedSystem : .system, 16, nil)
+        else { fail("cannot load the system font") }
+        text.append(
+            NSAttributedString(
+                string: part,
+                attributes: [
+                    NSAttributedString.Key(kCTFontAttributeName as String): font,
+                    NSAttributedString.Key(kCTForegroundColorAttributeName as String):
+                        emphasized ? Palette.ink : Palette.secondary
+                ]))
     }
-    context.fillPath()
+    append("To install, drag ")
+    append((appName as NSString).deletingPathExtension, emphasized: true)
+    append(" to ")
+    append("Applications", emphasized: true)
+
+    let line = CTLineCreateWithAttributedString(text)
+    let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+    context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+    context.textPosition = CGPoint(x: ((Layout.canvas.width - width) / 2).rounded(), y: 50)
+    CTLineDraw(line, context)
+}
+
+func drawChevrons(in context: CGContext) {
+    context.setLineWidth(3)
+    context.setLineCap(.round)
+    for (index, gray) in [0.78, 0.51, 0.0].enumerated() {
+        let x = Layout.canvas.width / 2 + CGFloat(index - 1) * 13
+        let end = CGPoint(x: x - 3, y: Layout.iconRow + 8)
+        context.setStrokeColor(gray: gray, alpha: 1)
+        context.move(to: CGPoint(x: x - 3, y: Layout.iconRow - 8))
+        context.addArc(
+            tangent1End: CGPoint(x: x + 3, y: Layout.iconRow), tangent2End: end, radius: 2)
+        context.addLine(to: end)
+        context.strokePath()
+    }
 }
 
 func renderBackground(scale: CGFloat) -> CGImage {
@@ -93,26 +115,14 @@ func renderBackground(scale: CGFloat) -> CGImage {
     context.scaleBy(x: scale, y: -scale)
     context.translateBy(x: 0, y: -Layout.canvas.height)
 
-    context.setFillColor(Palette.ink)
-    context.fill(CGRect(origin: .zero, size: Layout.canvas))
-    let glowCenter = CGPoint(x: 190, y: 40)
-    if let glow = CGGradient(
-        colorsSpace: space,
-        colors: [Palette.brand(0.2), Palette.brand(0.07), Palette.brand(0)] as CFArray,
-        locations: [0, 0.45, 1])
-    {
-        context.drawRadialGradient(
-            glow, startCenter: glowCenter, startRadius: 0,
-            endCenter: glowCenter, endRadius: 330, options: [])
-    }
-    drawArrow(in: context)
-    drawLabelPills(in: context)
+    drawGradient(in: context)
+    drawInstruction(in: context)
+    drawChevrons(in: context)
 
     guard let image = context.makeImage() else { fail("cannot render the background") }
     return image
 }
 
-// One TIFF holding 1x and 2x, so Finder picks the sharp one on a Retina display.
 func writeBackground(to url: URL) throws {
     try FileManager.default.createDirectory(
         at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
