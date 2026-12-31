@@ -39,6 +39,7 @@
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.3.1",
     "postcss": "^8.5.6",
+    "prettier": "^3.10.3",
     "tailwindcss": "^4.3.3",
     "typescript": "~6.0.2",
     "wrangler": "^4.134.0"

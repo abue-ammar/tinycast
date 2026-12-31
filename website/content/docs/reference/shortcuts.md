@@ -48,13 +48,13 @@ number row. See [the palette](/docs/palette#emacs-chords) for input-method behav
 With [widgets](/docs/launcher/widgets) added and the search empty, press <kbd>↑</kbd> from the
 first result or the compact search field.
 
-| Key                                                 | Does                                         |
-| --------------------------------------------------- | -------------------------------------------- |
-| <kbd>←</kbd> / <kbd>→</kbd>                         | Previous or next widget                      |
-| <kbd>↓</kbd>                                        | Return to the first result                   |
-| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>↑</kbd>                | Previous page of the selected widget         |
-| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>↓</kbd>                | Next page of the selected widget             |
-| <kbd>⌘</kbd><kbd>+</kbd> / <kbd>⌘</kbd><kbd>−</kbd> | Widen or narrow a widget in a row of 2 or 3  |
+| Key                                                 | Does                                        |
+| --------------------------------------------------- | ------------------------------------------- |
+| <kbd>←</kbd> / <kbd>→</kbd>                         | Previous or next widget                     |
+| <kbd>↓</kbd>                                        | Return to the first result                  |
+| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>↑</kbd>                | Previous page of the selected widget        |
+| <kbd>⇧</kbd><kbd>⌘</kbd><kbd>↓</kbd>                | Next page of the selected widget            |
+| <kbd>⌘</kbd><kbd>+</kbd> / <kbd>⌘</kbd><kbd>−</kbd> | Widen or narrow a widget in a row of 2 or 3 |
 
 ## Quick AI
 

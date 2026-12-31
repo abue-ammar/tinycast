@@ -34,7 +34,7 @@ If Calendar, Notes or AI is off, click its widget to open that feature's setting
 | Widget           | How to use it                                                                                                              |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | Weather          | Type a city in **Settings → Widgets** and pick a suggestion. Click the forecast to see later hours.                        |
-| Flight Tracker   | Enter a flight number in **Settings → Widgets**. Click the route to see local times, gates and aircraft details.             |
+| Flight Tracker   | Enter a flight number in **Settings → Widgets**. Click the route to see local times, gates and aircraft details.           |
 | Agenda           | Click a meeting for details. Agenda skips meetings that already have a [join card](/docs/features/calendar#the-join-card). |
 | World Clocks     | Use **Add Clock** to choose up to 12 time zones. Click a city to copy the local time.                                      |
 | Notes            | Click a recent note to open it. Press <kbd>return</kbd> to search all your notes.                                          |

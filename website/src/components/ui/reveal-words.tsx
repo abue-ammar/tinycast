@@ -5,7 +5,13 @@ import { Fragment, type CSSProperties } from "react";
  * revealed as `words`. Screen readers get the sentence whole. `start` continues
  * the stagger from an earlier run of words in the same element.
  */
-export function RevealWords({ text, start = 0 }: { text: string; start?: number }) {
+export function RevealWords({
+  text,
+  start = 0,
+}: {
+  text: string;
+  start?: number;
+}) {
   return (
     <>
       <span className="sr-only">{text}</span>

@@ -1,0 +1,5 @@
+.next/
+.source/
+.wrangler/
+out/
+next-env.d.ts
