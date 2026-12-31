@@ -13,9 +13,9 @@ struct MarkdownImage: Hashable {
         for item in URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? [] {
             guard let value = item.value else { continue }
             switch item.name {
-            case "width", "raycast-width": width = Self.dimension(value)
-            case "height", "raycast-height": height = Self.dimension(value)
-            case "tint", "raycast-tint-color": tint = .init(rawValue: value)
+            case "width": width = Self.dimension(value)
+            case "height": height = Self.dimension(value)
+            case "tint": tint = .init(rawValue: value)
             default: break
             }
         }

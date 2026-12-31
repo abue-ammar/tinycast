@@ -178,6 +178,8 @@ Tinycast is an all-in-one launcher, not a full window manager. Its window tools 
 
 ## Other features we won't add
 
+- **Raycast extensions.** Tinycast no longer runs them. Version 0.22.0 was the last one that did.
+  You can still import your Raycast settings. ([#1592](https://github.com/abue-ammar/tinycast/issues/1592), [#1462](https://github.com/abue-ammar/tinycast/issues/1462))
 - **Quit apps on their own, or "quit all except".** Everything stays manual. **Instead:** a custom
   command with AppleScript can quit apps. ([#1031](https://github.com/abue-ammar/tinycast/issues/1031), [#579](https://github.com/abue-ammar/tinycast/issues/579), [#698](https://github.com/abue-ammar/tinycast/issues/698))
 - **A timer, focus sessions or confetti.** ([#1179](https://github.com/abue-ammar/tinycast/issues/1179), [#1025](https://github.com/abue-ammar/tinycast/issues/1025), [#992](https://github.com/abue-ammar/tinycast/issues/992))

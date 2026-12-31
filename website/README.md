@@ -17,13 +17,13 @@ generated and not committed.
 
 ## Scripts
 
-| Script            | Does                                              |
-| ----------------- | ------------------------------------------------- |
-| `npm run dev`     | Dev server                                        |
-| `npm run build`   | Type-check and export to `out/`                   |
-| `npm run preview` | Build and serve the static site with Wrangler    |
-| `npm run lint`    | ESLint, with Next's recommended rules             |
-| `npm run format`  | Prettier                                          |
+| Script            | Does                                          |
+| ----------------- | --------------------------------------------- |
+| `npm run dev`     | Dev server                                    |
+| `npm run build`   | Type-check and export to `out/`               |
+| `npm run preview` | Build and serve the static site with Wrangler |
+| `npm run lint`    | ESLint, with Next's recommended rules         |
+| `npm run format`  | Prettier                                      |
 
 ## Structure
 
@@ -78,8 +78,9 @@ credentials (`wrangler login`). A new file extension also needs its content type
 
 ## Deploy
 
-The Website workflow deploys changes to `website/` or the workflow on `main`, and each stable
-release triggers a rebuild. A weekly build on Monday at 03:17 UTC refreshes the GitHub star
-count. The build also reads the latest version and changelog using CI’s `GITHUB_TOKEN`.
+Deploys are manual: run the **Website** workflow on `main` from the Actions tab. Merging a change to
+`website/` does not deploy it. Each stable release also starts the workflow. The build reads the
+latest version, changelog and GitHub star count using CI’s `GITHUB_TOKEN`, so they refresh only
+with a deploy.
 
 Run `npm run preview` to check the exported site at <http://localhost:8787>.

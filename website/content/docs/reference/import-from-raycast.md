@@ -60,9 +60,6 @@ The list of apps excluded from clipboard history is imported along with Clipboar
 If a shortcut uses a modifier Tinycast doesn't recognize, the **whole shortcut is skipped** rather
 than imported as something slightly different.
 
-Tinycast 0.22.0 was the last version to support [Raycast extensions](/docs/extensions).
-Tinycast 0.23.0 removed that support.
-
 ## Clipboard history
 
 Pinned text and image entries stay pinned, so they survive the configured history retention even

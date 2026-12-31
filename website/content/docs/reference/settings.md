@@ -96,9 +96,6 @@ Everything here is **off** by default, except Clipboard and Emoji & Symbols.
 | [AI](/docs/ai)                                        | Enable AI                         | Providers, AI commands, Default model, Reasoning effort, Web search, Suggested replies, Expand thinking, Tool call rounds, Opens to, Start a new conversation after, Keep conversations, System prompt, [MCP servers](/docs/ai/mcp)                                                                                                                                    |
 | [Quick Actions](/docs/ai/quick-actions)               | Enable Quick Actions              | Actions (Replace or Preview, shortcut, prompt, model), Add Quick Action, Model, Reasoning effort, Translate to                                                                                                                                                                                                                                                         |
 
-Tinycast 0.22.0 was the last version to support [Raycast extensions](/docs/extensions).
-Tinycast 0.23.0 removed that support.
-
 ## Advanced
 
 **Backup.** Export a backup, import one, or

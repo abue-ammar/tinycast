@@ -53,7 +53,7 @@ extension ExtensionsSuite.UI {
 
         @Test func badgeStaysWithTheTextButAnIllustrationGetsItsOwnRow() throws {
             let parts = MarkdownInline.parts(
-                "Build ![Open](status.png?raycast-width=16&raycast-height=16) is ready.", .standard)
+                "Build ![Open](status.png?width=16&height=16) is ready.", .standard)
             #expect(MarkdownInline.rows(parts) == [.line(parts)])
             let image = try #require(MarkdownImage(tag: #"<img alt="Open" src="status.gif" height="200" />"#))
             #expect(image.height == 200)

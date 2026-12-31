@@ -109,8 +109,8 @@ For **Self-hosted**, run `./runner.sh start` in `~/Dev/tinycast-runner`, then di
 steps with their credentials. Keep Terminal open through any stable website rebuild.
 Press **Ctrl+C** when idle to stop.
 
-**Website** also offers a runner choice on manual runs. Its scheduled and push builds use
-GitHub. Stable releases pass their runner choice to Website.
+**Website** offers the same runner choice. It runs only when you dispatch it or when a stable
+release starts it, and a release passes on its own runner choice.
 
 To switch providers, start a new run. Re-running an existing job keeps its original choice.
 Check for a published release or tag before starting another release.

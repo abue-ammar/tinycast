@@ -5,15 +5,9 @@ name: Website
 # Requires: CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID secrets, repo Settings → Pages →
 # Source = "GitHub Actions", and Custom domain = tinycast.dev (all one-time setup). None of which a
 # fork has, so both jobs check the repository first rather than failing in someone else's Actions tab.
+#
+# Runs only by hand, or when a stable release dispatches it.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "website/**"
-      - ".github/workflows/website.yml"
-  # Refresh the star count every Monday at 03:17 UTC, even in weeks without a release.
-  schedule:
-    - cron: "17 3 * * 1"
   workflow_dispatch:
     inputs:
       runner:
@@ -72,7 +66,7 @@ jobs:
   # job on purpose: a failed deploy there must not take the forwarder down with it.
   redirect:
     if: >-
-      github.repository == 'abue-ammar/tinycast' && github.event_name != 'schedule' &&
+      github.repository == 'abue-ammar/tinycast' &&
       (inputs.runner != 'Self-hosted' || github.ref == 'refs/heads/main')
     runs-on: *machine
     environment:
