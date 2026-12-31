@@ -24,7 +24,7 @@ export const site = {
   // per-asset cap lives here instead of `public/` — see website/README.md.
   cdn: "https://cdn.tinycast.dev",
   // Keep the last known stable release when GitHub is unavailable or returns stale data.
-  fallbackVersion: "v0.22.0",
+  fallbackVersion: "v0.23.0",
   platform: "macOS 26+",
   license: "AGPL-3.0",
   licenseUrl: "https://github.com/abue-ammar/tinycast/blob/main/LICENSE",

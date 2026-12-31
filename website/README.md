@@ -9,7 +9,7 @@ Next.js (App Router) with a static export, Tailwind v4 for styling, and
 
 ```sh
 npm install
-npm run dev      # http://localhost:3000
+npm run dev      # http://localhost:4871
 ```
 
 `npm install` runs `fumadocs-mdx`, which generates `.source/` from `content/docs/`. That directory is

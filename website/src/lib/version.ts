@@ -27,6 +27,11 @@ export async function latestVersion(): Promise<string> {
   }
 }
 
+/** The release's DMG. The file name must match `dmg_file` in .github/workflows/release.yml. */
+export function dmgUrl(tag: string): string {
+  return `${site.repo}/releases/download/${tag}/Tinycast-${tag.replace(/^v/, "")}.dmg`;
+}
+
 /**
  * The repository's star count, formatted for the header badge, read at build
  * time for the same reason as the version above. Null when the number is

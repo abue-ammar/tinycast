@@ -1,7 +1,7 @@
 import { ArrowUpRight01Icon, Download02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { brewInstallCommand, hero, site } from "../data/site";
-import { latestVersion } from "../lib/version";
+import { dmgUrl, latestVersion } from "../lib/version";
 import { Badges } from "./badges";
 import { Button } from "./ui/button";
 import { CommandLine } from "./ui/command-line";
@@ -81,7 +81,8 @@ export async function Hero() {
             style={{ animationDelay: "240ms" }}
           >
             <Button
-              href={`${site.repo}/releases/latest`}
+              href={dmgUrl(version)}
+              target="_self"
               variant="action"
               size="md"
               className="rounded-xl"

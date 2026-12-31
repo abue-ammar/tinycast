@@ -4,7 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --port 4871",
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
