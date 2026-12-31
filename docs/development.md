@@ -60,10 +60,10 @@ download on demand; none are app resources.
 Xcode's **Debug** configuration builds `Tinycast (Debug).app`. You can run it alongside
 `Tinycast.app`. Each build has its own settings, login item and macOS permissions.
 
-| Setting | Debug build | Release build |
-| --- | --- | --- |
-| Bundle ID | `com.abueammar.tinycast.dev` | `com.abueammar.tinycast` |
-| Deeplink prefix | `tinycast-dev://` | `tinycast://` |
+| Setting                | Debug build                            | Release build                      |
+| ---------------------- | -------------------------------------- | ---------------------------------- |
+| Bundle ID              | `com.abueammar.tinycast.dev`           | `com.abueammar.tinycast`           |
+| Deeplink prefix        | `tinycast-dev://`                      | `tinycast://`                      |
 | Optional settings file | `~/.config/tinycast-dev/settings.json` | `~/.config/tinycast/settings.json` |
 
 The bundle ID determines where each build stores its data.

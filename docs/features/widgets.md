@@ -43,37 +43,37 @@ Music on Return. Hiding titles keeps the count on Notes and AI Chat Sessions.
 
 ## Keyboard and pointer
 
-| Input | Behavior |
-| --- | --- |
-| ↑ from compact Search | Select the first card. The shortcut bar expands to reveal it. An already visible row stays in place. |
-| ↓ from Compact | Expand onto the ordinary result or run the selected compact shortcut. |
-| Fresh ↑ from the first ordinary result | Select the widgets. Holding ↑ stops at the first ordinary result. |
-| ← and → on a widget | Select adjacent cards and stop at the ends. |
-| ↓ on a widget | Select the first ordinary result. |
-| Return and ⌘K | Run the selected card’s primary action or search its actions. Right-click selects a card and opens its actions. |
-| ⇧⌘↑ and ⇧⌘↓ | Move through the selected card’s pages. Hover over the dots and click the upper or lower arrow to go back or forward. Scrolling moves the launcher list. |
-| ⌘+ or ⌘= and ⌘− | Change width when the selected card has a larger or smaller size available. |
-| ⌘1 through ⌘0 | Launch the existing favorite in that position. |
-| Typing or pasting | Keep input in Search. The first character, including a space, removes the widget row. |
+| Input                                  | Behavior                                                                                                                                                 |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ↑ from compact Search                  | Select the first card. The shortcut bar expands to reveal it. An already visible row stays in place.                                                     |
+| ↓ from Compact                         | Expand onto the ordinary result or run the selected compact shortcut.                                                                                    |
+| Fresh ↑ from the first ordinary result | Select the widgets. Holding ↑ stops at the first ordinary result.                                                                                        |
+| ← and → on a widget                    | Select adjacent cards and stop at the ends.                                                                                                              |
+| ↓ on a widget                          | Select the first ordinary result.                                                                                                                        |
+| Return and ⌘K                          | Run the selected card’s primary action or search its actions. Right-click selects a card and opens its actions.                                          |
+| ⇧⌘↑ and ⇧⌘↓                            | Move through the selected card’s pages. Hover over the dots and click the upper or lower arrow to go back or forward. Scrolling moves the launcher list. |
+| ⌘+ or ⌘= and ⌘−                        | Change width when the selected card has a larger or smaller size available.                                                                              |
+| ⌘1 through ⌘0                          | Launch the existing favorite in that position.                                                                                                           |
+| Typing or pasting                      | Keep input in Search. The first character, including a space, removes the widget row.                                                                    |
 
 Marked text, the Actions search field and inline arguments keep their existing input handling.
 Remove a widget explicitly in Settings or Actions. Delete chords never remove a widget.
 
 ## Sources and lifetimes
 
-| Card | Data and action |
-| --- | --- |
-| Weather | Type a city in Settings and click a suggestion or use ↑, ↓ and Return. Change City keeps the saved location until you choose a replacement. The city’s hourly forecast uses regional temperature units and the city’s clock. Return advances or retries. |
-| Flight Tracker | Enter one flight number. The card follows the nearest flight. Return opens the [flight details](#flight-tracker). |
-| Agenda | The existing calendar agenda omits the occurrence already shown by Join Meeting. Open an event directly, or open My Schedule from a wider card. |
-| World Clocks | Configure up to twelve named time zones. Times use the calculator’s clock format. Click a city to copy its time. The footer identifies the city Return copies. |
-| Notes | Open a recent note or Search Notes. The card shows any loaded summaries while it lists Markdown files off the main actor. It refreshes on each appearance and every 30 seconds while visible, without creating a folder or changing the editor. |
-| AI Usage | The [plan monitor](ai.md#plan-usage-in-the-menu-bar) supplies Claude and ChatGPT windows. Up to four readings use gauges. Larger sets use rows. Hover for reset times and refresh status. Return refreshes without enabling an icon or alerts. |
-| AI Chat Sessions | Open a recent chat or the history list. A speech bubble with dots indicates an active reply. |
-| Now Playing | Follow the current macOS media session, including browser players. Wider cards show progress and supported transport actions. Return toggles playback or opens the source if it offers no toggle. |
-| Network | Download above and upload below a common baseline, in bytes per second. Match 64-bit counters by interface on `en*` links. Virtual tunnels are excluded to avoid double counting. |
-| Memory Usage | Estimate used physical memory from internal pages less purgeable pages, plus wired and compressed pages. Scale by physical memory. |
-| CPU Usage | Compare host ticks across all cores. User time includes nice ticks. The range is always 0–100%. |
+| Card             | Data and action                                                                                                                                                                                                                                          |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Weather          | Type a city in Settings and click a suggestion or use ↑, ↓ and Return. Change City keeps the saved location until you choose a replacement. The city’s hourly forecast uses regional temperature units and the city’s clock. Return advances or retries. |
+| Flight Tracker   | Enter one flight number. The card follows the nearest flight. Return opens the [flight details](#flight-tracker).                                                                                                                                        |
+| Agenda           | The existing calendar agenda omits the occurrence already shown by Join Meeting. Open an event directly, or open My Schedule from a wider card.                                                                                                          |
+| World Clocks     | Configure up to twelve named time zones. Times use the calculator’s clock format. Click a city to copy its time. The footer identifies the city Return copies.                                                                                           |
+| Notes            | Open a recent note or Search Notes. The card shows any loaded summaries while it lists Markdown files off the main actor. It refreshes on each appearance and every 30 seconds while visible, without creating a folder or changing the editor.          |
+| AI Usage         | The [plan monitor](ai.md#plan-usage-in-the-menu-bar) supplies Claude and ChatGPT windows. Up to four readings use gauges. Larger sets use rows. Hover for reset times and refresh status. Return refreshes without enabling an icon or alerts.           |
+| AI Chat Sessions | Open a recent chat or the history list. A speech bubble with dots indicates an active reply.                                                                                                                                                             |
+| Now Playing      | Follow the current macOS media session, including browser players. Wider cards show progress and supported transport actions. Return toggles playback or opens the source if it offers no toggle.                                                        |
+| Network          | Download above and upload below a common baseline, in bytes per second. Match 64-bit counters by interface on `en*` links. Virtual tunnels are excluded to avoid double counting.                                                                        |
+| Memory Usage     | Estimate used physical memory from internal pages less purgeable pages, plus wired and compressed pages. Scale by physical memory.                                                                                                                       |
+| CPU Usage        | Compare host ticks across all cores. User time includes nice ticks. The range is always 0–100%.                                                                                                                                                          |
 
 Now Playing checks the local session about every three seconds while visible. After a command
 it checks again briefly if the player still reports the previous state. The bundled

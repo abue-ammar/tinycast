@@ -41,8 +41,8 @@ Same split as `WindowManagement`: a pure half that decides, an impure half that 
 | `Service/UninstallRunner.swift`                      | **Impure.** `trashItem`, and nothing else                                                                                    |
 | `Service/UninstallSession.swift`                     | `@MainActor` lifecycle behind the screen                                                                                     |
 | `UI/UninstallScreen.swift`, `UI/UninstallView.swift` | The palette screen, list, row and actions menu                                                                               |
-| `UI/UninstallCoordinator.swift`                      | Palette actions and post-uninstall cleanup                                                                                  |
-| `UI/UninstallOperation.swift`                        | Confirms the selected items, waits for the installation to quit, runs the Trash move, and presents the result               |
+| `UI/UninstallCoordinator.swift`                      | Palette actions and post-uninstall cleanup                                                                                   |
+| `UI/UninstallOperation.swift`                        | Confirms the selected items, waits for the installation to quit, runs the Trash move, and presents the result                |
 
 `UninstallTests` covers the first five, so they stay Foundation-only and take every environment
 fact as a parameter. The scanner hands the rules **child names**, never

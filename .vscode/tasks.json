@@ -6,11 +6,16 @@
       "type": "process",
       "command": "xcodebuild",
       "args": [
-        "-project", "Tinycast.xcodeproj",
-        "-scheme", "Tinycast",
-        "-configuration", "Debug",
-        "-destination", "platform=macOS,arch=arm64",
-        "-derivedDataPath", "build/DerivedData",
+        "-project",
+        "Tinycast.xcodeproj",
+        "-scheme",
+        "Tinycast",
+        "-configuration",
+        "Debug",
+        "-destination",
+        "platform=macOS,arch=arm64",
+        "-derivedDataPath",
+        "build/DerivedData",
         "build"
       ],
       "options": {
