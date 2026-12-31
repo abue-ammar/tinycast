@@ -13,27 +13,30 @@ nonisolated struct ExtensionIndex: Sendable {
         case current
         case update(ExtensionIndexFile.Entry)
         case pinned(ExtensionIndexFile.Entry)
+        case unlisted
         case needsNewerTinycast
         case revoked
     }
 
     private let entries: [String: ExtensionIndexFile.Entry]
+    private let unlisted: Set<String>
     private let revoked: [String: Set<String>]
     private let host: ExtensionAPIVersion
 
     init(_ file: ExtensionIndexFile, host: ExtensionAPIVersion) {
         entries = Dictionary(file.extensions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        unlisted = Set(file.unlisted)
         revoked = file.revoked.reduce(into: [:]) { $0[$1.id, default: []].formUnion($1.versions) }
         self.host = host
     }
 
     func canInstall(_ entry: ExtensionIndexFile.Entry) -> Bool {
-        host.canRun(entry.api) && !isRevoked(entry.id, version: entry.version)
+        !unlisted.contains(entry.id) && host.canRun(entry.api) && !isRevoked(entry.id, version: entry.version)
     }
 
-    /// Treat missing entries as incompatible because the decoder skips unreadable entries.
     func status(of installed: Installed) -> Status {
         if isRevoked(installed.id, version: installed.version) { return .revoked }
+        if unlisted.contains(installed.id) { return .unlisted }
         guard let entry = entries[installed.id] else { return .needsNewerTinycast }
         guard Self.isVersion(entry.version, newerThan: installed.version),
             !isRevoked(entry.id, version: entry.version)

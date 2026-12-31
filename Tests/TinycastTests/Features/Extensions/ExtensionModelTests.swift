@@ -28,10 +28,12 @@ extension ExtensionsSuite {
         }
 
         private static func index(
-            _ entries: [ExtensionIndexFile.Entry], revoked: [ExtensionIndexFile.Revocation] = []
+            _ entries: [ExtensionIndexFile.Entry], unlisted: [String] = [],
+            revoked: [ExtensionIndexFile.Revocation] = []
         ) -> ExtensionIndex {
             ExtensionIndex(
-                ExtensionIndexFile(revision: 1, featured: [], extensions: entries, revoked: revoked),
+                ExtensionIndexFile(
+                    revision: 1, featured: [], extensions: entries, unlisted: unlisted, revoked: revoked),
                 host: host)
         }
 
@@ -75,6 +77,28 @@ extension ExtensionsSuite {
             let index = Self.index([update])
             #expect(index.status(of: Self.installed("weather", "1.2.0")) == .update(update))
             #expect(index.status(of: Self.installed("weather", "1.2.0", pinned: true)) == .pinned(update))
+        }
+
+        @Test(arguments: [false, true])
+        func unlistingPausesInstallsAndUpdatesUntilRelisted(_ pinned: Bool) {
+            let installed = Self.installed("weather", "1.2.0", pinned: pinned)
+            let update = Self.entry("weather", "1.3.0")
+            let hidden = Self.index([], unlisted: ["weather"])
+            #expect(hidden.status(of: installed) == .unlisted)
+            #expect(!hidden.canInstall(update))
+            #expect(hidden.updates(for: [installed]).isEmpty)
+
+            let relisted = Self.index([update])
+            #expect(relisted.canInstall(update))
+            #expect(relisted.status(of: installed) == (pinned ? .pinned(update) : .update(update)))
+            #expect(relisted.updates(for: [installed]) == (pinned ? [] : [update]))
+        }
+
+        @Test func revocationTakesPriorityWhileAnExtensionIsUnlisted() {
+            let index = Self.index(
+                [], unlisted: ["weather"], revoked: [.init(id: "weather", versions: ["1.2.0"])])
+            #expect(index.status(of: Self.installed("weather", "1.2.0", pinned: true)) == .revoked)
+            #expect(index.status(of: Self.installed("weather", "1.1.0")) == .unlisted)
         }
 
         @Test(arguments: ["1.3.0", "1.4.0"])

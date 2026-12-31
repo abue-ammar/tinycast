@@ -6,17 +6,22 @@ nonisolated public struct ExtensionIndexFile: Codable, Sendable, Equatable {
     public let revision: UInt64
     public let featured: [String]
     public let extensions: [Entry]
+    public let unlisted: [String]
     public let revoked: [Revocation]
 
-    public init(revision: UInt64, featured: [String], extensions: [Entry], revoked: [Revocation]) {
+    public init(
+        revision: UInt64, featured: [String], extensions: [Entry], unlisted: [String] = [],
+        revoked: [Revocation]
+    ) {
         self.revision = revision
         self.featured = featured
         self.extensions = extensions
+        self.unlisted = unlisted
         self.revoked = revoked
     }
 
     private enum CodingKeys: String, CodingKey {
-        case revision, featured, extensions, revoked
+        case revision, featured, extensions, unlisted, revoked
     }
 
     public init(from decoder: any Decoder) throws {
@@ -25,6 +30,7 @@ nonisolated public struct ExtensionIndexFile: Codable, Sendable, Equatable {
         featured = try container.decode([String].self, forKey: .featured)
         // A newer minor's entry may name a permission or mode this build can't read, or run.
         extensions = try container.decode([Readable<Entry>].self, forKey: .extensions).compactMap(\.value)
+        unlisted = try container.decodeIfPresent([String].self, forKey: .unlisted) ?? []
         revoked = try container.decode([Revocation].self, forKey: .revoked)
     }
 
