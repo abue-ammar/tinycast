@@ -2,7 +2,7 @@ import AppKit
 import UniformTypeIdentifiers
 
 extension UTType {
-    /// Not per-channel: a UTI names an interchange format, so Dev must read stable's exports.
+    /// All builds share the UTI so a Debug build can read exports from the release build.
     static let tinycastBackup = UTType(exportedAs: "com.tinycast.backup")
 }
 

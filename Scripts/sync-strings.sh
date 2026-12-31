@@ -39,7 +39,7 @@ sync_catalog() {
 
 intermediates="$DERIVED/Build/Intermediates.noindex"
 sync_catalog Tinycast/Resources/Localizable.xcstrings \
-    "$intermediates/Tinycast.build/Debug/Tinycast.build/Objects-normal/arm64/Tinycast Dev.SwiftFileList"
+    "$intermediates/Tinycast.build/Debug/Tinycast.build/Objects-normal/arm64/Tinycast (Debug).SwiftFileList"
 sync_catalog Packages/CalculatorEngine/Sources/CalculatorEngine/Resources/Localizable.xcstrings \
     "$intermediates/CalculatorEngine.build/Debug/CalculatorEngine-t.build/Objects-normal/arm64/CalculatorEngine.SwiftFileList"
 

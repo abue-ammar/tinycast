@@ -101,8 +101,8 @@ refreshes collapse into a single trailing scan.
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ---------------------------------- |
 | title            | the display name                                                                                                                          | the query read into Latin | yes                                |
 | alternate titles | the bundle's names in the user's other languages and English, a renamed bundle's file name, `CFBundleAlternateNames`, a snippet's keyword | the query as typed        | yes                                |
-| subtitle         | a row's own subtitle: a second copy's version, or what a command acts on                                                                                | the query read into Latin | yes                  |
-| keywords         | the declared Info.plist name, a meeting's calendar, and the title and subtitle joined both ways        | the query read into Latin | no: they only make an entry appear                                    |
+| subtitle         | a row's own subtitle: a second copy's version, or what a command acts on                                                                  | the query read into Latin | yes                                |
+| keywords         | the declared Info.plist name, a meeting's calendar, and the title and subtitle joined both ways                                           | the query read into Latin | no: they only make an entry appear |
 
 An entry appears when the user's alias is an exact or prefix hit, or when any field passes the
 sensitivity; an alias that is neither counts as one more alternate title. Bundle identifiers and
@@ -615,9 +615,10 @@ Shortcuts. See [apple-shortcuts.md](apple-shortcuts.md).
 
 ## Extension commands
 
-**Enable Extensions** is local to this Mac and defaults to off.
-Release and public beta show only **Coming Soon** in Settings → Extensions. Settings search
-offers the pane itself. Tinycast Dev keeps the controls, search results and live logs described below.
+**Enable Extensions** is local to this Mac and defaults to off. For packed bundles and Live Logs,
+use [Developer Mode](../development.md#developer-mode-for-extensions) in the Debug build of Tinycast.
+If both builds are running, use the launcher in **Tinycast (Debug)** or a `tinycast-dev://` link
+to open a local command.
 
 `ExtensionCoordinator` scans bundles off the main thread when extensions turn on, the launcher opens
 or the Extensions pane opens. It builds one `AppEntry.Kind.extensionCommand` row per command
@@ -678,12 +679,12 @@ can refresh in place. The refresh uses background privileges and leaves user act
 
 `ExtensionScreenView` draws the last render's tree:
 
-| Tree   | Drawn by              | Keys                                                              |
-| ------ | --------------------- | ----------------------------------------------------------------- |
-| List   | `ExtensionListView`   | ↑/↓ by row                                                        |
+| Tree   | Drawn by              | Keys                                                                |
+| ------ | --------------------- | ------------------------------------------------------------------- |
+| List   | `ExtensionListView`   | ↑/↓ by row                                                          |
 | Grid   | `ExtensionGridView`   | Arrows by cell, through `PaletteGridGeometry`; one to eight columns |
-| Detail | `ExtensionDetailView` | None; it scrolls, and its links open only when they are `https`   |
-| Form   | `ExtensionFormView`   | Tab between fields, ⌘↵ for the first action, Escape to leave      |
+| Detail | `ExtensionDetailView` | None; it scrolls, and its links open only when they are `https`     |
+| Form   | `ExtensionFormView`   | Tab between fields, ⌘↵ for the first action, Escape to leave        |
 
 - **The rows and the drawing come from one tree**, `ExtensionScreenSession.ui(matching:)`. Tinycast
   filters regular collections locally and passes custom searches to the extension. A command can

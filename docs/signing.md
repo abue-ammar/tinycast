@@ -101,7 +101,7 @@ embedded provisioning profile authorizes them. So a build claims them only when 
 - **Releases** pass `Tinycast/TinycastCloud.entitlements` and the channel's Developer ID profile,
   committed in `Config/Profiles/` (a profile holds no secret). `verify-signature.sh` asserts the
   profile, the `iCloud.<bundle id>` container, Production and production push.
-- **The Dev build** signs with Apple Development and the Dev profile through a gitignored
+- **The Debug build** uses Apple Development and a development profile specified in a gitignored
   `Config/Local.xcconfig`, which every target's Debug configuration includes:
 
   ```
@@ -122,7 +122,7 @@ an App ID invalidates its profiles; remake them and replace the files.
 
 **Release only**, on both targets: `ENABLE_HARDENED_RUNTIME: YES`, which notarization requires. Debug
 must stay without it: hardened runtime turns on library validation, and Xcode's
-`Tinycast Dev.debug.dylib` is refused at launch because a self-signed identity carries no Team ID for
+`Tinycast (Debug).debug.dylib` is refused at launch because a self-signed identity carries no Team ID for
 the loader to match. The flag is not part of the designated requirement, so turning it on costs no
 Accessibility grant. Each entitlement in `Tinycast/Tinycast.entitlements` earns its place:
 

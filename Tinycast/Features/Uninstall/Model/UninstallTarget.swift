@@ -49,7 +49,7 @@ struct UninstallIdentity: Hashable, Sendable {
         "syncservices", "webkit"
     ]
 
-    /// Nil refuses the uninstall; `ownBundleID` is the running identity, so Dev refuses itself.
+    /// Compare with the running bundle ID so each build refuses to uninstall itself.
     static func make(
         target: UninstallTarget, otherAppNames: [String], otherBundleIDs: [String] = [],
         ownBundleID: String?, ownBundleURL: URL

@@ -52,10 +52,11 @@ city locally in Settings.
 ```
 
 The other identifiers are `flightTracker`, `notes`, `aiUsage`, `chatSessions`, `nowPlaying`, `network`, `memory` and
-`cpu`. Tinycast Dev also accepts `extension-command:<extension-id>/<command-name>` for a view
-command that offers a widget. For example, use `extension-command:hello/browse-tasks` for
-[Hello’s sample list](widgets.md#extension-lists-in-tinycast-dev). The layout cannot enable
-Extensions. Invalid or incomplete arrangements leave the existing layout intact.
+`cpu`. A widget supplied by a view command uses `extension-command:<extension-id>/<command-name>`.
+To test [Hello’s sample list](widgets.md#extension-lists), enable the settings file in the Debug
+build of Tinycast and use `extension-command:hello/browse-tasks` in
+`~/.config/tinycast-dev/settings.json`. The layout cannot enable Extensions.
+Invalid or incomplete arrangements leave the existing layout intact.
 
 `appearance.widgetFlight` holds a flight number such as `"BA282"`. Use `null` to clear it.
 The number stays out of backups and iCloud Sync. Only a visible Flight Tracker requests data.
@@ -87,10 +88,10 @@ value. `[]` removes every shortcut, and omitting the key leaves the current sele
 
 ## Location
 
-`~/.config/tinycast/settings.json` on stable; another channel suffixes the folder, so Dev uses
-`tinycast-dev` and a fork its bundle ID. `$XDG_CONFIG_HOME` is not read, because an app opened from
-Finder never sees the shell's environment. A symlink is followed and kept: the write lands in its
-target, so a file linked from a dotfiles repository stays linked.
+The release build uses `~/.config/tinycast/settings.json`. The Debug build uses
+`~/.config/tinycast-dev/settings.json`. A fork uses its bundle ID as the folder name.
+Apps opened from Finder do not inherit the shell environment, so Tinycast ignores
+`$XDG_CONFIG_HOME`. If the file is a symlink, Tinycast writes to the target and keeps the link.
 
 ## Sync
 

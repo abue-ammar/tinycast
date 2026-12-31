@@ -884,7 +884,7 @@ The [installed command list](#installed-extensions) shares the Applications row.
   `SettingsSearchEntry.ID`, so result identities never share a selection namespace with `SettingsTab`.
   ⌘F focuses the field, Escape clears it.
 - **List built-in settings in `SettingsSearchCatalog`.** Include each row's anchor, title and
-  keywords the title doesn't contain ("caps lock" for Hyper Key). Tinycast Dev adds entries
+  keywords the title doesn't contain ("caps lock" for Hyper Key). The Debug build adds entries
   for installed extensions from their manifests and command aliases when the user searches.
   Matching reuses `FuzzyMatch` (`Launcher/Model/SearchRelevance.swift`), multi-term like `NoteSearch`:
   every term must hit the title, the breadcrumb or a keyword, a title hit outranks the rest, and a
@@ -943,7 +943,7 @@ The [installed command list](#installed-extensions) shares the Applications row.
 
 ### Installed extensions
 
-In Tinycast Dev, **Manage Extensions** controls extension support. **Developer Mode** has its own
+In the Debug build, **Manage Extensions** controls extension support. **Developer Mode** has its own
 sidebar entry for the developer folder and live logs. The collapsible **Installed** section links to one
 page per extension. Disabling an extension keeps its page and saved choices available. Use
 `SettingsListMetrics.featureIconSize` beside the name and description in the first toggle row.

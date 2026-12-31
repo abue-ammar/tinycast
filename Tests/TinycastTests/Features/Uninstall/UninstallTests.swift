@@ -232,15 +232,15 @@ extension UninstallSuite {
             #expect(Self.make(target) == nil)
         }
 
-        @Test func theDevChannelRefusesItselfToo() {
-            let devURL = URL(fileURLWithPath: "/Applications/Tinycast Dev.app")
+        @Test func theDebugBuildRefusesItselfToo() {
+            let debugURL = URL(fileURLWithPath: "/Applications/Tinycast (Debug).app")
             #expect(
-                Self.make(Self.devTarget, ownBundleID: "com.abueammar.tinycast.dev", ownBundleURL: devURL)
+                Self.make(Self.debugTarget, ownBundleID: "com.abueammar.tinycast.dev", ownBundleURL: debugURL)
                     == nil)
         }
 
-        @Test func aStableBuildCanUninstallADevBuild() {
-            #expect(Self.make(Self.devTarget) != nil)
+        @Test func aStableBuildCanUninstallADebugBuild() {
+            #expect(Self.make(Self.debugTarget) != nil)
         }
 
         @Test func theRunningBundleURLIsRefusedUnderAnyID() {
@@ -534,8 +534,9 @@ extension UninstallSuite {
 
         // MARK: - Fixtures
 
-        private static let devTarget = target(
-            "/Applications/Tinycast Dev.app", bundleID: "com.abueammar.tinycast.dev", name: "Tinycast Dev")
+        private static let debugTarget = target(
+            "/Applications/Tinycast (Debug).app", bundleID: "com.abueammar.tinycast.dev",
+            name: "Tinycast (Debug)")
         private static let planTarget = target(
             "/Applications/Test App.app", bundleID: "com.foo.Bar", name: "Test App")
 

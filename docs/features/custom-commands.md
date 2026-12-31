@@ -119,7 +119,7 @@ minimal one; the interactive shell itself is ~2 ms, the rest is the user's own c
 Interactive prompts still cannot block. Standard input is `/dev/null` (or, under **Show output**, a
 pty already sent EOF), so a `read` gets EOF and
 returns non-zero, and a launchd-launched app has no controlling terminal, so `/dev/tty` fails with
-`device not configured`. A dev build launched _from a terminal_ inherits that terminal's tty, so an rc
+`device not configured`. A Debug build launched _from a terminal_ inherits that terminal's tty, so an rc
 file reading `/dev/tty` can hang there but not for real users. There is **no timeout**: Tinycast never kills a
 running command except through the output window's Stop button, and a command outlives Tinycast
 quitting.

@@ -351,7 +351,7 @@ machine for it.
   Changing Keys** (other apps' modifying keyboard taps from `CGGetEventTapList`), where one averaging
   50 ms or more per event is marked slow, since it delays all typing. Those taps are listed, never
   acted on: most are benign.
-- **Another Tinycast.** Release and Dev builds would each remap the key and rewrite every event.
+- **Another Tinycast.** Release and Debug builds would each remap the key and rewrite every event.
   `RemapInstanceLock` holds an `flock` on `com.tinycast.hyper-key.lock` in the shared temporary
   directory while a key is live and during recovery cleanup. The kernel drops it when its holder
   exits, so no record goes stale. The holder writes its pid so the refused process can name it in the
