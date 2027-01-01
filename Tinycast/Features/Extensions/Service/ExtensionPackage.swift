@@ -5,6 +5,10 @@ import os
 nonisolated struct ExtensionPackage: Sendable {
     typealias Verify = @Sendable (URL, String) throws -> Void
 
+    private static let stagingPrefix = ".install-"
+    private static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions")
+
     private let directory: URL
     private let bundle: ExtensionBundle
     private let destination: URL
@@ -42,7 +46,7 @@ nonisolated struct ExtensionPackage: Sendable {
         guard descriptor >= 0 else { throw ExtensionInstallation.Failure.storage }
         let store = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         let root = folder.resolvingSymlinksInPath()
-        let directory = root.appending(path: ".install-\(UUID())", directoryHint: .isDirectory)
+        let directory = root.appending(path: stagingPrefix + UUID().uuidString, directoryHint: .isDirectory)
         guard mkdirat(descriptor, directory.lastPathComponent, 0o700) == 0 else {
             throw ExtensionInstallation.Failure.storage
         }
@@ -118,14 +122,31 @@ nonisolated struct ExtensionPackage: Sendable {
         Self.discard(directory)
     }
 
+    // Only Main's first scan runs before any install can start.
+    static func discardAbandoned(in folder: URL) {
+        guard ExtensionBundle.isDirectory(folder) else { return }
+        do {
+            for url in try FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: nil)
+            {
+                guard !Task.isCancelled else { return }
+                let name = url.lastPathComponent
+                guard name.hasPrefix(stagingPrefix),
+                    UUID(uuidString: String(name.dropFirst(stagingPrefix.count))) != nil,
+                    ExtensionBundle.isDirectory(url)
+                else { continue }
+                discard(url)
+            }
+        } catch {
+            logger.error("Could not list staged Store packages.")
+        }
+    }
+
     private static func discard(_ directory: URL) {
         do {
             try FileManager.default.removeItem(at: directory)
         } catch {
-            Logger(
-                subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast", category: "Extensions"
-            )
-            .error("Could not remove a staged Store package.")
+            logger.error("Could not remove a staged Store package.")
         }
     }
 }

@@ -128,8 +128,9 @@ final class ExtensionCoordinator {
         guard settings.extensionsEnabled else { return }
         refreshTask?.cancel()
         let developerMode = isDeveloperModeOn
+        let cleanStaging = ProcessRole.current == .main && !hasScanned
         refreshTask = Task {
-            let found = await Self.scan(developerMode: developerMode)
+            let found = await Self.scan(developerMode: developerMode, cleanStaging: cleanStaging)
             await catalog.waitForCache()
             guard !Task.isCancelled else { return }
             refreshTask = nil
@@ -161,7 +162,8 @@ final class ExtensionCoordinator {
     }
 
     @concurrent
-    private static func scan(developerMode: Bool) async -> [String: ExtensionBundle] {
+    private static func scan(developerMode: Bool, cleanStaging: Bool) async -> [String: ExtensionBundle] {
+        if cleanStaging { ExtensionPackage.discardAbandoned(in: ExtensionBundle.storeFolder) }
         let found = ExtensionBundle.available(developerMode: developerMode)
         return Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
@@ -191,13 +193,7 @@ final class ExtensionCoordinator {
     private func applySchedules(_ bundles: [String: ExtensionBundle]) {
         let disabled = Set(bundles.keys.filter { !isEnabled($0) })
         core.extensionDeadlines.setExtensions(bundles.mapValues(\.manifest.name), disabled: disabled)
-        let eligible = bundles.values.compactMap { bundle -> String? in
-            guard bundle.manifest.permissions.contains(.powerAssertions),
-                let api = bundle.manifest.api, ExtensionAPIVersion.current.canRun(api)
-            else { return nil }
-            return bundle.id
-        }
-        core.extensionPower.setExtensions(Set(eligible), disabled: disabled)
+        core.extensionPower.setExtensions(bundles, disabled: disabled)
     }
 
     func icon(for id: ExtensionCommandID) -> TileArtwork? {

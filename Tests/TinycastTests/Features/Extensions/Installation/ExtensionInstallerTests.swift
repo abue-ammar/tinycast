@@ -399,6 +399,27 @@ extension ExtensionsSuite.Installation {
             #expect(store.reports.count == 1)
         }
 
+        @Test func startupRemovesOnlyAbandonedStagingDirectories() async throws {
+            let store = try Store()
+            let old = try await store.installFirst()
+            let files = FileManager.default
+            let stage = store.folder.appending(path: ".install-\(UUID())")
+            try files.createDirectory(at: stage, withIntermediateDirectories: false)
+            try files.copyItem(at: old.url, to: stage.appending(path: "test.tcext"))
+            let unrelated = store.folder.appending(path: ".install-notes")
+            try files.createDirectory(at: unrelated, withIntermediateDirectories: false)
+            let link = store.folder.appending(path: ".install-\(UUID())")
+            try files.createSymbolicLink(at: link, withDestinationURL: old.url)
+
+            #expect(store.rediscover() == [old])
+            #expect(files.fileExists(atPath: stage.path))
+            ExtensionPackage.discardAbandoned(in: store.folder)
+            #expect(!files.fileExists(atPath: stage.path))
+            #expect(files.fileExists(atPath: unrelated.path))
+            #expect(files.fileExists(atPath: link.path))
+            #expect(store.rediscover() == [old])
+        }
+
         @Test func aStoreDirectoryLinkNeverReceivesAStagedPackage() async throws {
             let store = try Store()
             let entry = try await store.offer("1.0.0")

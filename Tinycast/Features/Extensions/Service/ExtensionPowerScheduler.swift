@@ -87,7 +87,19 @@ final class ExtensionPowerScheduler {
         }
     }
 
-    /// Disabled owners keep recurring schedules. Removed or ineligible owners keep nothing.
+    func setExtensions(_ bundles: [String: ExtensionBundle], disabled: Set<String>) {
+        var permitted: Set<String> = []
+        var disabled = disabled
+        for (id, bundle) in bundles where bundle.manifest.permissions.contains(.powerAssertions) {
+            permitted.insert(id)
+            if bundle.manifest.api.map(ExtensionAPIVersion.current.canRun) != true {
+                disabled.insert(id)
+            }
+        }
+        setExtensions(permitted, disabled: disabled)
+    }
+
+    /// Disabled owners keep recurring schedules. Removed owners keep nothing.
     func setExtensions(_ extensionIDs: Set<String>, disabled: Set<String> = []) {
         let active = extensionIDs.subtracting(disabled)
         var updated = owners
