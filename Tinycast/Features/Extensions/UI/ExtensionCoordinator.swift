@@ -17,6 +17,14 @@ final class ExtensionCoordinator {
     private(set) var shown: Shown?
     private(set) var widgets: [ExtensionCommandID: ExtensionWidgetSession] = [:]
     let remoteImages = ExtensionDataImage.RemoteCache()
+    @ObservationIgnored private(set) lazy var catalog = ExtensionIndexStore(changed: { [weak self] in
+        // Publishing an empty list before the first scan would clear saved schedules.
+        guard let self, ProcessRole.current == .main, settings.extensionsEnabled, !bundles.isEmpty else {
+            return
+        }
+        publish(bundles)
+        applyBackground()
+    })
 
     private let settings: AppSettings
     private let appIndex: AppIndex
@@ -59,6 +67,7 @@ final class ExtensionCoordinator {
 
     func isEnabled(_ id: String) -> Bool {
         guard settings.extensionsEnabled else { return false }
+        if let bundle = bundles[id], catalog.index?.revokes(bundle) == true { return false }
         if let mainApp = core.mainApp { return mainApp.status.extensions?[id]?.isEnabled ?? true }
         return core.installedExtensions.record(for: id).isEnabled
     }
@@ -68,7 +77,8 @@ final class ExtensionCoordinator {
     }
 
     func setEnabled(_ enabled: Bool, for id: String) throws {
-        guard bundles[id] != nil else { throw CocoaError(.fileNoSuchFile) }
+        guard let bundle = bundles[id] else { throw CocoaError(.fileNoSuchFile) }
+        if enabled, catalog.index?.revokes(bundle) == true { throw CocoaError(.fileReadNoPermission) }
         try core.extensions.setEnabled(enabled, for: id)
         if !enabled { core.extensionSnapshots.invalidateMenuBars(for: id) }
         publish(bundles)
@@ -79,6 +89,7 @@ final class ExtensionCoordinator {
     func applySettings() {
         let enabled = settings.extensionsEnabled
         core.extensions.setEnabled(enabled)
+        if ProcessRole.current == .main { catalog.setEnabled(enabled) }
         #if DEBUG
             core.extensions.setDeveloperMode(isDeveloperModeOn)
             if enabled, !isDeveloperModeOn {
@@ -105,6 +116,7 @@ final class ExtensionCoordinator {
         let developerMode = isDeveloperModeOn
         refreshTask = Task {
             let found = await Self.scan(developerMode: developerMode)
+            await catalog.waitForCache()
             guard !Task.isCancelled else { return }
             refreshTask = nil
             guard settings.extensionsEnabled else { return }
@@ -138,6 +150,9 @@ final class ExtensionCoordinator {
 
     /// Disabled bundles stay available for Settings but lose their running commands.
     private func publish(_ listed: [String: ExtensionBundle]) {
+        if ProcessRole.current == .main, let index = catalog.index {
+            core.extensions.applyRevocations(index, to: listed)
+        }
         if let draft = palette.extensionArgumentDraft,
             let id = ExtensionCommandID(entryID: draft.entryID),
             listed[id.extensionID] != bundles[id.extensionID] || !isEnabled(id.extensionID)
@@ -419,7 +434,7 @@ final class ExtensionCoordinator {
         var shown: [ExtensionCommandID: (bundle: ExtensionBundle, title: String)] = [:]
         var refreshed: [ExtensionCommandID: ExtensionManifest.Interval] = [:]
         if settings.extensionsEnabled {
-            for bundle in bundles.values {
+            for bundle in bundles.values where isEnabled(bundle.id) {
                 let record = core.installedExtensions.record(for: bundle.id)
                 for command in record.shownMenuBarCommands(of: bundle.manifest) {
                     shown[ExtensionCommandID(extensionID: bundle.id, command: command.name)] =

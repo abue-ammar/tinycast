@@ -2,6 +2,12 @@ import CoreGraphics
 import Foundation
 import os
 
+extension ExtensionIndex {
+    func revokes(_ bundle: ExtensionBundle) -> Bool {
+        bundle.origin == .store && isRevoked(bundle.id, version: bundle.manifest.version)
+    }
+}
+
 /// One packed `<id>.tcext`: where it lives, what its manifest says and where it came from.
 struct ExtensionBundle: Sendable, Equatable {
     enum Origin: Sendable {

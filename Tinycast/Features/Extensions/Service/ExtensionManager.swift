@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 /// Every extension process: one per extension, each checked before it spawns, and none while off.
 @MainActor
@@ -21,7 +22,8 @@ final class ExtensionManager {
     private var running: [String: Run] = [:]
     /// The runs of an extension still to come, in order, while its current process runs or stops.
     private var waiting: [String: [Run]] = [:]
-    private let signatures: ExtensionSignatureService
+    private var index: ExtensionIndex?
+    private let verifySignature: (URL, String) throws -> Void
     private let installed: InstalledExtensionStore
     private let snapshots: ExtensionSnapshotStore
     private let hostCalls: ExtensionHostCallRunner
@@ -34,7 +36,7 @@ final class ExtensionManager {
         hostCalls: ExtensionHostCallRunner,
         openSettings: @escaping (ExtensionPage) -> Void,
         showMessage: @escaping (String, DialogTone) -> Void,
-        signatures: ExtensionSignatureService = ExtensionSignatureService(),
+        verifySignature: @escaping (URL, String) throws -> Void = ExtensionSignatureService().verify,
         dataFolder: @escaping (ExtensionBundle) -> URL = { $0.dataFolder }
     ) {
         self.installed = installed
@@ -43,7 +45,7 @@ final class ExtensionManager {
         self.dataFolder = dataFolder
         self.openSettings = openSettings
         self.showMessage = showMessage
-        self.signatures = signatures
+        self.verifySignature = verifySignature
     }
 
     /// Off stops every process and refuses every run.
@@ -53,6 +55,30 @@ final class ExtensionManager {
         if !enabled {
             hostCalls.authorization.cancel()
             stopRuns(where: { _ in true }) { $0.invalidate(.extensionsOff) }
+        }
+    }
+
+    /// Stop queued and active work even if the preference file cannot be written.
+    func applyRevocations(_ index: ExtensionIndex, to bundles: [String: ExtensionBundle]) {
+        self.index = index
+        guard !index.file.revoked.isEmpty else { return }
+        stopRuns(where: { index.revokes($0.bundle) }) { $0.invalidate(.extensionsOff) }
+        for bundle in bundles.values where index.revokes(bundle) {
+            let id = bundle.id
+            hostCalls.authorization.cancel(for: id)
+            var record = installed.record(for: id)
+            guard record.isEnabled else { continue }
+            snapshots.invalidateMenuBars(for: id)
+            record.isEnabled = false
+            do {
+                try installed.save(record, for: id)
+            } catch {
+                Logger(
+                    subsystem: Bundle.main.bundleIdentifier ?? "com.abueammar.tinycast",
+                    category: "Extensions"
+                )
+                .error("Could not persist the disabled state of a revoked extension.")
+            }
         }
     }
 
@@ -90,7 +116,7 @@ final class ExtensionManager {
         _ bundle: ExtensionBundle, command: String, reason: ExtensionWire.Start.Reason,
         arguments: [String: String] = [:], launchContext: String? = nil
     ) -> ExtensionSession? {
-        guard isEnabled, installed.record(for: bundle.id).isEnabled,
+        guard isEnabled, installed.record(for: bundle.id).isEnabled, index?.revokes(bundle) != true,
             let declaration = bundle.manifest.commands.first(where: { $0.name == command }),
             declaration.missingArgument(in: arguments) == nil,
             reason != .widget || (declaration.widget != nil && declaration.mode == .view)
@@ -227,6 +253,10 @@ final class ExtensionManager {
 
     private func launch(_ run: Run) {
         running[run.bundle.id] = run
+        guard index?.revokes(run.bundle) != true else {
+            run.session.invalidate(.extensionsOff)
+            return
+        }
         do {
             try check(run.bundle)
             try FileManager.default.createDirectory(
@@ -247,7 +277,7 @@ final class ExtensionManager {
             if bundle.origin == .developer { return }
         #endif
         do {
-            try signatures.verify(bundle.url, id: bundle.id)
+            try verifySignature(bundle.url, bundle.id)
         } catch {
             throw .invalidSignature
         }

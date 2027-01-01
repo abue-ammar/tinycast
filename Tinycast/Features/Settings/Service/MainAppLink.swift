@@ -187,6 +187,11 @@ final class MainAppLink {
         case .readyToClose:
             finishClosing()
         case .status(let status):
+            if let revision = status.extensionCatalogRevision,
+                revision != self.status.extensionCatalogRevision
+            {
+                core.extensionCoordinator.catalog.readCache()
+            }
             self.status = status
             core.appIndex.adoptCommands(hidden: status.hiddenCommands, unlisted: status.unlistedCommands)
             core.hotKeys.capture.hyperRoute = status.hyperKey.route

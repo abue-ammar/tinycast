@@ -6,7 +6,14 @@ nonisolated struct ExtensionIndex: Sendable {
     struct Installed: Sendable, Equatable {
         let id: String
         let version: String
+        let api: ExtensionAPIVersion
         let isPinned: Bool
+    }
+
+    enum Compatibility: Equatable {
+        case supported
+        case needsNewerTinycast
+        case needsNewerExtension
     }
 
     enum Status: Sendable, Equatable {
@@ -15,15 +22,18 @@ nonisolated struct ExtensionIndex: Sendable {
         case pinned(ExtensionIndexFile.Entry)
         case unlisted
         case needsNewerTinycast
+        case needsNewerExtension
         case revoked
     }
 
+    let file: ExtensionIndexFile
     private let entries: [String: ExtensionIndexFile.Entry]
     private let unlisted: Set<String>
     private let revoked: [String: Set<String>]
     private let host: ExtensionAPIVersion
 
     init(_ file: ExtensionIndexFile, host: ExtensionAPIVersion) {
+        self.file = file
         entries = Dictionary(file.extensions.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         unlisted = Set(file.unlisted)
         revoked = file.revoked.reduce(into: [:]) { $0[$1.id, default: []].formUnion($1.versions) }
@@ -31,18 +41,34 @@ nonisolated struct ExtensionIndex: Sendable {
     }
 
     func canInstall(_ entry: ExtensionIndexFile.Entry) -> Bool {
-        !unlisted.contains(entry.id) && host.canRun(entry.api) && !isRevoked(entry.id, version: entry.version)
+        entries[entry.id] == entry && !unlisted.contains(entry.id) && host.canRun(entry.api)
+            && !isRevoked(entry.id, version: entry.version)
+    }
+
+    func compatibility(of installed: Installed) -> Compatibility {
+        if host.canRun(installed.api) { return .supported }
+        return installed.api.major < host.major ? .needsNewerExtension : .needsNewerTinycast
     }
 
     func status(of installed: Installed) -> Status {
         if isRevoked(installed.id, version: installed.version) { return .revoked }
+        let entry = entries[installed.id]
+        let newer = entry.flatMap { candidate in
+            Self.isVersion(candidate.version, newerThan: installed.version)
+                && !isRevoked(candidate.id, version: candidate.version) ? candidate : nil
+        }
+        if let newer, canInstall(newer) {
+            return installed.isPinned ? .pinned(newer) : .update(newer)
+        }
+        switch compatibility(of: installed) {
+        case .needsNewerTinycast: return .needsNewerTinycast
+        case .needsNewerExtension: return .needsNewerExtension
+        case .supported: break
+        }
         if unlisted.contains(installed.id) { return .unlisted }
-        guard let entry = entries[installed.id] else { return .needsNewerTinycast }
-        guard Self.isVersion(entry.version, newerThan: installed.version),
-            !isRevoked(entry.id, version: entry.version)
-        else { return .current }
-        guard host.canRun(entry.api) else { return .needsNewerTinycast }
-        return installed.isPinned ? .pinned(entry) : .update(entry)
+        guard entry != nil else { return .needsNewerTinycast }
+        guard let newer else { return .current }
+        return newer.api.major < host.major ? .needsNewerExtension : .needsNewerTinycast
     }
 
     func updates(for installed: [Installed]) -> [ExtensionIndexFile.Entry] {
@@ -52,7 +78,7 @@ nonisolated struct ExtensionIndex: Sendable {
         }
     }
 
-    private func isRevoked(_ id: String, version: String) -> Bool {
+    func isRevoked(_ id: String, version: String) -> Bool {
         revoked[id]?.contains(version) == true
     }
 

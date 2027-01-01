@@ -117,7 +117,7 @@ extension ExtensionsSuite.Runtime {
 
             @Test(.timeLimit(.minutes(1)), arguments: DisableScope.allCases)
             func disablingRevokesHostCallsAndDropsQueuedRuns(_ scope: DisableScope) async throws {
-                let (manager, bundle) = try await developerExtension(commands: [
+                let (manager, bundle) = try await fixtureExtension(commands: [
                     .init(name: "revoke", title: "Revoke", mode: .view),
                     .init(name: "queued", title: "Queued", mode: .noView)
                 ])
@@ -158,7 +158,7 @@ extension ExtensionsSuite.Runtime {
 
             @Test(.timeLimit(.minutes(1)))
             func aFailedDisableLeavesTheExtensionRunnable() async throws {
-                let (manager, bundle) = try await developerExtension(commands: [
+                let (manager, bundle) = try await fixtureExtension(commands: [
                     .init(name: "finish", title: "Finish", mode: .noView)
                 ])
                 defer { manager.setEnabled(false) }
@@ -174,7 +174,7 @@ extension ExtensionsSuite.Runtime {
 
             @Test(.timeLimit(.minutes(1)))
             func dismissingAQueuedCommandLeavesTheExtensionAvailable() async throws {
-                let (manager, bundle) = try await developerExtension(commands: [
+                let (manager, bundle) = try await fixtureExtension(commands: [
                     .init(name: "revoke", title: "Revoke", mode: .view),
                     .init(name: "queued", title: "Queued", mode: .view),
                     .init(name: "finish", title: "Finish", mode: .noView)
@@ -202,7 +202,7 @@ extension ExtensionsSuite.Runtime {
 
             @Test(.timeLimit(.minutes(1)))
             func temporaryFileTargetsExpireWithTheRunningWorker() async throws {
-                let (manager, bundle) = try await developerExtension(commands: [
+                let (manager, bundle) = try await fixtureExtension(commands: [
                     .init(name: "revoke", title: "Revoke", mode: .view)
                 ])
                 defer { manager.setEnabled(false) }
@@ -231,8 +231,64 @@ extension ExtensionsSuite.Runtime {
                 #expect(try await files.selected(target, for: bundle.id) == nil)
             }
 
-            private func developerExtension(
-                commands: [ExtensionManifest.Command]
+            @Test(.timeLimit(.minutes(1)))
+            func onlyAnExplicitStoreRevocationStopsAndDisablesAPinnedWorker() async throws {
+                let (manager, bundle) = try await fixtureExtension(
+                    origin: .store,
+                    commands: [
+                        .init(name: "revoke", title: "Revoke", mode: .view),
+                        .init(name: "queued", title: "Queued", mode: .noView)
+                    ])
+                defer { manager.setEnabled(false) }
+                var record = installed.record(for: bundle.id)
+                record.isPinned = true
+                try installed.save(record, for: bundle.id)
+                let running = try #require(manager.run(bundle, command: "revoke", reason: .user))
+                for await ready in Observations({ running.revision > 0 || running.state == .gone })
+                where ready { break }
+                try #require(running.state == .running)
+                let queued = try #require(manager.run(bundle, command: "queued", reason: .command))
+                func apply(_ version: String, revision: UInt64) {
+                    let file = ExtensionIndexFile(
+                        revision: revision, featured: [], extensions: [], unlisted: [bundle.id],
+                        revoked: [.init(id: bundle.id, versions: [version])])
+                    manager.applyRevocations(ExtensionIndex(file, host: .current), to: [bundle.id: bundle])
+                }
+                apply("0.9.0", revision: 1)
+                #expect(running.state == .running)
+                #expect(queued.state == .spawning)
+                #expect(installed.record(for: bundle.id).isEnabled)
+                apply(bundle.manifest.version, revision: 2)
+                #expect(queued.state == .gone)
+                #expect(!installed.record(for: bundle.id).isEnabled)
+                #expect(installed.record(for: bundle.id).isPinned)
+                for await state in Observations({ running.state }) where state == .gone { break }
+                #expect(manager.workerProcessIdentifiers.isEmpty)
+                try manager.setEnabled(true, for: bundle.id)
+                #expect(manager.run(bundle, command: "queued", reason: .user) == nil)
+                #expect(effects.messages.isEmpty)
+            }
+
+            @Test func failureToPersistADisableCannotRelaunchARevokedVersion() async throws {
+                let (manager, bundle) = try await fixtureExtension(
+                    origin: .store,
+                    commands: [
+                        .init(name: "finish", title: "Finish", mode: .noView)
+                    ])
+                defer { manager.setEnabled(false) }
+                try FileManager.default.createDirectory(
+                    at: scratch.url.appending(path: "installed.json"), withIntermediateDirectories: false)
+                let file = ExtensionIndexFile(
+                    revision: 1, featured: [], extensions: [],
+                    revoked: [.init(id: bundle.id, versions: [bundle.manifest.version])])
+                manager.applyRevocations(ExtensionIndex(file, host: .current), to: [bundle.id: bundle])
+                #expect(installed.record(for: bundle.id).isEnabled)
+                #expect(manager.run(bundle, command: "finish", reason: .schedule) == nil)
+                #expect(manager.workerProcessIdentifiers.isEmpty)
+            }
+
+            private func fixtureExtension(
+                origin: ExtensionBundle.Origin = .developer, commands: [ExtensionManifest.Command]
             ) async throws -> (
                 ExtensionManager, ExtensionBundle
             ) {
@@ -243,7 +299,7 @@ extension ExtensionsSuite.Runtime {
                     icon: .init(symbol: "star.fill", tint: .blue), permissions: [], preferences: [],
                     commands: commands)
                 let bundle = ExtensionBundle(
-                    url: url, location: url, manifest: manifest, origin: .developer, iconStamp: 0)
+                    url: url, location: url, manifest: manifest, origin: origin, iconStamp: 0)
                 let executable = bundle.executableURL
                 try FileManager.default.createDirectory(
                     at: executable.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -256,6 +312,7 @@ extension ExtensionsSuite.Runtime {
                     snapshots: ExtensionSnapshotStore(fileURL: scratch.url.appending(path: "snapshots.json")),
                     hostCalls: runner(trusted: false), openSettings: { _ in },
                     showMessage: { [effects] text, _ in effects.messages.append(text) },
+                    verifySignature: { _, _ in },
                     dataFolder: { [scratch] _ in scratch.url.appending(path: "data") })
                 manager.setEnabled(true)
                 manager.setDeveloperMode(true)

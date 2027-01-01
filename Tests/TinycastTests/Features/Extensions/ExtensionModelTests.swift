@@ -38,9 +38,9 @@ extension ExtensionsSuite {
         }
 
         private static func installed(
-            _ id: String, _ version: String, pinned: Bool = false
+            _ id: String, _ version: String, pinned: Bool = false, api: ExtensionAPIVersion = .current
         ) -> ExtensionIndex.Installed {
-            ExtensionIndex.Installed(id: id, version: version, isPinned: pinned)
+            ExtensionIndex.Installed(id: id, version: version, api: api, isPinned: pinned)
         }
 
         // MARK: Versions
@@ -128,6 +128,30 @@ extension ExtensionsSuite {
                 Self.entry("weather", "2.0.0", api: ExtensionAPIVersion(major: 2, minor: 0))
             ])
             #expect(index.status(of: Self.installed(id, "1.0.0")) == .needsNewerTinycast)
+        }
+
+        @Test(arguments: [false, true])
+        func compatibleReplacementForARetiredMajorStillRespectsPins(_ pinned: Bool) {
+            let retired = Self.installed("weather", "1.0.0", pinned: pinned, api: .init(major: 0, minor: 9))
+            let replacement = Self.entry("weather", "1.1.0")
+            let catalog = Self.index([replacement])
+            #expect(catalog.compatibility(of: retired) == .needsNewerExtension)
+            #expect(Self.index([]).status(of: retired) == .needsNewerExtension)
+            #expect(catalog.status(of: retired) == (pinned ? .pinned(replacement) : .update(replacement)))
+            #expect(catalog.updates(for: [retired]) == (pinned ? [] : [replacement]))
+        }
+
+        @Test func anAppDowngradeAndAnIncompatibleOfferAreIndependent() {
+            let newer = ExtensionAPIVersion(major: 1, minor: 3)
+            let offered = Self.entry("weather", "1.2.0", api: newer)
+            let catalog = Self.index([offered])
+            let previous = Self.installed("weather", "1.1.0")
+            let installed = Self.installed("weather", "1.2.0", api: newer)
+            #expect(catalog.compatibility(of: previous) == .supported)
+            #expect(catalog.status(of: previous) == .needsNewerTinycast)
+            #expect(catalog.compatibility(of: installed) == .needsNewerTinycast)
+            #expect(catalog.status(of: installed) == .needsNewerTinycast)
+            #expect(!catalog.canInstall(Self.entry("weather", "1.1.0")))
         }
 
         @Test func updateAllTakesOnlyUnpinnedUpdatesThisBuildRuns() {

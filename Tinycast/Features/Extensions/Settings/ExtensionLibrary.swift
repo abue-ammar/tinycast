@@ -24,6 +24,12 @@ struct ExtensionLibrary {
     let mainApp: MainAppLink
     let navigation: SettingsNavigationState
 
+    var catalog: ExtensionIndex? { coordinator.catalog.index }
+
+    func refreshCatalog() {
+        apply(.refreshCatalog)
+    }
+
     /// Empty until the main app has sent the records.
     var items: [Item] {
         guard let records = mainApp.status.extensions else { return [] }
