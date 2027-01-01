@@ -48,6 +48,17 @@ extension ExtensionsSuite.Runtime {
             #expect(goneCount == 1)
         }
 
+        @Test func aClosedOutputPipeDoesNotReleaseALiveWorkerForReplacement() async throws {
+            let executable = scratch.url.appending(path: "close-output")
+            try Data("#!/bin/sh\nexec 1>&-\nexec /bin/sleep 2\n".utf8).write(to: executable)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+            let run = session(running: executable, command: "run", stopTimeout: .milliseconds(200))
+            try run.launch()
+            let pid = try #require(run.processIdentifier)
+            await run.waitForExit()
+            #expect(kill(pid, 0) == -1)
+        }
+
         @Test func actionFailuresAreDeliveredOnlyToTheCurrentScreenWhileRunning() async throws {
             let run = try await stub("action-failure")
             var failures = 0

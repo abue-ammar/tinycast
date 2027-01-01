@@ -29,7 +29,7 @@ extension SettingsSuite {
                     "general", "appearance", "hyperKey", "calculator", "search", "applications",
                     "systemSettings", "systemActions", "commands", "quicklinks", "appleShortcuts", "ai",
                     "quickActions", "dictation", "fileSearch", "notes", "snippets", "navigation",
-                    "windowManagement", "clipboard", "emoji", "calendar"
+                    "windowManagement", "clipboard", "emoji", "calendar", "extensions"
                 ])
         }
 
@@ -40,6 +40,17 @@ extension SettingsSuite {
         ])
         func capabilityGrantsHaveNoFileKey(_ path: String) {
             #expect(SettingsFileKey(rawValue: path) == nil)
+        }
+
+        @Test func automaticExtensionUpdatesPersistWithoutEnablingExtensions() throws {
+            let preferences = try ScratchDefaults("extension-updates")
+            let settings = AppSettings(defaults: preferences.defaults, domain: preferences.name)
+            #expect(settings.automaticallyUpdateExtensions)
+            settings.automaticallyUpdateExtensions = false
+            let reopened = AppSettings(defaults: preferences.defaults, domain: preferences.name)
+            #expect(!reopened.automaticallyUpdateExtensions)
+            #expect(!reopened.extensionsEnabled)
+            #expect(SyncSettingScope.category(of: "extensions.automaticUpdates") == .otherSettings)
         }
 
         @Test(arguments: [(SettingsFileJSON.bool(false), false), (1, nil), ("true", nil)])

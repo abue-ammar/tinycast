@@ -4,6 +4,21 @@ import Foundation
 struct ExtensionUninstallRunner {
     var trash: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
 
+    @concurrent static func removeFiles(of bundle: ExtensionBundle) async -> ExtensionCall.Outcome {
+        var removed = false
+        do {
+            if bundle.origin == .store {
+                guard ExtensionBundle.isDirectory(bundle.location),
+                    try ExtensionBundle.load(at: bundle.location, origin: .store) == bundle
+                else { return .failure }
+            }
+            try Self().remove(bundle, dataFolder: bundle.dataFolder) { removed = true }
+            return .success
+        } catch {
+            return removed ? .cleanupFailed : .failure
+        }
+    }
+
     func remove(_ bundle: ExtensionBundle, dataFolder: URL, onBundleRemoved: () -> Void = {}) throws {
         // A developer's link goes alone; the bundle it names is their build.
         if try bundle.location.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true {

@@ -11,6 +11,7 @@ final class ExtensionManager {
 
     private enum LaunchFailure: Error {
         case needsNewerTinycast
+        case needsNewerExtension
         case invalidSignature
     }
 
@@ -159,6 +160,10 @@ final class ExtensionManager {
         Set(running.values.compactMap { $0.session.processIdentifier })
     }
 
+    func activeSession(for id: String) -> ExtensionSession? {
+        running[id]?.session
+    }
+
     func invalidate(_ extensionID: String, command: String? = nil) {
         stopRuns(where: {
             $0.bundle.id == extensionID && (command == nil || $0.session.start.command == command)
@@ -270,8 +275,11 @@ final class ExtensionManager {
 
     /// Before every spawn: this build speaks its protocol, and the bundle is Tinycast's to run.
     private func check(_ bundle: ExtensionBundle) throws(LaunchFailure) {
-        guard let api = bundle.manifest.api, ExtensionAPIVersion.current.canRun(api) else {
-            throw .needsNewerTinycast
+        guard let api = bundle.manifest.api else { throw .needsNewerExtension }
+        switch ExtensionIndex.compatibility(of: api, with: .current) {
+        case .supported: break
+        case .needsNewerTinycast: throw .needsNewerTinycast
+        case .needsNewerExtension: throw .needsNewerExtension
         }
         #if DEBUG
             if bundle.origin == .developer { return }
@@ -314,6 +322,8 @@ final class ExtensionManager {
         let message =
             switch error as? LaunchFailure {
             case .needsNewerTinycast: String(localized: "\(name) needs a newer version of Tinycast.")
+            case .needsNewerExtension:
+                String(localized: "Update \(name) to run it in this version of Tinycast.")
             case .invalidSignature: String(localized: "\(name) can't run because its signature isn't valid.")
             case nil: String(localized: "\(name) couldn't start.")
             }

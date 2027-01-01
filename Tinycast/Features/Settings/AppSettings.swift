@@ -666,6 +666,12 @@ final class AppSettings {
         didSet { defaults.set(extensionsEnabled, forKey: Key.extensionsEnabled.rawValue) }
     }
 
+    var automaticallyUpdateExtensions: Bool {
+        didSet {
+            defaults.set(automaticallyUpdateExtensions, forKey: Key.automaticallyUpdateExtensions.rawValue)
+        }
+    }
+
     /// Ask for a new window rather than a tab; off is the macOS default.
     var quicklinkOpensNewWindow: Bool {
         didSet {
@@ -810,6 +816,7 @@ final class AppSettings {
         case .quicklinkConfirmsBeforeDelete: adopt(\.quicklinkConfirmsBeforeDelete, from: stored)
         case .appleShortcutsEnabled: adopt(\.appleShortcutsEnabled, from: stored)
         case .extensionsEnabled: adopt(\.extensionsEnabled, from: stored)
+        case .automaticallyUpdateExtensions: adopt(\.automaticallyUpdateExtensions, from: stored)
         #if DEBUG
             case .extensionDeveloperMode: adopt(\.extensionDeveloperMode, from: stored)
         #endif
@@ -1114,6 +1121,9 @@ final class AppSettings {
             || defaults.bool(forKey: Key.quicklinksShowInLauncher.rawValue)
         appleShortcutsEnabled = defaults.bool(forKey: Key.appleShortcutsEnabled.rawValue)
         extensionsEnabled = defaults.bool(forKey: Key.extensionsEnabled.rawValue)
+        automaticallyUpdateExtensions =
+            defaults.object(forKey: Key.automaticallyUpdateExtensions.rawValue) == nil
+            || defaults.bool(forKey: Key.automaticallyUpdateExtensions.rawValue)
         #if DEBUG
             extensionDeveloperMode = defaults.bool(forKey: Key.extensionDeveloperMode.rawValue)
         #endif

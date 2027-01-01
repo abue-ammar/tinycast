@@ -45,9 +45,15 @@ nonisolated struct ExtensionIndex: Sendable {
             && !isRevoked(entry.id, version: entry.version)
     }
 
+    func entry(for id: String) -> ExtensionIndexFile.Entry? { entries[id] }
+
+    static func compatibility(of api: ExtensionAPIVersion, with host: ExtensionAPIVersion) -> Compatibility {
+        if host.canRun(api) { return .supported }
+        return api.major < host.major ? .needsNewerExtension : .needsNewerTinycast
+    }
+
     func compatibility(of installed: Installed) -> Compatibility {
-        if host.canRun(installed.api) { return .supported }
-        return installed.api.major < host.major ? .needsNewerExtension : .needsNewerTinycast
+        Self.compatibility(of: installed.api, with: host)
     }
 
     func status(of installed: Installed) -> Status {
@@ -68,7 +74,8 @@ nonisolated struct ExtensionIndex: Sendable {
         if unlisted.contains(installed.id) { return .unlisted }
         guard entry != nil else { return .needsNewerTinycast }
         guard let newer else { return .current }
-        return newer.api.major < host.major ? .needsNewerExtension : .needsNewerTinycast
+        return Self.compatibility(of: newer.api, with: host) == .needsNewerExtension
+            ? .needsNewerExtension : .needsNewerTinycast
     }
 
     func updates(for installed: [Installed]) -> [ExtensionIndexFile.Entry] {

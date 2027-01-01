@@ -58,5 +58,7 @@ struct MainAppStatus: Codable, Equatable, Sendable {
     var updates = Updates()
     /// Nil until the main app has sent them, so a page never opens on defaults and saves those.
     var extensions: [String: ExtensionRecord]?
+    var extensionInstallations: [String: ExtensionInstallation] = [:]
+    var extensionInstallationRevision = 0
     var extensionCatalogRevision: UInt64?
 }

@@ -12,7 +12,7 @@ final class ExtensionIndexStore {
     var cachedRevision: UInt64? { verified?.isSaved == true ? index?.file.revision : nil }
     private var verified: Verified?
     private let source: Source
-    private let changed: @MainActor () -> Void
+    private let checked: @MainActor (_ revisionChanged: Bool) -> Void
     private let wait: @MainActor (Duration) async throws -> Void
     @ObservationIgnored private var enabled = false
     @ObservationIgnored private var reading: Task<Void, Never>?
@@ -25,10 +25,10 @@ final class ExtensionIndexStore {
             as? String,
         fetch: @escaping Fetch = ExtensionCatalogHTTP.fetch,
         wait: @escaping @MainActor (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
-        changed: @escaping @MainActor () -> Void = {}
+        checked: @escaping @MainActor (_ revisionChanged: Bool) -> Void = { _ in }
     ) {
         source = Source(url: fileURL, publicKey: publicKey, fetch: fetch)
-        self.changed = changed
+        self.checked = checked
         self.wait = wait
     }
 
@@ -95,11 +95,15 @@ final class ExtensionIndexStore {
 
     private func adopt(_ next: Verified) {
         if let verified, next.index.file.revision <= verified.index.file.revision {
-            if next.digest == verified.digest { self.verified = next }
+            if next.digest == verified.digest {
+                self.verified = next
+                // A daily 304 can still have an outstanding update after an offline download.
+                checked(false)
+            }
             return
         }
         verified = next
-        changed()
+        checked(true)
     }
 
     private static let day: TimeInterval = 24 * 60 * 60
@@ -224,7 +228,7 @@ final class ExtensionIndexStore {
     }
 }
 
-private nonisolated final class ExtensionCatalogHTTP: NSObject, URLSessionTaskDelegate, Sendable {
+nonisolated final class ExtensionCatalogHTTP: NSObject, URLSessionTaskDelegate, Sendable {
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil

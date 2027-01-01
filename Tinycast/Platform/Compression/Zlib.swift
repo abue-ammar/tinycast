@@ -37,7 +37,7 @@ enum Zlib {
         throw ZlibError.corrupt
     }
 
-    private static func inflateRaw(_ input: Data, maxOutput: Int) throws -> Data {
+    static func inflateRaw(_ input: Data, maxOutput: Int) throws -> Data {
         let bufferSize = 256 * 1024
         let dst = UnsafeMutablePointer<UInt8>.allocate(capacity: bufferSize)
         defer { dst.deallocate() }

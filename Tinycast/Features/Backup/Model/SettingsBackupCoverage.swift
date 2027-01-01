@@ -13,6 +13,7 @@ enum SettingsBackupCoverage {
         "hyperKeySecureInputCompatibility": .hyperKeySecureInputCompatibility,
         "showInMenuBar": .showInMenuBar,
         "automaticallyCheckForUpdates": .automaticallyCheckForUpdates,
+        "automaticallyUpdateExtensions": .automaticallyUpdateExtensions,
         "emojiEnabled": .emojiEnabled,
         "emojiSkinTone": .emojiSkinTone,
         "emojiGridColumns": .emojiGridColumns,

@@ -34,6 +34,7 @@ struct SettingsBackup: Codable {
         var emojiGridColumns: Int?
         var showInMenuBar: Bool?
         var automaticallyCheckForUpdates: Bool?
+        var automaticallyUpdateExtensions: Bool?
         var popToRootSeconds: Int?
         var escapeKeyBehavior: String?
         var appearance: String?

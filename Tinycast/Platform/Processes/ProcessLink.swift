@@ -40,11 +40,12 @@ final class ProcessLink<Outgoing: Encodable & Sendable, Incoming: Decodable & Se
     }
 
     var childProcessIdentifier: pid_t? { child?.processIdentifier }
+    var isChildRunning: Bool { child?.isRunning == true }
 
     /// The child ends itself when the link closes. Without `standardError` it inherits this one's.
     static func spawn(
         _ executable: URL, arguments: [String], maximumFrameBytes: Int = roleMaximumFrameBytes,
-        standardError: Pipe? = nil
+        standardError: Pipe? = nil, onExit: (@MainActor @Sendable () -> Void)? = nil
     ) throws -> ProcessLink {
         let process = Process()
         let input = Pipe()
@@ -62,7 +63,10 @@ final class ProcessLink<Outgoing: Encodable & Sendable, Incoming: Decodable & Se
         guard fcntl(input.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1) == 0 else {
             throw POSIXError(.EIO)
         }
-        _ = try process.runObservingExit()
+        process.terminationHandler = { _ in
+            if let onExit { Task { @MainActor in onExit() } }
+        }
+        try process.run()
         try? input.fileHandleForReading.close()
         try? output.fileHandleForWriting.close()
         try? standardError?.fileHandleForWriting.close()
