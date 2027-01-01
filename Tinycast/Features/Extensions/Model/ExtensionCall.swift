@@ -6,6 +6,7 @@ nonisolated enum ExtensionCall: Codable, Sendable {
         case success, failure, cleanupFailed
     }
 
+    case refreshCatalog
     case setEnabled(id: String, enabled: Bool)
     case edit(id: String, change: ExtensionEdit)
     case uninstall(id: String)

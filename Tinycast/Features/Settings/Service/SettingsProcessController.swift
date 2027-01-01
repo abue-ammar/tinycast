@@ -299,6 +299,10 @@ final class SettingsProcessController {
         let extensions = core.extensionCoordinator
         do {
             switch call {
+            case .refreshCatalog:
+                guard core.settings.extensionsEnabled, extensions.catalog.refresh() != nil else {
+                    return .failure
+                }
             case .setEnabled(let id, let enabled):
                 try extensions.setEnabled(enabled, for: id)
             case .edit(let id, let change):
@@ -413,7 +417,9 @@ final class SettingsProcessController {
             updates: MainAppStatus.Updates(
                 updatesItself: updates.updatesItself, isChecking: updates.isChecking,
                 lastCheckedAt: updates.lastCheckedAt, availableVersion: updates.availableVersion?.description),
-            extensions: core.installedExtensions.records
+            extensions: core.installedExtensions.records,
+            extensionCatalogRevision: core.settings.extensionsEnabled
+                ? core.extensionCoordinator.catalog.cachedRevision : nil
         )
     }
 }
