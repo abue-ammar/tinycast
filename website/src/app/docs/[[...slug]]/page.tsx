@@ -7,8 +7,9 @@ import {
   ViewOptionsPopover,
 } from "fumadocs-ui/layouts/docs/page";
 import { notFound } from "next/navigation";
-import { ogImage, site } from "../../../data/site";
+import { site } from "../../../data/site";
 import { markdownUrl } from "../../../lib/markdown-url";
+import { pageMetadata } from "../../../lib/metadata";
 import { source } from "../../../lib/source";
 import { getMDXComponents } from "../../../mdx-components";
 
@@ -51,18 +52,5 @@ export async function generateMetadata(props: PageProps<"/docs/[[...slug]]">) {
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
-  // `trailingSlash` is what the host actually serves, so the canonical has to carry it too.
-  const canonical = `${page.url}/`;
-
-  return {
-    title: page.data.title,
-    description: page.data.description,
-    alternates: { canonical },
-    openGraph: {
-      url: canonical,
-      title: page.data.title,
-      description: page.data.description,
-      images: [ogImage],
-    },
-  };
+  return pageMetadata(page.url, page.data.title, page.data.description);
 }

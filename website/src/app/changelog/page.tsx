@@ -4,20 +4,16 @@ import { Footer } from "../../components/footer";
 import { Nav } from "../../components/nav";
 import { ScrollTop } from "../../components/ui/scroll-top";
 import { changelogCopy } from "../../data/changelog";
-import { ogImage } from "../../data/site";
+import { site } from "../../data/site";
 import { stableReleases } from "../../lib/changelog";
+import { pageMetadata } from "../../lib/metadata";
 
-export const metadata: Metadata = {
-  title: "Changelog",
-  description: changelogCopy.description,
-  alternates: { canonical: "/changelog/" },
-  openGraph: {
-    title: "Tinycast Changelog",
-    description: changelogCopy.description,
-    url: "/changelog/",
-    images: [ogImage],
-  },
-};
+export const metadata: Metadata = pageMetadata(
+  site.changelog,
+  "Changelog",
+  changelogCopy.description,
+  "Tinycast Changelog",
+);
 
 export default async function ChangelogPage() {
   const releases = await stableReleases();

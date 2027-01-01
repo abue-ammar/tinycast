@@ -2,23 +2,18 @@ import type { Metadata } from "next";
 import { Footer } from "../../components/footer";
 import { Nav } from "../../components/nav";
 import { SupportFlow } from "../../components/support/support-flow";
-import { ogImage } from "../../data/site";
+import { site } from "../../data/site";
 import { supportHero } from "../../data/support";
+import { pageMetadata } from "../../lib/metadata";
 
 const description =
   "Buy the Tinycast wallpaper pack and get a Discord role, or send crypto. Tinycast stays free and open source.";
 
-export const metadata: Metadata = {
-  title: "Enjoying Tinycast?",
+export const metadata: Metadata = pageMetadata(
+  site.support,
+  "Enjoying Tinycast?",
   description,
-  alternates: { canonical: "/support/" },
-  openGraph: {
-    title: "Enjoying Tinycast?",
-    description,
-    url: "/support/",
-    images: [ogImage],
-  },
-};
+);
 
 function Intro() {
   return (

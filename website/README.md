@@ -15,6 +15,15 @@ npm run dev      # http://localhost:4871
 `npm install` runs `fumadocs-mdx`, which generates `.source/` from `content/docs/`. That directory is
 generated and not committed.
 
+## Link previews
+
+The homepage uses `public/og.png`. The build generates a PNG for each other page under
+`out/og/` using the launcher capture in `src/og/`. New guides use their title and description.
+For a shorter caption, add the guide's path to `guideCaptions` in `src/data/social.ts`.
+
+After `npm run build`, run `node --test test/social-images.test.mjs` to check the preview links
+and PNG dimensions for every page in the sitemap.
+
 ## Scripts
 
 | Script            | Does                                          |

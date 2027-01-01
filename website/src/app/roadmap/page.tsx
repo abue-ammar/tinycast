@@ -10,23 +10,17 @@ import { RoadmapList } from "../../components/roadmap-list";
 import { Link } from "../../components/ui/link";
 import { ScrollTop } from "../../components/ui/scroll-top";
 import { roadmap } from "../../data/roadmap";
-import { ogImage, site } from "../../data/site";
+import { site } from "../../data/site";
+import { pageMetadata } from "../../lib/metadata";
 import { source } from "../../lib/source";
 import { latestVersion } from "../../lib/version";
 
-const url = `${site.roadmap}/`;
-
-export const metadata: Metadata = {
-  title: roadmap.title,
-  description: roadmap.description,
-  alternates: { canonical: url },
-  openGraph: {
-    title: "Tinycast Roadmap",
-    description: roadmap.description,
-    url,
-    images: [ogImage],
-  },
-};
+export const metadata: Metadata = pageMetadata(
+  site.roadmap,
+  roadmap.title,
+  roadmap.description,
+  "Tinycast Roadmap",
+);
 
 export default async function RoadmapPage() {
   const version = await latestVersion();

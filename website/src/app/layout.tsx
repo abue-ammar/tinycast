@@ -4,7 +4,8 @@ import type { Metadata, Viewport } from "next";
 import { Geist, IBM_Plex_Mono, Inter } from "next/font/google";
 import localFont from "next/font/local";
 import { Providers } from "../components/providers";
-import { ogImage, pageTitle, site, summary } from "../data/site";
+import { pageTitle, site, summary } from "../data/site";
+import { homeImage, pageMetadata } from "../lib/metadata";
 
 // next/font self-hosts these at build time and generates a metric-matched
 // fallback for each, so there is no third-party request and no layout shift.
@@ -27,29 +28,13 @@ const sfRounded = localFont({
 });
 
 export const metadata: Metadata = {
+  ...pageMetadata("/", pageTitle, summary),
   metadataBase: new URL(site.url),
   title: {
     default: pageTitle,
     template: "%s · Tinycast",
   },
-  description: summary,
   applicationName: site.name,
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    siteName: site.name,
-    url: site.url,
-    locale: "en_US",
-    title: pageTitle,
-    description: summary,
-    images: [ogImage],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: pageTitle,
-    description: summary,
-    images: [ogImage.url],
-  },
   robots: { index: true, follow: true },
   icons: { icon: "/favicon.svg" },
 };
@@ -63,7 +48,7 @@ const structuredData = {
   name: site.name,
   description: summary,
   url: site.url,
-  image: `${site.url}${ogImage.url}`,
+  image: `${site.url}${homeImage}`,
   applicationCategory: "UtilitiesApplication",
   operatingSystem: site.platform,
   license: "https://www.gnu.org/licenses/agpl-3.0.html",
