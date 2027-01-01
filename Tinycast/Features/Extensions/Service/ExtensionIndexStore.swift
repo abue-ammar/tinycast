@@ -53,7 +53,6 @@ final class ExtensionIndexStore {
         }
     }
 
-    /// Startup waits only for local revocations, never for the network.
     func waitForCache() async {
         await reading?.value
     }
@@ -75,7 +74,6 @@ final class ExtensionIndexStore {
         }
     }
 
-    /// Store opens, manual checks and the daily check all join the same request.
     @discardableResult
     func refresh() -> Task<Bool, Never>? {
         guard enabled else { return nil }
@@ -152,10 +150,10 @@ final class ExtensionIndexStore {
                 let saved = try? PropertyListDecoder().decode(Saved.self, from: raw),
                 let file = try? verify(saved, key: key)
             else { return nil }
-            let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
             return Verified(
                 index: file, digest: SHA256.hash(data: saved.data), etag: saved.etag,
-                checkedAt: date ?? .distantPast)
+                checkedAt: attributes?[.modificationDate] as? Date ?? .distantPast)
         }
 
         func refresh(after previous: Verified?) async throws -> Verified {
@@ -163,7 +161,7 @@ final class ExtensionIndexStore {
             let etag = previous?.isSaved == true ? previous?.etag : nil
             let (data, response) = try await get("index.json", limit: Self.maximumBytes, etag: etag)
             if response.statusCode == 304, var previous, etag != nil {
-                // A restart should honor today's successful check without rewriting the entire catalog.
+                // The modification date tracks the last successful check, even on a 304.
                 previous.checkedAt = Date()
                 try? FileManager.default.setAttributes(
                     [.modificationDate: previous.checkedAt], ofItemAtPath: url.path)

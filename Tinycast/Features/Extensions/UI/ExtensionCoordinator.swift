@@ -18,7 +18,7 @@ final class ExtensionCoordinator {
     private(set) var widgets: [ExtensionCommandID: ExtensionWidgetSession] = [:]
     let remoteImages = ExtensionDataImage.RemoteCache()
     @ObservationIgnored private(set) lazy var catalog = ExtensionIndexStore(changed: { [weak self] in
-        // The first scan publishes with the cached index. An empty pre-scan list would clear saved schedules.
+        // Publishing an empty list before the first scan would clear saved schedules.
         guard let self, ProcessRole.current == .main, settings.extensionsEnabled, !bundles.isEmpty else {
             return
         }

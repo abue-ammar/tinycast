@@ -87,7 +87,7 @@ extension ExtensionsSuite.Installation {
             #expect(publisher.requests.count == 3)
         }
 
-        @Test func aDailyCheckJoinsAManualRefreshAndPersistsFreshnessAcrossRestarts() async throws {
+        @Test func aDailyCheckJoinsAManualRefresh() async throws {
             let waits = ControlledWaits()
             let main = publisher.makeStore(wait: waits.suspend)
             main.setEnabled(true)
@@ -95,7 +95,6 @@ extension ExtensionsSuite.Installation {
             let tomorrow = try await waits.next()
             #expect(tomorrow.duration == .seconds(86400))
             #expect(publisher.requests.count == 2)
-            let yesterday = Date(timeIntervalSinceNow: -90000)
             let gate = ControlledWaits()
             publisher.gate = gate
             try publisher.publish(2)
@@ -106,20 +105,34 @@ extension ExtensionsSuite.Installation {
             #expect(await manual.value)
             #expect(publisher.requests.count == 4)
             #expect(main.index?.file.revision == 2)
-            main.setEnabled(false)
+        }
+
+        @Test func a304KeepsTheCatalogFreshAcrossReenablingAndRestarting() async throws {
+            let seed = publisher.makeStore()
+            seed.setEnabled(true)
+            #expect(await seed.refresh()?.value == true)
+            seed.setEnabled(false)
             try FileManager.default.setAttributes(
-                [.modificationDate: yesterday], ofItemAtPath: publisher.file.path)
+                [.modificationDate: Date(timeIntervalSinceNow: -90000)], ofItemAtPath: publisher.file.path)
             publisher.status = 304
-            let relaunched = publisher.makeStore()
-            relaunched.setEnabled(true)
-            #expect(await relaunched.refresh()?.value == true)
-            relaunched.setEnabled(false)
-            let afterCheck = publisher.makeStore()
-            afterCheck.setEnabled(true)
-            defer { afterCheck.setEnabled(false) }
-            await afterCheck.waitForCache()
-            #expect(afterCheck.index?.file.revision == 2)
-            #expect(publisher.requests.count == 5)
+
+            let waits = ControlledWaits()
+            let store = publisher.makeStore(wait: waits.suspend)
+            store.setEnabled(true)
+            _ = try await waits.next()
+            #expect(publisher.requests.count == 3)
+            store.setEnabled(false)
+            store.setEnabled(true)
+            _ = try await waits.next()
+            #expect(publisher.requests.count == 3)
+            store.setEnabled(false)
+
+            let restarted = publisher.makeStore(wait: waits.suspend)
+            restarted.setEnabled(true)
+            defer { restarted.setEnabled(false) }
+            _ = try await waits.next()
+            #expect(restarted.index?.file.revision == 1)
+            #expect(publisher.requests.count == 3)
         }
 
         @Test func aFailedCacheWriteEnforcesRevocationsAndRetriesWithoutAnETag() async throws {
