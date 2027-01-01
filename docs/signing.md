@@ -12,26 +12,28 @@ Tinycast has two signing identities:
 ## 1. Create the `Tinycast Self-Signed` identity (once)
 
 Run these in a terminal. They generate a self-signed code-signing certificate and import it into your
-login keychain:
+login keychain. Choose a temporary export password when OpenSSL asks, then enter it again in the
+macOS import dialog.
 
 ```sh
-# Generate a self-signed code-signing cert (10-year, codeSigning use).
-openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
-  -keyout /tmp/tc-key.pem -out /tmp/tc-cert.pem \
-  -subj "/CN=Tinycast Self-Signed" \
-  -addext "basicConstraints=critical,CA:false" \
-  -addext "keyUsage=critical,digitalSignature" \
-  -addext "extendedKeyUsage=critical,codeSigning"
+(
+  umask 077
+  dir=$(mktemp -d) || exit 1
+  trap 'rm -f "$dir/key.pem" "$dir/cert.pem" "$dir/tc.p12"; rmdir "$dir"' EXIT
+  cd "$dir" || exit 1
 
-# Bundle it as a .p12 (the non-empty password keeps `security import` happy).
-openssl pkcs12 -export -inkey /tmp/tc-key.pem -in /tmp/tc-cert.pem \
-  -name "Tinycast Self-Signed" -out /tmp/tc.p12 -passout pass:tinycast
+  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+    -keyout key.pem -out cert.pem \
+    -subj "/CN=Tinycast Self-Signed" \
+    -addext "basicConstraints=critical,CA:false" \
+    -addext "keyUsage=critical,digitalSignature" \
+    -addext "extendedKeyUsage=critical,codeSigning" || exit 1
 
-# Import into the login keychain so codesign can use it without prompting.
-security import /tmp/tc.p12 -k ~/Library/Keychains/login.keychain-db \
-  -P tinycast -A -T /usr/bin/codesign
+  openssl pkcs12 -export -inkey key.pem -in cert.pem \
+    -name "Tinycast Self-Signed" -out tc.p12 || exit 1
 
-rm -f /tmp/tc-key.pem /tmp/tc-cert.pem /tmp/tc.p12
+  security import tc.p12 -k ~/Library/Keychains/login.keychain-db -T /usr/bin/codesign || exit 1
+)
 ```
 
 Verify it's there:
@@ -44,51 +46,9 @@ Now local builds (Xcode, VS Code F5, `xcodebuild`) sign with it, and you grant A
 
 ## 2. The release secrets
 
-Releases read seven secrets from the repo's `release` environment (**Settings → Environments**). The
-environment deploys from `main` only, so a workflow pushed to any other branch can never read them.
-The [selected runner](release.md#choosing-a-runner) handles signing and notarization. Choose
-only a runner you trust with these credentials. Keep the secrets in this environment.
-
-| Secret                              | Holds                                                                                           |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `DEVELOPER_ID_P12_BASE64`           | the Developer ID Application certificate and its private key, base64 `.p12`                     |
-| `DEVELOPER_ID_P12_PASSWORD`         | the password the `.p12` was exported with                                                       |
-| `NOTARY_KEY_P8_BASE64`              | an App Store Connect API team key (`.p8`) with Developer access, base64                         |
-| `NOTARY_KEY_ID`, `NOTARY_ISSUER_ID` | that key's ID and its issuer ID                                                                 |
-| `UPDATE_SIGNING_KEY`                | the release key: an Ed25519 private key, base64, whose public half is `TinycastUpdatePublicKey` |
-| `CLOUDKIT_MANAGEMENT_TOKEN`         | a CloudKit Console management token, which checks the iCloud Sync schema                        |
-
-Export the Developer ID identity alone: `security export -t identities` bundles every identity in
-the keychain. In Keychain Access, open **My Certificates**, select
-`Developer ID Application: … (J656U8XZ93)`, choose **File → Export Items…** and save a `.p12` with a
-password. Then:
-
-```sh
-base64 -i DeveloperID.p12 | gh secret set DEVELOPER_ID_P12_BASE64 --env release --repo abue-ammar/tinycast
-gh secret set DEVELOPER_ID_P12_PASSWORD --env release --repo abue-ammar/tinycast
-base64 -i AuthKey_<key-id>.p8 | gh secret set NOTARY_KEY_P8_BASE64 --env release --repo abue-ammar/tinycast
-gh secret set NOTARY_KEY_ID --env release --repo abue-ammar/tinycast --body "<key-id>"
-gh secret set NOTARY_ISSUER_ID --env release --repo abue-ammar/tinycast --body "<issuer-id>"
-gh secret set UPDATE_SIGNING_KEY --env release --repo abue-ammar/tinycast
-```
-
-The password and the private key go in at `gh`'s prompt, never through `--body`, which would leave
-them in your shell history.
-
-The release key is made once and never renewed. This prints its private half, then the public half
-that goes into `Info.plist` as `TinycastUpdatePublicKey`:
-
-```sh
-echo 'import CryptoKit; let k = Curve25519.Signing.PrivateKey()
-print(k.rawRepresentation.base64EncodedString(), k.publicKey.rawRepresentation.base64EncodedString())' |
-    xcrun swift -
-```
-
-**Renew the certificate yearly.** Apple issues a Developer ID certificate for about 13 months.
-Before it expires, the account holder creates a new one on developer.apple.com (**Developer ID
-Application**, **G2 Sub-CA**) and replaces the two `DEVELOPER_ID_P12_*` secrets. Nothing else
-changes: a shipped build stays valid because its signature carries Apple's timestamp, and macOS and
-the updater both match the team rather than the certificate. The API key does not expire.
+The release environment holds the Developer ID certificate and private key, notarization
+credentials, the update signing key and the CloudKit management token. Local builds use
+the identity from §1.
 
 ## iCloud Sync
 
