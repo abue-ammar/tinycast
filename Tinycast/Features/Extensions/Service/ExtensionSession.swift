@@ -164,7 +164,10 @@ final class ExtensionSession {
         do {
             link = try Link.spawn(
                 executable, arguments: [], maximumFrameBytes: ExtensionWire.maximumFrameBytes,
-                standardError: errors)
+                standardError: errors
+            ) { [weak self] in
+                if self?.link?.isOpen == false { self?.end() }
+            }
         } catch {
             end()
             throw error
@@ -173,7 +176,13 @@ final class ExtensionSession {
             of: errors.fileHandleForReading, limit: standardErrorLimit, extensionID: extensionID)
         self.link = link
         link.onReceive = { [weak self] in self?.receive($0, payloadBytes: $1) }
-        link.onClose = { [weak self] _ in self?.end() }
+        link.onClose = { [weak self] _ in
+            guard let self else { return }
+            // Drain the last frames and wait for exit. Either can arrive first.
+            guard self.link?.isChildRunning == true else { return end() }
+            if finishingMenuAction { releaseResultToast() }
+            stop(.closed)
+        }
         link.start()
         state = .running
         link.send(.start(start))
@@ -255,6 +264,10 @@ final class ExtensionSession {
         isInvalidated = true
         standardError = nil
         stop(reason)
+    }
+
+    func waitForExit() async {
+        for await state in Observations({ self.state }) where state == .gone { break }
     }
 
     private func receive(_ message: ExtensionWire.ToMainApp, payloadBytes: Int) {

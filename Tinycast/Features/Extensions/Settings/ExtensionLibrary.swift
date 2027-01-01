@@ -25,6 +25,7 @@ struct ExtensionLibrary {
     let navigation: SettingsNavigationState
 
     var catalog: ExtensionIndex? { coordinator.catalog.index }
+    var installations: [String: ExtensionInstallation] { mainApp.status.extensionInstallations }
 
     func refreshCatalog() {
         apply(.refreshCatalog)
@@ -54,7 +55,6 @@ struct ExtensionLibrary {
     func uninstall(_ manifest: ExtensionManifest, completion: @escaping () -> Void) {
         mainApp.editExtension(.uninstall(id: manifest.id)) { outcome in
             navigation.finishedUninstall(of: manifest, outcome: outcome)
-            mainApp.send(.refreshExtensions)
             completion()
         }
     }

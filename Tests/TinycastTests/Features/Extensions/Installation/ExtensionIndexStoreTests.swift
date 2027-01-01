@@ -18,6 +18,7 @@ extension ExtensionsSuite.Installation {
             var status = 200
             var proofStatus = 200
             var requests: [URLRequest] = []
+            var checks: [Bool] = []
             var gate: ControlledWaits?
 
             init() throws {
@@ -39,7 +40,8 @@ extension ExtensionsSuite.Installation {
             ) -> ExtensionIndexStore {
                 ExtensionIndexStore(
                     fileURL: cache ?? file, publicKey: key.publicKey.rawRepresentation.base64EncodedString(),
-                    fetch: { request, _ in try await self.respond(to: request) }, wait: wait)
+                    fetch: { request, _ in try await self.respond(to: request) }, wait: wait,
+                    checked: { self.checks.append($0) })
             }
 
             private func respond(to request: URLRequest) async throws -> (Data, HTTPURLResponse) {
@@ -78,6 +80,7 @@ extension ExtensionsSuite.Installation {
             publisher.status = 304
             #expect(await main.refresh()?.value == true)
             #expect(publisher.requests.count == 3)
+            #expect(publisher.checks == [true, false])
             #expect(publisher.requests.last?.value(forHTTPHeaderField: "If-None-Match") == "\"tag\"")
             let settings = publisher.makeStore()
             settings.readCache()

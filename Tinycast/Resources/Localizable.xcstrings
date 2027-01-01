@@ -134482,6 +134482,58 @@
         }
       }
     },
+    "Update %@ to run it in this version of Tinycast." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisiere %@, um die Erweiterung mit dieser Version von Tinycast zu verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza %@ para usar la extensión en esta versión de Tinycast."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez à jour %@ pour utiliser cette extension avec cette version de Tinycast."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンのTinycastで実行するには、%@をアップデートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 버전의 Tinycast에서 실행하려면 %@을(를) 업데이트하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualize %@ para usar a extensão nesta versão do Tinycast."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновите %@, чтобы запустить расширение в этой версии Tinycast."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请更新 %@ 以在此版本的 Tinycast 中运行。"
+          }
+        }
+      }
+    },
     "Update failed" : {
       "localizations" : {
         "de" : {

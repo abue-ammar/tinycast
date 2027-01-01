@@ -136,6 +136,28 @@ extension ExtensionsSuite.Scheduling {
             }
         }
 
+        @Test(arguments: [ExtensionAPIVersion(major: 0, minor: 9), .init(major: 1, minor: 1)])
+        func incompatibleBundlesPauseSchedulesUntilACompatibleRelaunch(_ api: ExtensionAPIVersion) throws {
+            inputs.time = date("2026-06-08T12:05:00Z")
+            let host = scheduler()
+            let recurring = schedule(start: 720, end: 780)
+            _ = try set(recurring, on: host)
+            let manifest = ExtensionManifest(
+                api: api, id: Self.owner, name: "Awake", version: "1.0.0", description: "Test",
+                author: .init(name: "Test", github: "test"), categories: [],
+                icon: .init(symbol: "star.fill", tint: .blue), permissions: [.powerAssertions],
+                preferences: [], commands: [])
+            let bundle = ExtensionBundle(
+                url: scratch.url, location: scratch.url, manifest: manifest, origin: .store, iconStamp: 0)
+            host.setExtensions([Self.owner: bundle], disabled: [])
+            #expect(inputs.released == [1])
+            #expect(throws: ExtensionWire.HostCallError.permissionOff) { try host.status(for: Self.owner) }
+
+            let restored = try scheduler().status(for: Self.owner)
+            #expect(restored.assertions.map(\.definition) == [recurring])
+            #expect(restored.assertions.first?.activeModes == [.idleSystem])
+        }
+
         @Test func disablingOneOwnerKeepsItsSchedulesAndTheOtherOwnersActive() throws {
             inputs.time = date("2026-06-08T12:05:00Z")
             let host = scheduler()

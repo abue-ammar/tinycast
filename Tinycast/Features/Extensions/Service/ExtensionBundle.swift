@@ -35,12 +35,20 @@ struct ExtensionBundle: Sendable, Equatable {
     /// Where a tree's image paths start.
     var assetsURL: URL { url.appending(path: "Contents/Resources/assets", directoryHint: .isDirectory) }
 
+    static var storeFolder: URL {
+        AppPaths.applicationSupport().appending(path: "Extensions", directoryHint: .isDirectory)
+    }
+
     /// Discovery reads manifests and icons without starting an extension process.
-    static func available(developerMode: Bool) -> [ExtensionBundle] {
+    static func available(developerMode: Bool, store: URL = storeFolder) -> [ExtensionBundle] {
+        let found = scan(store, origin: .store)
         #if DEBUG
-            if developerMode { return scan(developerFolder, origin: .developer) }
+            if developerMode {
+                let installed = Set(found.map(\.id))
+                return found + scan(developerFolder, origin: .developer).filter { !installed.contains($0.id) }
+            }
         #endif
-        return []
+        return found
     }
 
     #if DEBUG
@@ -58,7 +66,8 @@ struct ExtensionBundle: Sendable, Equatable {
         let manifestURL = url.appending(
             path: "Contents/Resources/extension.json", directoryHint: .notDirectory)
         let manifest = try JSONDecoder().decode(ExtensionManifest.self, from: Data(contentsOf: manifestURL))
-        guard manifest.id == url.deletingPathExtension().lastPathComponent, manifest.icon.isValid,
+        guard manifest.id == url.deletingPathExtension().lastPathComponent, hasReadableNames([manifest.id]),
+            manifest.icon.isValid,
             manifest.commands.allSatisfy({ $0.icon?.isValid != false }), hasReadableCommands(manifest)
         else {
             throw CocoaError(.fileReadCorruptFile)
@@ -131,16 +140,25 @@ struct ExtensionBundle: Sendable, Equatable {
 
     /// Every bundle in `folder` that reads, by id; one that doesn't is logged and left out.
     static func scan(_ folder: URL, origin: Origin) -> [ExtensionBundle] {
+        if origin == .store, !isDirectory(folder) { return [] }
         let urls =
             (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return urls.filter { $0.pathExtension == "tcext" }.compactMap { url in
+            if origin == .store, !isDirectory(url) { return nil }
             do {
-                return try load(at: url, origin: origin)
+                // FileManager may list the same Store directory under /var or /private/var.
+                let location = origin == .store ? url.resolvingSymlinksInPath() : url
+                return try load(at: location, origin: origin)
             } catch {
                 logger.error("Skipped \(url.lastPathComponent, privacy: .public): \(error, privacy: .public)")
                 return nil
             }
         }
         .sorted { $0.id < $1.id }
+    }
+
+    static func isDirectory(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
     }
 }

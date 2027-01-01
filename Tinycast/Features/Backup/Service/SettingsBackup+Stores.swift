@@ -20,6 +20,7 @@ extension SettingsBackup {
             emojiGridColumns: s.emojiGridColumns.rawValue,
             showInMenuBar: s.showInMenuBar,
             automaticallyCheckForUpdates: s.automaticallyCheckForUpdates,
+            automaticallyUpdateExtensions: s.automaticallyUpdateExtensions,
             popToRootSeconds: s.popToRootTimeout.rawValue,
             escapeKeyBehavior: s.escapeKeyBehavior.rawValue,
             appearance: s.appearance.rawValue,
@@ -248,6 +249,10 @@ extension SettingsBackup {
         }
         if let automaticallyCheck = s.automaticallyCheckForUpdates {
             settings.automaticallyCheckForUpdates = automaticallyCheck
+            count += 1
+        }
+        if let automatic = s.automaticallyUpdateExtensions {
+            settings.automaticallyUpdateExtensions = automatic
             count += 1
         }
         if let secs = s.popToRootSeconds, let timeout = PopToRootTimeout(rawValue: secs) {

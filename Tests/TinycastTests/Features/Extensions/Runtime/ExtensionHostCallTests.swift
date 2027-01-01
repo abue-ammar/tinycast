@@ -287,14 +287,35 @@ extension ExtensionsSuite.Runtime {
                 #expect(manager.workerProcessIdentifiers.isEmpty)
             }
 
+            @Test(arguments: [
+                (
+                    ExtensionAPIVersion(major: 0, minor: 9),
+                    "Update Test Extension to run it in this version of Tinycast."
+                ),
+                (ExtensionAPIVersion(major: 2, minor: 0), "Test Extension needs a newer version of Tinycast.")
+            ])
+            func offlineLaunchIdentifiesWhichSideNeedsAnUpdate(
+                _ api: ExtensionAPIVersion, _ message: String
+            ) async throws {
+                let (manager, bundle) = try await fixtureExtension(
+                    origin: .store, api: api,
+                    commands: [.init(name: "finish", title: "Finish", mode: .noView)])
+                defer { manager.setEnabled(false) }
+                let session = try #require(manager.run(bundle, command: "finish", reason: .user))
+                #expect(session.state == .gone)
+                #expect(manager.activeSession(for: bundle.id) == nil)
+                #expect(effects.messages == [message])
+            }
+
             private func fixtureExtension(
-                origin: ExtensionBundle.Origin = .developer, commands: [ExtensionManifest.Command]
+                origin: ExtensionBundle.Origin = .developer, api: ExtensionAPIVersion = .current,
+                commands: [ExtensionManifest.Command]
             ) async throws -> (
                 ExtensionManager, ExtensionBundle
             ) {
                 let url = scratch.url.appending(path: "test-extension.tcext", directoryHint: .isDirectory)
                 let manifest = ExtensionManifest(
-                    api: .current, id: "test-extension", name: "Test Extension", version: "1.0.0",
+                    api: api, id: "test-extension", name: "Test Extension", version: "1.0.0",
                     description: "Test bundle", author: .init(name: "Test", github: "test"), categories: [],
                     icon: .init(symbol: "star.fill", tint: .blue), permissions: [], preferences: [],
                     commands: commands)

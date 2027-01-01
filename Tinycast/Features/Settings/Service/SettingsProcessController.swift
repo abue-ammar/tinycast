@@ -89,10 +89,12 @@ final class SettingsProcessController {
         case .call(let id, let call): start(call, id: id)
         case .editExtension(let id, let call):
             // Apply edits in wire order, before a subsequent close or uninstall.
-            let outcome = performExtensions(call)
-            mirror?.flush()
-            send(makeStatus())
-            link?.send(.reply(id, .extensions(outcome)))
+            performExtensions(call) { [weak self, weak link] outcome in
+                guard let self, let link, self.link === link else { return }
+                mirror?.flush()
+                send(makeStatus())
+                link.send(.reply(id, .extensions(outcome)))
+            }
         case .cancelCall(let id):
             calls.removeValue(forKey: id)?.cancel()
             if stagedBackup?.preview.id == id { discardStagedBackup() }
@@ -295,24 +297,36 @@ final class SettingsProcessController {
         return .mcp(nil)
     }
 
-    private func performExtensions(_ call: ExtensionCall) -> ExtensionCall.Outcome {
+    private func performExtensions(
+        _ call: ExtensionCall, completion: @escaping (ExtensionCall.Outcome) -> Void
+    ) {
         let extensions = core.extensionCoordinator
         do {
             switch call {
             case .refreshCatalog:
                 guard core.settings.extensionsEnabled, extensions.catalog.refresh() != nil else {
-                    return .failure
+                    return completion(.failure)
                 }
+            case .install(let id, let version, let sha256):
+                guard extensions.installer.install(id: id, version: version, sha256: sha256) else {
+                    return completion(.failure)
+                }
+            case .cancelInstall(let id):
+                extensions.installer.cancel(id)
+            case .updateAll:
+                extensions.installer.updateAll(automatically: false)
+            case .setPinned(let id, let pinned):
+                try extensions.installer.setPinned(pinned, for: id)
             case .setEnabled(let id, let enabled):
                 try extensions.setEnabled(enabled, for: id)
             case .edit(let id, let change):
                 try extensions.editSettings(change, for: id)
             case .uninstall(let id):
-                return extensions.uninstall(id)
+                return extensions.uninstall(id, completion: completion)
             }
-            return .success
+            completion(.success)
         } catch {
-            return .failure
+            completion(.failure)
         }
     }
 
@@ -418,6 +432,9 @@ final class SettingsProcessController {
                 updatesItself: updates.updatesItself, isChecking: updates.isChecking,
                 lastCheckedAt: updates.lastCheckedAt, availableVersion: updates.availableVersion?.description),
             extensions: core.installedExtensions.records,
+            extensionInstallations: core.settings.extensionsEnabled
+                ? core.extensionCoordinator.installer.states : [:],
+            extensionInstallationRevision: core.extensionCoordinator.installationRevision,
             extensionCatalogRevision: core.settings.extensionsEnabled
                 ? core.extensionCoordinator.catalog.cachedRevision : nil
         )

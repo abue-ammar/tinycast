@@ -796,6 +796,7 @@ final class AppCore {
         emojiIndex.stop()
         // Caps Lock first: its remap is the one teardown that outlives the process.
         hyperKey.prepareForTermination()
+        if settings.extensionsEnabled { extensionCoordinator.installer.stop() }
         extensionPower.stop()
         windowLayoutCoordinator.prepareForTermination()
         roomCoordinator.prepareForTermination()
@@ -1010,6 +1011,9 @@ final class AppCore {
         track(
             extensionCoordinator, { _ = $0.listingKey },
             reproject: { $0.extensionCoordinator.applySettings() })
+        track(
+            { _ = $0.automaticallyUpdateExtensions },
+            reproject: { $0.extensionCoordinator.applyUpdatePolicy() })
         track(
             installedExtensions, { _ = $0.records },
             reproject: { $0.extensionCoordinator.applyBackground() })

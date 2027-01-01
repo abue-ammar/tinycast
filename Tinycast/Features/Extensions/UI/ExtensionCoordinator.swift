@@ -16,15 +16,23 @@ final class ExtensionCoordinator {
     private(set) var hasScanned = false
     private(set) var shown: Shown?
     private(set) var widgets: [ExtensionCommandID: ExtensionWidgetSession] = [:]
+    private(set) var installationRevision = 0
     let remoteImages = ExtensionDataImage.RemoteCache()
-    @ObservationIgnored private(set) lazy var catalog = ExtensionIndexStore(changed: { [weak self] in
-        // Publishing an empty list before the first scan would clear saved schedules.
-        guard let self, ProcessRole.current == .main, settings.extensionsEnabled, !bundles.isEmpty else {
-            return
-        }
-        publish(bundles)
-        applyBackground()
+    @ObservationIgnored private(set) lazy var catalog = ExtensionIndexStore(checked: { [weak self] changed in
+        self?.catalogChecked(revisionChanged: changed)
     })
+    @ObservationIgnored private(set) lazy var installer = ExtensionInstaller(
+        installed: core.installedExtensions,
+        index: { [weak self] in
+            guard let self, ProcessRole.current == .main, settings.extensionsEnabled, hasScanned else {
+                return nil
+            }
+            return catalog.index
+        },
+        bundles: { [weak self] in self?.bundles ?? [:] },
+        automatic: { [weak self] in self?.settings.automaticallyUpdateExtensions == true },
+        activeSession: { [weak self] in self?.core.extensions.activeSession(for: $0) },
+        publish: { [weak self] in self?.installed($0) })
 
     private let settings: AppSettings
     private let appIndex: AppIndex
@@ -34,6 +42,7 @@ final class ExtensionCoordinator {
     private let quickLook: PaletteQuickLookController
     private unowned let core: AppCore
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    @ObservationIgnored private var removals: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var statusItems: [ExtensionCommandID: ExtensionStatusItemController] = [:]
     @ObservationIgnored private lazy var scheduler = ExtensionRefreshScheduler(
         snapshots: core.extensionSnapshots
@@ -66,7 +75,7 @@ final class ExtensionCoordinator {
     var listingKey: [Bool] { [settings.extensionsEnabled, isDeveloperModeOn] }
 
     func isEnabled(_ id: String) -> Bool {
-        guard settings.extensionsEnabled else { return false }
+        guard settings.extensionsEnabled, removals[id] == nil else { return false }
         if let bundle = bundles[id], catalog.index?.revokes(bundle) == true { return false }
         if let mainApp = core.mainApp { return mainApp.status.extensions?[id]?.isEnabled ?? true }
         return core.installedExtensions.record(for: id).isEnabled
@@ -77,10 +86,13 @@ final class ExtensionCoordinator {
     }
 
     func setEnabled(_ enabled: Bool, for id: String) throws {
-        guard let bundle = bundles[id] else { throw CocoaError(.fileNoSuchFile) }
+        guard let bundle = bundles[id], removals[id] == nil else { throw CocoaError(.fileNoSuchFile) }
         if enabled, catalog.index?.revokes(bundle) == true { throw CocoaError(.fileReadNoPermission) }
         try core.extensions.setEnabled(enabled, for: id)
-        if !enabled { core.extensionSnapshots.invalidateMenuBars(for: id) }
+        if !enabled {
+            installer.cancel(id)
+            core.extensionSnapshots.invalidateMenuBars(for: id)
+        }
         publish(bundles)
         applyBackground()
     }
@@ -100,8 +112,10 @@ final class ExtensionCoordinator {
         if enabled {
             refresh()
         } else {
+            if ProcessRole.current == .main { installer.stop() }
             refreshTask?.cancel()
             refreshTask = nil
+            hasScanned = false
             core.extensionDeadlines.disable()
             core.extensionPower.disable()
             publish([:])
@@ -114,14 +128,19 @@ final class ExtensionCoordinator {
         guard settings.extensionsEnabled else { return }
         refreshTask?.cancel()
         let developerMode = isDeveloperModeOn
+        let cleanStaging = ProcessRole.current == .main && !hasScanned
         refreshTask = Task {
-            let found = await Self.scan(developerMode: developerMode)
+            let found = await Self.scan(developerMode: developerMode, cleanStaging: cleanStaging)
             await catalog.waitForCache()
             guard !Task.isCancelled else { return }
             refreshTask = nil
             guard settings.extensionsEnabled else { return }
             publish(found)
-            hasScanned = true
+            if ProcessRole.current == .main { installer.revalidate() }
+            if !hasScanned {
+                hasScanned = true
+                if ProcessRole.current == .main { installer.updateAll(automatically: true) }
+            }
         }
     }
 
@@ -143,7 +162,8 @@ final class ExtensionCoordinator {
     }
 
     @concurrent
-    private static func scan(developerMode: Bool) async -> [String: ExtensionBundle] {
+    private static func scan(developerMode: Bool, cleanStaging: Bool) async -> [String: ExtensionBundle] {
+        if cleanStaging { ExtensionPackage.discardAbandoned(in: ExtensionBundle.storeFolder) }
         let found = ExtensionBundle.available(developerMode: developerMode)
         return Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
@@ -173,13 +193,7 @@ final class ExtensionCoordinator {
     private func applySchedules(_ bundles: [String: ExtensionBundle]) {
         let disabled = Set(bundles.keys.filter { !isEnabled($0) })
         core.extensionDeadlines.setExtensions(bundles.mapValues(\.manifest.name), disabled: disabled)
-        let eligible = bundles.values.compactMap { bundle -> String? in
-            guard bundle.manifest.permissions.contains(.powerAssertions),
-                let api = bundle.manifest.api, ExtensionAPIVersion.current.canRun(api)
-            else { return nil }
-            return bundle.id
-        }
-        core.extensionPower.setExtensions(Set(eligible), disabled: disabled)
+        core.extensionPower.setExtensions(bundles, disabled: disabled)
     }
 
     func icon(for id: ExtensionCommandID) -> TileArtwork? {
@@ -205,32 +219,74 @@ final class ExtensionCoordinator {
         publishRows()
     }
 
-    /// Files first, so a bundle that can't be moved keeps its settings and shortcuts.
-    func uninstall(_ id: String) -> ExtensionCall.Outcome {
-        guard let bundle = bundles[id] else { return .failure }
-        core.extensions.invalidate(id)
-        do {
-            try ExtensionUninstallRunner().remove(bundle, dataFolder: bundle.dataFolder) {
-                // A scan started before removal must not put this bundle back.
-                if refreshTask != nil { refresh() }
-                core.extensionPower.remove(extensionID: id)
-                core.extensionAuthorization.cancel(for: id)
-                core.extensionDeadlines.remove(extensionID: id)
-                publish(bundles.filter { $0.key != id })
-                applyBackground()
-            }
-            removeReferences(to: bundle)
-            try core.installedExtensions.remove(id)
-            return .success
-        } catch {
-            return bundles[id] == nil ? .cleanupFailed : .failure
+    func applyUpdatePolicy() {
+        guard settings.extensionsEnabled else { return }
+        installer.revalidate()
+        installer.updateAll(automatically: true)
+    }
+
+    private func catalogChecked(revisionChanged: Bool) {
+        guard ProcessRole.current == .main, settings.extensionsEnabled else { return }
+        // Publishing an empty list before the first scan would clear saved schedules.
+        if revisionChanged, !bundles.isEmpty {
+            publish(bundles)
+            applyBackground()
         }
+        applyUpdatePolicy()
+    }
+
+    private func installed(_ bundle: ExtensionBundle) {
+        // A scan started before the swap must not publish the previous manifest.
+        if refreshTask != nil { refresh() }
+        clearSnapshots(for: bundle.id)
+        publish(bundles.merging([bundle.id: bundle]) { $1 })
+        installationRevision &+= 1
+        applyBackground()
+    }
+
+    func uninstall(_ id: String, completion: @escaping (ExtensionCall.Outcome) -> Void) {
+        guard let bundle = bundles[id], removals[id] == nil else { return completion(.failure) }
+        installer.beginRemoval(id)
+        removals[id] = Task {
+            if let session = core.extensions.activeSession(for: id) { await session.waitForExit() }
+            let outcome = await ExtensionUninstallRunner.removeFiles(of: bundle)
+            removals[id] = nil
+            installer.endRemoval(id)
+            guard outcome != .failure else {
+                // A scan while the ID was reserved could have hidden its commands and menus.
+                refresh()
+                whenCommandsReady { self.applyBackground() }
+                return completion(.failure)
+            }
+            if refreshTask != nil { refresh() }
+            core.extensionPower.remove(extensionID: id)
+            core.extensionAuthorization.cancel(for: id)
+            core.extensionDeadlines.remove(extensionID: id)
+            publish(bundles.filter { $0.key != id })
+            installationRevision &+= 1
+            applyBackground()
+            removeReferences(to: bundle)
+            do {
+                try core.installedExtensions.remove(id)
+                completion(outcome)
+            } catch {
+                completion(.cleanupFailed)
+            }
+        }
+        core.extensions.invalidate(id)
     }
 
     private func removeReferences(to bundle: ExtensionBundle) {
-        let ids = bundle.manifest.commands.map {
-            ExtensionCommandID(extensionID: bundle.id, command: $0.name)
-        }
+        // Earlier versions may have registered commands missing from the current manifest.
+        var ids = Set(
+            bundle.manifest.commands.map {
+                ExtensionCommandID(extensionID: bundle.id, command: $0.name)
+            })
+        let keys = Set(core.favorites.keys).union(core.visibility.hiddenItemKeys)
+            .union(core.aliases.aliases.keys).union(core.launcherRanking.visits.keys)
+        ids.formUnion(
+            keys.compactMap(ExtensionCommandID.init(entryID:)).filter { $0.extensionID == bundle.id })
+        ids.formUnion(core.hotKeys.boundExtensionCommandIDs.filter { $0.extensionID == bundle.id })
         for id in ids {
             let action = HotKeyAction.extensionCommand(id)
             if core.hotKeys.recordingAction == action { core.hotKeys.recordingAction = nil }
@@ -241,8 +297,10 @@ final class ExtensionCoordinator {
         core.favorites.remove(keys: entryIDs)
         core.visibility.removeItemKeys(entryIDs)
         core.aliases.removeKeys(entryIDs)
-        for id in ids where settings.widgetLayout.index(of: .extensionCommand(id)) != nil {
-            settings.widgetLayout.remove(.extensionCommand(id))
+        for slot in settings.widgetLayout.slots {
+            if case .extensionCommand(let id) = slot.kind, id.extensionID == bundle.id {
+                settings.widgetLayout.remove(slot.kind)
+            }
         }
         core.extensionSnapshots.remove(extensionID: bundle.id)
     }
@@ -405,7 +463,7 @@ final class ExtensionCoordinator {
     // MARK: - Menu bar, launcher widgets and background
 
     func editSettings(_ change: ExtensionEdit, for id: String) throws {
-        guard let bundle = bundles[id] else { throw CocoaError(.fileNoSuchFile) }
+        guard let bundle = bundles[id], removals[id] == nil else { throw CocoaError(.fileNoSuchFile) }
         guard try core.installedExtensions.apply(change, to: bundle.manifest) else { return }
         core.extensions.invalidate(id)
         clearSnapshots(for: id)
@@ -541,7 +599,7 @@ final class ExtensionCoordinator {
         _ id: ExtensionCommandID, reason: ExtensionWire.Start.Reason,
         arguments: [String: String] = [:], launchContext: String? = nil
     ) -> ExtensionSession? {
-        guard let bundle = bundles[id.extensionID] else { return nil }
+        guard isEnabled(id.extensionID), let bundle = bundles[id.extensionID] else { return nil }
         return core.extensions.run(
             bundle, command: id.command, reason: reason, arguments: arguments, launchContext: launchContext)
     }

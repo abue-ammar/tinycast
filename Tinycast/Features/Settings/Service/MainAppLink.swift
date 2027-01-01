@@ -187,6 +187,9 @@ final class MainAppLink {
         case .readyToClose:
             finishClosing()
         case .status(let status):
+            if status.extensionInstallationRevision != self.status.extensionInstallationRevision {
+                core.extensionCoordinator.refresh()
+            }
             if let revision = status.extensionCatalogRevision,
                 revision != self.status.extensionCatalogRevision
             {

@@ -281,6 +281,12 @@ and nothing is copied.
   Losing the connection finishes all pending requests. Status comes back as `MainAppStatus`, rebuilt under
   observation and sent when it changes. While the log is visible, Developer Mode requests the
   selected run's current standard error. Panes use `MainAppLink` for both.
+- **Store installs.** Main resolves requests against `ExtensionIndexStore` and owns one install per
+  extension ID. `ExtensionInstaller` stages and verifies a package, waits for the worker to exit and
+  rechecks the offer and update policy before swapping the bundle. The bundles in `Extensions/`
+  determine what is installed. Preferences and pins stay in `extensions.json`. Only an explicit
+  uninstall removes data and launcher references. Settings observes progress in `MainAppStatus`
+  and rescans after a commit or removal. Closing Settings leaves the operation with Main.
 - **Shortcut recording** pauses the main app's engines through `HotKeyManager.isRecordingInSettings`; the
   child's own `HotKeyManager` is loaded but never activated, so it registers nothing.
 

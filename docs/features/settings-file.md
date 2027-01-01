@@ -29,6 +29,10 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
 
 ## Layout
 
+The `extensions.automaticUpdates` preference defaults to `true`. It updates installed Store extensions
+while Extensions is enabled. A pinned extension only updates on individual request. Changing this
+preference leaves the Extensions switch untouched.
+
 `appearance.showWidgetsInCompactMode` defaults to `false`. Set it to `true` to show the
 configured row below Search in Compact mode. The shortcut list stays saved.
 
