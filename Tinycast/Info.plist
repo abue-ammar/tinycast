@@ -79,6 +79,10 @@
 	<string>Tinycast uses Bluetooth access only when you run the Toggle Bluetooth action.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Tinycast</string>
+	<key>TinycastExtensionsTeamID</key>
+	<string>J656U8XZ93</string>
+	<key>TinycastExtensionsPublicKey</key>
+	<string>7gTlC9P+KoOPLPAutiI6xNVR+1xMSHcBQ4L2AMzwPFA=</string>
 	<key>TinycastUpdatePublicKey</key>
 	<string>CSzrQKht5GxZW2nVLbWEunvUChqDkeFLP64xSQRWN9E=</string>
 </dict>
