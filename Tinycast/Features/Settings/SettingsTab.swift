@@ -53,6 +53,13 @@ enum SettingsTab: CaseIterable, Identifiable {
     /// Existing links and command anchors for Installed still use the "extensions" slug.
     var sidebarTab: Self { self == .extensions ? .extensionStore : self }
 
+    var needsExtensionRefresh: Bool {
+        #if DEBUG
+            if self == .developerMode { return true }
+        #endif
+        return sidebarTab == .extensionStore || self == .widgets
+    }
+
     var title: String {
         switch self {
         case .general: return String(localized: "General")
@@ -101,7 +108,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .fallbacks: return "arrow.turn.down.right"
         case .ai: return "sparkles"
         case .quickActions: return "wand.and.sparkles"
-        case .extensionStore: return "bag.fill"
+        case .extensionStore: return "storefront.fill"
         case .extensions: return "puzzlepiece.extension.fill"
         #if DEBUG
             case .developerMode: return "chevron.left.forwardslash.chevron.right"
@@ -125,10 +132,10 @@ enum SettingsTab: CaseIterable, Identifiable {
         switch self {
         case .general, .systemSettings, .fallbacks, .about: return .gray
         case .commands, .navigation: return .graphite
-        case .permissions, .quicklinks, .fileSearch, .extensionStore: return .blue
-        case .applications, .iCloudSync, .backup: return .cyan
+        case .permissions, .quicklinks, .fileSearch: return .blue
+        case .applications, .iCloudSync, .extensionStore: return .cyan
         case .windowManagement: return .mint
-        case .extensions: return .green
+        case .extensions, .backup: return .green
         #if DEBUG
             case .developerMode: return .indigo
         #endif
@@ -145,41 +152,34 @@ enum SettingsTab: CaseIterable, Identifiable {
 
 /// Declaration order is display order; not `.Section`, which would shadow SwiftUI's `Section`.
 enum SettingsSection: CaseIterable, Identifiable {
-    case general, launcher, features, extensions, advanced
+    case launcher, search, workspace, textAndAI, automation, privacyAndData
     /// See `SettingsTab.id`: distinct types keep the two namespaces from colliding.
     var id: Self { self }
 
     var title: String {
         switch self {
-        case .general: return String(localized: "General")
         case .launcher: return String(localized: "Launcher")
-        case .features: return String(localized: "Features")
-        case .extensions: return SettingsTab.extensions.title
-        case .advanced: return String(localized: "Advanced")
+        case .search: return String(localized: "settings-search-section", defaultValue: "Search")
+        case .workspace: return String(localized: "Workspace")
+        case .textAndAI: return String(localized: "Text & AI")
+        case .automation: return String(localized: "Automation")
+        case .privacyAndData: return String(localized: "Privacy & Data")
         }
     }
 
     var tabs: [SettingsTab] {
         switch self {
-        case .general: return [.general, .iCloudSync, .permissions]
         case .launcher:
-            return [
-                .applications, .systemSettings, .systemActions, .commands, .quicklinks,
-                .appleShortcuts, .fallbacks, .widgets
-            ]
-        case .features:
-            // Everyday tools first; AI is an opt-in extra.
-            return [
-                .clipboard, .snippets, .fileSearch, .windowManagement, .navigation, .notes,
-                .calendar, .emoji, .dictation, .ai, .quickActions
-            ]
-        case .extensions:
+            var tabs: [SettingsTab] = [.general, .widgets, .extensionStore]
             #if DEBUG
-                return [.extensionStore, .developerMode]
-            #else
-                return [.extensionStore]
+                tabs.append(.developerMode)
             #endif
-        case .advanced: return [.backup, .about]
+            return tabs
+        case .search: return [.applications, .fileSearch, .systemSettings, .quicklinks, .fallbacks]
+        case .workspace: return [.windowManagement, .navigation, .calendar, .notes]
+        case .textAndAI: return [.clipboard, .snippets, .emoji, .dictation, .ai, .quickActions]
+        case .automation: return [.commands, .appleShortcuts, .systemActions]
+        case .privacyAndData: return [.permissions, .iCloudSync, .backup, .about]
         }
     }
 }

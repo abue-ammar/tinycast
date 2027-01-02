@@ -158,7 +158,7 @@ private struct InstalledExtensionRow: View {
     private var moreActions: some View {
         Menu {
             if library.catalog?.listing(for: item.id) != nil {
-                Button("View in Store", systemImage: "bag") {
+                Button("View in Store", systemImage: SettingsTab.extensionStore.systemImage) {
                     library.navigation.showStoreListing(id: item.id)
                 }
             }

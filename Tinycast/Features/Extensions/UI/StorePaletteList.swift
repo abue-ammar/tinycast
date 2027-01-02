@@ -78,7 +78,9 @@ struct StorePaletteList: View {
         if coordinator.catalog.index != nil {
             EmptyResults(text: screen.search.emptyTitle, systemImage: screen.search.order.symbol)
         } else if coordinator.storeRefresh.failed {
-            EmptyResults(text: String(localized: "The Store couldn’t be refreshed."), systemImage: "bag")
+            EmptyResults(
+                text: String(localized: "The Store couldn’t be refreshed."),
+                systemImage: SettingsTab.extensionStore.systemImage)
         } else {
             LoadingResults()
         }

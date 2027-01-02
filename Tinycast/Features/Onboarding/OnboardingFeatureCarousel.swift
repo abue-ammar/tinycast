@@ -3,8 +3,11 @@ import SwiftUI
 struct OnboardingFeatureCarousel: View {
     let animates: Bool
 
-    private static let tabs: [SettingsTab] =
-        SettingsSection.features.tabs + [.extensions] + SettingsSection.launcher.tabs
+    private static let tabs: [SettingsTab] = [
+        .clipboard, .snippets, .fileSearch, .windowManagement, .navigation, .notes, .calendar,
+        .emoji, .dictation, .ai, .quickActions, .extensions, .applications, .systemSettings,
+        .systemActions, .commands, .quicklinks, .appleShortcuts, .fallbacks, .widgets
+    ]
 
     private static let symbols =
         tabs.map(\.systemImage)

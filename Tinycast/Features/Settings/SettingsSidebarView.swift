@@ -35,9 +35,7 @@ struct SettingsSidebarView: View {
             if settings.extensionsEnabled { mainApp.send(.refreshExtensions) }
         }
         .onChange(of: navigation.tab) { _, tab in
-            if SettingsSection.extensions.tabs.contains(tab.sidebarTab) || tab == .widgets {
-                mainApp.send(.refreshExtensions)
-            }
+            if tab.needsExtensionRefresh { mainApp.send(.refreshExtensions) }
         }
     }
 
@@ -49,7 +47,7 @@ struct SettingsSidebarView: View {
                         Label {
                             Text(tab.title)
                         } icon: {
-                            SettingsTabIcon(tab: tab)
+                            SettingsTabIcon(tab: tab, size: Theme.Size.settingsSidebarIcon)
                         }
                         .tag(tab)
                     }
@@ -120,9 +118,9 @@ private struct SettingsSearchResultRow: View {
         } icon: {
             if let id = entry.target?.extensionPage?.id, let bundle = coordinator.bundles[id] {
                 IconTile(bundle.icon()).frame(
-                    width: Theme.Size.settingsRowIcon, height: Theme.Size.settingsRowIcon)
+                    width: Theme.Size.settingsSidebarIcon, height: Theme.Size.settingsSidebarIcon)
             } else {
-                SettingsTabIcon(tab: entry.tab)
+                SettingsTabIcon(tab: entry.tab, size: Theme.Size.settingsSidebarIcon)
             }
         }
         // Centred, not first-baseline: the tile sits against a two-line title and breadcrumb.

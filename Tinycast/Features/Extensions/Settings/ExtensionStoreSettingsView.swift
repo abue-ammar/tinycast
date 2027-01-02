@@ -131,16 +131,13 @@ struct ExtensionStoreSettingsView: View {
                     ExtensionStoreBrowser(
                         index: index, counts: coordinator.storeCounts,
                         badge: { coordinator.storeListing(id: $0).badge }
-                    ) { entry in
-                        StoreListingPage(
-                            entry: entry, listing: coordinator.storeListing(id: entry.id), library: library
-                        )
-                        .id(entry.id + "/" + entry.archive.sha256)
-                    }
+                    )
                 }
             } else if coordinator.storeRefresh.failed {
                 ContentUnavailableView {
-                    Label("The Store couldn’t be refreshed.", systemImage: "bag")
+                    Label(
+                        "The Store couldn’t be refreshed.",
+                        systemImage: SettingsTab.extensionStore.systemImage)
                 } actions: {
                     Button("Retry") { library.apply(.refreshCatalog) }
                 }
@@ -151,11 +148,10 @@ struct ExtensionStoreSettingsView: View {
     }
 }
 
-struct ExtensionStoreBrowser<SingleListing: View>: View {
+struct ExtensionStoreBrowser: View {
     let index: ExtensionIndex
     let counts: [String: Int]
     let badge: (String) -> String?
-    @ViewBuilder let singleListing: (ExtensionIndexFile.Entry) -> SingleListing
     @Environment(SettingsNavigationState.self) private var navigation
     @FocusState private var focusedID: String?
 
@@ -175,8 +171,6 @@ struct ExtensionStoreBrowser<SingleListing: View>: View {
                 } actions: {
                     Button("Clear Filters") { navigation.storeSearch = ExtensionStoreSearch() }
                 }
-            } else if let entry = sections.first?.entries.first, index.listings.count == 1 {
-                singleListing(entry)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Spacing.xxl) {

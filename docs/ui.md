@@ -182,7 +182,7 @@ callout and the Notes switcher, and `menuRow` is deliberately equal to
 `menuWidth 276` · `clipboardFilterMenuWidth 200` · `fileSearchFilterMenuWidth 200` ·
 `emojiCategoryMenuWidth 220` · `menuIcon 20` ·
 `emojiGridInset 16` · `extensionGridCellMaxHeight 150` ·
-`settingsSidebar 232` · `settingsRowIcon 20` · `settingsRowButton 24` ·
+`settingsSidebar 232` · `settingsSidebarIcon 22` · `settingsRowIcon 20` · `settingsRowButton 24` ·
 `dialogCompactWidth 290` ·
 `dialogWidth 420` · `dialogButtonHeight 34` · `dialogSymbol 28` · `dialogSymbolContainer 52` ·
 `dialogIcon 32` · `hudWidth 200` ·
@@ -520,7 +520,7 @@ Source: `Launcher/UI/LauncherList.swift`, `Clipboard/UI/ClipboardView.swift`,
 All lists share one row grammar so launcher and clipboard look identical:
 
 - `HStack(spacing: lg)`: leading 26pt icon/thumbnail, title (`.body`, `lineLimit(1)`), optional trailing keycaps/kind label, `Spacer`. Insets: `.horizontal md`, `.vertical sm`.
-- **The palette result slot is always `Theme.Size.resultRowIcon`, whatever fills it.** A glyph smaller than an app icon (the uninstall list's 16pt checkbox) is centred _inside_ that 26pt slot rather than sizing the slot to itself. Every list then starts its title at the same x, so switching palette modes doesn't jog the column sideways. The slot doubles as the hit target. A Settings list keeps its own 25pt `SettingsListMetrics.iconSize`, whose icon body matches a sidebar tile.
+- **The palette result slot is always `Theme.Size.resultRowIcon`, whatever fills it.** A glyph smaller than an app icon (the uninstall list's 16pt checkbox) is centred _inside_ that 26pt slot rather than sizing the slot to itself. Every list then starts its title at the same x, so switching palette modes doesn't jog the column sideways. The slot doubles as the hit target. Settings lists use 25pt `SettingsListMetrics.iconSize` slots with a 20pt icon body. The sidebar and its search results use 22pt tiles.
 - Clipboard thumbnails use `IconCache.appIconExtent` within that slot. Both plain and styled [symbol tiles](#icon-pack) draw at an app icon's body size.
 - Background is a `RoundedRectangle(row, .continuous)` filled by `fill`: **selection → hover → clear**, in that precedence. This `fill` computed property is copy-identical across `AppRow`, `ClipboardRow` and `UninstallRow`; keep them in sync. The launcher's lead cards don't restate it: `.leadCard(selected:)` (`Features/Launcher/UI/LeadCard.swift`) owns their fill and hover, so a card can't answer a selection differently from its siblings.
 - **Hover state lives on the row**, not the list, so a mouse sweep repaints only the rows entering/leaving (a list-level hover rebuilds every row per move; don't do that).
@@ -956,7 +956,8 @@ uses the searchable app picker layout on its own Liquid Glass surface and keeps 
 above the scrolling matches. Author search accepts names and handles.
 Featured picks appear once above the grid. When more cards are available, the carousel shows part
 of the next card. Swipe or use the glass arrows to advance one card at a time. Wider windows fit
-more cards. A one-extension catalog shows its listing directly below the filters.
+more cards. Discover shows a card even when the catalog has only one extension. Selecting the
+card opens its listing.
 Overview, Commands and What’s New share a header. Commands are read-only here. The screenshot
 carousel opens a lightbox over the listing. Closing it preserves the reading position. Configure
 opens the installed page.

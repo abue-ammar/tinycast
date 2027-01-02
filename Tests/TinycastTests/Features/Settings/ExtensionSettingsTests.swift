@@ -169,7 +169,7 @@ extension SettingsSuite {
         @Test func storeFitsTheNarrowSettingsPaneWithAndWithoutFilters() {
             let size = CGSize(
                 width: Theme.Size.settingsDetailMinimum, height: Theme.Size.settingsWindow.height)
-            for (count, featuredCount) in [(1, 1), (3, 1), (6, 6)] {
+            for (count, featuredCount) in [(1, 0), (1, 1), (3, 1), (6, 6)] {
                 let entries = (0..<count).map {
                     StoreFixture.entry(
                         "sample-\($0)", name: "Example with a particularly long extension title")
@@ -178,9 +178,7 @@ extension SettingsSuite {
                     index: StoreFixture.index(entries, featured: entries.prefix(featuredCount).map(\.id)),
                     counts: ["sample-0": 100_000],
                     badge: { $0 == "sample-1" ? "Waiting for the command to finish…" : nil }
-                ) { entry in
-                    Text(verbatim: entry.name).frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+                )
                 .environment(SettingsNavigationState(tab: .extensionStore))
                 .environment(\.locale, Locale(identifier: "de"))
                 let host = NSHostingController(rootView: browser)
