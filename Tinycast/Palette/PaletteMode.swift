@@ -26,10 +26,17 @@ enum PaletteMode: String, CaseIterable, Identifiable {
     case snippets
     case snippetEditor
     case dictionary
+    case extensionStore
+    case storeDetails
+    case storePreview
     /// A running extension's view command.
     case extensionCommand
 
     var id: String { rawValue }
+
+    var isStore: Bool {
+        self == .extensionStore || self == .storeDetails || self == .storePreview
+    }
 
     var isNativeEditor: Bool {
         self == .snippetEditor || self == .quicklinkEditor || self == .eventEditor
@@ -58,6 +65,7 @@ enum PaletteMode: String, CaseIterable, Identifiable {
         case .quicklinks, .quicklinkEditor: return Quicklink.sfSymbol
         case .snippets, .snippetEditor: return "curlybraces"
         case .dictionary: return "book.closed"
+        case .extensionStore, .storeDetails, .storePreview: return CommandID.extensionStore.sfSymbol
         case .extensionCommand: return "puzzlepiece.extension"
         }
     }
@@ -87,6 +95,8 @@ enum PaletteMode: String, CaseIterable, Identifiable {
         case .snippets: return String(localized: "Search snippets…")
         case .snippetEditor: return String(localized: "Snippet editor")
         case .dictionary: return String(localized: "Look up a word…")
+        case .extensionStore: return String(localized: "Search extensions or commands…")
+        case .storeDetails, .storePreview: return SettingsTab.extensionStore.title
         // The tree's own placeholder replaces this once it renders.
         case .extensionCommand: return String(localized: "Search…")
         }

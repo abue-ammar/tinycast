@@ -105,7 +105,18 @@ its pins and [Search Quicklinks](quicklinks.md) lands on the row a prompt names.
 | `.snippets`            | `SnippetsScreen`            | `SnippetsList` + preview (see [snippets.md](snippets.md#search-snippets))                                |
 | `.snippetEditor`       | `SnippetEditorScreen`       | `SnippetEditorView` (see [snippets.md](snippets.md#launcher-editor))                                     |
 | `.dictionary`          | `DictionaryScreen`          | `DictionaryEntryView` (see [dictionary.md](dictionary.md))                                               |
+| `.extensionStore`      | `StorePaletteScreen`        | `StorePaletteList`                                                                                       |
+| `.storeDetails`        | `StorePaletteScreen`        | `ExtensionStoreDetail` shared with Settings                                                             |
+| `.storePreview`        | `StorePaletteScreen`        | Lightbox over the current Store listing                                                                 |
 | `.extensionCommand`    | `ExtensionScreen`           | `ExtensionScreenView` (see [launcher.md](launcher.md#extension-commands))                                |
+
+**Store** opens from root search. A single searchable menu (⌘P) combines All Extensions, Featured,
+Most Popular (when counts exist), Recently Added and Recently Updated with categories and authors.
+Hover over the chip or widget icon for the count. Return opens a listing before offering
+Install. Tab and Shift-Tab cycle Overview, Commands and What’s New. A matching command opens
+Commands with the match first. Left and Right open and step through screenshots in a lightbox.
+Escape dismisses the lightbox. Back restores the query, filters and selection. ⌘K offers configuration and confirmed
+removal. Installed commands are available from the results list through ⌘K.
 
 **Tab rings the three surfaces a reader opens directly: launcher → AI chat → clipboard → launcher**,
 unless the screen claims it through `tab(at:backwards:)` (native editors and an extension's Form walk

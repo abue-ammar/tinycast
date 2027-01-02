@@ -129,8 +129,20 @@ extension SettingsSuite {
 
         @Test func everyPaneAppearsOnceInTheSidebar() {
             let grouped = SettingsSection.allCases.flatMap(\.tabs)
-            #expect(Set(grouped) == Set(SettingsTab.allCases))
-            #expect(grouped.count == SettingsTab.allCases.count)
+            #expect(SettingsTab.extensions.sidebarTab == .extensionStore)
+            #expect(!grouped.contains(.extensions))
+            #expect(Set(grouped) == Set(SettingsTab.allCases.map(\.sidebarTab)))
+            #expect(grouped.count == Set(grouped).count)
+            #expect(grouped.last == .about)
+            #expect(SettingsSection.privacyAndData.tabs.last == .about)
+        }
+
+        @Test func onlyPanesThatShowExtensionsRefreshThem() {
+            var expected: Set<SettingsTab> = [.widgets, .extensions, .extensionStore]
+            #if DEBUG
+                expected.insert(.developerMode)
+            #endif
+            #expect(Set(SettingsTab.allCases.filter(\.needsExtensionRefresh)) == expected)
         }
 
         @Test func selectablePaneIDsAreUniqueAndDistinctFromGroupIDs() {

@@ -284,8 +284,9 @@ and nothing is copied.
 - **Store installs.** Main resolves requests against `ExtensionIndexStore` and owns one install per
   extension ID. `ExtensionInstaller` stages and verifies a package, waits for the worker to exit and
   rechecks the offer and update policy before swapping the bundle. The bundles in `Extensions/`
-  determine what is installed. Preferences and pins stay in `extensions.json`. Only an explicit
-  uninstall removes data and launcher references. Settings observes progress in `MainAppStatus`
+  determine what is installed. Preferences, pins and the local time of the last successful update
+  stay in `extensions.json`. Only an explicit uninstall removes data and launcher references.
+  Settings observes progress in `MainAppStatus`
   and rescans after a commit or removal. Closing Settings leaves the operation with Main.
 - **Shortcut recording** pauses the main app's engines through `HotKeyManager.isRecordingInSettings`; the
   child's own `HotKeyManager` is loaded but never activated, so it registers nothing.

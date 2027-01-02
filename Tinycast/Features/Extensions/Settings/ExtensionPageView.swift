@@ -6,19 +6,20 @@ struct ExtensionPageView: View {
     let item: ExtensionLibrary.Item
     let library: ExtensionLibrary
 
-    @State private var confirmingRemoval = false
+    @State private var confirming = false
     @State private var removing = false
     @State private var appControl: Permissions.AppControlAccess?
 
     private var manifest: ExtensionManifest { item.manifest }
     private var record: ExtensionRecord { item.record }
+    private var revoked: Bool { library.catalog?.revokes(item.bundle) == true }
 
     var body: some View {
         Form {
             Section {
                 Toggle(
                     isOn: Binding(
-                        get: { record.isEnabled },
+                        get: { record.isEnabled && !revoked },
                         set: { library.apply(.setEnabled(id: item.id, enabled: $0)) })
                 ) {
                     HStack(spacing: Theme.Spacing.lg) {
@@ -29,29 +30,46 @@ struct ExtensionPageView: View {
                             )
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                            Text(verbatim: manifest.name).fontWeight(.semibold)
-                            Text(verbatim: manifest.description)
-                                .font(.subheadline).foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                            HStack(spacing: Theme.Spacing.sm) {
+                                Text(verbatim: manifest.name).font(.headline)
+                                Text(verbatim: manifest.version).font(.callout).foregroundStyle(.secondary)
+                            }
+                            StoreByline(author: manifest.author).font(.callout).foregroundStyle(.secondary)
                         }
                     }
                 }
+                .settingsEnabled(!revoked)
                 if let appControl, let notice = item.appControlNotice(appControl) {
-                    SettingsRow(title: notice) {
-                        Button("Open Permissions Settings") { navigation.select(.permissions) }
+                    let open = Button("Open Permissions Settings") { navigation.select(.permissions) }
+                    ViewThatFits(in: .horizontal) {
+                        SettingsRow(title: notice) { open }
+                        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+                            Text(verbatim: notice).fixedSize(horizontal: false, vertical: true)
+                            open
+                        }
                     }
                 }
             }
             .id(SettingsTarget.installed(ExtensionPage(id: item.id)))
 
-            ExtensionCommandsSection(item: item)
             preferences
+            if !manifest.commands.isEmpty {
+                ExtensionCommandsSection(item: item)
+                    .settingsEnabled(!revoked)
+            }
+            commandSections
+            if item.bundle.origin == .store { updates }
             about
+            Section {
+                Button("Uninstall", role: .destructive) { confirming = true }
+                    .foregroundStyle(Theme.Colors.destructive)
+            }
         }
         .formStyle(.grouped)
         .settingsScrollTarget(.extensions)
         .releasesFocusOnOutsideClick()
         .settingsEnabled(!removing)
+        .uninstallConfirmation(item: item, library: library, confirming: $confirming, removing: $removing)
         .task {
             guard manifest.permissions.contains(where: \.needsAccessibility) else { return }
             while !Task.isCancelled {
@@ -59,10 +77,28 @@ struct ExtensionPageView: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
-        .confirmationDialog("Uninstall \(manifest.name)?", isPresented: $confirmingRemoval) {
-            Button("Uninstall", role: .destructive, action: uninstall)
-        } message: {
-            Text("The extension and its data move to the Trash. Its settings and shortcuts are deleted.")
+    }
+
+    private var updates: some View {
+        let listing = library.coordinator.storeListing(id: item.id)
+        return Section("Updates") {
+            if let message = listing.message {
+                HStack {
+                    Text(verbatim: message)
+                    Spacer()
+                    ExtensionStoreAction(id: item.id, listing: listing, library: library)
+                }
+            }
+            if !revoked {
+                Toggle(
+                    isOn: Binding(
+                        get: { !record.isPinned },
+                        set: { library.apply(.setPinned(id: item.id, pinned: !$0)) })
+                ) {
+                    Text("Automatic updates")
+                    Text("Turning this off also excludes this extension from Update All.")
+                }
+            }
         }
     }
 
@@ -75,6 +111,9 @@ struct ExtensionPageView: View {
                     .settingsSearchHighlight(.installed(ExtensionPage(id: item.id, section: .preferences)))
             }
         }
+    }
+
+    private var commandSections: some View {
         ForEach(manifest.commands.filter(\.hasSettings), id: \.name) { command in
             let target = ExtensionPage(id: item.id, section: .preferences, command: command.name)
             Section {
@@ -114,8 +153,10 @@ struct ExtensionPageView: View {
     private var about: some View {
         Group {
             Section {
-                LabeledContent("Author") { Text(verbatim: manifest.author.name) }
                 LabeledContent("Version") { Text(verbatim: manifest.version) }
+                if library.catalog?.listing(for: item.id) != nil {
+                    Button("View in Store") { navigation.showStoreListing(id: item.id) }
+                }
                 #if DEBUG
                     if item.bundle.origin == .developer {
                         LabeledContent("Source") {
@@ -128,14 +169,12 @@ struct ExtensionPageView: View {
             } header: {
                 Text("About").settingsSearchHighlight(.installed(ExtensionPage(id: item.id, section: .about)))
             }
-            Section("Permissions") {
-                let targets = manifest.automationTargets ?? []
-                if manifest.permissions.isEmpty && targets.isEmpty { Text("None") }
-                ForEach(manifest.permissions, id: \.self) { Text($0.title) }
-                ForEach(targets, id: \.self) { bundleID in Text("Automation for \(bundleID)") }
-            }
-            Section {
-                Button("Uninstall", role: .destructive) { confirmingRemoval = true }
+            let targets = manifest.automationTargets ?? []
+            if !manifest.permissions.isEmpty || !targets.isEmpty {
+                Section("Permissions") {
+                    ForEach(manifest.permissions, id: \.self) { Text($0.title) }
+                    ForEach(targets, id: \.self) { bundleID in Text("Automation for \(bundleID)") }
+                }
             }
         }
     }
@@ -143,9 +182,20 @@ struct ExtensionPageView: View {
     private func edit(_ change: ExtensionEdit) {
         library.apply(.edit(id: item.id, change: change))
     }
+}
 
-    private func uninstall() {
-        removing = true
-        library.uninstall(manifest) { removing = false }
+extension View {
+    func uninstallConfirmation(
+        item: ExtensionLibrary.Item, library: ExtensionLibrary,
+        confirming: Binding<Bool>, removing: Binding<Bool>
+    ) -> some View {
+        confirmationDialog("Uninstall \(item.manifest.name)?", isPresented: confirming) {
+            Button("Uninstall", role: .destructive) {
+                removing.wrappedValue = true
+                library.uninstall(item.manifest) { removing.wrappedValue = false }
+            }
+        } message: {
+            Text(library.coordinator.uninstallWarning(for: item.id))
+        }
     }
 }

@@ -634,9 +634,9 @@ The entry ID is `extension-command:<id>/<command>`, spelled and read only by `Ex
 Favorites, aliases, hiding and learned ranking use this ID. The shortcut is
 `HotKeyAction.extensionCommand`, indexed in `boundExtensionCommandIDs`. Turning off an extension
 removes its launcher entries, unregisters its shortcuts and stops its workers. Its page and saved
-choices remain available. **Manage Extensions** controls all extensions on this Mac.
+choices remain available. **Extension Store › Settings** controls all extensions on this Mac.
 
-Select an extension under **Installed** in Settings, or press ⌘E on a launcher result to go
+Select an extension under **Extension Store › Installed** in Settings, or press ⌘E on a launcher result to go
 straight to its command. The row uses the same alias field, recorder and visibility checkbox as
 Applications. **Configure Extension** in the actions menu jumps to shared preferences. If there
 are none, it opens the first command with settings or the top of the page. A menu bar command
@@ -718,8 +718,9 @@ can refresh in place. The refresh uses background privileges and leaves user act
 - **The highlight moves as the render arrives.** It follows its row by ID. With search handled by the
   extension and previews off, a highlight on the first result stays at the top.
 - **Push saves the current screen and replace uses its stack position.** Escape dismisses a presented
-  control, then returns one screen at a time in the same worker, then closes the palette at the command
-  root. Back restores the query, highlighted row and scroll against the latest tree. A removed row
+  control, then returns one screen at a time in the same worker. At the command root a launch from
+  the Store can return to the Store. Other launches close the palette.
+  Back restores the query, highlighted row and scroll against the latest tree. A removed row
   falls back to the closest remaining index. An ordinary List or Grid refresh keeps the query on
   the current screen even when every result changes. Switching between a List and Grid with shared
   item IDs keeps the query and follows the highlighted item if it is still in the results.

@@ -25,6 +25,9 @@ extension ExtensionsSuite.Installation {
             var gate: ControlledWaits?
             var offline = false
             var acceptSignature = true
+            var extensionsEnabled = true
+            var invalidated: [String] = []
+            var uninstalled: [String] = []
 
             init() throws {
                 scratch = try ScratchDirectory("installer")
@@ -38,8 +41,9 @@ extension ExtensionsSuite.Installation {
                 bundles: { [unowned self] in bundles }, automatic: { [unowned self] in automatic },
                 activeSession: { [unowned self] _ in active },
                 publish: { [unowned self] in bundles[$0.id] = $0 },
-                fetch: { [weak self] request, limit in
+                fetch: { [weak self] request, limit, progress in
                     guard let self else { throw CancellationError() }
+                    await progress?(0.5)
                     return try await respond(request, limit: limit)
                 },
                 verify: { [acceptSignature] _, _ in
@@ -153,6 +157,151 @@ extension ExtensionsSuite.Installation {
             func rediscover() -> [ExtensionBundle] {
                 ExtensionBundle.available(developerMode: false, store: folder)
             }
+
+            func syncSource(
+                isRequested: @escaping (String) -> Bool = { _ in true }
+            ) -> InstalledExtensionSyncSource {
+                InstalledExtensionSyncSource(
+                    store: records, installer: installer,
+                    bundles: { [unowned self] in extensionsEnabled ? bundles : nil },
+                    index: { [unowned self] in index }, isRequested: isRequested,
+                    preferencesChanged: { [unowned self] in invalidated.append($0) },
+                    uninstall: { [unowned self] id in
+                        uninstalled.append(id)
+                        bundles[id] = nil
+                        return true
+                    })
+            }
+        }
+
+        @Test func syncedInstallWaitsForConsentAndACompatibleHost() async throws {
+            let store = try Store()
+            store.extensionsEnabled = false
+            store.automatic = false
+            let api = ExtensionAPIVersion(major: 1, minor: 1)
+            let offer = try await store.offer("2.0.0", api: api)
+            let state = CloudSyncStateStore(directory: store.scratch.url)
+            defer { state.flush() }
+            let source = store.syncSource()
+            let session = CloudSyncSession(
+                store: state, sources: [source], isEnabled: { _ in true }, onEvent: { _ in })
+            let name = source.id.recordName(for: offer.id)
+            let payload = try #require(SyncPayload.encode(ExtensionRecord(isPinned: true)))
+            let record = try CloudSyncRecordCodec.record(
+                named: name, systemFields: nil, key: offer.id, payload: payload, modifiedAt: .now,
+                assetDirectory: store.scratch.url)
+            await session.receive([record], deletions: [])
+            #expect(await source.snapshot() == nil)
+            #expect(state.state.waitingCategories == [.installedExtensions])
+            #expect(store.installer.states.isEmpty)
+
+            store.extensionsEnabled = true
+            await session.receive([record], deletions: [])
+            #expect(state.deferredArrivals(of: source.id)[name]?.payload == payload)
+            #expect(store.installer.states.isEmpty)
+            #expect(store.records.records.isEmpty)
+
+            let catalog = try #require(store.index?.file)
+            store.index = ExtensionIndex(catalog, host: api)
+            await session.receive([record], deletions: [])
+            try #require(await store.result() == .installed(version: offer.version))
+            await session.receive([record], deletions: [])
+            #expect(store.records.record(for: offer.id).isPinned)
+            #expect(store.downloads == 1)
+            #expect(state.state.deferred.isEmpty)
+            #expect(state.state.ledger.pendingChanges.isEmpty)
+
+            store.extensionsEnabled = false
+            await session.receive([], deletions: [name])
+            #expect(state.state.deferred[name]?.isDeletion == true)
+            #expect(store.uninstalled.isEmpty)
+            store.extensionsEnabled = true
+            #expect(await source.apply(SyncChanges(deletions: [offer.id])).isEmpty)
+            #expect(store.uninstalled == [offer.id])
+        }
+
+        @Test func deletedArrivalCannotFinishInstalling() async throws {
+            let store = try Store()
+            let entry = try await store.offer("1.0.0")
+            let gate = ControlledWaits()
+            store.gate = gate
+            let state = CloudSyncStateStore(directory: store.scratch.url)
+            defer { state.flush() }
+            let name = SyncSourceID.installedExtensions.recordName(for: entry.id)
+            let source = store.syncSource { _ in state.state.ledger.entry(named: name) != nil }
+            let session = CloudSyncSession(
+                store: state, sources: [source], isEnabled: { _ in true }, onEvent: { _ in })
+            let record = try CloudSyncRecordCodec.record(
+                named: name, systemFields: nil, key: entry.id,
+                payload: #require(SyncPayload.encode(ExtensionRecord())), modifiedAt: .now,
+                assetDirectory: store.scratch.url)
+            await session.receive([record], deletions: [])
+            let download = try await gate.next()
+            await session.receive([], deletions: [name])
+            download.release()
+            #expect(await store.result() == .cancelled)
+            #expect(store.rediscover().isEmpty)
+            #expect(store.reports.isEmpty)
+            #expect(state.state.deferred.isEmpty)
+        }
+
+        @Test func syncIncludesOnlyPortableSettingsAndKeepsAWorkingCopy() async throws {
+            let store = try Store()
+            let manifest = ExtensionManifest(
+                api: .current, id: "test", name: "Test", version: "1.0.0", description: "",
+                author: .init(name: "Test", github: "test"), categories: [],
+                icon: .init(symbol: "star.fill", tint: .blue), permissions: [],
+                preferences: [
+                    .init(name: "unit", title: "Unit", kind: .dropdown(options: ["F", "C"])),
+                    .init(name: "key", title: "Key", kind: .secret),
+                    .init(name: "path", title: "Path", kind: .folder)
+                ],
+                commands: [
+                    .init(
+                        name: "now", title: "Now", mode: .menuBar, interval: .minimum,
+                        preferences: [.init(name: "show", title: "Show", kind: .checkbox)])
+                ])
+            let id = manifest.id
+            let working = ExtensionBundle(
+                url: store.folder, location: store.folder, manifest: manifest, origin: .store, iconStamp: 0)
+            store.bundles[id] = working
+            store.list("2.0.0", api: .init(major: 1, minor: 1))
+            let source = store.syncSource()
+            var record = ExtensionRecord(
+                preferences: ["unit": .text("C"), "now/show": .bool(true), "key": .text("hidden")],
+                isPinned: true, menuBarCommands: ["now"], backgroundRefresh: ["now": false])
+            record.isEnabled = false
+            let bookmark = try await ExtensionFileBookmark.create(for: store.scratch.url, kind: .folder)
+            record[file: "path"] = .init(title: "Local folder", bookmark: bookmark)
+            try store.records.save(record, for: id)
+            let bytes = try #require(await source.payload(for: id))
+            let json = try #require(try JSONSerialization.jsonObject(with: bytes) as? [String: Any])
+            #expect(Set(json.keys) == ["isPinned", "preferences", "menuBarCommands", "backgroundRefresh"])
+            let preferences = try #require(json["preferences"] as? [String: Any])
+            #expect(Set(preferences.keys) == ["unit", "now/show"])
+
+            var local = ExtensionRecord()
+            local[file: "path"] = record[file: "path"]
+            try store.records.save(local, for: id)
+            let arrival = SyncChanges(upserts: [id: bytes])
+            #expect(await source.apply(arrival).isEmpty)
+            record.isEnabled = true
+            record.preferences["key"] = nil
+            #expect(store.records.record(for: id) == record)
+            #expect(store.invalidated == [id])
+            #expect(store.bundles[id] == working)
+            #expect(store.installer.states.isEmpty)
+
+            #if DEBUG
+                store.bundles[id] = ExtensionBundle(
+                    url: store.folder, location: store.folder, manifest: manifest, origin: .developer,
+                    iconStamp: 0)
+                #expect(await source.snapshot() == [:])
+                #expect(await source.payload(for: id) == nil)
+                #expect(await source.apply(arrival) == [id])
+                #expect(await source.apply(SyncChanges(deletions: [id])).isEmpty)
+                #expect(store.uninstalled.isEmpty)
+            #endif
         }
 
         @Test func twoViewsAndSettingsReconnectShareTheFirstInstall() async throws {
@@ -175,7 +324,7 @@ extension ExtensionsSuite.Installation {
             #expect(store.installer.install(id: id, version: version, sha256: sha))
             let status = MainAppStatus(extensionInstallations: store.installer.states)
             let reconnected = try JSONDecoder().decode(MainAppStatus.self, from: JSONEncoder().encode(status))
-            #expect(reconnected.extensionInstallations[id] == .downloading)
+            #expect(reconnected.extensionInstallations[id] == .downloading(fraction: 0.5))
             #expect(store.reports.isEmpty)
             download.release()
             try #require(await store.result() == .installed(version: version))
@@ -382,6 +531,7 @@ extension ExtensionsSuite.Installation {
             try #require(store.start(next))
             let download = try await gate.next()
             let files = FileManager.default
+            #expect(store.records.record(for: old.id).lastUpdatedAt == nil)
             let backup = store.scratch.url.appending(path: "test.tcext")
             try files.moveItem(at: old.url, to: backup)
             try files.createSymbolicLink(at: old.url, withDestinationURL: backup)
@@ -396,6 +546,8 @@ extension ExtensionsSuite.Installation {
             try #require(store.start(next))
             #expect(await store.result() == .installed(version: next.version))
             #expect(store.rediscover().first?.manifest.version == next.version)
+            let saved = InstalledExtensionStore(fileURL: store.scratch.url.appending(path: "records.json"))
+            #expect(saved.record(for: old.id).lastUpdatedAt != nil)
             #expect(store.reports.count == 1)
         }
 

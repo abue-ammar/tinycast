@@ -21,6 +21,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
     case runShellCommand = "command:run-shell-command"
     case createCustomCommand = "command:create-custom-command"
     case searchCustomCommands = "command:search-custom-commands"
+    case extensionStore = "command:store"
     case define = "command:define"
     case joinNextMeeting = "command:join-next-meeting"
     case mySchedule = "command:my-schedule"
@@ -99,6 +100,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
         case .runShellCommand: return "Run Shell Command"
         case .createCustomCommand: return "Create Custom Command"
         case .searchCustomCommands: return "Search Custom Commands"
+        case .extensionStore: return "Store"
         case .define: return "Define Word"
         case .joinNextMeeting: return "Join Next Meeting"
         case .mySchedule: return "My Schedule"
@@ -150,6 +152,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
         case .openCamera: return "camera.fill"
         case .openInBrowser: return "globe"
         case .runShellCommand, .createCustomCommand, .searchCustomCommands: return "terminal.fill"
+        case .extensionStore: return SettingsTab.extensionStore.systemImage
         case .define: return "book.closed.fill"
         case .joinNextMeeting: return "video.fill"
         case .mySchedule: return "calendar"
@@ -186,6 +189,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
     var tint: IconTint {
         switch self {
         case .manageWidgets: return SettingsTab.widgets.tint
+        case .extensionStore: return SettingsTab.extensionStore.tint
         case .quickAI, .aiChat: return .purple
         case .fixGrammar, .rewrite, .translate, .summarize, .clipboardHistory, .pasteSequentially:
             return .indigo

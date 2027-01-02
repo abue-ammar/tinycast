@@ -10,6 +10,12 @@ struct ExtensionLibrary {
         var id: String { bundle.id }
         var manifest: ExtensionManifest { bundle.manifest }
 
+        func matches(_ query: String) -> Bool {
+            query.isEmpty || manifest.name.localizedStandardContains(query)
+                || ExtensionStoreSearch.matches(manifest.author, query: query)
+                || manifest.commands.contains { $0.title.localizedStandardContains(query) }
+        }
+
         func appControlNotice(_ access: Permissions.AppControlAccess) -> String? {
             guard manifest.permissions.contains(where: \.needsAccessibility) else { return nil }
             switch access {
@@ -27,10 +33,6 @@ struct ExtensionLibrary {
     var catalog: ExtensionIndex? { coordinator.catalog.index }
     var installations: [String: ExtensionInstallation] { mainApp.status.extensionInstallations }
 
-    func refreshCatalog() {
-        apply(.refreshCatalog)
-    }
-
     /// Empty until the main app has sent the records.
     var items: [Item] {
         guard let records = mainApp.status.extensions else { return [] }
@@ -46,7 +48,12 @@ struct ExtensionLibrary {
     func apply(_ call: ExtensionCall, completion: @escaping (Bool) -> Void = { _ in }) {
         mainApp.editExtension(call) { outcome in
             if outcome != .success {
-                navigation.extensionFailure = String(localized: "The settings couldn't be saved.")
+                navigation.extensionFailure =
+                    switch call {
+                    case .refreshCatalog, .checkForUpdates: String(localized: "Couldn't refresh")
+                    case .install: String(localized: "Extension unavailable")
+                    default: String(localized: "The settings couldn't be saved.")
+                    }
             }
             completion(outcome == .success)
         }

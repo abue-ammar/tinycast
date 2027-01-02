@@ -10,13 +10,6 @@ struct SettingsSidebarView: View {
     @Environment(MainAppLink.self) private var mainApp
     @Environment(AppSettings.self) private var settings
     @Environment(AliasStore.self) private var aliases
-    @State private var installedExpanded = true
-
-    private enum Selection: Hashable {
-        case pane(SettingsTab)
-        case installed(String)
-    }
-
     private var installed: [ExtensionLibrary.Item] {
         guard settings.extensionsEnabled else { return [] }
         return ExtensionLibrary(coordinator: coordinator, mainApp: mainApp, navigation: navigation).items
@@ -38,86 +31,30 @@ struct SettingsSidebarView: View {
         .searchable(text: $query, isPresented: $searching, placement: .sidebar, prompt: "Search")
         .onExitCommand { query = "" }
         .background(focusShortcut)
-        #if DEBUG
-            .task(id: coordinator.listingKey) {
-                if settings.extensionsEnabled { mainApp.send(.refreshExtensions) }
-            }
-            .onChange(of: navigation.tab) { _, tab in
-                if tab == .extensions || tab == .widgets || tab == .developerMode {
-                    mainApp.send(.refreshExtensions)
-                }
-            }
-        #endif
-        .onChange(of: navigation.extensionPage?.id) { _, id in
-            if id != nil { installedExpanded = true }
+        .task(id: coordinator.listingKey) {
+            if settings.extensionsEnabled { mainApp.send(.refreshExtensions) }
+        }
+        .onChange(of: navigation.tab) { _, tab in
+            if tab.needsExtensionRefresh { mainApp.send(.refreshExtensions) }
         }
     }
 
     private var browse: some View {
-        let installed = installed
-        let selected = installed.first { $0.id == navigation.extensionPage?.id }?.id
-        return ScrollViewReader { proxy in
-            sidebar(installed)
-                .task(id: selected) {
-                    guard let selected else { return }
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-                    proxy.scrollTo(Selection.installed(selected), anchor: .center)
-                }
-        }
-    }
-
-    private func sidebar(_ installed: [ExtensionLibrary.Item]) -> some View {
         List(selection: selection) {
             ForEach(SettingsSection.allCases) { section in
                 Section(section.title) {
                     ForEach(section.tabs) { tab in
                         Label {
-                            #if DEBUG
-                                if tab == .extensions { Text("Manage Extensions") } else { Text(tab.title) }
-                            #else
-                                Text(tab.title)
-                            #endif
+                            Text(tab.title)
                         } icon: {
-                            SettingsTabIcon(tab: tab)
+                            SettingsTabIcon(tab: tab, size: Theme.Size.settingsSidebarIcon)
                         }
-                        .tag(Selection.pane(tab))
-                    }
-                }
-                if section.tabs.contains(.extensions), !installed.isEmpty {
-                    Section(isExpanded: $installedExpanded) {
-                        ForEach(installed) { item in
-                            Label {
-                                HStack {
-                                    Text(verbatim: item.manifest.name)
-                                    if !item.record.isEnabled {
-                                        Spacer()
-                                        Text("Off").font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                            } icon: {
-                                IconTile(item.bundle.icon())
-                                    .frame(
-                                        width: Theme.Size.settingsRowIcon, height: Theme.Size.settingsRowIcon)
-                            }
-                            .tag(Selection.installed(item.id))
-                            .id(Selection.installed(item.id))
-                        }
-                    } header: {
-                        HStack(spacing: Theme.Spacing.sm) {
-                            Text("Installed")
-                            Text(installed.count, format: .number)
-                                .monospacedDigit()
-                                .padding(.horizontal, Theme.Spacing.sm)
-                                .padding(.vertical, Theme.Spacing.xxs)
-                                .background(.quaternary, in: Capsule())
-                        }
+                        .tag(tab)
                     }
                 }
             }
         }
         .listStyle(.sidebar)
-        // Pin the style before mounting; the implicit sidebar style paints icons a frame late.
         .labelStyle(.titleAndIcon)
     }
 
@@ -155,19 +92,11 @@ struct SettingsSidebarView: View {
     }
 
     /// `List` hands back an optional selection; routing it through `select` records history.
-    private var selection: Binding<Selection?> {
+    private var selection: Binding<SettingsTab?> {
         Binding {
-            if let page = navigation.extensionPage { return .installed(page.id) }
-            return .pane(navigation.tab)
+            navigation.tab.sidebarTab
         } set: { selection in
-            switch selection {
-            case .pane(let tab): navigation.select(tab)
-            case .installed(let id):
-                if navigation.extensionPage?.id != id {
-                    navigation.select(.extensions, revealing: .installed(ExtensionPage(id: id)))
-                }
-            case nil: break
-            }
+            if let selection { navigation.select(selection) }
         }
     }
 }
@@ -189,9 +118,9 @@ private struct SettingsSearchResultRow: View {
         } icon: {
             if let id = entry.target?.extensionPage?.id, let bundle = coordinator.bundles[id] {
                 IconTile(bundle.icon()).frame(
-                    width: Theme.Size.settingsRowIcon, height: Theme.Size.settingsRowIcon)
+                    width: Theme.Size.settingsSidebarIcon, height: Theme.Size.settingsSidebarIcon)
             } else {
-                SettingsTabIcon(tab: entry.tab)
+                SettingsTabIcon(tab: entry.tab, size: Theme.Size.settingsSidebarIcon)
             }
         }
         // Centred, not first-baseline: the tile sits against a two-line title and breadcrumb.

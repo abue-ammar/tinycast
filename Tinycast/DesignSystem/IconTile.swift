@@ -35,7 +35,7 @@ struct IconTile: View {
             } else {
                 Image(systemName: name).resizable()
             }
-        case .svg(let data):
+        case .mask(let data):
             TemplateGlyph(data: data)
         }
     }

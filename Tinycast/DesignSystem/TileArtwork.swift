@@ -4,7 +4,7 @@ import Foundation
 struct TileArtwork: Hashable, Sendable {
     enum Glyph: Hashable, Sendable {
         case symbol(String)
-        case svg(Data)
+        case mask(Data)
     }
 
     let glyph: Glyph

@@ -39,7 +39,9 @@ enum CommandCatalog {
         AppEntry(
             id: id.rawValue, name: id.name, url: url ?? placeholderURL(id), bundleID: nil,
             kind: id.entryKind, settingsOwner: id.owner, subtitle: subtitle,
-            alternateTitles: [id.englishName])
+            alternateTitles: id == .extensionStore
+                ? [id.englishName, SettingsTab.extensionStore.title, "Extension Store"]
+                : [id.englishName])
     }
 
     nonisolated private static func placeholderURL(_ id: CommandID) -> URL {
@@ -52,6 +54,7 @@ extension SettingsTab {
     var ownedCommands: [CommandID] {
         switch self {
         case .commands: [.createCustomCommand, .searchCustomCommands]
+        case .extensions: [.extensionStore]
         case .quicklinks:
             [.createQuicklink, .searchQuicklinks, .importQuicklinks, .exportQuicklinks]
         case .ai: [.quickAI, .aiChat]

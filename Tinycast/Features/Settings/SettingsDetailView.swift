@@ -19,7 +19,7 @@ struct SettingsDetailView: View {
             case .fallbacks: FallbacksSettingsView()
             case .ai: AISettingsView()
             case .quickActions: QuickActionsSettingsView()
-            case .extensions: ExtensionsSettingsView()
+            case .extensionStore, .extensions: ExtensionStoreSettingsView()
             #if DEBUG
                 case .developerMode: ExtensionDeveloperModeView()
             #endif

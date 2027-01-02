@@ -14,7 +14,7 @@ extension ExtensionBundle {
         if let symbol = icon.symbol, NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil {
             return .symbol(symbol)
         }
-        if let path = icon.svg, let data = iconAssets[path] { return .svg(data) }
+        if let path = icon.svg, let data = iconAssets[path] { return .mask(data) }
         return nil
     }
 }

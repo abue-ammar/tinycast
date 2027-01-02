@@ -83,6 +83,8 @@ struct SyncLedger: Codable, Equatable, Sendable {
             entries[name] = entry
             changes[name] = .save
         }
+        // An unreadable bundle or missing Store folder is not an uninstall.
+        guard source != .installedExtensions else { return changes }
         for (name, entry) in entries
         where entry.source == source && entry.version != nil && snapshot[entry.key] == nil
             && includes(entry.key) && !isDeferred(name)
@@ -169,9 +171,13 @@ struct SyncLedger: Codable, Equatable, Sendable {
         entries[name]?.sentVersion = nil
     }
 
-    /// Queues a delete of a record this Mac never held, such as another Mac's device record.
+    /// The first save may reach iCloud before this Mac receives its system fields.
     mutating func requestDelete(_ name: String, now: Date) -> Bool {
-        guard var entry = entries[name], entry.systemFields != nil else { return false }
+        guard var entry = entries[name] else { return false }
+        guard entry.systemFields != nil || entry.sentVersion != nil else {
+            entries[name] = nil
+            return false
+        }
         entry.version = nil
         entry.modifiedAt = now
         entry.pending = .delete

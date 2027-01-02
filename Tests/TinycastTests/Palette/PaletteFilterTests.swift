@@ -26,6 +26,9 @@ extension PaletteSuite {
                 testDescription: "the emoji picker exposes its category selector",
                 mode: .emoji, expected: .emojiCategory),
             Press(
+                testDescription: "the Store routes to its category filter",
+                mode: .extensionStore, expected: .storeCategory),
+            Press(
                 testDescription: "the dictionary switches between dictionary and thesaurus",
                 mode: .dictionary, expected: .dictionaryScope),
             Press(testDescription: "Quick AI opens its model selector", mode: .ai, expected: .aiModel)
@@ -37,7 +40,7 @@ extension PaletteSuite {
         /// Every other mode was untouched by ⌘P before and has to stay that way.
         @Test(arguments: [
             PaletteMode.launcher, .aiHistory, .calculatorHistory, .quicklinks, .snippets, .schedule,
-            .uninstall, .extensionCommand
+            .uninstall, .extensionCommand, .storeDetails, .storePreview
         ])
         func aScreenWithoutAHeaderFilterLeavesCommandPWithTheField(_ mode: PaletteMode) {
             #expect(PaletteFilterAction.resolve(collapsed: false, mode: mode) == .ignored)

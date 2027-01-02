@@ -18,6 +18,8 @@ nonisolated struct ExtensionRecord: Codable, Sendable, Equatable {
     var filePreferences: [String: FilePreference]?
     private(set) var disabled: Bool?
     var isPinned = false
+    /// Local history for the installed version. Initial installs and sync never set this.
+    var lastUpdatedAt: Date?
     var menuBarCommands: Set<String> = []
     /// Only the commands the user switched; the rest follow their mode.
     var backgroundRefresh: [String: Bool] = [:]

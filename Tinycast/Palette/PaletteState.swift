@@ -7,6 +7,7 @@ struct PaletteFrame: Equatable {
     let query: String
     let selection: Int
     var launcherRowID: String?
+    var store: StorePaletteState?
 }
 
 @MainActor
@@ -22,6 +23,10 @@ final class PaletteState {
         didSet {
             restoredRow = nil
             if oldValue != mode { clearExtensionArguments() }
+            if oldValue.isStore, !mode.isStore {
+                store = StorePaletteState()
+                storeTopID = nil
+            }
         }
     }
     /// The screens below `mode`, innermost last: a summon starts a new one, navigating pushes on.
@@ -48,6 +53,8 @@ final class PaletteState {
     }
     var fileSearchFilter: FileSearchFilter = .all
     var emojiCategoryFilter: EmojiCategoryFilter = .all
+    var store = StorePaletteState()
+    @ObservationIgnored var storeTopID: String?
     /// Nil means the configured default; zoom only overrides it for this picker session.
     var emojiGridColumnsOverride: EmojiGridColumns?
     /// Ordering out leaves the SwiftUI tree mounted, so a media preview needs this to stop playing.
@@ -170,7 +177,8 @@ final class PaletteState {
             backStack.append(
                 PaletteFrame(
                     mode: self.mode, query: query, selection: selection,
-                    launcherRowID: self.mode == .launcher ? launchingEntryID : nil))
+                    launcherRowID: self.mode == .launcher ? launchingEntryID : nil,
+                    store: self.mode.isStore ? store : nil))
         }
         replace(mode: mode)
     }
@@ -178,9 +186,10 @@ final class PaletteState {
     func pop(preservingSelection: Bool = false) -> Bool {
         guard let frame = backStack.popLast() else { return false }
         openScreen(frame.mode)
+        if let store = frame.store { self.store = store }
         query = frame.query
         selection = frame.selection
-        if preservingSelection || frame.mode == .launcher {
+        if preservingSelection || frame.mode == .launcher || frame.mode == .extensionStore {
             restoredRow = (selection, frame.launcherRowID)
         }
         // Not `resetToken`: landing the list again would throw away the selection restored here.
@@ -208,6 +217,10 @@ final class PaletteState {
 
     private func openScreen(_ mode: PaletteMode) {
         self.mode = mode
+        if mode == .extensionStore {
+            store = StorePaletteState()
+            storeTopID = nil
+        }
         query = ""
         selection = 0
         isComposing = false

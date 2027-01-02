@@ -61,4 +61,6 @@ struct MainAppStatus: Codable, Equatable, Sendable {
     var extensionInstallations: [String: ExtensionInstallation] = [:]
     var extensionInstallationRevision = 0
     var extensionCatalogRevision: UInt64?
+    var extensionStoreRefresh = ExtensionStoreRefresh()
+    var extensionStoreCounts: [String: Int] = [:]
 }

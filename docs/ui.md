@@ -182,7 +182,7 @@ callout and the Notes switcher, and `menuRow` is deliberately equal to
 `menuWidth 276` · `clipboardFilterMenuWidth 200` · `fileSearchFilterMenuWidth 200` ·
 `emojiCategoryMenuWidth 220` · `menuIcon 20` ·
 `emojiGridInset 16` · `extensionGridCellMaxHeight 150` ·
-`settingsSidebar 232` · `settingsRowIcon 20` · `settingsRowButton 24` ·
+`settingsSidebar 232` · `settingsSidebarIcon 22` · `settingsRowIcon 20` · `settingsRowButton 24` ·
 `dialogCompactWidth 290` ·
 `dialogWidth 420` · `dialogButtonHeight 34` · `dialogSymbol 28` · `dialogSymbolContainer 52` ·
 `dialogIcon 32` · `hudWidth 200` ·
@@ -520,7 +520,7 @@ Source: `Launcher/UI/LauncherList.swift`, `Clipboard/UI/ClipboardView.swift`,
 All lists share one row grammar so launcher and clipboard look identical:
 
 - `HStack(spacing: lg)`: leading 26pt icon/thumbnail, title (`.body`, `lineLimit(1)`), optional trailing keycaps/kind label, `Spacer`. Insets: `.horizontal md`, `.vertical sm`.
-- **The palette result slot is always `Theme.Size.resultRowIcon`, whatever fills it.** A glyph smaller than an app icon (the uninstall list's 16pt checkbox) is centred _inside_ that 26pt slot rather than sizing the slot to itself. Every list then starts its title at the same x, so switching palette modes doesn't jog the column sideways. The slot doubles as the hit target. A Settings list keeps its own 25pt `SettingsListMetrics.iconSize`, whose icon body matches a sidebar tile.
+- **The palette result slot is always `Theme.Size.resultRowIcon`, whatever fills it.** A glyph smaller than an app icon (the uninstall list's 16pt checkbox) is centred _inside_ that 26pt slot rather than sizing the slot to itself. Every list then starts its title at the same x, so switching palette modes doesn't jog the column sideways. The slot doubles as the hit target. Settings lists use 25pt `SettingsListMetrics.iconSize` slots with a 20pt icon body. The sidebar and its search results use 22pt tiles.
 - Clipboard thumbnails use `IconCache.appIconExtent` within that slot. Both plain and styled [symbol tiles](#icon-pack) draw at an app icon's body size.
 - Background is a `RoundedRectangle(row, .continuous)` filled by `fill`: **selection → hover → clear**, in that precedence. This `fill` computed property is copy-identical across `AppRow`, `ClipboardRow` and `UninstallRow`; keep them in sync. The launcher's lead cards don't restate it: `.leadCard(selected:)` (`Features/Launcher/UI/LeadCard.swift`) owns their fill and hover, so a card can't answer a selection differently from its siblings.
 - **Hover state lives on the row**, not the list, so a mouse sweep repaints only the rows entering/leaving (a list-level hover rebuilds every row per move; don't do that).
@@ -795,7 +795,7 @@ The launcher owns the [alias field](../Tinycast/Features/Launcher/Settings/Alias
 Settings runs in its own resizable `NSWindow` (the SwiftUI `Settings` scene is unreliable for accessory
 apps) with real traffic lights and a lifecycle wholly its own. Use a stock `Form` with
 `.formStyle(.grouped)` for settings. The system draws its cards, headers, insets and hairlines.
-The [installed command list](#installed-extensions) shares the Applications row.
+The [installed command list](#extensions) shares the Applications row.
 
 - **A pane asks with SwiftUI's `confirmationDialog` or `alert`, not `DialogController`.** The window
   is a stock titled one, so a system sheet on it reads as macOS does, and a sheet is window-modal
@@ -941,13 +941,42 @@ The [installed command list](#installed-extensions) shares the Applications row.
   application scope icons consistently across pages.
   A long list whose rows hold no AppKit control can stay a `LazyVStack`.
 
-### Installed extensions
+### Extensions
 
-In the Debug build, **Manage Extensions** controls extension support. **Developer Mode** has its own
-sidebar entry for the developer folder and live logs. The collapsible **Installed** section links to one
-page per extension. Disabling an extension keeps its page and saved choices available. Use
-`SettingsListMetrics.featureIconSize` beside the name and description in the first toggle row.
-Keep the whole extension in one scrolling grouped form.
+**Extension Store** has four tabs. **Settings** contains the global switch, automatic updates
+and the Store launcher command. Turning extensions off keeps Settings selected and the other
+three tabs visible but dimmed. Turning them back on restores the saved update preference.
+Existing links to `settings/extensions` still open Installed, including command and
+preference targets.
+
+Discover searches the catalog by extension or command. The sidebar search continues to find
+settings. Open a listing in the same pane and retain the search, filters, sort and scroll position
+on Back. Search, sort, category and author controls share the Settings control height. Each filter
+uses the searchable app picker layout on its own Liquid Glass surface and keeps its reset option
+above the scrolling matches. Author search accepts names and handles.
+Featured picks appear once above the grid. When more cards are available, the carousel shows part
+of the next card. Swipe or use the glass arrows to advance one card at a time. Wider windows fit
+more cards. Discover shows a card even when the catalog has only one extension. Selecting the
+card opens its listing.
+Overview, Commands and What’s New share a header. Commands are read-only here. The screenshot
+carousel opens a lightbox over the listing. Closing it preserves the reading position. Configure
+opens the installed page.
+
+Updates uses the same cards as Installed and adds expandable release notes below each header.
+Users can check for updates, update one extension or use Update All.
+Downloads show the percentage and a progress ring with a stop button. Queued items can be
+cancelled. Verification and waiting for a running command have no byte count.
+The badge includes pinned offers that can be updated individually. Recently Updated shows the last
+successful replacement of each current extension on this Mac. First installs do not count.
+
+**Installed** shows the version, author, command and widget counts and any available update.
+With eight or more extensions, search by name, command or author. The ellipsis menu offers
+Enable or Disable, View in Store when listed, and Uninstall with confirmation.
+
+**Manage** hides the Store tabs and opens one scrolling settings page. The titlebar shows the
+extension name beside Back and Forward. Back returns to the previous destination, including a
+listing. Disabling an extension keeps its page and saved choices available. In Debug, **Developer
+Mode** has its own sidebar entry for the developer folder and live logs.
 
 - **Commands** uses the Applications row for aliases, shortcuts and search visibility. When space
   is tight, the controls move below the command name. From the launcher, ⌘E reveals the command
@@ -956,7 +985,10 @@ Keep the whole extension in one scrolling grouped form.
   name. Menu options appear when the item is enabled. Searching for a specific preference
   can reveal it without enabling the item. Text saves on Return or when focus leaves the field.
   Escape discards the draft. Credentials have their own Save button.
-- **About** lists the author and version. Permissions and Uninstall follow at the bottom of the page.
+- **Updates** offers individual updates. Switching off Automatic updates pins an extension,
+  excluding it from automatic updates and Update All. It can still be updated individually.
+- **About** shows the version and links to the Store listing when available. Permissions and
+  Uninstall follow at the bottom of the page.
 
 Settings search indexes names, command aliases and preference labels. Keep preference values
 and credentials out of the index. Back and Forward restore the extension and scroll target.

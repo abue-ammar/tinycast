@@ -70,6 +70,38 @@ final class ExtensionCoordinator {
         lookUp(id)?.command
     }
 
+    // MARK: - Store
+
+    var storeCounts: [String: Int] {
+        guard settings.extensionsEnabled else { return [:] }
+        return core.mainApp?.status.extensionStoreCounts ?? catalog.counts
+    }
+
+    var storeRefresh: ExtensionStoreRefresh {
+        guard settings.extensionsEnabled else { return ExtensionStoreRefresh() }
+        return core.mainApp?.status.extensionStoreRefresh ?? catalog.refreshStatus
+    }
+
+    func refreshStore() {
+        guard settings.extensionsEnabled, ProcessRole.current == .main else { return }
+        catalog.refreshStore()
+    }
+
+    func storeListing(id: String) -> ExtensionStoreListing {
+        let record: ExtensionRecord
+        let state: ExtensionInstallation?
+        if let main = core.mainApp {
+            record = main.status.extensions?[id] ?? ExtensionRecord()
+            state = main.status.extensionInstallations[id]
+        } else {
+            record = core.installedExtensions.record(for: id)
+            state = installer.states[id]
+        }
+        return ExtensionStoreListing(
+            id: id, index: catalog.index, bundle: bundles[id], record: record,
+            installation: state, ready: settings.extensionsEnabled && hasScanned)
+    }
+
     // MARK: - Feature presence
 
     var listingKey: [Bool] { [settings.extensionsEnabled, isDeveloperModeOn] }
@@ -244,7 +276,19 @@ final class ExtensionCoordinator {
         applyBackground()
     }
 
-    func uninstall(_ id: String, completion: @escaping (ExtensionCall.Outcome) -> Void) {
+    func uninstallWarning(for id: String) -> String {
+        let warning = String(
+            localized: "The extension and its data move to the Trash. Its settings and shortcuts are deleted."
+        )
+        guard bundles[id]?.origin == .store, core.cloudSyncCoordinator.syncs(.installedExtensions)
+        else { return warning }
+        return warning + "\n\n"
+            + String(localized: "This also uninstalls the extension on other Macs that sync extensions.")
+    }
+
+    func uninstall(
+        _ id: String, fromSync: Bool = false, completion: @escaping (ExtensionCall.Outcome) -> Void
+    ) {
         guard let bundle = bundles[id], removals[id] == nil else { return completion(.failure) }
         installer.beginRemoval(id)
         removals[id] = Task {
@@ -263,6 +307,7 @@ final class ExtensionCoordinator {
             core.extensionAuthorization.cancel(for: id)
             core.extensionDeadlines.remove(extensionID: id)
             publish(bundles.filter { $0.key != id })
+            if !fromSync, bundle.origin == .store { core.cloudSyncCoordinator.extensionUninstalled(id) }
             installationRevision &+= 1
             applyBackground()
             removeReferences(to: bundle)
@@ -465,6 +510,10 @@ final class ExtensionCoordinator {
     func editSettings(_ change: ExtensionEdit, for id: String) throws {
         guard let bundle = bundles[id], removals[id] == nil else { throw CocoaError(.fileNoSuchFile) }
         guard try core.installedExtensions.apply(change, to: bundle.manifest) else { return }
+        preferencesChanged(for: id)
+    }
+
+    func preferencesChanged(for id: String) {
         core.extensions.invalidate(id)
         clearSnapshots(for: id)
         applyBackground()
@@ -562,14 +611,10 @@ final class ExtensionCoordinator {
     func widgetTarget(
         _ id: ExtensionCommandID
     ) -> (bundle: ExtensionBundle, command: ExtensionManifest.Command)? {
-        #if DEBUG
-            guard let target = launchTarget(for: id), target.command.mode == .view,
-                target.command.widget != nil
-            else { return nil }
-            return target
-        #else
-            return nil
-        #endif
+        guard let target = launchTarget(for: id), target.command.mode == .view,
+            target.command.widget != nil
+        else { return nil }
+        return target
     }
 
     func updateCountdowns() {
@@ -615,7 +660,10 @@ final class ExtensionCoordinator {
 
     func backOrCloseScreen() -> Bool {
         guard let screen = shown?.screen, screen.usesNavigation else { return false }
-        if !screen.pop() { paletteCoordinator.hidePalette() }
+        if screen.pop() { return true }
+        // At the command root, leave Back to the palette when the user came from the Store.
+        if palette.canReturnToStore { return false }
+        paletteCoordinator.hidePalette()
         return true
     }
 

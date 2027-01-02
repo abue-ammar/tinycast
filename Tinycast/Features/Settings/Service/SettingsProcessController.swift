@@ -304,6 +304,9 @@ final class SettingsProcessController {
         do {
             switch call {
             case .refreshCatalog:
+                guard core.settings.extensionsEnabled else { return completion(.failure) }
+                extensions.refreshStore()
+            case .checkForUpdates:
                 guard core.settings.extensionsEnabled, extensions.catalog.refresh() != nil else {
                     return completion(.failure)
                 }
@@ -436,7 +439,10 @@ final class SettingsProcessController {
                 ? core.extensionCoordinator.installer.states : [:],
             extensionInstallationRevision: core.extensionCoordinator.installationRevision,
             extensionCatalogRevision: core.settings.extensionsEnabled
-                ? core.extensionCoordinator.catalog.cachedRevision : nil
+                ? core.extensionCoordinator.catalog.cachedRevision : nil,
+            extensionStoreRefresh: core.settings.extensionsEnabled
+                ? core.extensionCoordinator.catalog.refreshStatus : ExtensionStoreRefresh(),
+            extensionStoreCounts: core.extensionCoordinator.storeCounts
         )
     }
 }

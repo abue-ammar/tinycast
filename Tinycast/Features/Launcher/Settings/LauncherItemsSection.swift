@@ -121,7 +121,7 @@ struct LauncherItemRow: View {
     }
 
     var body: some View {
-        if entry.kind == .extensionCommand {
+        if entry.kind == .extensionCommand || entry.hotKeyAction == .command(.extensionStore) {
             ViewThatFits(in: .horizontal) {
                 row
                 VStack(alignment: .leading, spacing: Theme.Spacing.sm) {

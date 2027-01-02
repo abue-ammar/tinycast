@@ -128,9 +128,9 @@ moved for this.
 
 ## The format
 
-Sections follow the Settings sidebar and keys the rows of each pane. The app writes strict JSON with two
-spaces of indent, every list item on its own line and a trailing newline; comments are not allowed,
-because the app rewrites the file.
+Settings are grouped by pane. Changing the sidebar order leaves the file layout intact.
+The app writes strict JSON with two spaces of indent, every list item on its own line and a
+trailing newline. The app rewrites the file, so it does not accept comments.
 
 ```json
 {

@@ -68,6 +68,7 @@ struct BarButton<Label: View>: View {
 
 struct HeaderMenuButton: View {
     let title: String
+    private var badge: Int?
     let icon: PopoverMenuIcon
     /// A symbol's point size before scaling; a menu beside a brand mark matches the mark instead.
     let symbolSize: CGFloat
@@ -90,12 +91,14 @@ struct HeaderMenuButton: View {
     }
 
     init(
-        title: String, systemImage: String, symbolSize: CGFloat = Theme.Typography.menuSymbolSize,
+        title: String, systemImage: String, badge: Int? = nil,
+        symbolSize: CGFloat = Theme.Typography.menuSymbolSize,
         isOpen: Bool, help: String, action: @escaping () -> Void
     ) {
         self.init(
             title: title, icon: .symbol(systemImage), symbolSize: symbolSize, isOpen: isOpen,
             help: help, action: action)
+        self.badge = badge
     }
 
     var body: some View {
@@ -125,6 +128,13 @@ struct HeaderMenuButton: View {
                     .font(metrics.typography.bar)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                if let badge {
+                    Text(badge, format: .number)
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, metrics.spacing.sm)
+                        .padding(.vertical, metrics.spacing.xxs)
+                        .background(.quaternary, in: .capsule)
+                }
                 // One glyph rotates rather than swapping, so opening the menu can't shift layout.
                 Image(systemName: "chevron.down")
                     .font(metrics.typography.disclosure)

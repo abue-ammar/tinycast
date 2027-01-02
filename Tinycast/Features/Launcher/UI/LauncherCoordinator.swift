@@ -256,6 +256,8 @@ final class LauncherCoordinator {
             customCommandCoordinator.editCustomCommand(nil)
         case .searchCustomCommands:
             customCommandCoordinator.showCustomCommands()
+        case .extensionStore:
+            paletteCoordinator.togglePalette(mode: .extensionStore)
         case .importQuicklinks:
             dismissPalette()
             Task { await quicklinkCoordinator.importQuicklinks() }
