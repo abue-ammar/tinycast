@@ -11,13 +11,7 @@ struct WidgetsSettingsView: View {
         let after: WidgetLayout
     }
 
-    private var layout: WidgetLayout {
-        #if DEBUG
-            settings.widgetLayout
-        #else
-            settings.widgetLayout.availableWidgets { _ in false }
-        #endif
-    }
+    private var layout: WidgetLayout { settings.widgetLayout }
 
     private var gallery: [LauncherWidget] {
         LauncherWidget.builtIns + extensions.widgetIDs.map(LauncherWidget.extensionCommand)

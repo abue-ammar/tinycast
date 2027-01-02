@@ -90,7 +90,8 @@ Consequences worth knowing:
 
 ### Developer mode for extensions
 
-In the Debug build of Tinycast, open **Settings › Manage Extensions** and turn on **Enable Extensions**.
+In the Debug build of Tinycast, open **Settings › Extension Store**, select the **Settings** tab
+and turn on **Enable Extensions**.
 Select **Developer Mode** in the sidebar and turn on **Run bundles from the developer folder**.
 Developer Mode skips signature checks, so only link bundles you trust.
 
@@ -115,7 +116,7 @@ The URL scheme belongs to the [app build](#the-debug-build). Developer Mode cont
 bundle loading.
 
 Select a command and press **⌘E** to configure it. You can also select **Hello** under
-**Installed** in Settings to see all its commands and preferences.
+**Extension Store › Installed** in Settings to see all its commands and preferences.
 After editing the extension, rerun the build and pack commands.
 Repacking replaces the bundle at the same path, so the link keeps working.
 

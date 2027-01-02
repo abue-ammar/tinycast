@@ -239,7 +239,10 @@ final class CloudSyncSession: CKSyncEngineDelegate {
             switch outcome {
             case .apply(let entry):
                 arrivals[source]?.upserts[entry.key] = nil
-                if entry.version != nil || source == .device || applying[source]?.upserts[entry.key] != nil {
+                // A Store install can finish before its deferred preferences have a local version.
+                if entry.version != nil || source == .device || source == .installedExtensions
+                    || applying[source]?.upserts[entry.key] != nil
+                {
                     arrivals[source, default: SyncChanges()].deletions.insert(entry.key)
                 }
             case .keepLocal: requeue(name)

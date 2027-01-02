@@ -2,6 +2,12 @@ import CryptoKit
 import Foundation
 import os
 
+nonisolated struct ExtensionStoreRefresh: Codable, Equatable {
+    var isChecking = false
+    var failed = false
+    var checkedAt: Date?
+}
+
 /// Main fetches the catalog. Settings reads the same signed file when Main announces a revision.
 @MainActor
 @Observable
@@ -10,13 +16,21 @@ final class ExtensionIndexStore {
 
     var index: ExtensionIndex? { verified?.index }
     var cachedRevision: UInt64? { verified?.isSaved == true ? index?.file.revision : nil }
+    var refreshStatus: ExtensionStoreRefresh {
+        ExtensionStoreRefresh(isChecking: checking != nil, failed: failed, checkedAt: verified?.checkedAt)
+    }
+
+    private(set) var counts: [String: Int] = [:]
+    private var failed = false
     private var verified: Verified?
     private let source: Source
     private let checked: @MainActor (_ revisionChanged: Bool) -> Void
     private let wait: @MainActor (Duration) async throws -> Void
     @ObservationIgnored private var enabled = false
     @ObservationIgnored private var reading: Task<Void, Never>?
-    @ObservationIgnored private var checking: Task<Bool, Never>?
+    private var checking: Task<Bool, Never>?
+    @ObservationIgnored private var fetchingCounts: Task<Void, Never>?
+    @ObservationIgnored private var countsAsOf: Date?
     @ObservationIgnored private var daily: Task<Void, Never>?
 
     init(
@@ -35,6 +49,7 @@ final class ExtensionIndexStore {
     isolated deinit {
         reading?.cancel()
         checking?.cancel()
+        fetchingCounts?.cancel()
         daily?.cancel()
     }
 
@@ -47,6 +62,9 @@ final class ExtensionIndexStore {
             reading?.cancel()
             checking?.cancel()
             daily?.cancel()
+            fetchingCounts?.cancel()
+            fetchingCounts = nil
+            failed = false
             reading = nil
             checking = nil
             daily = nil
@@ -79,18 +97,38 @@ final class ExtensionIndexStore {
         guard enabled else { return nil }
         if let checking { return checking }
         daily?.cancel()
+        failed = false
         let task = Task { [weak self, source] in
             await self?.waitForCache()
             guard !Task.isCancelled else { return false }
             let result = try? await source.refresh(after: self?.verified)
             guard !Task.isCancelled, let self else { return false }
             checking = nil
+            failed = result == nil
             if let result { adopt(result) }
             schedule(after: Self.day)
             return result != nil
         }
         checking = task
         return task
+    }
+
+    /// Browsing can request counts. Background update checks never need them.
+    @discardableResult
+    func refreshStore() -> Task<Void, Never>? {
+        guard let check = refresh() else { return nil }
+        if let fetchingCounts { return fetchingCounts }
+        if let countsAsOf, (0..<3600).contains(Date().timeIntervalSince(countsAsOf)) { return nil }
+        fetchingCounts = Task { [weak self, source] in
+            let snapshot = try? await source.statistics()
+            _ = await check.value
+            guard !Task.isCancelled, let self else { return }
+            fetchingCounts = nil
+            guard let snapshot, let index, snapshot.asOf >= (countsAsOf ?? .distantPast) else { return }
+            countsAsOf = snapshot.asOf
+            counts = snapshot.counts.filter { $0.value >= 0 && index.listing(for: $0.key) != nil }
+        }
+        return fetchingCounts
     }
 
     private func adopt(_ next: Verified) {
@@ -103,6 +141,7 @@ final class ExtensionIndexStore {
             return
         }
         verified = next
+        counts = counts.filter { next.index.listing(for: $0.key) != nil }
         checked(true)
     }
 
@@ -134,6 +173,11 @@ final class ExtensionIndexStore {
         let etag: String?
     }
 
+    private nonisolated struct Statistics: Decodable {
+        let asOf: Date
+        let counts: [String: Int]
+    }
+
     private actor Source {
         let url: URL
         let key: Curve25519.Signing.PublicKey?
@@ -146,6 +190,25 @@ final class ExtensionIndexStore {
             key = publicKey.flatMap { Data(base64Encoded: $0) }.flatMap {
                 try? Curve25519.Signing.PublicKey(rawRepresentation: $0)
             }
+        }
+
+        func statistics() async throws -> Statistics {
+            guard let url = URL(string: "https://tinycast.dev/api/v1/extensions/stats") else {
+                throw URLError(.badURL)
+            }
+            let limit = 512 * 1024
+            let (data, response) = try await fetch(URLRequest(url: url, timeoutInterval: 15), limit)
+            guard response.url == url, response.statusCode == 200, data.count <= limit else {
+                throw URLError(.badServerResponse)
+            }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .custom {
+                let string = try $0.singleValueContainer().decode(String.self)
+                return try Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(string)
+            }
+            let snapshot = try decoder.decode(Statistics.self, from: data)
+            guard snapshot.asOf <= Date().addingTimeInterval(300) else { throw URLError(.badServerResponse) }
+            return snapshot
         }
 
         func read() -> Verified? {
@@ -245,14 +308,27 @@ nonisolated final class ExtensionCatalogHTTP: NSObject, URLSessionTaskDelegate, 
     }
 
     static func fetch(_ request: URLRequest, limit: Int) async throws -> (Data, HTTPURLResponse) {
+        try await transfer(request, limit: limit, progress: nil)
+    }
+
+    static func transfer(
+        _ request: URLRequest, limit: Int, progress: (@MainActor @Sendable (Double) -> Void)?
+    ) async throws -> (Data, HTTPURLResponse) {
         let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse, http.expectedContentLength <= limit else {
             throw URLError(.badServerResponse)
         }
         var data = Data()
+        // Only package downloads report progress. Bound status messages to Settings.
+        let step = max(limit / 32, 16 * 1024)
+        var next = step
         for try await byte in bytes {
             guard data.count < limit else { throw URLError(.dataLengthExceedsMaximum) }
             data.append(byte)
+            if let progress, data.count == next {
+                await progress(Double(next) / Double(limit))
+                next += step
+            }
         }
         return (data, http)
     }

@@ -17,6 +17,7 @@ extension ExtensionsSuite.Installation {
             var signature = Data()
             var status = 200
             var proofStatus = 200
+            var stats = Data()
             var requests: [URLRequest] = []
             var checks: [Bool] = []
             var gate: ControlledWaits?
@@ -26,9 +27,12 @@ extension ExtensionsSuite.Installation {
                 try publish(1)
             }
 
-            func publish(_ revision: UInt64, hidden: Bool = false, revoked: Bool = false) throws {
+            func publish(
+                _ revision: UInt64, hidden: Bool = false, revoked: Bool = false,
+                entries: [ExtensionIndexFile.Entry] = []
+            ) throws {
                 let index = ExtensionIndexFile(
-                    revision: revision, featured: [], extensions: [], unlisted: hidden ? ["notes"] : [],
+                    revision: revision, featured: [], extensions: entries, unlisted: hidden ? ["notes"] : [],
                     revoked: revoked ? [.init(id: "notes", versions: ["1.0.0"])] : [])
                 bytes = try JSONEncoder().encode(index)
                 signature = try key.signature(for: bytes)
@@ -47,6 +51,13 @@ extension ExtensionsSuite.Installation {
             private func respond(to request: URLRequest) async throws -> (Data, HTTPURLResponse) {
                 requests.append(request)
                 let url = try #require(request.url)
+                if url.absoluteString == "https://tinycast.dev/api/v1/extensions/stats" {
+                    return (
+                        stats,
+                        try #require(
+                            HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+                    )
+                }
                 let catalog = url.lastPathComponent == "index.json"
                 let code = catalog ? status : proofStatus
                 if catalog {
@@ -88,6 +99,36 @@ extension ExtensionsSuite.Installation {
             #expect(settings.index?.file == main.index?.file)
             #expect(settings.refresh() == nil)
             #expect(publisher.requests.count == 3)
+        }
+
+        @Test func browsingKeepsStaleCountsOnFailureAndIgnoresUnknownIDs() async throws {
+            let main = publisher.makeStore()
+            try publisher.publish(1, entries: [StoreFixture.entry("notes"), StoreFixture.entry("clock")])
+            #expect(main.refreshStore() == nil)
+            main.setEnabled(true)
+            defer { main.setEnabled(false) }
+            publisher.stats = Data(
+                #"{"asOf":"2026-01-01T00:00:00.000Z","counts":{"notes":3,"clock":-1,"unknown":80}}"#.utf8)
+            let first = main.refreshStore()
+            #expect(first == main.refreshStore())
+            #expect(main.refreshStatus.isChecking)
+            await first?.value
+            #expect(main.refreshStatus.checkedAt != nil)
+            #expect(main.counts == ["notes": 3])
+            publisher.stats = Data()
+            publisher.status = 503
+            await main.refreshStore()?.value
+            #expect(main.refreshStatus.failed)
+            #expect(main.counts == ["notes": 3])
+            publisher.status = 304
+            let now = Date().formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+            publisher.stats = Data(#"{"asOf":"\#(now)","counts":{"notes":8}}"#.utf8)
+            await main.refreshStore()?.value
+            #expect(!main.refreshStatus.failed)
+            #expect(main.counts == ["notes": 8])
+            #expect(main.refreshStore() == nil)
+            #expect(await main.refresh()?.value == true)
+            #expect(publisher.requests.filter { $0.url?.lastPathComponent == "stats" }.count == 3)
         }
 
         @Test func aDailyCheckJoinsAManualRefresh() async throws {

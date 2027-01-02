@@ -342,6 +342,7 @@ final class DeepLinkCoordinator {
         case .quickAI: core.quickAICoordinator.show(draft: text)
         case .searchSnippets: core.snippetCoordinator.showSnippets(query: text)
         case .searchCustomCommands: core.customCommandCoordinator.showCustomCommands(query: text)
+        case .extensionStore: paletteCoordinator.togglePalette(mode: .extensionStore, seeding: text)
         case .searchMenuItems: core.menuSearchCoordinator.show(query: text)
         case .switchWindows: core.windowSwitchCoordinator.show(query: text)
         default: return false

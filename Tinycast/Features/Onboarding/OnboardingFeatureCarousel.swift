@@ -3,10 +3,8 @@ import SwiftUI
 struct OnboardingFeatureCarousel: View {
     let animates: Bool
 
-    /// The Debug build lists Extensions outside Features.
     private static let tabs: [SettingsTab] =
-        SettingsSection.features.tabs.filter { $0 != .extensions } + [.extensions]
-        + SettingsSection.launcher.tabs
+        SettingsSection.features.tabs + [.extensions] + SettingsSection.launcher.tabs
 
     private static let symbols =
         tabs.map(\.systemImage)

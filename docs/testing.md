@@ -118,6 +118,8 @@ and snippets.
 - Quicklinks and outside links use `tinycast-dev-e2e://`. The custom command prints its arguments
   and appends them to a file in the temporary home. The extension argument test uses a manifest
   alone. The [packed Hello test](#packed-hello-extension) drives a running extension.
+- The Store test starts with Extensions off. Set `TEST_RUNNER_TINYCAST_TEST_COFFEE_STORE=1`
+  to check keyboard navigation against the public Coffee listing without installing it.
 - Snippets expand into a test note. The emoji test checks the selected tone without pasting.
   Notes cancels Move to Trash. The store tests cover actual removal with an injected Trash folder.
 - Tab opens Quick AI with an empty query. A second Tab carries the unsent draft back to search
@@ -1037,8 +1039,29 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
 
 ### Settings and backup
 
-- With two packed extensions in the Debug build, select each under Installed. Check that only the
-  selected extension's commands appear. Set an alias and shortcut on a command and open it
+- In the Store, use ⌘P to combine a category with Most Popular. Open a result and go back.
+  Check that both filters and the selection survive. For a listing with multiple screenshots,
+  open the second image in the palette and Settings. Press ← and then Escape. Check that the
+  first screenshot appeared and that closing it kept your place in the overview.
+- In Settings → Extension Store → Updates, check for updates. With two available updates, pin one
+  and confirm that Update All skips it. Check the other extension's version and release notes under
+  Recently Updated.
+- In the Store's Settings tab, enable automatic updates and turn extensions off. The switch stays
+  in place and automatic updates show Paused. Re-enable extensions and check that the preference
+  returns. In Installed, search for a command and open Manage. Check that the extension name
+  replaces Extension Store at the same distance from the navigation buttons. Use Back and check
+  that the search and scroll position survived. Open the ellipsis menu and cancel Uninstall.
+  Scroll the Installed list and check that the scrollbar stays clear of the ellipsis buttons.
+- In Discover, advance one Featured card at a time with the glass arrows and a trackpad. Check that
+  part of the next card is visible at the default and minimum widths. Widen the window to fit more
+  cards. Open a listing and go Back. The same card should still be first in the row. At the end,
+  check that the final card is fully visible and Next is disabled. Hold each arrow and check that
+  its top edge stays visible. With eight or more extensions, switch between all four tabs.
+  Check that the tabs stay in place and the search fields and update buttons align. In Discover,
+  search in each picker, select with the arrows and Return, then clear with its first option.
+  Escape dismisses the picker.
+- With two packed extensions in the Debug build, select each in Extension Store → Installed. Only the
+  selected extension's commands should appear. Set an alias and shortcut on a command and open it
   from the launcher with ⌘E. Search Settings for the alias and for a command preference. Check the
   selected row, Back and Forward, and the layout at minimum window width.
 - Press a menu bar command's sliders using its accessibility action. Verify that the page

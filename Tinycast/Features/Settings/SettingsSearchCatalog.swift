@@ -362,19 +362,23 @@ enum SettingsSearchCatalog {
             keywords: ["shortcut", "launcher", "chat"])
     ]
 
-    private static let extensions: [SettingsSearchEntry] =
-        [
-            .init(pane: .extensions, keywords: ["plugins", "add-ons"])
-        ] + ExtensionsSettingsView.searchRows
-
-    #if DEBUG
-        static let extensionRows: [SettingsSearchEntry] = [
+    private static let extensions: [SettingsSearchEntry] = {
+        var rows: [SettingsSearchEntry] = [
+            .init(pane: .extensions, keywords: ["plugins", "add-ons", "manage", "installed"]),
+            .init(pane: .extensionStore, keywords: ["plugins", "browse", "install", "extensions"]),
+            .init(.extensionsExtensions, "Enable Extensions", keywords: ["plugins", "add-ons"]),
             .init(
-                .extensionsExtensions, "Enable Extensions",
-                keywords: ["plugins", "add-ons", "manage", "installed"]),
-            .init(pane: .developerMode, keywords: ["extensions", "local", "developer folder", "live logs"])
+                .extensionsUpdates, "Automatic updates",
+                keywords: ["check for updates", "update extensions automatically"]),
+            .init(group: .extensionsCommands, "Extension commands", keywords: ["store", "shortcut"])
         ]
-    #endif
+        #if DEBUG
+            rows.append(
+                .init(
+                    pane: .developerMode, keywords: ["extensions", "local", "developer folder", "live logs"]))
+        #endif
+        return rows
+    }()
 
     private static let quickActions: [SettingsSearchEntry] = [
         .init(

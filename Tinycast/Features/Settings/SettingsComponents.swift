@@ -367,6 +367,70 @@ struct FeatureSwitchSection: View {
     }
 }
 
+/// The app and Store pickers share the same search field and scrolling list.
+struct SettingsPickerList<Header: View, Rows: View>: View {
+    let prompt: LocalizedStringResource
+    @Binding var query: String
+    var visibleRows: Int?
+    var searchInset = Theme.Spacing.md
+    @ViewBuilder let header: () -> Header
+    @ViewBuilder let rows: () -> Rows
+    @FocusState private var focused: Bool
+
+    private var listHeight: CGFloat? {
+        guard let visibleRows else { return nil }
+        let height = Theme.Size.settingsRowIcon + 2 * Theme.Spacing.sm
+        return height * CGFloat(visibleRows) + Theme.Size.menuRowSpacing * CGFloat(visibleRows - 1)
+            + Theme.Spacing.sm * 2
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            TextField("", text: $query, prompt: Text(prompt))
+                .labelsHidden()
+                .focused($focused)
+                .padding(.horizontal, searchInset)
+                .padding(.vertical, Theme.Spacing.md)
+            Divider()
+            header()
+            ScrollView {
+                LazyVStack(spacing: Theme.Size.menuRowSpacing, content: rows)
+                    .padding(Theme.Spacing.sm)
+            }
+            .frame(height: listHeight)
+        }
+        .frame(width: Theme.Size.settingsPickerWidth)
+        .task {
+            await Task.yield()
+            if !Task.isCancelled { focused = true }
+        }
+    }
+}
+
+struct SettingsPickerRow<Icon: View>: View {
+    let title: String
+    var checked = false
+    @ViewBuilder let icon: () -> Icon
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Spacing.lg) {
+                icon().frame(width: Theme.Size.settingsRowIcon, height: Theme.Size.settingsRowIcon)
+                    .accessibilityHidden(true)
+                Text(verbatim: title).lineLimit(1)
+                Spacer(minLength: 0)
+                if checked { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.tint) }
+            }
+            .padding(.horizontal, Theme.Spacing.md)
+            .padding(.vertical, Theme.Spacing.sm)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(checked ? .isSelected : [])
+    }
+}
+
 /// The filter row above a long list, shaped like a search field rather than a form text field.
 struct SettingsFilterField: View {
     let prompt: LocalizedStringResource

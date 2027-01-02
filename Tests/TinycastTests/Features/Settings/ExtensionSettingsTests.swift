@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import Tinycast
@@ -74,6 +75,140 @@ extension SettingsSuite {
                 navigation.goBack()
                 #expect(navigation.scrollRequest?.target == top)
             }
+        }
+
+        @Test func storeHistoryReturnsToTheSameSearchAndListingAfterConfigure() {
+            let navigation = SettingsNavigationState(tab: .extensionStore)
+            navigation.storeSearch.query = "timer"
+            navigation.storeSearch.category = "productivity"
+            navigation.storeSearch.author = manifest.author.github
+            navigation.storeSearch.order = .recentlyAdded
+            navigation.storeScrollID = manifest.id
+            let search = navigation.storeSearch
+            navigation.showStoreListing(id: manifest.id)
+            navigation.showStoreListing(id: manifest.id)
+            let page = ExtensionPage(id: manifest.id)
+            navigation.select(.extensions, revealing: .installed(page))
+            navigation.goBack()
+            #expect(navigation.tab == .extensionStore)
+            #expect(navigation.storeListingID == manifest.id)
+            #expect(navigation.scrollRequest == nil)
+            navigation.goBack()
+            #expect(navigation.tab == .extensionStore)
+            #expect(navigation.storeListingID == nil)
+            #expect(navigation.storeSearch == search)
+            #expect(navigation.storeScrollID == manifest.id)
+            #expect(navigation.storeSelectionID == manifest.id)
+            navigation.goForward()
+            #expect(navigation.storeListingID == manifest.id)
+            navigation.goForward()
+            #expect(navigation.scrollRequest?.target == .installed(page))
+            navigation.finishedUninstall(of: manifest, outcome: .success)
+            navigation.goBack()
+            #expect(navigation.storeListingID == manifest.id)
+        }
+
+        @Test func sidebarSearchDistinguishesStoreFromUpdates() throws {
+            let store = try #require(SettingsSearchCatalog.results(for: "extension store").first)
+            #expect(store.tab == .extensionStore)
+            #expect(store.target == nil)
+            let updates = try #require(
+                SettingsSearchCatalog.results(for: "update extensions automatically").first)
+            #expect(updates.anchor == .extensionsUpdates)
+        }
+
+        @Test func backFromManagementPreservesInstalledSearchAndForwardHistory() {
+            let navigation = SettingsNavigationState(tab: .extensionStore)
+            navigation.showStoreSection(.installed)
+            navigation.installedQuery = "Sample"
+            navigation.installedScrollOffset = 2876
+            let page = ExtensionPage(id: "sample-50")
+            navigation.select(.extensions, revealing: .installed(page))
+            navigation.goBack()
+            #expect(navigation.storeSection == .installed)
+            #expect(navigation.extensionPage == nil)
+            #expect(navigation.installedQuery == "Sample")
+            #expect(navigation.installedScrollOffset == 2876)
+            navigation.installedQuery = "Timer"
+            #expect(navigation.installedScrollOffset == 0)
+            navigation.goForward()
+            #expect(navigation.extensionPage == page)
+            navigation.goBack()
+            navigation.goBack()
+            #expect(navigation.storeSection == .discover)
+        }
+
+        @Test func unavailableExtensionCanReturnToInstalledFromAListing() {
+            let navigation = SettingsNavigationState(tab: .extensionStore)
+            navigation.storeFeaturedIndex = 4
+            navigation.showStoreListing(id: manifest.id)
+            navigation.select(.extensions, revealing: .installed(.init(id: manifest.id)))
+            navigation.showInstalledExtensions()
+            #expect(navigation.storeSection == .installed)
+            #expect(navigation.extensionPage == nil)
+            #expect(navigation.storeFeaturedIndex == 4)
+            navigation.select(.extensions, revealing: .installed(.init(id: manifest.id)))
+            navigation.showInstalledExtensions()
+            #expect(navigation.extensionPage == nil)
+            #expect(navigation.canGoForward)
+        }
+
+        @Test func installedSearchIncludesCommandsAndAuthorHandles() throws {
+            let scratch = try ScratchDirectory()
+            let item = ExtensionLibrary.Item(
+                bundle: .init(
+                    url: scratch.url, location: scratch.url, manifest: manifest, origin: .store, iconStamp: 0),
+                record: ExtensionRecord())
+            for query in ["", "example", "CLOCK", "auth", "@Author"] {
+                #expect(item.matches(query))
+            }
+            #expect(!item.matches("notes"))
+            #expect(!ExtensionStoreSearch.matches(manifest.author, query: "example"))
+        }
+
+        @Test func storeFitsTheNarrowSettingsPaneWithAndWithoutFilters() {
+            let size = CGSize(
+                width: Theme.Size.settingsDetailMinimum, height: Theme.Size.settingsWindow.height)
+            for (count, featuredCount) in [(1, 1), (3, 1), (6, 6)] {
+                let entries = (0..<count).map {
+                    StoreFixture.entry(
+                        "sample-\($0)", name: "Example with a particularly long extension title")
+                }
+                let browser = ExtensionStoreBrowser(
+                    index: StoreFixture.index(entries, featured: entries.prefix(featuredCount).map(\.id)),
+                    counts: ["sample-0": 100_000],
+                    badge: { $0 == "sample-1" ? "Waiting for the command to finish…" : nil }
+                ) { entry in
+                    Text(verbatim: entry.name).frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .environment(SettingsNavigationState(tab: .extensionStore))
+                .environment(\.locale, Locale(identifier: "de"))
+                let host = NSHostingController(rootView: browser)
+                let fitted = host.sizeThatFits(in: size)
+                #expect(fitted.width <= size.width)
+                #expect(fitted.height > 0 && fitted.height <= size.height)
+            }
+        }
+
+        @Test func storeNavigationRestoresSectionsAndSearchRevealsPreferences() {
+            let navigation = SettingsNavigationState(tab: .extensionStore)
+            navigation.storeSearch.query = "timer"
+            navigation.showStoreSection(.installed)
+            navigation.showStoreSection(.updates)
+            navigation.showStoreListing(id: "sample")
+            #expect(navigation.storeListingID == "sample")
+            navigation.goBack()
+            #expect(navigation.storeSection == .updates)
+            navigation.goBack()
+            #expect(navigation.storeSection == .installed)
+            navigation.goBack()
+            #expect(navigation.storeSection == .discover)
+            #expect(navigation.storeSearch.query == "timer")
+            navigation.select(.extensions, revealing: .section(.extensionsCommands))
+            #expect(navigation.storeSection == .preferences)
+            #expect(navigation.scrollRequest?.target == .section(.extensionsCommands))
+            navigation.select(.extensions, revealing: .installed(ExtensionPage(id: "sample")))
+            #expect(navigation.storeSection == .installed)
         }
 
         @Test func uninstallDoesNotLeaveTwoManagePagesInHistory() {

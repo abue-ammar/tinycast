@@ -145,7 +145,7 @@ extension ExtensionsSuite.UI {
             try JSONEncoder().encode(manifest).write(to: resources.appending(path: "extension.json"))
             let bundle = try ExtensionBundle.load(at: url, origin: .store)
             #expect(bundle.icon() == TileArtwork(symbol: "mug.fill", tint: .brown))
-            #expect(bundle.icon(for: commands[0]) == TileArtwork(glyph: .svg(Self.svg), tint: .brown))
+            #expect(bundle.icon(for: commands[0]) == TileArtwork(glyph: .mask(Self.svg), tint: .brown))
             for command in commands[1...3] {
                 #expect(bundle.icon(for: command) == bundle.icon())
             }
@@ -157,7 +157,7 @@ extension ExtensionsSuite.UI {
             let updated = Data(String(decoding: Self.svg, as: UTF8.self).replacing("10", with: "11").utf8)
             try updated.write(to: icon)
             let replacement = try ExtensionBundle.load(at: url, origin: .store)
-            #expect(replacement.icon(for: commands[0]) == TileArtwork(glyph: .svg(updated), tint: .brown))
+            #expect(replacement.icon(for: commands[0]) == TileArtwork(glyph: .mask(updated), tint: .brown))
             #expect(bundle != replacement)
         }
 
@@ -203,7 +203,7 @@ extension ExtensionsSuite.UI {
             #expect(hello.icon() == TileArtwork(symbol: "hand.wave.fill", tint: .indigo))
             let card = hello.icon(for: compose)
             #expect(card.tint == .indigo)
-            guard case .svg(let data) = card.glyph else {
+            guard case .mask(let data) = card.glyph else {
                 Issue.record("Compose Card should use its bundled SVG")
                 return
             }
@@ -240,7 +240,7 @@ extension ExtensionsSuite.UI {
                     && zip(actual, reference).allSatisfy { abs(Int($0) - Int($1)) <= 1 }
             }
             _ = try #require(IconCache.mask(for: Self.svg))
-            for glyph in [TileArtwork.Glyph.svg(Self.svg), .symbol("mug.fill")] {
+            for glyph in [TileArtwork.Glyph.mask(Self.svg), .symbol("mug.fill")] {
                 let red = IconTile(TileArtwork(glyph: glyph, tint: .red), style: style)
                 let blue = IconTile(TileArtwork(glyph: glyph, tint: .blue), style: style)
                 apply("RegularLight")

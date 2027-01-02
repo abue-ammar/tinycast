@@ -480,6 +480,7 @@ final class AppCore {
             paletteCoordinator.onScreenOpening = { [weak self] mode in
                 switch mode {
                 case .launcher, .calculatorHistory: self?.currencyRates.prepareCache()
+                case .extensionStore: self?.extensionCoordinator.refreshStore()
                 case .menuSearch: self?.menuSearchCoordinator.load()
                 case .switchWindows: self?.windowSwitchCoordinator.load()
                 case .rooms, .roomWindows: self?.roomCoordinator.load()

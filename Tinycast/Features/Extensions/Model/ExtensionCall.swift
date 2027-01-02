@@ -7,6 +7,7 @@ nonisolated enum ExtensionCall: Codable, Sendable {
     }
 
     case refreshCatalog
+    case checkForUpdates
     case install(id: String, version: String, sha256: String)
     case cancelInstall(id: String)
     case updateAll
@@ -21,7 +22,7 @@ nonisolated enum ExtensionInstallation: Codable, Sendable, Equatable {
         case download, invalidPackage, invalidSignature, storage, changed
     }
 
-    case queued, downloading, verifying, waitingForExit, cancelled, removing
+    case queued, downloading(fraction: Double), verifying, waitingForExit, cancelled, removing
     case installed(version: String)
     case failed(Failure)
 }

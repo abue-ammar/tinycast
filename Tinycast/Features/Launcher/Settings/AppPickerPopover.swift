@@ -16,39 +16,17 @@ struct AppPickerPopover: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            TextField("Search apps…", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .padding(Theme.Spacing.md)
-            Divider()
-            ScrollView {
-                LazyVStack(spacing: 1) {
-                    ForEach(candidates) { app in
-                        row(title: app.name, icon: app.icon) {
-                            if let id = app.bundleID { onSelect(id) }
-                        }
-                    }
+        SettingsPickerList(prompt: "Search apps…", query: $query, header: { EmptyView() }) {
+            ForEach(candidates) { app in
+                SettingsPickerRow(title: app.name) {
+                    Image(nsImage: app.icon).resizable()
+                } action: {
+                    if let id = app.bundleID { onSelect(id) }
                 }
-                .padding(Theme.Spacing.sm)
             }
         }
-        .frame(width: 220, height: 240)
-    }
-
-    private func row(title: String, icon: NSImage, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: Theme.Spacing.lg) {
-                Image(nsImage: icon).resizable()
-                    .frame(width: 20, height: 20)
-                Text(title)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, Theme.Spacing.md)
-            .padding(.vertical, Theme.Spacing.sm)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+        .textFieldStyle(.roundedBorder)
+        .frame(height: Theme.Size.settingsPickerHeight)
     }
 }
 

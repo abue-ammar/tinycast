@@ -1,81 +1,201 @@
 import SwiftUI
 
-#if DEBUG
-    struct ExtensionsSettingsView: View {
-        nonisolated static let searchRows = SettingsSearchCatalog.extensionRows
+struct ExtensionStorePreferences: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(SettingsNavigationState.self) private var navigation
 
-        @Environment(ExtensionCoordinator.self) private var coordinator
-        @Environment(MainAppLink.self) private var mainApp
-        @Environment(AppSettings.self) private var settings
-        @Environment(SettingsNavigationState.self) private var navigation
-
-        var body: some View {
-            let library = ExtensionLibrary(coordinator: coordinator, mainApp: mainApp, navigation: navigation)
-            if settings.extensionsEnabled, let page = navigation.extensionPage {
-                if let item = library.items.first(where: { $0.id == page.id }) {
-                    ExtensionPageView(page: page, item: item, library: library)
-                        .id(item.id)
-                } else if !coordinator.hasScanned || mainApp.status.extensions == nil {
-                    ProgressView()
-                } else {
-                    ContentUnavailableView {
-                        Label("Extension unavailable", systemImage: "puzzlepiece.extension")
-                    } actions: {
-                        Button("Manage Extensions") { navigation.select(.extensions) }
-                    }
-                }
-            } else {
-                manage(library)
-            }
-        }
-
-        private func manage(_ library: ExtensionLibrary) -> some View {
-            @Bindable var settings = settings
-            return Form {
-                Section {
-                    Toggle(isOn: $settings.extensionsEnabled) {
-                        SettingsFeatureToggleLabel(
-                            anchor: .extensionsExtensions, title: "Enable Extensions",
-                            subtitle: "Run extension commands from the launcher.")
-                    }
+    var body: some View {
+        @Bindable var settings = settings
+        let enabled = settings.extensionsEnabled
+        Form {
+            Section {
+                HStack(spacing: Theme.Spacing.lg) {
+                    SettingsFeatureToggleLabel(
+                        anchor: .extensionsExtensions, title: "Enable Extensions",
+                        subtitle: enabled
+                            ? "Use commands and widgets from installed extensions."
+                            : "Your extensions and their settings are saved.")
+                    Spacer(minLength: 0)
+                    Toggle(
+                        "Enable Extensions",
+                        isOn: Binding(
+                            get: { settings.extensionsEnabled },
+                            set: { value in
+                                // The disabled Store can have opened from any section. Keep the switch in place.
+                                navigation.showStoreSection(.preferences)
+                                settings.extensionsEnabled = value
+                            }
+                        )
+                    )
+                    .labelsHidden()
+                    .toggleStyle(.switch)
                 }
                 .settingsAnchor(.extensionsExtensions)
-
-                if settings.extensionsEnabled {
-                    Section("Installed") {
-                        let items = library.items
-                        if items.isEmpty {
-                            Text("Nothing here yet.").foregroundStyle(.secondary)
-                        }
-                        ForEach(items) { item in
-                            Button {
-                                navigation.select(
-                                    .extensions, revealing: .installed(ExtensionPage(id: item.id)))
-                            } label: {
-                                SettingsRow(
-                                    title: item.manifest.name,
-                                    subtitle: item.manifest.description, subtitleLineLimit: 2
-                                ) {
-                                    IconTile(item.bundle.icon())
-                                        .frame(
-                                            width: Theme.Size.settingsRowIcon,
-                                            height: Theme.Size.settingsRowIcon)
-                                } trailing: {
-                                    if !item.record.isEnabled { Text("Off").foregroundStyle(.secondary) }
-                                    Image(systemName: "chevron.forward").foregroundStyle(.secondary)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
+                HStack {
+                    SettingsRowTitle(.extensionsUpdates, "Automatic updates")
+                    Spacer()
+                    if enabled {
+                        Toggle("Automatic updates", isOn: $settings.automaticallyUpdateExtensions)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                    } else {
+                        if settings.automaticallyUpdateExtensions {
+                            Text("Paused").foregroundStyle(.secondary)
+                        } else {
+                            Text("Off").foregroundStyle(.secondary)
                         }
                     }
                 }
+                .settingsAnchor(.extensionsUpdates)
             }
-            .formStyle(.grouped)
-            .settingsScrollTarget(.extensions)
+
+            FeatureCommandsSection(owner: .extensions, anchor: .extensionsCommands)
+                .settingsEnabled(enabled)
+        }
+        .formStyle(.grouped)
+        .settingsScrollTarget(.extensions)
+    }
+}
+
+struct InstalledExtensionsView: View {
+    let items: [ExtensionLibrary.Item]
+    let library: ExtensionLibrary
+
+    var body: some View {
+        @Bindable var navigation = library.navigation
+        let query = navigation.installedQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let results = items.filter { $0.matches(query) }
+        if items.isEmpty {
+            ContentUnavailableView {
+                Label("No Installed Extensions", systemImage: "puzzlepiece.extension")
+            } actions: {
+                Button("Discover") { navigation.showStoreSection(.discover) }
+            }
+        } else {
+            VStack(spacing: Theme.Spacing.xl) {
+                if items.count >= 8 || !navigation.installedQuery.isEmpty {
+                    StoreSearchField(
+                        prompt: "Search installed extensions…", query: $navigation.installedQuery
+                    )
+                    .padding(.horizontal, Theme.Spacing.xxl)
+                }
+                if results.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                        .padding(.horizontal, Theme.Spacing.xxl)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: Theme.Spacing.xl) {
+                            ForEach(results) { item in
+                                InstalledExtensionRow(item: item, library: library)
+                            }
+                        }
+                        .padding([.horizontal, .bottom], Theme.Spacing.xxl)
+                    }
+                    .modifier(
+                        ExtensionScrollOffset(restore: navigation.installedScrollOffset) {
+                            navigation.installedScrollOffset = $0
+                        })
+                }
+            }
         }
     }
+}
 
+private struct InstalledExtensionRow: View {
+    let item: ExtensionLibrary.Item
+    let library: ExtensionLibrary
+    @State private var confirming = false
+    @State private var removing = false
+
+    private var manifest: ExtensionManifest { item.manifest }
+
+    var body: some View {
+        let listing = library.coordinator.storeListing(id: item.id)
+        let store = item.bundle.origin == .store
+        ExtensionLibraryCard(
+            name: manifest.name, version: manifest.version, author: manifest.author,
+            commands: manifest.commands,
+            isEnabled: item.record.isEnabled, isPinned: store && listing.isPinned,
+            message: store ? listing.message : nil
+        ) {
+            IconTile(item.bundle.icon())
+        } actions: {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Spacing.md) {
+                    if store { ExtensionStoreAction(id: item.id, listing: listing, library: library) }
+                    actions
+                }
+                VStack(alignment: .trailing, spacing: Theme.Spacing.md) {
+                    actions
+                    if store { ExtensionStoreAction(id: item.id, listing: listing, library: library) }
+                }
+            }
+        }
+        .settingsEnabled(!removing)
+        .uninstallConfirmation(item: item, library: library, confirming: $confirming, removing: $removing)
+    }
+
+    private var actions: some View {
+        HStack(spacing: 0) {
+            Button {
+                library.navigation.select(.extensions, revealing: .installed(ExtensionPage(id: item.id)))
+            } label: {
+                Label("Manage", systemImage: "slider.horizontal.3")
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, Theme.Spacing.md)
+                    .frame(height: Theme.Size.settingsControlHeight)
+                    .contentShape(.rect)
+            }
+            .accessibilityLabel("Manage \(manifest.name)")
+            Divider().frame(height: Theme.Size.storeAccessory)
+            moreActions
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .background(.quinary, in: .rect(cornerRadius: Theme.Radius.barControl))
+    }
+
+    private var moreActions: some View {
+        Menu {
+            if library.catalog?.listing(for: item.id) != nil {
+                Button("View in Store", systemImage: "bag") {
+                    library.navigation.showStoreListing(id: item.id)
+                }
+            }
+            if library.catalog?.revokes(item.bundle) != true {
+                if item.record.isEnabled {
+                    Button("Disable", systemImage: "pause.circle") { setEnabled(false) }
+                } else {
+                    Button("Enable", systemImage: "play.circle") { setEnabled(true) }
+                }
+            }
+            Divider()
+            Button(role: .destructive) {
+                confirming = true
+            } label: {
+                Label {
+                    Text("Uninstall").foregroundStyle(Theme.Colors.destructive)
+                } icon: {
+                    Image(systemName: "trash")
+                }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.body.bold())
+                .frame(width: Theme.Size.settingsControlHeight, height: Theme.Size.settingsControlHeight)
+                .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .accessibilityLabel("More actions for \(manifest.name)")
+        .help("More actions")
+    }
+
+    private func setEnabled(_ enabled: Bool) {
+        library.apply(.setEnabled(id: item.id, enabled: enabled))
+    }
+}
+
+#if DEBUG
     struct ExtensionDeveloperModeView: View {
         @Environment(AppSettings.self) private var settings
         @Environment(SettingsNavigationState.self) private var navigation
@@ -83,7 +203,7 @@ import SwiftUI
         var body: some View {
             Form {
                 if !settings.extensionsEnabled {
-                    Button("Manage Extensions") { navigation.select(.extensions) }
+                    Button("Extension Store") { navigation.showStoreSection(.preferences) }
                 }
                 ExtensionDeveloperModeSection()
             }
@@ -209,28 +329,6 @@ import SwiftUI
             } catch {
                 if !Task.isCancelled { log = nil }
             }
-        }
-    }
-#else
-    struct ExtensionsSettingsView: View {
-        nonisolated static let searchRows: [SettingsSearchEntry] = []
-
-        var body: some View {
-            Form {
-                HStack(spacing: Theme.Spacing.xl) {
-                    IconTile(symbol: SettingsTab.extensions.systemImage, tint: SettingsTab.extensions.tint)
-                        .frame(width: 36, height: 36)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                        Text(verbatim: "Coming Soon").font(.headline)
-                        Text(verbatim: "You’ll be able to run native extensions from the launcher.")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.vertical, Theme.Spacing.sm)
-                .accessibilityElement(children: .combine)
-            }
-            .formStyle(.grouped)
         }
     }
 #endif

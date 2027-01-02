@@ -117,6 +117,18 @@ final class CloudSyncCoordinator {
         store.flush()
     }
 
+    func extensionUninstalled(_ id: String) {
+        guard syncs(.installedExtensions) else { return }
+        let name = SyncSourceID.installedExtensions.recordName(for: id)
+        store.clearDeferred([name])
+        if let session {
+            session.delete(.installedExtensions, key: id)
+        } else {
+            store.update { _ = $0.ledger.requestDelete(name, now: .now) }
+        }
+        refreshCounts()
+    }
+
     // MARK: Macs
 
     var otherDevices: [SyncDevice] {
@@ -239,6 +251,7 @@ final class CloudSyncCoordinator {
             case .notes: features.insert(.pane(.notes))
             case .snippets: features.insert(.pane(.snippets))
             case .quicklinks: features.insert(.pane(.quicklinks))
+            case .installedExtensions: features.insert(.pane(.extensions))
             case .clipboardText, .clipboardImages: features.insert(.pane(.clipboard))
             case .chats, .chatPresets, .mcpServers: features.insert(.pane(.ai))
             case .quickActions: features.insert(.pane(.quickActions))
@@ -359,6 +372,7 @@ final class CloudSyncCoordinator {
 
     private func makeSources() -> [any SyncSource] {
         let core = core
+        let extensions = core.extensionCoordinator
         let defaultNotes = AppPaths.contentFolder(nil, named: "Notes")
         let aiIsOn = { core.settings.aiEnabled }
         return [
@@ -383,6 +397,26 @@ final class CloudSyncCoordinator {
             RecordSyncSource.mcpServers(
                 { core.mcpSettings.servers }, apply: { core.mcpCoordinator.applySynced($0) },
                 remove: { id in (try? core.mcpCoordinator.remove(id)) != nil }),
+            InstalledExtensionSyncSource(
+                store: core.installedExtensions, installer: extensions.installer,
+                bundles: { [unowned self, unowned core] in
+                    guard syncs(.installedExtensions), core.settings.extensionsEnabled, extensions.hasScanned
+                    else { return nil }
+                    return extensions.bundles
+                },
+                index: { extensions.catalog.index },
+                isRequested: { [weak self] id in
+                    let name = SyncSourceID.installedExtensions.recordName(for: id)
+                    return self?.store.state.ledger.entry(named: name) != nil
+                },
+                preferencesChanged: extensions.preferencesChanged,
+                uninstall: { id in
+                    await withCheckedContinuation { continuation in
+                        extensions.uninstall(id, fromSync: true) {
+                            continuation.resume(returning: $0 != .failure)
+                        }
+                    }
+                }),
             ClipboardSyncSource(.text, store: core.clipboardStore) { [unowned self] in
                 core.settings.clipboardEnabled && includes(.clipboardText)
             },

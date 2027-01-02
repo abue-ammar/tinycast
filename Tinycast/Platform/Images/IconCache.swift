@@ -391,7 +391,7 @@ enum IconCache {
         case .tile(let icon):
             switch icon.glyph {
             case .symbol(let name): return symbolIcon(named: name)
-            case .svg(let data):
+            case .mask(let data):
                 return template(mask(for: data)) ?? symbolIcon(named: "puzzlepiece.extension.fill")
             }
         case .contentType(let identifier): return contentTypeIcon(identifier)
@@ -406,7 +406,7 @@ enum IconCache {
         case .tile(let icon):
             switch icon.glyph {
             case .symbol(let name): return cachedSymbol(named: name)
-            case .svg(let data): return template(cachedMask(data))
+            case .mask(let data): return template(cachedMask(data))
             }
         case .contentType(let identifier): return cachedContentTypeIcon(identifier)
         case .image(let path, let stamp): return cachedImage(atPath: path, stamp: stamp)
@@ -420,7 +420,7 @@ enum IconCache {
         case .tile(let icon):
             switch icon.glyph {
             case .symbol(let name): return await loadSymbolAsync(named: name)
-            case .svg(let data): return template(await loadMask(data))
+            case .mask(let data): return template(await loadMask(data))
             }
         case .contentType(let identifier): return await loadContentTypeIconAsync(identifier)
         case .image(let path, let stamp): return await loadImageAsync(atPath: path, stamp: stamp)

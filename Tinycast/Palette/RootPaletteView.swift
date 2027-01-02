@@ -138,6 +138,8 @@ struct RootPaletteView: View {
             return DictionaryScreen(session: dictionary, core: core, vm: vm)
         case .extensionCommand:
             return extensionScreen
+        case .extensionStore, .storeDetails, .storePreview:
+            return StorePaletteScreen(core: core, openActions: openActions)
         case .calculatorHistory:
             return CalculatorHistoryScreen(
                 history: calcHistory, currencyRates: currencyRates, core: core, vm: vm,
@@ -276,6 +278,8 @@ struct RootPaletteView: View {
             return headerMenu(fileSearchFilterContent, width: metrics.size.fileSearchFilterMenuWidth)
         case .emojiCategory:
             return headerMenu(emojiCategoryContent, width: metrics.size.emojiCategoryMenuWidth)
+        case .storeCategory:
+            return headerMenu(storeFilter.menu, width: metrics.size.menuWidth)
         case .dictionaryScope:
             return headerMenu(dictionaryScopeContent, width: metrics.size.fileSearchFilterMenuWidth)
         case .extensionFilter:
@@ -344,15 +348,24 @@ struct RootPaletteView: View {
                         screen.body(selection: sel, scroll: scroll)
                     }
                 }
-                .safeAreaInset(edge: .top, spacing: 0) { header }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    header
+                        .opacity(vm.mode == .storePreview ? 0 : 1)
+                        .allowsHitTesting(vm.mode != .storePreview)
+                        .accessibilityHidden(vm.mode == .storePreview)
+                }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if !isCollapsed {
                         bottomBar(
                             pillLabel: pillLabel,
-                            formPrimaryShortcut: screen.hidesSearchField && screen.actsWithoutRows,
+                            formPrimaryShortcut: vm.showsForm,
                             primaryActionEnabled: screen.isPrimaryActionEnabled(at: sel),
                             destructivePrimary: screen.isPrimaryActionDestructive(at: sel),
-                            showActions: canAct && screen.hasActions(at: sel))
+                            showActions: canAct && screen.hasActions(at: sel)
+                        )
+                        .opacity(vm.mode == .storePreview ? 0 : 1)
+                        .allowsHitTesting(vm.mode != .storePreview)
+                        .accessibilityHidden(vm.mode == .storePreview)
                     }
                 }
                 // No title bar, so this thin top margin is the only place left to grab the panel.
@@ -392,6 +405,9 @@ struct RootPaletteView: View {
         .padding(renderingOutset)
         .onChange(of: widgetMenuSource(for: screen)) { old, new in
             if old != nil, widgetActions != nil, new != old { closeMenus() }
+        }
+        .onChange(of: menuOpen ? (screen as? StorePaletteScreen)?.menuSource : nil) { old, new in
+            if old != nil, new != nil { closeMenus() }
         }
         .onChange(of: widgetNavigation(for: screen)) { old, new in
             guard let old, let new, !new.isPoppedToRoot, !old.slots.isEmpty || !new.slots.isEmpty else {
@@ -671,6 +687,10 @@ struct RootPaletteView: View {
                 return screen.pasteKeepingWindowOpen(at: selection) ? .handled : .ignored
             }
             .onKeyPress(.escape) {
+                if vm.mode == .storePreview {
+                    vm.showStorePreview(nil)
+                    return .handled
+                }
                 if vm.isComposing, !menuOpen { return .ignored }
                 switch PaletteEscapeAction.resolve(
                     menuOpen: menuOpen, menuQuery: vm.menuQuery,
@@ -886,6 +906,13 @@ struct RootPaletteView: View {
             }
             if !isCollapsed, vm.mode == .extensionCommand {
                 extensionFilterButton
+            }
+            if !isCollapsed, vm.mode == .extensionStore, storeFilter.isVisible {
+                headerGutter(width: metrics.spacing.md)
+                HeaderMenuButton(
+                    title: storeFilter.title, systemImage: "square.grid.2x2", badge: storeFilter.badge,
+                    isOpen: openMenu == .storeCategory, help: String(localized: "Filter extensions  ⌘P"),
+                    action: toggleStoreFilter)
             }
             if !isCollapsed, vm.mode == .ai {
                 headerGutter(width: metrics.spacing.md)
@@ -1133,6 +1160,20 @@ struct RootPaletteView: View {
         open(.extensionFilter, highlighting: active)
     }
 
+    private var storeFilter: StorePaletteFilter {
+        StorePaletteFilter(
+            vm: vm, index: settings.extensionsEnabled ? core.extensionCoordinator.catalog.index : nil,
+            counts: core.extensionCoordinator.storeCounts)
+    }
+
+    private func toggleStoreFilter() {
+        if openMenu == .storeCategory {
+            closeMenus()
+        } else if storeFilter.isVisible {
+            open(.storeCategory, highlighting: storeFilter.selection)
+        }
+    }
+
     private func performFilterAction() -> Bool {
         switch PaletteFilterAction.resolve(
             collapsed: isCollapsed, mode: vm.mode, hasExtensionFilter: extensionScreen.filter != nil)
@@ -1140,6 +1181,9 @@ struct RootPaletteView: View {
         case .clipboardFilter: toggleClipboardFilter()
         case .fileSearchFilter: toggleFileSearchFilter()
         case .emojiCategory: toggleEmojiCategory()
+        case .storeCategory:
+            guard storeFilter.isVisible else { return false }
+            toggleStoreFilter()
         case .dictionaryScope: toggleDictionaryScope()
         case .extensionFilter: toggleExtensionFilter()
         case .aiModel: toggleAIModel()
@@ -1214,6 +1258,7 @@ struct RootPaletteView: View {
         let filtered = popover.matching(ActionMenuSearchQuery(vm.menuQuery))
         return PaletteMenuContent(
             popover: filtered.content, selection: $menuSelection, width: width,
+            visibleRows: openMenu == .storeCategory ? Theme.Size.storeFilterRows : nil,
             search: PopoverMenu.Search(placeholder: String(localized: "Search…"), placement: .top),
             onActivate: activateMenuItem, preferredSelection: filtered.bestMatch,
             extraRowsHeight: extraRowsHeight)
@@ -1406,7 +1451,9 @@ struct RootPaletteView: View {
         case .actions: .bottomTrailing
         case .argumentOptions: .belowHeaderTrailing
         case .inputOptions(let corner): corner
-        case .clipboardFilter, .fileSearchFilter, .emojiCategory, .dictionaryScope, .extensionFilter,
+        case .clipboardFilter, .fileSearchFilter, .emojiCategory, .storeCategory,
+            .dictionaryScope,
+            .extensionFilter,
             .aiModel,
             .aiReasoning, .aiAttachments:
             .belowHeaderTrailing
@@ -1422,12 +1469,18 @@ struct RootPaletteView: View {
         let restored: Int?
         if restoringSelection, let launcher = screen as? LauncherScreen {
             restored = vm.restoredLauncherSelection(in: launcher.rows)
+        } else if restoringSelection, vm.mode == .extensionStore, let store = screen as? StorePaletteScreen {
+            restored = store.restoredSelection
         } else {
             restored = restoringSelection ? vm.restoredSelection : nil
         }
         let landing = restored.map { min($0, max(screen.rows.count - 1, 0)) } ?? screen.landingSelection
         vm.selection = landing
         if restored != nil, vm.mode == .extensionCommand { return followExtensionSelection() }
+        if restored != nil, vm.mode == .extensionStore, let id = vm.store.topID {
+            scroll = ScrollIntent(kind: .restoreRow(id))
+            return
+        }
         let top = landing == 0 || vm.mode == .launcher
         scroll = ScrollIntent(kind: restored != nil ? .follow : top ? .top : .center)
     }
@@ -1526,7 +1579,7 @@ struct RootPaletteView: View {
         let wasChoosingArgument = openMenu == .argumentOptions
         closeMenus()
         // A mouse click on a row takes the caret with it; menus close back into the field.
-        if !wasChoosingArgument, argumentFocused == nil, !vm.showsForm { searchFocused = true }
+        if !wasChoosingArgument, argumentFocused == nil, !screen.hidesSearchField { searchFocused = true }
         content.activate(index)
     }
 
@@ -1648,11 +1701,12 @@ struct RootPaletteView: View {
 
     /// Never promises a step the click does not take: a root screen closes rather than backs.
     private var backHelp: String {
+        if vm.mode == .storeDetails { return String(localized: "Back to Store") }
         let canGoBack =
             if vm.mode == .extensionCommand, let screen = core.extensionCoordinator.shown?.screen,
                 screen.usesNavigation
             {
-                screen.canGoBack
+                screen.canGoBack || vm.canReturnToStore
             } else {
                 vm.canGoBack
             }
@@ -1704,6 +1758,7 @@ private enum OpenMenu: Equatable {
     case clipboardFilter
     case fileSearchFilter
     case emojiCategory
+    case storeCategory
     case dictionaryScope
     case extensionFilter
     case aiModel

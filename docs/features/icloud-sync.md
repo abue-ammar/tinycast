@@ -77,6 +77,14 @@ an intact folder can sync the deletion of its last file.
 - **A newer format pauses sync.** A record with a higher `schemaVersion` stops this Mac with
   "update Tinycast" and is never rewritten.
 - **Deletions from another Mac go to the Trash** for notes and snippets.
+- **Each Mac installs extensions from the Store.** The `installedExtensions` source waits while
+  Extensions is off or the first scan is pending. A missing extension waits for a compatible,
+  listed, non-revoked release and goes through the usual download and verification checks.
+  Joining keeps local installs. Only an explicit uninstall deletes a record, so a missing folder
+  or unreadable manifest cannot remove working copies on other Macs.
+  A synced uninstall moves the bundle and data folder to the Trash
+  on each Mac. Versions, developer bundles, secrets, file selections and per-Mac enablement stay
+  local. The auto-update preference rides Other Settings and command shortcuts ride Hotkeys & Aliases.
 - **The clipboard is opt-in, and only what it captured itself travels.** `isOptIn` categories
   start off and live in `iCloudSyncOptedInCategories`. Text is keyed by a hash of its content, so a
   repeat or a Universal Clipboard echo is one entry; an image is keyed by its owned blob's name.
@@ -94,6 +102,7 @@ an intact folder can sync the deletion of its last file.
 | Content | AI Chat History                                                              | chats without attachments, and the retention setting                  |
 | Content | Dictation                                                                    | `dictation.*` but the model and microphone                            |
 | Content | MCP Servers                                                                  | the server list, without credentials or trust                         |
+| Content | Extensions                                                                   | Store IDs, pins, menu bar and background switches, public preferences |
 | Content | Quicklinks · Notes · Snippets                                                | the items; notes and snippets by file name                            |
 | Content | Clipboard Text · Clipboard Images                                            | text by its content, owned images; off until a Mac opts in            |
 | Content | Window Layouts                                                               | custom sizes, layouts and rooms                                       |
@@ -124,7 +133,7 @@ Mac-specific settings (feature switches, folders, language, search scopes, palet
 
 The sources sit with their features: `SettingsSyncSource` (through the shared `SettingsBindingSet`),
 `EntryShortcutSyncSource` and `LauncherListSyncSource`, `SnippetSyncSource`, `NoteSyncSource`,
-`QuicklinkSyncSource`, `ChatSyncSource`, `ClipboardSyncSource` (once for
+`QuicklinkSyncSource`, `ChatSyncSource`, `InstalledExtensionSyncSource`, `ClipboardSyncSource` (once for
 text, once for images), and `RecordSyncSource` factories for chat presets, quick actions and MCP
 servers.
 

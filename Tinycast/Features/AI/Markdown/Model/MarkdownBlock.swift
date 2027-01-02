@@ -132,10 +132,11 @@ enum MarkdownBlock: Equatable, Sendable {
         let blocks: [MarkdownBlock]
         let references: [String: String]
 
-        init(_ markdown: String) {
+        init(_ markdown: String, reflow: Bool = false) {
             let text = markdown.replacingOccurrences(of: "\r\n", with: "\n")
             var reader = MarkdownReader(
-                lines: text.components(separatedBy: "\n"), endsMidStream: false, references: [:])
+                lines: text.components(separatedBy: "\n"), endsMidStream: false, references: [:],
+                reflow: reflow)
             blocks = reader.blocks()
             references = reader.references ?? [:]
         }
@@ -162,6 +163,7 @@ private struct MarkdownReader {
     let endsMidStream: Bool
     /// Nil for replies, where a later line must not reinterpret already visible prose.
     var references: [String: String]?
+    var reflow = false
     var index = 0
 
     /// Past the last text of a reply still streaming, where an open equation may yet close.
@@ -289,7 +291,8 @@ private struct MarkdownReader {
     }
 
     private mutating func nested(_ lines: [String]) -> [MarkdownBlock] {
-        var reader = MarkdownReader(lines: lines, endsMidStream: isAtStreamEnd, references: references)
+        var reader = MarkdownReader(
+            lines: lines, endsMidStream: isAtStreamEnd, references: references, reflow: reflow)
         let blocks = reader.blocks()
         references = reader.references
         return blocks
@@ -353,19 +356,28 @@ private struct MarkdownReader {
 
     /// Nil when all it holds so far is an equation still arriving.
     private mutating func paragraph() -> MarkdownBlock? {
-        var body: [String] = []
+        var body = ""
         while let line = peek(), !line.isBlankLine {
             if references != nil, !body.isEmpty, let level = MarkdownLine.underline(line) {
                 index += 1
-                return .heading(level: level, text: body.joined(separator: "\n"))
+                return .heading(level: level, text: body)
             }
             if !body.isEmpty, MarkdownLine.startsBlock(line, interrupting: true) || startsTable() {
                 break
             }
-            body.append(line.trimmingCharacters(in: .whitespaces))
+            if !body.isEmpty {
+                // Only explicit Markdown breaks should interrupt a paragraph in a narrow pane.
+                if reflow, lines[index - 1].hasSuffix("\\") {
+                    body.removeLast()
+                    body.append("\n")
+                } else {
+                    body.append(reflow && !lines[index - 1].hasSuffix("  ") ? " " : "\n")
+                }
+            }
+            body += line.trimmingCharacters(in: .whitespaces)
             index += 1
         }
-        let text = heldBack(body.joined(separator: "\n"))
+        let text = heldBack(body)
         return text.allSatisfy(\.isWhitespace) ? nil : .paragraph(text)
     }
 

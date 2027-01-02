@@ -25,6 +25,43 @@ struct CloudSyncTests {
         #expect(SyncCategory.allCases.filter(\.isOptIn) == [.clipboardText, .clipboardImages])
     }
 
+    @Test func onlyAnExplicitUninstallDeletesAStoreRecord() {
+        let source = SyncSourceID.installedExtensions
+        #expect(source.category(of: "hello") == .installedExtensions)
+        #expect(SyncCategory.installedExtensions.group == .content)
+        #expect(SyncSettingScope.category(of: "extensions.enabled") == nil)
+        #expect(SyncSettingScope.category(of: .automaticallyUpdateExtensions) == .otherSettings)
+        var ledger = SyncLedger()
+        ledger.join([.installedExtensions])
+        let name = source.recordName(for: "hello")
+        #expect(name.hasPrefix("installedExtensions."))
+        let saved = ledger.record(["hello": "v1"], of: source, now: start, includes: includesAll)
+        #expect(saved == [name: .save])
+        _ = ledger.willSend(name)
+        ledger.didSave(name, systemFields: fields, changeTag: tag)
+        #expect(ledger.record([:], of: source, now: minute, includes: includesAll).isEmpty)
+        #expect(ledger.pendingChanges.isEmpty)
+        let queued = ledger.requestDelete(name, now: twoMinutes)
+        #expect(queued)
+        #expect(ledger.pendingChanges == [name: .delete])
+    }
+
+    @Test(arguments: [false, true])
+    func uninstallKeepsADeleteOnlyIfTheFirstUploadStarted(_ sent: Bool) {
+        var ledger = SyncLedger()
+        let name = SyncSourceID.installedExtensions.recordName(for: "hello")
+        _ = ledger.record(["hello": "v1"], of: .installedExtensions, now: start, includes: includesAll)
+        if sent { _ = ledger.willSend(name) }
+        let queued = ledger.requestDelete(name, now: minute)
+        #expect(queued == sent)
+        if sent {
+            ledger.didSave(name, systemFields: fields, changeTag: tag)
+            #expect(ledger.pendingChanges == [name: .delete])
+            ledger.didDelete(name)
+        }
+        #expect(ledger.entry(named: name) == nil)
+    }
+
     @Test(arguments: [
         (SyncSourceID.clipboardText, SyncCategory.clipboardText), (.clipboardImages, .clipboardImages)
     ])

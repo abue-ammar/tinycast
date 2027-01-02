@@ -29,6 +29,7 @@ enum Theme {
         static let chatLine: CGFloat = 4
         /// Space above every header but the first, reading as the previous section's close.
         static let sectionSpacing: CGFloat = 12
+        static let storeParagraph: CGFloat = 16
         /// Emoji tiles need a little more separation so adjacent category grids stay distinct.
         static let emojiSectionSpacing: CGFloat = 14
         static let planUsageRow: CGFloat = 16
@@ -71,6 +72,20 @@ enum Theme {
         static let panelWidth: CGFloat = 750
         static let extensionPreviewPaneMinimumWidth: CGFloat = 300
         static let extensionMetadataWidth: CGFloat = 232
+        static let storeListingIcon: CGFloat = 56
+        static let storeGridIcon: CGFloat = 40
+        static let storeGridColumn: CGFloat = 290
+        static let storeFeaturedIcon: CGFloat = 32
+        static let storeFeaturedColumn: CGFloat = 248
+        static let storeFeaturedPeek: CGFloat = 72
+        static let storeSearchMinimum: CGFloat = 228
+        static let storeFilterRows: CGFloat = 8.5
+        static let storeFactWidth: CGFloat = 134
+        static let storeReadingWidth: CGFloat = 680
+        static let storeScreenshotWidth: CGFloat = 368
+        static let storeGalleryButton: CGFloat = 30
+        static let storeAvatar: CGFloat = 17
+        static let storeAccessory: CGFloat = 16
         static let extensionMarkdownImageHeight: CGFloat = 160
         static let extensionInlineImageLimit = CGSize(width: 160, height: 32)
         static let extensionFormMinimumColumnWidth: CGFloat = 150
@@ -210,6 +225,8 @@ enum Theme {
         static let settingsSidebar: CGFloat = 232
         /// The narrowest the pane column may get before a grouped row's control starts colliding.
         static let settingsDetailMinimum: CGFloat = 420
+        static let settingsPickerWidth: CGFloat = 220
+        static let settingsPickerHeight: CGFloat = 240
         static let settingsRowIcon: CGFloat = 20
         static let settingsRowButton: CGFloat = 24
         static let developerLogHeight: CGFloat = 160
@@ -396,6 +413,7 @@ enum Theme {
             ofSize: searchFieldSize, weight: .regular)
         static let headerIconSize: CGFloat = 18
         static let headerIcon = Font.system(size: headerIconSize, weight: .medium)
+        static let storeBodySize: CGFloat = 14
         static let rowTitle = Font.body
         static let rowTrailing = Font.callout
         static let sectionHeader = Font.subheadline.weight(.medium)

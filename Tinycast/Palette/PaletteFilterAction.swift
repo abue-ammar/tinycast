@@ -5,6 +5,7 @@ enum PaletteFilterAction: Equatable {
     case clipboardFilter
     case fileSearchFilter
     case emojiCategory
+    case storeCategory
     case dictionaryScope
     case extensionFilter
     case aiModel
@@ -18,6 +19,7 @@ enum PaletteFilterAction: Equatable {
         case .clipboard: return .clipboardFilter
         case .fileSearch: return .fileSearchFilter
         case .emoji: return .emojiCategory
+        case .extensionStore: return .storeCategory
         case .dictionary: return .dictionaryScope
         case .extensionCommand: return hasExtensionFilter ? .extensionFilter : .ignored
         case .ai: return .aiModel

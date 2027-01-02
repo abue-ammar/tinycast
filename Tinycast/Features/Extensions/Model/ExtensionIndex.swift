@@ -47,6 +47,16 @@ nonisolated struct ExtensionIndex: Sendable {
 
     func entry(for id: String) -> ExtensionIndexFile.Entry? { entries[id] }
 
+    var listings: [ExtensionIndexFile.Entry] {
+        file.extensions.filter { listing(for: $0.id) != nil }
+    }
+
+    func listing(for id: String) -> ExtensionIndexFile.Entry? {
+        guard let entry = entries[id], !unlisted.contains(id), !isRevoked(id, version: entry.version)
+        else { return nil }
+        return entry
+    }
+
     static func compatibility(of api: ExtensionAPIVersion, with host: ExtensionAPIVersion) -> Compatibility {
         if host.canRun(api) { return .supported }
         return api.major < host.major ? .needsNewerExtension : .needsNewerTinycast

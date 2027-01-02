@@ -9,6 +9,15 @@ final class SettingsNavigationState {
     private var requests = 0
     var importReport: BackupReport?
     var extensionFailure: String?
+    var storeSearch = ExtensionStoreSearch()
+    var storeScrollID: String?
+    var storeFeaturedIndex = 0
+    var installedQuery = "" {
+        didSet { installedScrollOffset = 0 }
+    }
+    @ObservationIgnored var installedScrollOffset: CGFloat = 0
+    var storeSelectionID: String?
+    var storeRanking: [String: Int]?
 
     func finishedImport(_ report: BackupReport) {
         importReport = report
@@ -22,6 +31,33 @@ final class SettingsNavigationState {
 
     var tab: SettingsTab { history.current }
     var extensionPage: ExtensionPage? { history.extensionPage }
+    var storeListingID: String? { history.storeListingID }
+
+    var storeSection: ExtensionStoreSection { history.storeSection }
+
+    func showStoreSection(_ section: ExtensionStoreSection) {
+        switch section {
+        case .discover: select(.extensionStore)
+        case .installed: select(.extensions)
+        case .updates, .preferences:
+            history.select(.extensions, storeSection: section)
+            reveal(nil)
+        }
+    }
+
+    func showInstalledExtensions() {
+        if history.previousIsInstalledList {
+            goBack()
+        } else {
+            showStoreSection(.installed)
+        }
+    }
+
+    func showStoreListing(id: String) {
+        if tab == .extensionStore { storeSelectionID = id }
+        history.select(.extensionStore, storeListingID: id)
+        reveal(nil)
+    }
 
     func finishedUninstall(of manifest: ExtensionManifest, outcome: ExtensionCall.Outcome) {
         switch outcome {
@@ -49,7 +85,8 @@ final class SettingsNavigationState {
 
     /// A search result navigates and asks the pane to reveal one section; a sidebar row just navigates.
     func select(_ tab: SettingsTab, revealing target: SettingsTarget? = nil) {
-        history.select(tab, page: target?.extensionPage)
+        let preferences = tab == .extensions && target != nil && target?.extensionPage == nil
+        history.select(tab, page: target?.extensionPage, storeSection: preferences ? .preferences : nil)
         // Any navigation puts the previous pulse out, so a stale light can't outlive its pane.
         reveal(target)
     }
